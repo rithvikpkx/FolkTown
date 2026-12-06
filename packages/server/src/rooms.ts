@@ -32,10 +32,12 @@
  * - A connected seat that is away, or sends no commands, for the away timeout is closed with 4006
  *   and freed.
  * - A room with nobody in it closes after 60 s.
- * - Restarts: `save` hands every room with people in it to the state file on drain, and `restore`
- *   opens them again in the next process, with the same codes, and holds every saved seat for
- *   60 s (`RESTORE_HOLD_MS`) under its saved token. Restored rooms count for no address, since
- *   addresses aren't saved.
+ * - Restarts: `save` hands every room with people in it to the state file, on drain and every
+ *   few seconds for the autosave (statefile.ts), and `restore` opens them again in the next
+ *   process, with the same codes, and holds every saved seat for 60 s (`RESTORE_HOLD_MS`) under
+ *   its saved token. Restored rooms count for no address, since addresses aren't saved. The
+ *   autosave leaves a restored room out until someone comes back to it or joins it, so a room
+ *   that crashes the server isn't brought back by every restart.
  *
  * Every room is stepped from `step()`, which the ticker calls 60 times a second; the timers above
  * are checked there too, against the injected clock. A room whose step throws is closed: its
@@ -72,7 +74,8 @@ import { STATE_FILE_MAX_AGE_MS } from './statefile.ts';
 export const EMPTY_ROOM_MS = 60_000;
 /**
  * A restored seat is held this long from the restore. The client keeps retrying for about 90 s
- * after the 1012 (26 attempts), so a client that is still trying is back long before the hold ends.
+ * after a drain's 1012 (26 attempts) and for 20 to 40 s after a crash (10 attempts), so a client
+ * that is still trying is back long before the hold ends.
  */
 export const RESTORE_HOLD_MS = 60_000;
 /**
@@ -199,6 +202,13 @@ interface RoomEntry {
   emptySince: number | null;
   /** Since when the room has had at most one person in it, or null while it has more. */
   lonelySince: number | null;
+  /**
+   * Restored, and nobody has come back to it or joined it since: the autosave leaves it out
+   * (`save` with `periodic`), so a room that crashes the server isn't restored on every start.
+   */
+  unclaimed: boolean;
+  /** The autosave has logged that this room couldn't be saved whole; it says so only once. */
+  saveTrouble: boolean;
 }
 
 interface SeatRecord {
@@ -442,12 +452,17 @@ export class Rooms implements Lobby {
   /**
    * Every room with people in it, for the state file: rooms.ts's part (code, privacy, mode, seed)
    * and the room's own (`RoomHandle.save`), with the tokens rooms.ts holds. A room whose `save`
-   * throws is left out, with a log line. Called on drain, before `drain`.
+   * throws is left out, with a log line. The drain calls it before `drain`. The autosave calls it
+   * every second with `periodic`, which leaves out restored rooms nobody has come back to
+   * (`RoomEntry.unclaimed`) and logs each room's trouble only once.
    */
-  save(): SavedRoom[] {
+  save(options: { readonly periodic?: boolean } = {}): SavedRoom[] {
+    const periodic = options.periodic ?? false;
     const out: SavedRoom[] = [];
     for (const entry of this.rooms.values()) {
-      if (entry.seats.size === 0) continue;
+      if (entry.seats.size === 0 || (periodic && entry.unclaimed)) continue;
+      // A drain logs every problem; the autosave, a room's first.
+      const quiet = periodic && entry.saveTrouble;
       try {
         const state = entry.room.save();
         const seats: SavedSeat[] = [];
@@ -456,7 +471,10 @@ export class Rooms implements Lobby {
           if (rec) seats.push({ ...seat, token: rec.token });
         }
         if (seats.length < entry.seats.size) {
-          this.log.warn(`room ${entry.code} saved ${seats.length} of ${entry.seats.size} seats`);
+          if (!quiet) {
+            this.log.warn(`room ${entry.code} saved ${seats.length} of ${entry.seats.size} seats`);
+          }
+          if (periodic) entry.saveTrouble = true;
         }
         if (seats.length === 0) continue;
         out.push({
@@ -469,7 +487,8 @@ export class Rooms implements Lobby {
           seats,
         });
       } catch (err) {
-        this.log.error(`room ${entry.code} wasn't saved: ${errorText(err)}`);
+        if (!quiet) this.log.error(`room ${entry.code} wasn't saved: ${errorText(err)}`);
+        if (periodic) entry.saveTrouble = true;
       }
     }
     return out;
@@ -622,6 +641,8 @@ export class Rooms implements Lobby {
       seats: new Map(),
       emptySince: now,
       lonelySince: now,
+      unclaimed: false,
+      saveTrouble: false,
     };
     this.rooms.set(code, entry);
     this.log.info(`room ${code} opened (${isPrivate ? 'private' : 'public'} ${mode})`);
@@ -699,6 +720,8 @@ export class Rooms implements Lobby {
       seats: new Map(),
       emptySince: now,
       lonelySince: now,
+      unclaimed: true,
+      saveTrouble: false,
     };
     for (const seat of s.seats) {
       const rec: SeatRecord = {
@@ -753,6 +776,7 @@ export class Rooms implements Lobby {
     const session = new SeatSession(this, rec);
     rec.session = session;
     entry.seats.set(slot, rec);
+    entry.unclaimed = false;
     this.occupancy(entry, now);
     this.tokens.set(token, rec);
     return { ok: true, session };
@@ -784,6 +808,7 @@ export class Rooms implements Lobby {
       this.free(rec);
       return fail(CloseCode.INTERNAL_ERROR, 'resume failed', 'join-error');
     }
+    entry.unclaimed = false;
     return { ok: true, session };
   }
 

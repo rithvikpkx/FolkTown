@@ -9,7 +9,9 @@
  * (or `stop`). SIGTERM and SIGINT drain too. Draining saves the rooms with people in them to the
  * state file (`STATE_FILE`), closes every socket with 1012, and the process exits within 5 s. The
  * next start, if it comes within 2 minutes, opens those rooms again and holds their seats, so the
- * players' tabs resume where they were. From source the state file is off unless `STATE_FILE`
+ * players' tabs resume where they were. Between drains the autosave (statefile.ts) writes the same
+ * file every `STATE_SAVE_S` while anyone is in a room, so a crash or a kill that skips the drain
+ * loses only the last few seconds of play. From source the state file is off unless `STATE_FILE`
  * names one, so test runs leave no file in the repository.
  *
  * The bundle's banner (build.mjs) refuses Node older than 20.12 before any of this runs.
@@ -24,6 +26,7 @@ import { createLogger } from './log.ts';
 import { createRoomFactory } from './room.ts';
 import { hostInfo, hostInfoText } from './runtime.ts';
 import { type RunningServer, startServer } from './server.ts';
+import { type Autosave, startAutosave } from './statefile.ts';
 import { VERSION } from './version.ts';
 import { type LoadedWorld, loadCollisionWorld } from './world.ts';
 
@@ -54,10 +57,18 @@ log.info(
     `may create ${config.maxRoomsPerIp}, ${config.maxPrivateRoomsPerIp} of them private), ` +
     `default mode ${config.defaultMode}, bot fill ${config.botFill}`,
 );
+const stateFolderMissing = config.stateFile !== null && !existsSync(dirname(config.stateFile));
 if (config.stateFile === null) log.info('state file off (STATE_FILE): a restart ends every match');
-else if (!existsSync(dirname(config.stateFile))) {
+else if (stateFolderMissing) {
   log.warn(`state file ${config.stateFile}: its folder doesn't exist, so rooms can't be saved`);
-} else log.info(`state file ${config.stateFile}`);
+} else if (config.stateSaveMs === 0) {
+  log.info(`state file ${config.stateFile}: saved on drain only (STATE_SAVE_S=0)`);
+} else {
+  log.info(
+    `state file ${config.stateFile}: saved on drain and every ${config.stateSaveMs / 1000} s ` +
+      'while anyone is in a room',
+  );
+}
 
 let world: LoadedWorld;
 try {
@@ -89,6 +100,21 @@ try {
   process.exit(1);
 }
 
+// Between drains, the rooms with people in them are saved every STATE_SAVE_S (and within a second
+// of a seat changing), so the next process restores them after a crash or a kill too. Not when the
+// state file's folder was missing at start: every write would fail.
+const autosave: Autosave | null =
+  config.stateFile !== null && config.stateSaveMs > 0 && !stateFolderMissing
+    ? startAutosave({
+        file: config.stateFile,
+        save: (periodic) => server.rooms.save({ periodic }),
+        world: world.hash,
+        version: VERSION,
+        intervalMs: config.stateSaveMs,
+        log,
+      })
+    : null;
+
 let stopping = false;
 async function shutdown(reason: string): Promise<void> {
   if (stopping) return;
@@ -98,6 +124,8 @@ async function shutdown(reason: string): Promise<void> {
     log.warn('drain deadline passed; exiting');
     process.exit(0);
   }, SHUTDOWN_DEADLINE_MS).unref();
+  // The autosave stops first, so its last write can't land after the drain's.
+  await autosave?.stop();
   await server.drain();
   log.info('drained; exiting');
   process.exit(0);
@@ -109,8 +137,10 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 createInterface({ input: process.stdin, terminal: false }).on('line', (line) => {
   const cmd = line.trim().toLowerCase();
   if (cmd === '') return;
-  if (cmd === 'status') log.info(server.status());
-  else if (cmd === 'rooms') {
+  if (cmd === 'status') {
+    log.info(server.status());
+    if (autosave !== null) log.info(autosave.describe());
+  } else if (cmd === 'rooms') {
     const rooms = server.describeRooms();
     log.info(rooms.length === 0 ? 'no rooms' : rooms.join('\n'));
   } else if (cmd === 'drain' || cmd === 'stop') void shutdown(`console ${cmd}`);

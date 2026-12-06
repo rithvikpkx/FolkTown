@@ -85,6 +85,19 @@ describe('loadConfig', () => {
     );
   });
 
+  it('saves the rooms every 5 s between drains unless STATE_SAVE_S says otherwise', () => {
+    expect(loadConfig({}).stateSaveMs).toBe(5000);
+    expect(loadConfig({ STATE_SAVE_S: ' ' }).stateSaveMs).toBe(5000);
+    // 0: on drain only.
+    expect(loadConfig({ STATE_SAVE_S: '0' }).stateSaveMs).toBe(0);
+    expect(loadConfig({ STATE_SAVE_S: ' 12 ' }).stateSaveMs).toBe(12_000);
+    expect(loadConfig({ STATE_SAVE_S: '60' }).stateSaveMs).toBe(60_000);
+    expect(() => loadConfig({ STATE_SAVE_S: '61' })).toThrow(ConfigError);
+    expect(() => loadConfig({ STATE_SAVE_S: '2.5' })).toThrow(ConfigError);
+    expect(() => loadConfig({ STATE_SAVE_S: '-1' })).toThrow(ConfigError);
+    expect(() => loadConfig({ STATE_SAVE_S: 'often' })).toThrow(ConfigError);
+  });
+
   it('reads the away timeout and the accepted client builds', () => {
     const c = loadConfig({ AWAY_TIMEOUT_S: '300', CLIENT_BUILDS: 'abc1234, def5678-dirty' });
     expect(c.awayTimeoutMs).toBe(300_000);

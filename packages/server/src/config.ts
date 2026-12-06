@@ -16,7 +16,7 @@ import {
   DEFAULT_MAX_ROOMS_PER_IP,
   DEFAULT_PUBLIC_ROOM_RESERVE,
 } from './rooms.ts';
-import { DEFAULT_STATE_FILE } from './statefile.ts';
+import { DEFAULT_STATE_FILE, DEFAULT_STATE_SAVE_MS } from './statefile.ts';
 
 /**
  * Server settings. Precedence: environment variables, then `.env` in the base folder (see
@@ -75,12 +75,18 @@ export interface Config {
   tlsCertFile: string | null;
   tlsKeyFile: string | null;
   /**
-   * Where a drain saves the rooms for the next process to restore (statefile.ts): `STATE_FILE`,
-   * default `rooms-state.json` in the base folder. Set it empty to turn saving and restoring off
-   * (null). Running from source it is off unless `STATE_FILE` is set, since the base folder is
-   * then the working directory, usually the repository.
+   * Where the rooms are saved for the next process to restore (statefile.ts), on drain and by the
+   * autosave: `STATE_FILE`, default `rooms-state.json` in the base folder. Set it empty to turn
+   * saving and restoring off (null). Running from source it is off unless `STATE_FILE` is set,
+   * since the base folder is then the working directory, usually the repository.
    */
   stateFile: string | null;
+  /**
+   * While anyone is in a room, the state file is saved at least this often, and within a second
+   * of a seat changing, so a crash or a kill loses only the last few seconds: `STATE_SAVE_S`,
+   * default 5. 0 saves on drain only. Does nothing while `stateFile` is null.
+   */
+  stateSaveMs: number;
 }
 
 /** How the server runs, for the defaults that depend on it. */
@@ -243,6 +249,7 @@ export function loadConfig(
     tlsCertFile,
     tlsKeyFile,
     stateFile: stateFile(env, baseDir, options.fromSource ?? false),
+    stateSaveMs: seconds(env, 'STATE_SAVE_S', DEFAULT_STATE_SAVE_MS, 0, 60),
   };
 }
 

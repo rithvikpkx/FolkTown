@@ -941,6 +941,51 @@ describe('restarts', () => {
     expect(rooms.roomCount()).toBe(6);
   });
 
+  it('leaves a restored room out of the autosave until someone comes back to it or joins', () => {
+    const { rooms, made, seat, join } = setup();
+    rooms.restore(
+      [
+        savedRoom('AAAAAA', ['saved-token-0000000001', 'saved-token-0000000002']),
+        savedRoom('BBBBBB', ['saved-token-0000000003']),
+        savedRoom('CCCCCC', ['saved-token-0000000004']),
+      ],
+      0,
+    );
+    const codes = (periodic: boolean) => rooms.save({ periodic }).map((r) => r.code);
+    // The drain saves every restored room, the autosave none: a room that crashes the server
+    // must not come back on every start.
+    expect(codes(false)).toEqual(['AAAAAA', 'BBBBBB', 'CCCCCC']);
+    expect(codes(true)).toEqual([]);
+
+    // A resume claims its room, and so does a join by code; a refused join doesn't.
+    seat({ kind: 'room', code: 'AAAAAA' }, 'saved-token-0000000001');
+    seat({ kind: 'room', code: 'BBBBBB' });
+    const full = made.find((r) => r.code === 'CCCCCC');
+    if (full === undefined) throw new Error('CCCCCC was not restored');
+    full.capacity = 1;
+    expect(failure(join({ kind: 'room', code: 'CCCCCC' }).result).code).toBe(CloseCode.ROOM_FULL);
+    expect(codes(true)).toEqual(['AAAAAA', 'BBBBBB']);
+    // With every seat, the ones still held for a resume too.
+    expect(rooms.save({ periodic: true })[0]?.seats.map((s) => s.slot)).toEqual([0, 1]);
+    expect(codes(false)).toEqual(['AAAAAA', 'BBBBBB', 'CCCCCC']);
+  });
+
+  it('logs a room the autosave cannot save only the first time, and on every drain', () => {
+    const errors: string[] = [];
+    const { rooms, made, seat } = setup({
+      log: { ...silentLogger, error: (msg) => errors.push(msg) },
+    });
+    const broken = seat(PUBLIC).session.room.code;
+    seat(PUBLIC_FFA);
+    (made[0] as FakeRoom).failSave = true;
+    for (let i = 0; i < 3; i++) expect(rooms.save({ periodic: true })).toHaveLength(1);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(new RegExp(`^room ${broken} wasn't saved: Error: save broke`));
+    rooms.save();
+    rooms.save();
+    expect(errors).toHaveLength(3);
+  });
+
   it('saves nothing from an empty server, and restores nothing from an empty list', () => {
     const { rooms } = setup();
     expect(rooms.save()).toEqual([]);

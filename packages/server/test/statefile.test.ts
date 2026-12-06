@@ -13,14 +13,21 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { SavedRooms } from '../src/contracts.ts';
+import type { SavedRoom, SavedRooms } from '../src/contracts.ts';
+import type { Logger } from '../src/log.ts';
 import {
+  type Autosave,
   dropUsedStateFile,
   parseSavedRooms,
+  removeStateFile,
   STATE_FILE_MAX_AGE_MS,
+  startAutosave,
+  stateFileText,
   takeStateFile,
   writeStateFile,
+  writeStateFileAsync,
 } from '../src/statefile.ts';
+import type { TickerClock } from '../src/ticker.ts';
 
 const WORLD = 'ab'.repeat(32);
 const NOW = 1_796_000_000_000;
@@ -516,5 +523,435 @@ describe('the state file on disk', () => {
     chmodSync(dir, 0o500);
     expect(dropUsedStateFile(file)).toMatch(/^EACCES/);
     expect(existsSync(`${file}.used`)).toBe(true);
+  });
+
+  it("writes the autosave's file the same way, off the main thread", async () => {
+    await writeStateFileAsync(file, stateFileText(state()));
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(state())}\n`);
+
+    // Over an older file, and a temporary file a killed write left.
+    writeFileSync(`${file}.${process.pid}.tmp`, 'half a file');
+    await writeStateFileAsync(file, stateFileText(state({ version: 'second' })));
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    expect(takeStateFile(file, CHECK)).toEqual({ kind: 'ok', state: state({ version: 'second' }) });
+  });
+
+  it('rejects when the autosave cannot write, leaving no temporary file behind', async () => {
+    await expect(
+      writeStateFileAsync(join(dir, 'missing', 'rooms-state.json'), stateFileText(state())),
+    ).rejects.toThrow(/ENOENT/);
+    expect(readdirSync(dir)).toEqual([]);
+    // The rename fails: a folder is in the way.
+    mkdirSync(file);
+    await expect(writeStateFileAsync(file, stateFileText(state()))).rejects.toThrow();
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+  });
+
+  it('deletes the file once nobody is in a room, and only a regular file', () => {
+    // Nothing to delete.
+    expect(removeStateFile(file)).toBeNull();
+    writeStateFile(file, state());
+    expect(removeStateFile(file)).toBeNull();
+    expect(readdirSync(dir)).toEqual([]);
+
+    // A folder or a link in its place isn't one the server made.
+    mkdirSync(file);
+    expect(removeStateFile(file)).toBeNull();
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    rmSync(file, { recursive: true });
+    writeStateFile(join(dir, 'real.json'), state());
+    symlinkSync(join(dir, 'real.json'), file);
+    expect(removeStateFile(file)).toBeNull();
+    expect(readdirSync(dir).sort()).toEqual(['real.json', 'rooms-state.json']);
+    rmSync(file);
+
+    // One it can't delete stays, and the reason goes to the log.
+    writeStateFile(file, state());
+    chmodSync(dir, 0o500);
+    expect(removeStateFile(file)).toMatch(/^EACCES/);
+    expect(existsSync(file)).toBe(true);
+  });
+});
+
+/** A clock that only moves when told to, firing timers in time order. */
+class FakeClock implements TickerClock {
+  t = 0;
+  private timers: { at: number; fn: () => void; id: number }[] = [];
+  private nextId = 1;
+
+  now(): number {
+    return this.t;
+  }
+
+  setTimeout(fn: () => void, ms: number): unknown {
+    const id = this.nextId++;
+    this.timers.push({ at: this.t + ms, fn, id });
+    return id;
+  }
+
+  clearTimeout(handle: unknown): void {
+    this.timers = this.timers.filter((t) => t.id !== handle);
+  }
+
+  get pending(): number {
+    return this.timers.length;
+  }
+
+  /** Moves time forward to `t + ms`, firing every timer due on the way. */
+  advance(ms: number): void {
+    const end = this.t + ms;
+    for (;;) {
+      this.timers.sort((a, b) => a.at - b.at || a.id - b.id);
+      const next = this.timers[0];
+      if (next === undefined || next.at > end) break;
+      this.timers.shift();
+      this.t = Math.max(this.t, next.at);
+      next.fn();
+    }
+    this.t = Math.max(this.t, end);
+  }
+}
+
+/** Lets settled promises' callbacks run, and the autosave see how its write ended. */
+function settle(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+/** The rooms in a file the autosave wrote at `now`; fails the test if the file is refused. */
+function parsed(text: string | undefined, now: number): SavedRooms {
+  const result = parseSavedRooms(text ?? '', { now, world: WORLD });
+  if (!result.ok) throw new Error(result.reason);
+  return result.state;
+}
+
+interface PendingWrite {
+  readonly file: string;
+  readonly text: string;
+  resolve(): void;
+  reject(err: unknown): void;
+}
+
+interface AutosaveHarness {
+  readonly clock: FakeClock;
+  readonly autosave: Autosave;
+  /** Every log line, as `info …`, `warn …` or `error …`. */
+  readonly lines: string[];
+  /** The text of every write started, oldest first. */
+  readonly texts: string[];
+  /** Writes started and not yet finished, oldest first. */
+  readonly pending: PendingWrite[];
+  /** What the autosave's checks see (`save(true)`). */
+  rooms: readonly SavedRoom[];
+  /** What `stop` sees (`save(false)`): restored rooms nobody came back to too. Null: `rooms`. */
+  drainRooms: readonly SavedRoom[] | null;
+  /** Finishes the oldest write, writing the file for real if `disk`, or fails it with `err`. */
+  finish(err?: Error): Promise<void>;
+  /** Moves the clock on `ms`, a second at a time, finishing each write it starts. */
+  run(ms: number, err?: Error): Promise<void>;
+}
+
+/**
+ * An autosave of the good file's rooms to `file`, every 5 s, on a fake clock whose time 0 is the
+ * wall clock's `NOW`. Its writes wait for `finish`, which writes the file for real if `disk`. It
+ * looks at the rooms every `checkMs`, a second by default.
+ */
+function autosaveOn(file: string, disk = false, checkMs?: number): AutosaveHarness {
+  const clock = new FakeClock();
+  const lines: string[] = [];
+  const log: Logger = {
+    info: (msg) => lines.push(`info ${msg}`),
+    warn: (msg) => lines.push(`warn ${msg}`),
+    error: (msg) => lines.push(`error ${msg}`),
+  };
+  const texts: string[] = [];
+  const pending: PendingWrite[] = [];
+  const h: AutosaveHarness = {
+    clock,
+    lines,
+    texts,
+    pending,
+    rooms: state().rooms,
+    drainRooms: null,
+    autosave: startAutosave({
+      file,
+      save: (periodic) => (periodic ? h.rooms : (h.drainRooms ?? h.rooms)),
+      world: WORLD,
+      version: 'abc1234',
+      intervalMs: 5000,
+      ...(checkMs === undefined ? {} : { checkMs }),
+      log,
+      clock,
+      wallNow: () => NOW + clock.now(),
+      write: (to, text) =>
+        new Promise<void>((resolve, reject) => {
+          texts.push(text);
+          pending.push({ file: to, text, resolve, reject });
+        }),
+    }),
+    async finish(err) {
+      const w = pending.shift();
+      if (w === undefined) throw new Error('no write is waiting');
+      let done = Promise.resolve();
+      if (err !== undefined) done = Promise.reject(err);
+      else if (disk) done = writeStateFileAsync(w.file, w.text);
+      await done.then(w.resolve, w.reject);
+      await settle();
+    },
+    async run(ms, err) {
+      for (let left = ms; left > 0; left -= 1000) {
+        clock.advance(Math.min(1000, left));
+        while (pending.length > 0) await h.finish(err);
+      }
+    },
+  };
+  return h;
+}
+
+describe('the autosave', () => {
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'folktown-autosave-'));
+    file = join(dir, 'rooms-state.json');
+  });
+
+  afterEach(() => {
+    chmodSync(dir, 0o700);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('writes at the first check, every 5 s after, and within a second of a seat changing', async () => {
+    const h = autosaveOn(file);
+    await h.run(999);
+    expect(h.texts).toEqual([]);
+    await h.run(1);
+    // The whole file, as the next process will check it.
+    expect(h.texts).toHaveLength(1);
+    expect(parsed(h.texts[0], NOW + 1000)).toEqual(state({ savedAt: NOW + 1000 }));
+    expect(h.autosave.stats()).toMatchObject({ saves: 1, failures: 0, onDisk: true });
+
+    // Nothing changed: the next write is 5 s after the last.
+    await h.run(4000);
+    expect(h.texts).toHaveLength(1);
+    await h.run(1000);
+    expect(h.texts).toHaveLength(2);
+
+    // A new token (a resume), a seat freed, a seat taken: each is written at the next check, since
+    // a token the file doesn't hold can't resume after a crash.
+    const [tdm, ffa] = state().rooms;
+    if (tdm === undefined || ffa === undefined) throw new Error('the good file has two rooms');
+    const [anna, boris] = tdm.seats;
+    if (anna === undefined || boris === undefined) throw new Error('the tdm room has two seats');
+    const newToken = 'dddddddddddddddddddddddd';
+    h.rooms = [{ ...tdm, seats: [{ ...anna, token: newToken }, boris] }, ffa];
+    await h.run(1000);
+    expect(h.texts).toHaveLength(3);
+    expect(parsed(h.texts[2], NOW + 7000).rooms[0]?.seats[0]?.token).toBe(newToken);
+    h.rooms = [{ ...tdm, seats: [{ ...anna, token: newToken }] }, ffa];
+    await h.run(1000);
+    expect(h.texts).toHaveLength(4);
+    h.rooms = [
+      {
+        ...tdm,
+        seats: [
+          { ...anna, token: newToken },
+          { ...boris, slot: 5 },
+        ],
+      },
+      ffa,
+    ];
+    await h.run(1000);
+    expect(h.texts).toHaveLength(5);
+
+    // A score changes but no seat: it waits for the interval.
+    const scored = { ...anna, token: newToken, eliminations: 4 };
+    h.rooms = [{ ...tdm, seats: [scored, { ...boris, slot: 5 }] }, ffa];
+    await h.run(4000);
+    expect(h.texts).toHaveLength(5);
+    await h.run(1000);
+    expect(h.texts).toHaveLength(6);
+    expect(parsed(h.texts[5], NOW + 14_000).rooms[0]?.seats[0]?.eliminations).toBe(4);
+  });
+
+  it('writes on time when its checks come a little early', async () => {
+    // Node's timers run on a whole-millisecond loop clock, so a check often comes a fraction of a
+    // millisecond short of a second after the last. Here every check is a millisecond short.
+    const h = autosaveOn(file, false, 999);
+    const savedAt = (): number[] => h.texts.map((text) => JSON.parse(text).savedAt - NOW);
+    await h.run(6000);
+    // Checks at 999, 1998 … 5994 ms: the first writes, and the sixth, 4995 ms on, is on time.
+    expect(savedAt()).toEqual([999, 5994]);
+    await h.run(5000);
+    expect(savedAt()).toEqual([999, 5994, 10_989]);
+  });
+
+  it('runs one write at a time, and tries a failed one again at the next change or interval', async () => {
+    const h = autosaveOn(file);
+    h.clock.advance(1000);
+    expect(h.texts).toHaveLength(1);
+    // While a write is under way, checks start no other, even after a seat changed.
+    const [, ffa] = state().rooms;
+    if (ffa === undefined) throw new Error('the good file has two rooms');
+    h.rooms = [ffa];
+    h.clock.advance(6000);
+    expect(h.texts).toHaveLength(1);
+    await h.finish();
+    h.clock.advance(1000);
+    expect(h.texts).toHaveLength(2);
+    expect(parsed(h.texts[1], NOW + 8000).rooms).toEqual([ffa]);
+
+    // It fails: logged, and tried again at the interval rather than at every check.
+    const full = new Error('ENOSPC: no space left on device');
+    await h.finish(full);
+    expect(h.lines).toEqual([`error state file ${file} not written: ${full.message}`]);
+    expect(h.autosave.stats()).toMatchObject({ saves: 1, failures: 1, onDisk: true });
+    await h.run(4000, full);
+    expect(h.texts).toHaveLength(2);
+    // It keeps failing: one error a minute, with a count of the ones held back.
+    await h.run(60_000, full);
+    expect(h.texts).toHaveLength(14);
+    expect(h.lines.filter((line) => line.startsWith('error'))).toEqual([
+      `error state file ${file} not written: ${full.message}`,
+      `error state file ${file} not written: ${full.message}; 11 more since the last one logged`,
+    ]);
+    expect(h.autosave.describe()).toMatch(/; 13 writes failed$/);
+
+    // The disk has room again.
+    await h.run(5000);
+    expect(h.autosave.stats()).toMatchObject({ saves: 2, failures: 13, onDisk: true });
+  });
+
+  it('deletes the file it wrote once nobody is in a room, and writes it again for the next', async () => {
+    const h = autosaveOn(file, true);
+    await h.run(1000);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    expect(parsed(readFileSync(file, 'utf8'), NOW + 1000)).toEqual(state({ savedAt: NOW + 1000 }));
+
+    // Everyone leaves: a crash now must not bring the rooms back.
+    h.rooms = [];
+    await h.run(1000);
+    expect(readdirSync(dir)).toEqual([]);
+    expect(h.lines).toEqual([`info nobody is in a room: deleted ${file}`]);
+    expect(h.autosave.stats()).toMatchObject({ saves: 1, removals: 1, onDisk: false });
+    expect(h.autosave.describe()).toBe('autosave every 5 s: no file (no rooms to save)');
+    await h.run(10_000);
+    expect(h.lines).toHaveLength(1);
+
+    // Someone joins.
+    h.rooms = state().rooms;
+    await h.run(1000);
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+
+    // A file it can't delete is tried again at every check until it goes.
+    chmodSync(dir, 0o500);
+    h.rooms = [];
+    await h.run(1000);
+    expect(existsSync(file)).toBe(true);
+    expect(h.lines[1]).toMatch(/^error state file .+ not deleted: EACCES/);
+    chmodSync(dir, 0o700);
+    await h.run(1000);
+    expect(readdirSync(dir)).toEqual([]);
+    expect(h.autosave.stats()).toMatchObject({ saves: 2, removals: 2, onDisk: false });
+  });
+
+  it('says why there is no file', async () => {
+    const h = autosaveOn(file);
+    await h.run(1000, new Error('EACCES: permission denied'));
+    expect(h.autosave.describe()).toBe(
+      'autosave every 5 s: no file (the last write failed); 1 write failed',
+    );
+    await h.run(5000);
+    expect(h.autosave.describe()).toMatch(
+      /^autosave every 5 s: last saved 0 s ago, 2 rooms with 3 seats, \d+\.\d KB; 1 write failed$/,
+    );
+    h.rooms = [];
+    await h.run(1000);
+    expect(h.autosave.describe()).toBe(
+      'autosave every 5 s: no file (no rooms to save); 1 write failed',
+    );
+  });
+
+  it('leaves alone a file it did not write', async () => {
+    writeFileSync(file, 'not one of ours');
+    const h = autosaveOn(file, true);
+    h.rooms = [];
+    await h.run(3000);
+    await h.autosave.stop();
+    expect(readFileSync(file, 'utf8')).toBe('not one of ours');
+    expect(h.lines).toEqual([]);
+  });
+
+  it('stops for a drain once its write is on disk, keeping the file if anyone is in a room', async () => {
+    const h = autosaveOn(file, true);
+    h.clock.advance(1000);
+    expect(h.pending).toHaveLength(1);
+    let stopped = false;
+    const stopping = h.autosave.stop().then(() => {
+      stopped = true;
+    });
+    await settle();
+    expect(stopped).toBe(false);
+    await h.finish();
+    await stopping;
+    expect(stopped).toBe(true);
+    // The drain writes over it next.
+    expect(parsed(readFileSync(file, 'utf8'), NOW + 1000)).toEqual(state({ savedAt: NOW + 1000 }));
+
+    // Stopped: no timers left, no more writes, and stopping again does nothing.
+    expect(h.clock.pending).toBe(0);
+    h.clock.advance(60_000);
+    expect(h.texts).toHaveLength(1);
+    await h.autosave.stop();
+    expect(h.autosave.describe()).toBe('autosave every 5 s: stopped');
+    expect(h.lines).toEqual([]);
+  });
+
+  it('deletes the file when stopped with nobody in a room, but not for a restored room', async () => {
+    const h = autosaveOn(file, true);
+    await h.run(1000);
+    h.rooms = [];
+    await h.autosave.stop();
+    expect(readdirSync(dir)).toEqual([]);
+    expect(h.lines).toEqual([`info nobody is in a room: deleted ${file}`]);
+
+    // Left: a restored room nobody has come back to. The autosave leaves it out, but the drain
+    // saves it, so the file stays for the drain to write over.
+    const g = autosaveOn(file, true);
+    await g.run(1000);
+    g.rooms = [];
+    g.drainRooms = state().rooms.slice(0, 1);
+    await g.autosave.stop();
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    expect(g.lines).toEqual([]);
+  });
+
+  it('logs what its writes cost once a minute while it made any, and describes itself', async () => {
+    const h = autosaveOn(file);
+    expect(h.autosave.describe()).toBe('autosave every 5 s: no file (no rooms to save)');
+    await h.run(60_000);
+    const kb = (Buffer.byteLength(h.texts.at(-1) ?? '') / 1024).toFixed(1);
+    expect(h.lines).toHaveLength(1);
+    expect(h.lines[0]).toMatch(
+      new RegExp(
+        `^info autosave: 12 writes in 60 s \\(last 2 rooms, 3 seats, ${kb} KB\\); ` +
+          'main thread \\d+\\.\\d\\d ms a write \\(\\d+\\.\\d\\d max\\), \\d+\\.\\d\\d ms a check; ' +
+          'disk \\d+\\.\\d ms a write \\(\\d+\\.\\d max\\)$',
+      ),
+    );
+    expect(h.autosave.describe()).toBe(
+      `autosave every 5 s: last saved 4 s ago, 2 rooms with 3 seats, ${kb} KB`,
+    );
+
+    // A minute with nobody in a room: the file goes, and no cost line.
+    h.rooms = [];
+    await h.run(60_000);
+    expect(h.lines).toEqual([
+      expect.stringMatching(/^info autosave:/),
+      `info nobody is in a room: deleted ${file}`,
+    ]);
   });
 });

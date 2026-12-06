@@ -456,7 +456,7 @@ GPU-compressed copies of the 120 photo textures that go through the three shared
 - **Helper:** `hifi/ktx2.js` `loadTex(url, { flipY })` returns its texture synchronously, as TextureLoader does.
   - Per file, one transcode in KTX2Loader's workers (4), from `public/ktx2/<same path>.ktx2` with the transcoder in `public/basis/`.
   - Every texture asking for that file, and every clone of one (made before or after the transcode lands), shares the transcoded `Source`, so the GPU upload happens once per file and sampler.
-  - A file not in `ktx2-manifest.json`, or asked for with the other flipY, gets the jpg. If the transcode fails, the same texture objects fall back to the jpg.
+  - A file not in `ktx2-manifest.js`, or asked for with the other flipY, gets the jpg. If the transcode fails, the same texture objects fall back to the jpg.
   - Counters are in `window.__ktx2`.
 - **Encoder:** `tools/alt-world-ktx2.mjs <list.json>` uses `basisu` 2.50 (`brew install basis_universal`). KTX-Software has no brew formula and its pkg needs sudo; basisu writes the same KTX2 / Basis Universal files.
   - Colour maps: ETC1S at quality 90, with sRGB mips.

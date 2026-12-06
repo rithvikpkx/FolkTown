@@ -1,5 +1,5 @@
 // Opt-in KTX2 textures (team world, trial): ?ktx2=1 loads a GPU-compressed .ktx2 copy of a texture instead of its jpg/png/webp
-// when tools/alt-world-ktx2.mjs has encoded one (listed in ktx2-manifest.json, files under public/ktx2/<same path>.ktx2).
+// when tools/alt-world-ktx2.mjs has encoded one (listed in ktx2-manifest.js, files under public/ktx2/<same path>.ktx2).
 // Without ?ktx2=1, or for a file not in the manifest, loadTex is exactly `new TextureLoader().load(url)`.
 //
 // Why: a 2048² jpg costs 21 MB of GPU memory (RGBA8 + mips) and a 40-100 ms texImage + mip generation on the main thread.
@@ -12,7 +12,7 @@
 // a caller with a different flipY gets the jpg. If the KTX2 path fails (no transcoder support, missing file), the same texture
 // object falls back to the jpg as a plain image texture.
 import { CompressedTexture, LinearMipmapLinearFilter, TextureLoader } from 'three';
-import MANIFEST from './ktx2-manifest.json';
+import MANIFEST from './ktx2-manifest.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const ON = (() => { try { return new URLSearchParams(location.search).get('ktx2') === '1'; } catch { return false; } })();

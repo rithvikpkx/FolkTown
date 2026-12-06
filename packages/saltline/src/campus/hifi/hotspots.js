@@ -683,6 +683,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const bake = param('bake') === '1';
   const driver = G.scene && !bake && param('pumps') !== '0' ? createPumpDriver(G.scene) : null;
   const farOn = !!G.renderer && !bake && param('farpack') !== '0';
+  // frame-rate (?frpump=0 off): a hidden module's pumps are passed over without walking up from each, and far-pack checks
+  // compare in place instead of making arrays (far-pack.js); same pumps called, same checks
+  const frPump = !bake && param('frpump') !== '0';
   // frame-rate (?frlights=0 off): the tick skips the light pool's distance test for a module whose described lights are all
   // beyond its range (lightR below); same pool, same lights, same order
   const frLights = !bake && param('frlights') !== '0', _lw = new Vector3();
@@ -696,11 +699,11 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     if (!pumps.length) return;
     if (farOn && l.farPack !== false && !(l.lod && l.lod.farPack === false)) {
       try {
-        const r = packFarGroups(l, pumps, G, { hide });
+        const r = packFarGroups(l, pumps, G, { hide, flat: frPump });
         if (r) { l.farPacked = r; fp.modules++; fp.meshesIn += r.meshesIn; fp.meshesOut += r.meshesOut; }
       } catch (e) { console.warn('[hotspots] far pack', l.name, e); }
     }
-    if (driver) { driver.add(pumps); fp.pumps = driver.count; }
+    if (driver) { driver.add(pumps, frPump ? l.group : null); fp.pumps = driver.count; }
   };
   // far proxies of all modules whose centre is in one block share one mesh, so per-module hiding works as before.
   // 256 m blocks (?proxyblk=256, and always in the collision bake): the tick writes the index buffer with the ranges of the

@@ -84,14 +84,14 @@ export function findPumps(root) { const out = []; root.traverse((o) => { if (isP
  * for the camera test). Returns { add, count }.
  */
 export function createPumpDriver(scene) {
-  const list = []; // { p, mask }
+  const list = []; // { p, mask, g }
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (renderer, sc, camera, target) {
     if (prev) prev.call(this, renderer, sc, camera, target);
     const cm = camera.layers.mask;
     for (let i = 0; i < list.length; i++) {
       const q = list[i], p = q.p;
-      if ((q.mask & cm) === 0 || p.material.visible === false) continue;
+      if ((q.mask & cm) === 0 || p.material.visible === false || (q.g !== null && q.g.visible === false)) continue;
       let o = p, ok = true;
       while (o) { if (!o.visible) { ok = false; break; } if (!o.parent) break; o = o.parent; }
       if (!ok || o !== sc) continue;
@@ -99,8 +99,10 @@ export function createPumpDriver(scene) {
     }
   };
   return {
-    // __pumpMask: the mask the pump would be drawn with, for render.js's view-pass scan (a pump on the view layer keeps that pass)
-    add(pumps) { for (const p of pumps) { if (p.userData.__pumpDriven) continue; p.userData.__pumpDriven = true; p.userData.__pumpMask = p.layers.mask; list.push({ p, mask: p.layers.mask }); p.layers.mask = 0; } },
+    // __pumpMask: the mask the pump would be drawn with, for render.js's view-pass scan (a pump on the view layer keeps that pass).
+    // g (frame-rate, optional): a group the pumps are under, such as their module's; while it is hidden they are passed over at
+    // once, where the walk above would stop at it (pumps stay where the kit put them: packFarGroups never moves one)
+    add(pumps, g = null) { for (const p of pumps) { if (p.userData.__pumpDriven) continue; p.userData.__pumpDriven = true; p.userData.__pumpMask = p.layers.mask; list.push({ p, mask: p.layers.mask, g }); p.layers.mask = 0; } },
     get count() { return list.length; },
   };
 }
@@ -125,6 +127,22 @@ const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0
 // what a kit could change about a source's look at run time (not version / onBeforeCompile: night.js lampLit patches shared
 // materials after packing, and the packed material gets the same patch itself)
 const matSig = (m) => [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness, m.side, m.visible ? 1 : 0, m.transparent ? 1 : 0, m.opacity, m.vertexColors ? 1 : 0, m.map ? 1 : 0, m.normalMap ? 1 : 0, m.emissive.getHex(), m.flatShading ? 1 : 0, m.wireframe ? 1 : 0];
+// frame-rate (flat, the default; ?frpump=0 off): the same numbers in a Float64Array per source, taken once at packing, and
+// each check writes the live ones into one scratch array: no arrays made per source per check. Same values (a double is a
+// double), same comparison (same(): NaN equals NaN)
+const sigTo = (o, F) => {
+  const p = o.position, q = o.quaternion, s = o.scale;
+  F[0] = p.x; F[1] = p.y; F[2] = p.z; F[3] = q.x; F[4] = q.y; F[5] = q.z; F[6] = q.w; F[7] = s.x; F[8] = s.y; F[9] = s.z;
+  F[10] = o.visible ? 1 : 0; F.set(o.matrix.elements, 11);
+  return F;
+};
+const matTo = (m, F) => {
+  F[0] = m.color.r; F[1] = m.color.g; F[2] = m.color.b; F[3] = m.roughness; F[4] = m.metalness; F[5] = m.side; F[6] = m.visible ? 1 : 0;
+  F[7] = m.transparent ? 1 : 0; F[8] = m.opacity; F[9] = m.vertexColors ? 1 : 0; F[10] = m.map ? 1 : 0; F[11] = m.normalMap ? 1 : 0;
+  F[12] = m.emissive.getHex(); F[13] = m.flatShading ? 1 : 0; F[14] = m.wireframe ? 1 : 0;
+  return F;
+};
+const SIG_N = 27, MAT_N = 15, _sig = new Float64Array(SIG_N), _mat = new Float64Array(MAT_N);
 
 const _rel = new Matrix4(), _inv = new Matrix4(), _nm = new Matrix3(), _v = new Vector3();
 // one merged non-indexed geometry (position, normal, color, rm) in F's frame
@@ -160,7 +178,9 @@ function mergeInto(F, parts) {
  * Pack the far groups of one installed module. l: the hotspot record (group, centre, radius, base, hide). pumps: its pumps.
  * Returns { packs: [{ F, merged, sources }], meshesIn, meshesOut, check(), revert() } or null when nothing was packed.
  */
-export function packFarGroups(l, pumps, G, { hide = 650 } = {}) {
+export function packFarGroups(l, pumps, G, { hide = 650, flat = true } = {}) {
+  const sigOf = flat ? (o) => sigTo(o, new Float64Array(SIG_N)) : sig, matOf = flat ? (m) => matTo(m, new Float64Array(MAT_N)) : matSig;
+  const sigNow = flat ? (o) => sigTo(o, _sig) : sig, matNow = flat ? (m) => matTo(m, _mat) : matSig;
   if (!pumps.length || !G.renderer) return null;
   const root = l.group, objs = [];
   root.traverse((o) => objs.push(o));
@@ -198,23 +218,23 @@ export function packFarGroups(l, pumps, G, { hide = 650 } = {}) {
       mesh.layers.mask = parts[0].layers.mask; mesh.frustumCulled = parts[0].frustumCulled; mesh.userData.farPack = true;
       for (const q of list) {
         const o = q.o, a = o.geometry.attributes;
-        sources.push({ o, parent: o.parent, geo: o.geometry, mat: o.material, pv: a.position.version, nv: a.normal.version, iv: o.geometry.index ? o.geometry.index.version : -1, s: sig(o), ms: matSig(o.material) });
+        sources.push({ o, parent: o.parent, geo: o.geometry, mat: o.material, pv: a.position.version, nv: a.normal.version, iv: o.geometry.index ? o.geometry.index.version : -1, s: sigOf(o), ms: matOf(o.material) });
         for (const c of q.chain) chainNodes.add(c);
         o.parent.remove(o);
       }
       F.add(mesh); mesh.updateMatrixWorld(true);
       merged.push(mesh); meshesIn += list.length; meshesOut++;
     }
-    if (merged.length) packs.push({ F, merged, sources, chain: [...chainNodes].map((c) => ({ c, s: sig(c) })), live: true });
+    if (merged.length) packs.push({ F, merged, sources, chain: [...chainNodes].map((c) => ({ c, s: sigOf(c) })), live: true });
   }
   if (!packs.length) return null;
   const changed = (pk) => {
-    for (const q of pk.chain) if (!same(q.s, sig(q.c))) return true;
+    for (const q of pk.chain) if (!same(q.s, sigNow(q.c))) return true;
     for (const s of pk.sources) {
       const o = s.o, g = o.geometry, a = g.attributes;
       if (o.parent || g !== s.geo || o.material !== s.mat || !a.position || !a.normal) return true;
       if (a.position.version !== s.pv || a.normal.version !== s.nv || (g.index ? g.index.version : -1) !== s.iv) return true;
-      if (!same(s.s, sig(o)) || !same(s.ms, matSig(o.material))) return true;
+      if (!same(s.s, sigNow(o)) || !same(s.ms, matNow(o.material))) return true;
     }
     return false;
   };

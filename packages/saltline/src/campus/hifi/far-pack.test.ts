@@ -67,4 +67,60 @@ describe('far-group packing', () => {
     scene.onBeforeRender({} as never, scene, camera, null as never, null as never, null as never);
     expect(m.far.visible).toBe(true); // hidden module: pump not called, as before
   });
+
+  it('passes over the pumps of a hidden module group exactly as the walk would (frame-rate)', () => {
+    // the same scenes driven with and without the group: the pumps are called on the same renders
+    const run = (withGroup: boolean) => {
+      const m = module(), scene = new Scene(), camera = new PerspectiveCamera();
+      scene.add(m.l.group);
+      let calls = 0;
+      const inner = m.pump.onBeforeRender;
+      m.pump.onBeforeRender = (...a: Parameters<typeof inner>) => { calls++; inner(...a); };
+      createPumpDriver(scene).add([m.pump], withGroup ? m.l.group : null);
+      const seen: number[] = [];
+      const steps: [number, boolean, boolean][] = [[500, true, true], [0, false, true], [500, false, true], [0, true, true], [500, true, false], [0, true, true]];
+      for (const [x, groupVisible, nearVisible] of steps) {
+        m.l.group.visible = groupVisible; m.near.visible = nearVisible; camera.position.set(x, 2, 0);
+        scene.onBeforeRender({} as never, scene, camera, null as never, null as never, null as never);
+        seen.push(calls);
+      }
+      return { seen, far: m.far.visible };
+    };
+    const a = run(false), b = run(true);
+    expect(b).toEqual(a);
+    expect(a.seen).toEqual([1, 1, 1, 2, 3, 4]);
+  });
+
+  it('in-place checks (flat) see exactly the changes the array checks see (frame-rate)', () => {
+    const edits: [string, (m: ReturnType<typeof module>) => void][] = [
+      ['nothing', () => {}],
+      ['position', (m) => { m.a.position.x += 1e-9; }],
+      ['rotation', (m) => { m.b.rotation.y = 0.1; m.b.updateMatrix(); }],
+      ['scale', (m) => { m.a.scale.y = 2; }],
+      ['hidden', (m) => { m.a.visible = false; }],
+      ['matrix only', (m) => { m.a.matrixAutoUpdate = false; m.a.matrix.elements[12] += 1; }],
+      ['colour', (m) => { m.brick.color.setRGB(0.1, 0.2, 0.3); }],
+      ['roughness', (m) => { m.roof.roughness = 0.5; }],
+      ['emissive', (m) => { m.brick.emissive.setHex(0x101010); }],
+      ['map', (m) => { m.roof.map = { isTexture: true } as never; }],
+      ['material swap', (m) => { m.a.material = m.roof; }],
+      ['NaN stays NaN', (m) => { m.roof.roughness = Number.NaN; }],
+    ];
+    for (const [name, edit] of edits) {
+      const out: boolean[] = [];
+      for (const flat of [false, true]) {
+        const m = module();
+        if (name === 'NaN stays NaN') m.roof.roughness = Number.NaN; // NaN before packing too: unchanged
+        m.a.updateMatrix(); m.b.updateMatrix();
+        const r = packFarGroups(m.l, findPumps(m.l.group), { renderer: {}, scene: new Scene(), camera: new PerspectiveCamera() }, { flat });
+        if (!r) throw new Error(`${name}: nothing packed`);
+        expect(r.check(), name).toBe(false);
+        edit(m);
+        out.push(r.check(), r.check());
+      }
+      expect(out.slice(2), name).toEqual(out.slice(0, 2));
+      expect(out[0], name).toBe(name !== 'nothing' && name !== 'NaN stays NaN');
+      expect(out[1], name).toBe(false); // put back once: nothing left to check
+    }
+  });
 });

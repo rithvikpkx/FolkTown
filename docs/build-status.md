@@ -61,7 +61,33 @@ Checked on 5 December:
 - A first visit of the local build on a line held to 2.4 Mbit/s with 30 ms latency: ready after 42.5 s with 10.4 MB finished, against 49.2 s and 12.3 MB reading the PNGs. Same build, same run, one after the other.
 - `pnpm test` passes (67 files, 1,493 tests, 3 skipped).
 
-Not done, and why: known gap 112 lists what else would cut a slow first visit (holding textures back until the start's own files are in, not waiting for the two statue models, coarser height steps). The first two change the order things appear in and want a look in the game; coarser steps would move the ground by millimetres and need a new Collision bake.
+Not done, and why: coarser height steps would cut the terrain further, but they would move the ground by millimetres and need a new Collision bake. The other two ideas of that day are the next section.
+
+## A sooner start on a slow line: textures wait their turn (6 December 2026): ON BRANCH `claude/purdue-shooter-simplify-7d3aa1`, NOT ON DEV YET
+
+The start waits for the game's code, the terrain and the two statue models, about 8 MB. It does not wait for textures, but every building asks for its textures as it is built, so on a slow line about 190 textures were downloading beside the files the start does wait for.
+
+- **Textures are held back on a slow line** (`packages/saltline/src/campus/hifi/texture-hold.js`). While the campus is put together, an image asked for through three's `TextureLoader` is queued instead of requested, and all are requested, in the order they were asked for, once the buildings are built. A line counts as slow until a large file has come at 0.75 MB/s or better, or out of the cache; on a fast line nothing is held (the hold opened 1 to 2 ms after it closed in every unthrottled run). `?texhold=1` holds whatever the line, `?texhold=0` never does.
+- **A load that code waits for is never held:** one that was given an error callback (a promise around a load, `loadAsync`, a GLTFLoader's textures) and anything at a `blob:` or `data:` address. A held load that a module waited for would stall that module until it is left out of the world after 90 s, so the rule errs on that side. A load nobody waits for that still has an error callback (a colour to fall back to) wraps it in `canWait(...)` to be held: `union.js`, `lib/g2-southeast-sh-kit.js` and the other time of day's sky (`env/sky.js`) do. `window.__hifi.texHold` says what happened (`held`, `passed`, `why`, `ms`, `line`).
+- **The statue models are asked for when the builds start** (`hifi/ahead.js`), not when the two statues' own builds come up at the end. A module whose `build` waits for a file exports `ahead()`; the loader calls it as the first build starts, which is when the line goes idle while the processor works through 165 builds. The build takes the bytes with `takeAhead(url)`, or loads the ordinary way when there are none. The loader warns about a file asked for ahead that no build took.
+- The rule for module authors is in the header of `hifi/hotspots.js` ("Downloads").
+
+Measured on 6 December, local build, line held to the rate given, each pair one after the other:
+
+| Line | Ready, textures held | Ready, `?texhold=0` | Held? |
+| --- | --- | --- | --- |
+| 2.4 Mbit/s | 31.6 s (7.6 MB in before ready) | 37.5 s (9.2 MB) | yes, 628 loads, for 23 s |
+| 5 Mbit/s | 19.2 s | 20.4 s | yes |
+| 8 Mbit/s | 15.0 s | 15.3 s | no: the line showed it is fast |
+| 16 Mbit/s | 12.0 s | 11.9 s | no |
+| not held to a rate | 9.2 s | 9.2 s | no |
+
+- At 2.4 Mbit/s the same build was ready after 42.5 s before either change (and 49.2 s before the terrain pack): the statue models asked for ahead account for 5 s of the difference, the hold for 6 s.
+- **What it costs:** on a slow line the textures start later (30.3 s instead of 25.3 s at 2.4 Mbit/s), so the world is untextured a few seconds longer after the start: 51 textures were in after 60 s against 62, and 131 against 138 after 90 s. An earlier version held on any line under 3 MB/s and until the whole campus was built; at 16 Mbit/s that brought the start 0.4 s forward and made the textures start 4 s later, so the limit came down and the hold now opens when the buildings are built.
+- The world is the same either way. With `?texhold=1` and `?texhold=0`, in the shooter and in `?walk=1`: the same modules built (none failed), the same 139 (walk: 135) distinct textures all with their image, the same statue geometry, no console errors. `node tools/net/collision-bake.mjs --check` says the committed bake is current (world id `bac211ac…`, so nothing to deploy), and `node tools/net/golden-traces.mjs campus --check` is current.
+- `pnpm test` passes (69 files, 1,519 tests, 3 skipped).
+
+Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
 ## Interiors of 5 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
 

@@ -291,6 +291,28 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - Perf: 28 draws, 14.5k tris.
   - No collider changes.
 
+### Windsor: Vawter apex lobby and PAV vestibule (6 Dec, `windsor-interior.js`)
+- **Vawter lobby**, behind the street door at the apex:
+  - a patterned navy carpet (canvas trellis with sprays and rosettes);
+  - oak wainscot;
+  - a fireplace with a sofa group;
+  - the front desk;
+  - Tudor lanterns;
+  - the back door out to the courtyard.
+- **Vestibule** behind the PAV's glazed doors: a small oak-cased room with a menu board, looking back out through the doors.
+- **Kit opt-ins** in `alt-dorms-w-tudor.js` (both default off and documented):
+  - `S.openDoors` opens the entry and back `tudorDoor`s.
+  - `sty.foot` / `sty.footRise` add treads below the broad steps. The street falls about 0.8 m below the old lowest tread at the Vawter door.
+- **`windsor.js`** (every edit marked `interior:`):
+  - `hv` has `openDoors`, and the entry gets `foot: 3, footRise: 0.2`.
+  - The PAV back glazed door is now a transom over an open lower half.
+  - The porch opening `K.win` has `cols: 0`, so its back pane no longer hides the doorway.
+  - Finish solids are `vawterShell(vRing)`, so the Vawter shell has door gaps and step colliders.
+  - afterLift and the service-yard drape are untouched.
+- **Warm:** the module opts into `interior.warm`, which pre-draws the canvas textures and pre-builds the materials. This covers Windsor and Vawter, since they share the module.
+- **Budgets:** 36 draws and 44.5k tris for the whole Windsor interior. There are 12 light descriptors, and the hifi pool keeps the nearest 8.
+- **Shots:** `docs/alt/shots/dorms-north/int-vawter-{ext,entry,fireplace,desk,back,vest,porch}.jpg`.
+
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
 - The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.

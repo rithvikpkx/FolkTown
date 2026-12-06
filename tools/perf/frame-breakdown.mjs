@@ -86,7 +86,10 @@
  * - Last, per tab: warm = __hifi.warm {scans, scansSkipped, foundBy, foundLate, late, pending}
  *   (those that exist) and the count of __hifi.hot.late.built; with them warm.farPack, a copy of
  *   __hifi.hot.farPack (packs, proxy blocks, same-material merges, reverted modules), and
- *   warm.freeze, __hifi.hot.freeze.report() when ?frfreeze=1 is on.
+ *   warm.freeze, __hifi.hot.freeze.report() when ?frfreeze=1 is on, and warm.shadowLazy,
+ *   __hifi.shadowLazy.stats when ?frshlazy=1 is on (refreshes by reason, frames kept); path.lazy
+ *   holds the same counts over the timed path alone, and path.hold / path.pan the refresh frames
+ *   and mean ms of each part.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -378,7 +381,16 @@ function pageKit(cfg) {
 
   // ---- the pose and the path
   let hold = null;
-  const path = { on: false, n: 0, i: 0, plan: null, t0: 0, t1: 0 };
+  const path = { on: false, n: 0, i: 0, plan: null, t0: 0, t1: 0, lazy0: null, lazy1: null };
+  // ?frshlazy=1: the lazy shadow map's counts (hifi/shadow-lazy.js) when the path starts and ends
+  // (lists copied: with ?frshcheck=1, staleWhy and hardWhy)
+  const lazySnap = () => {
+    const s = window.__hifi?.shadowLazy?.stats;
+    if (!s) return null;
+    const o = {};
+    for (const [k, v] of Object.entries(s)) o[k] = Array.isArray(v) ? v.slice() : v;
+    return o;
+  };
   const drift = { max: 0, last: 0, n: 0, sum: 0 };
   const planAt = (i) => {
     const P = path.plan;
@@ -797,6 +809,7 @@ function pageKit(cfg) {
       if (path.i === path.n) {
         path.on = false;
         path.t1 = now();
+        path.lazy1 = lazySnap();
         console.debug('[fb] path');
       }
     }
@@ -1186,6 +1199,12 @@ function pageKit(cfg) {
       path.i = 0;
       path.on = true;
       path.t0 = now();
+      // ?frshcheck=1: the game keeps the first 8 stale frames it finds; emptied here, they are the path's
+      const ls = window.__hifi?.shadowLazy?.stats;
+      if (ls?.staleWhy) ls.staleWhy.length = 0;
+      if (ls?.hardWhy) ls.hardWhy.length = 0;
+      path.lazy0 = lazySnap();
+      path.lazy1 = null;
       drift.max = drift.sum = drift.n = 0;
       extra = 0;
       target = null;
@@ -1218,12 +1237,21 @@ function pageKit(cfg) {
           liveWhy: r.liveWhy.slice(0, 40),
         };
       }
-      return w || built || fp ? out : null;
+      const sl = h?.shadowLazy;
+      if (sl?.stats) out.shadowLazy = { ...sl.stats };
+      return w || built || fp || sl ? out : null;
     },
     pathResult() {
       const frames = {};
       for (const k of NAMES) frames[k] = Array.from(S[k].subarray(0, path.i));
-      return { n: path.n, done: path.i, wallMs: path.t1 - path.t0, frames, drift: { ...drift } };
+      return {
+        n: path.n,
+        done: path.i,
+        wallMs: path.t1 - path.t0,
+        frames,
+        drift: { ...drift },
+        lazy: path.lazy0 ? { start: path.lazy0, end: path.lazy1 || lazySnap() } : null,
+      };
     },
     env() {
       const gl = gl3.getContext();
@@ -1473,7 +1501,19 @@ function pathStats(r, hold) {
   const part = (lo, hi) => ({
     total: percentile(F.total.slice(lo, hi), 50),
     render: percentile(F.render.slice(lo, hi), 50),
+    totalMean: mean(F.total.slice(lo, hi)),
+    shadowMean: mean(F.shadow.slice(lo, hi)),
+    refresh: F.refresh.slice(lo, hi).filter((v) => v > 0).length,
   });
+  // ?frshlazy=1: counts over the path (end - start; inBox and all: at the end; lists: as at the end)
+  let lazy = null;
+  if (r.lazy?.start && r.lazy.end) {
+    lazy = {};
+    for (const [k, v] of Object.entries(r.lazy.end)) {
+      if (typeof v !== 'number' || k === 'inBox' || k === 'all') lazy[k] = v;
+      else lazy[k] = v - (r.lazy.start[k] || 0);
+    }
+  }
   return {
     frames: n,
     wallMs: r.wallMs,
@@ -1506,6 +1546,7 @@ function pathStats(r, hold) {
     },
     hold: part(0, hold),
     pan: part(hold, n),
+    lazy,
     drift: r.drift,
     perFrame: F,
   };
@@ -1612,6 +1653,20 @@ async function runPath(tab, ctx, mode, name, tod, air) {
     note(`  ${mode} ${name} ${tod}: a module or interior was built during the path`);
   }
   if (prof) s.profile = prof;
+  if (s.lazy) {
+    const L = s.lazy;
+    const f1 = (x) => (x == null ? '-' : x.toFixed(1));
+    const why = ['age', 'other', 'sun', 'epoch', 'children', 'lights', 'movers', 'casters', 'gone'];
+    const check =
+      L.stale === undefined
+        ? ''
+        : `; verify: stale ${L.stale} hard ${L.staleHard} (of ${L.all} casters)`;
+    note(
+      `  ${mode} ${name} ${tod} lazy shadow: refreshes hold ${s.hold.refresh} pan ${s.pan.refresh}, mean total ${f1(s.hold.totalMean)}/${f1(s.pan.totalMean)} shadow ${f1(s.hold.shadowMean)}/${f1(s.pan.shadowMean)} ms; checks ${L.calls} kept ${L.kept} ${why.map((k) => `${k} ${L[k] ?? '-'}`).join(' ')} inBox ${L.inBox}${check}`,
+    );
+    if (L.staleWhy?.length) note(`    stale: ${JSON.stringify(L.staleWhy)}`);
+    if (L.hardWhy?.length) note(`    hard: ${JSON.stringify(L.hardWhy)}`);
+  }
   return s;
 }
 
@@ -1761,6 +1816,7 @@ async function onePose(launch, ctx, mode, name) {
         `  ${mode} ${name} freeze: roots ${z.roots} frozen ${z.frozen} live ${z.live} objects ${z.objects} moved ${JSON.stringify(z.moved)} never ${JSON.stringify(z.never)}`,
       );
     }
+    if (w.shadowLazy) note(`  ${mode} ${name} shadowLazy: ${JSON.stringify(w.shadowLazy)}`);
   } finally {
     if (tab) res.errors = tab.logs.slice(0, 40);
     await closeTab(launch, tab);

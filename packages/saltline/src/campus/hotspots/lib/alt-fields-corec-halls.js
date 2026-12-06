@@ -128,16 +128,33 @@ export function hallKit(id, mats = {}, opts = {}) {
   K.addMat = (name, m) => { K.M[name] = m; return B[name]; };
 
   // ---- see-through storefront: glass at o=-dep, interior box dI deep. opts: kick, bay|xs, rows, doors [s..], tex kind, ends [l,r], ceil y, frame buf, mw, md, reveal buf
+  // openDoors: true -> each door pair (s-1..s+1, y0..y0+2.45) is a real opening: no glass, kick, mullion or low transom in it, the
+  // two leaves drawn standing open ~90 deg inward against the jambs (an enterable lobby; the module supplies the colliders)
   K.store = (f, s0, s1, y0, y1, o = {}) => {
     const dep = o.dep ?? 0.35, dI = o.dI ?? 6, kick = o.kick ?? 0.2, fr = o.frame ?? B.frame, mw = o.mw ?? 0.07, md = o.md ?? 0.1, cy = o.ceil ?? y1, P = f.P, g = -dep;
     if (o.reveal !== false) { const rv = o.reveal ?? B.precast; rv.q(P(s0, y0, 0), P(s0, y0, g), P(s0, y1, g), P(s0, y1, 0), 1, 1); rv.q(P(s1, y0, g), P(s1, y0, 0), P(s1, y1, 0), P(s1, y1, g), 1, 1); rv.q(P(s0, y1, 0), P(s0, y1, g), P(s1, y1, g), P(s1, y1, 0), 1, 1); }
-    K.quad(B.glassT, f, s0, y0 + kick, s1, y1, g);
-    K.quad(fr, f, s0, y0, s1, y0 + kick, g + 0.01);
+    const gaps = o.openDoors ? (o.doors ?? []).map((s) => [s - 1.0, s + 1.0]).sort((a, b) => a[0] - b[0]) : [];
+    const runs = (a, b) => { const out = []; let c = a; for (const [g0, g1] of gaps) { if (g1 <= c || g0 >= b) continue; if (g0 > c) out.push([c, g0]); c = Math.max(c, g1); } if (b > c) out.push([c, b]); return out; };
+    const inGap = (x) => gaps.some(([g0, g1]) => x > g0 + 0.01 && x < g1 - 0.01), hy = y0 + 2.45;
+    for (const [a, b] of runs(s0, s1)) { K.quad(B.glassT, f, a, y0 + kick, b, y1, g); K.quad(fr, f, a, y0, b, y0 + kick, g + 0.01); }
+    for (const [g0, g1] of gaps) K.quad(B.glassT, f, g0, hy, g1, y1, g); // glass over the open door heads
     const xs = o.xs ?? (() => { const n = Math.max(1, Math.round((s1 - s0) / (o.bay ?? 1.5))); return Array.from({ length: n + 1 }, (_, i) => s0 + ((s1 - s0) * i) / n); })();
-    for (const x of xs) K.blk(fr, f, Math.max(s0, x - mw / 2), y0, Math.min(s1, x + mw / 2), y1, g - 0.04, g + md);
-    for (const y of [y0 + kick, ...(o.rows ?? []), y1]) K.blk(fr, f, s0, y - mw / 2, s1, y + mw / 2, g - 0.04, g + md * 0.7);
+    for (const x of xs) { if (inGap(x)) { K.blk(fr, f, Math.max(s0, x - mw / 2), hy, Math.min(s1, x + mw / 2), y1, g - 0.04, g + md); continue; } K.blk(fr, f, Math.max(s0, x - mw / 2), y0, Math.min(s1, x + mw / 2), y1, g - 0.04, g + md); }
+    for (const y of [y0 + kick, ...(o.rows ?? []), y1]) for (const [a, b] of y < hy ? runs(s0, s1) : [[s0, s1]]) K.blk(fr, f, a, y - mw / 2, b, y + mw / 2, g - 0.04, g + md * 0.7);
     for (const s of o.doors ?? []) { // pair of doors centred at s: frame, centre stile, push bars
-      K.blk(fr, f, s - 1.0, y0 + 2.35, s + 1.0, y0 + 2.45, g - 0.05, g + 0.08); for (const d of [-1.0, 0, 1.0]) K.blk(fr, f, s + d - 0.05, y0, s + d + 0.05, y0 + 2.4, g - 0.05, g + 0.08);
+      K.blk(fr, f, s - 1.0, y0 + 2.35, s + 1.0, y0 + 2.45, g - 0.05, g + 0.08);
+      if (o.openDoors) { // jambs + the two leaves swung in against them (glass, frame stiles and rails, a pull bar)
+        for (const [d, sg] of [[-1.0, 1], [1.0, -1]]) {
+          const j = s + d, h = j + sg * 0.08, lw = 0.95;
+          K.blk(fr, f, j - 0.05, y0, j + 0.05, y0 + 2.4, g - 0.05, g + 0.08);
+          B.glassT.q(P(h, y0 + 0.08, g - 0.04), P(h, y0 + 0.08, g - 0.04 - lw), P(h, y0 + 2.3, g - 0.04 - lw), P(h, y0 + 2.3, g - 0.04), 1, 1);
+          for (const [ya, yb] of [[y0 + 0.02, y0 + 0.12], [y0 + 2.26, y0 + 2.34]]) K.blk(fr, f, h - 0.025, ya, h + 0.025, yb, g - 0.04 - lw, g - 0.04);
+          K.blk(fr, f, h - 0.025, y0 + 0.02, h + 0.025, y0 + 2.34, g - 0.08 - lw, g - 0.04 - lw + 0.02);
+          K.blk(B.steel, f, h + sg * 0.03, y0 + 0.9, h + sg * 0.06, y0 + 1.7, g - lw + 0.08, g - lw + 0.12);
+        }
+        continue;
+      }
+      for (const d of [-1.0, 0, 1.0]) K.blk(fr, f, s + d - 0.05, y0, s + d + 0.05, y0 + 2.4, g - 0.05, g + 0.08);
       for (const d of [-0.85, 0.15]) K.blk(B.steel, f, s + d, y0 + 1.0, s + d + 0.7, y0 + 1.05, g + 0.08, g + 0.13);
     }
     // interior
@@ -150,8 +167,10 @@ export function hallKit(id, mats = {}, opts = {}) {
     if (ends[0]) iw.q(P(s0 + 0.01, y0, g), P(s0 + 0.01, y0, -dI), P(s0 + 0.01, cy, -dI), P(s0 + 0.01, cy, g), 1, 1, [[0.1, 0], [0.4, 0], [0.4, 1], [0.1, 1]]);
     if (ends[1]) iw.q(P(s1 - 0.01, y0, -dI), P(s1 - 0.01, y0, g), P(s1 - 0.01, cy, g), P(s1 - 0.01, cy, -dI), 1, 1, [[0.6, 0], [0.9, 0], [0.9, 1], [0.6, 1]]);
     // a few freestanding pieces near the glass so the parallax reads: tables / counter blocks
+    // furn: 'none' draws nothing but draws the same rng values, so a module that models its own lobby keeps its site jitter unchanged
     if (o.furn !== false) for (let s = s0 + 1.2 + R() * 1.5; s < s1 - 1; s += 2.6 + R() * 2.2) {
       const d = -dep - 1.4 - R() * 2.2, c = f.P(s, 0, d), k = R();
+      if (o.furn === 'none') continue;
       if (k < 0.55) { vCyl(B.iron, c[0], c[2], 0.04, y0, y0 + 0.74, 6); vCyl(B.wood, c[0], c[2], 0.45, y0 + 0.72, y0 + 0.76, 10); }
       else K.blk(k < 0.8 ? B.wood : B.dark, f, s - 0.9, y0, s + 0.9, y0 + 0.45, d - 0.4, d + 0.4);
     }
@@ -159,19 +178,21 @@ export function hallKit(id, mats = {}, opts = {}) {
 
   // ---- curtain-wall stair hall: glass from s0..s1, y0..y1 at o=-dep; floor slabs at ys (module y), stairs zig-zag between them in a
   // band dS..dS+wS behind the glass; back wall at -dI with 'atrium' tex. o.flights: list of [sA, sB] (run along the face) alternating.
+  // o.from: first flight index drawn (default 0: from the ground); o.floor: false skips the floor quad; o.backY0 / o.endY0 [west, east]:
+  // bottoms of the back wall and end walls (default y0), so a module with a modelled lobby can open the hall into it.
   K.stairHall = (f, s0, s1, y0, y1, ys, o = {}) => {
-    const dep = o.dep ?? 0.3, dI = o.dI ?? 6, P = f.P, g = -dep, iw = ib(o.tex ?? 'atrium');
+    const dep = o.dep ?? 0.3, dI = o.dI ?? 6, P = f.P, g = -dep, iw = ib(o.tex ?? 'atrium'), by = o.backY0 ?? y0, ey = o.endY0 ?? [y0, y0];
     K.quad(B.glassT, f, s0, y0, s1, y1, g);
-    B.ifloor.q(P(s0, y0 + 0.01, g), P(s1, y0 + 0.01, g), P(s1, y0 + 0.01, -dI), P(s0, y0 + 0.01, -dI), 0.5, 0.5);
-    iw.q(P(s0, y0, -dI), P(s1, y0, -dI), P(s1, y1, -dI), P(s0, y1, -dI), 1, 1, [[0, 0], [(s1 - s0) / 8, 0], [(s1 - s0) / 8, (y1 - y0) / 4], [0, (y1 - y0) / 4]]);
-    for (const s of [s0 + 0.02, s1 - 0.02]) B.slab.q(P(s, y0, g), P(s, y0, -dI), P(s, y1, -dI), P(s, y1, g), 1, 1);
+    if (o.floor !== false) B.ifloor.q(P(s0, y0 + 0.01, g), P(s1, y0 + 0.01, g), P(s1, y0 + 0.01, -dI), P(s0, y0 + 0.01, -dI), 0.5, 0.5);
+    iw.q(P(s0, by, -dI), P(s1, by, -dI), P(s1, y1, -dI), P(s0, y1, -dI), 1, 1, [[0, (by - y0) / 4], [(s1 - s0) / 8, (by - y0) / 4], [(s1 - s0) / 8, (y1 - y0) / 4], [0, (y1 - y0) / 4]]);
+    [s0 + 0.02, s1 - 0.02].forEach((s, i) => B.slab.q(P(s, ey[i], g), P(s, ey[i], -dI), P(s, y1, -dI), P(s, y1, g), 1, 1));
     // slabs: o.slabs = [[sFrom, sTo, oFront]] (module y at each ys), default one full-width slab up to the glass
     for (const [sl, sr, of] of o.slabs ?? [[o.slabFrom ?? s0, o.slabTo ?? s1, g - 0.05]]) for (const y of ys) { K.blk(B.slab, f, sl, y - 0.3, sr, y, -dI, of); B.ceil.q(P(sl, y - 0.31, -dI), P(sr, y - 0.31, -dI), P(sr, y - 0.31, of), P(sl, y - 0.31, of), 0.3, 0.3); }
     B.ceil.q(P(s0, y1 - 0.01, -dI), P(s1, y1 - 0.01, -dI), P(s1, y1 - 0.01, g), P(s0, y1 - 0.01, g), 0.3, 0.3);
     const lv = [y0, ...ys], dS = o.dS ?? 1.2, wS = o.wS ?? 1.3, sa = o.sa ?? s0 + 1.0, sb = o.sb ?? s1 - 1.0;
     if (o.single) { // one long flight per storey, alternating direction (zig-zag in elevation), all in one band dS..dS+wS behind the glass
       const d0 = -dep - dS, d1 = d0 - wS;
-      for (let k = 0; k + 1 < lv.length; k++) {
+      for (let k = o.from ?? 0; k + 1 < lv.length; k++) {
         const ya = lv[k], yb = lv[k + 1], n = Math.max(8, Math.round((yb - ya) / 0.18)), [a, b] = k % 2 ? [sb, sa] : [sa, sb], run = (b - a) / n, rise = (yb - ya) / n;
         for (let i = 0; i < n; i++) { const s = a + run * i; K.blk(B.slab, f, Math.min(s, s + run), ya + rise * i, Math.max(s, s + run), ya + rise * (i + 1), d1, d0); }
         const T = 0.4; B.slab.q(P(a, ya - T, d0), P(b, yb - T, d0), P(b, yb - T, d1), P(a, ya - T, d1), 1, 1); B.slab.q(P(a, ya - T, d0), P(a, ya, d0), P(b, yb, d0), P(b, yb - T, d0), 1, 1);
@@ -190,7 +211,7 @@ export function hallKit(id, mats = {}, opts = {}) {
       B.glassT.q(P(a, ya, d0 + 0.02), P(b, yb, d0 + 0.02), P(b, yb + 1.05, d0 + 0.02), P(a, ya + 1.05, d0 + 0.02), 1, 1);
       tube(B.rail, P(a, ya + 1.05, d0 + 0.02), P(b, yb + 1.05, d0 + 0.02), 0.025, 6);
     };
-    for (let k = 0; k + 1 < lv.length; k++) {
+    for (let k = o.from ?? 0; k + 1 < lv.length; k++) {
       const ya = lv[k], yb = lv[k + 1], ym = (ya + yb) / 2, d0 = -dep - dS, d1 = d0 - wS, d2 = d1 - 0.1, d3 = d2 - wS;
       flight(sa, sb, ya, ym, d0, d1); K.blk(B.slab, f, sb, ym - 0.25, sb + 1.4, ym, d3, d0); // mid landing
       flight(sb, sa, ym, yb, d2, d3);

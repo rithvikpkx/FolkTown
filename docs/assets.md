@@ -425,8 +425,9 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
-| Hicks and Elliott interior reference photos and plans (not shipped) `reference/alt/hicks/interior/`, `reference/alt/elliott/interior/` | `reference/alt/*/interior/sources.txt` (Purdue photo tour, Purdue CAD plans, Purdue Convocations) | Purdue University | needs-clearance |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
+| Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |
+| Hicks booth-chair pattern, carpet (canvas) | generated in code | FolkTown | n/a |
 | Hicks / Math / Recitation textures (`hifi/hicks/*`, `hifi/math/*`, `hifi/recitation/*`) | see `docs/assets.md` (Poly Haven / ambientCG) | Poly Haven, ambientCG | CC0 |
 | Conifers (geometry and canvas needle texture), trunk colliders, noGrass polygons | generated in code | FolkTown | n/a |
 | Recitation door decal (canvas) | generated in code | FolkTown | n/a |
@@ -454,8 +455,12 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/academic-eng/maple.jpg` (1024², recoloured to pale maple) | lawson interior (fascia, stair, doors, wall panels) | https://ambientcg.com/view?id=Wood063 | ambientCG | CC0 |
 | `public/campus/hotspots/academic-eng/terrazzo.jpg` (1024²) | lawson interior floor | https://ambientcg.com/view?id=Terrazzo013 | ambientCG | CC0 |
 | `public/campus/hotspots/academic-eng/walnut.jpg` (1024²) | cl50 interior (Hall 224 desks) | https://ambientcg.com/view?id=Wood066 | ambientCG | CC0 |
-| `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson / cl50 interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
+| `public/campus/walk/walc/brick-hifi.jpg`, `brick-n.jpg` (reused, no new file) | cl50 interior (concourse walls) | reused from the WALC module (`tools/walc-textures.py`), recorded in its notes | see WALC | see WALC |
+| interior canvas textures (split-face CMU block, galaxy / Earth / Shuttle panels, sealed-concrete floor, wayfinding sign atlas, lecture slide) | cl50 interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
+| interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -574,6 +579,9 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.
 - `walk/pavers`, `concrete`, `asphalt` and `grass` albedos: see `docs/assets.md`.
 - Mulch and far-LOD facade textures are drawn on a canvas in code.
+- PMU interior (`union-interior.js`): every texture (ashlar, quarry tile, coffers, beams, carpet, terrazzo, Atlas floor tile, flags, stained glass, vendor signs, menu screens and backsplashes, notice boards) is drawn on a canvas in code. No new files.
+- Cary Quad interior (`cary-interior.js`): the four textures (stained brown concrete, ring carpet, red glass mosaic, and an atlas holding the TV picture, vending fronts, table print, KNIGHT SPOT sign and poster) are drawn on a canvas in code. No new files.
+- `reference/alt/cary-quad/interior/cary-lounge-award-2005.jpg` (https://www.purdue.edu/uns/images/%2B2005/carylounge-award.jpg) and `cary-knightspot-grill-2007.jpg` (https://www.purdue.edu/uns/images/%2B2007/cary-newgrill.jpg): Purdue News Service photos, reference only, needs-clearance. Details in `reference/alt/cary-quad/interior/sources.txt`.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
 - `reference/alt/owen/sources.txt`: Purdue Housing, Purdue Exponent, Esri aerial. All needs-clearance.

@@ -15,9 +15,17 @@
 //  - `terrainAware: true` — the module already placed its geometry on G.terrain (world y). Otherwise the loader lifts the module
 //    onto the terrain: compact modules (bbox diagonal <= 160 m) get one baseY = terrain.footprintBaseY(solids hull, else bbox)
 //    added to group.position.y; sprawling modules (vehicles, scattered props) get one baseY per direct child. The terrain is
-//    flattened under every lifted footprint (blended over 5 m) so its ground meets the module flush.
+//    flattened under every lifted footprint (blended over 5 m) so its ground meets the module flush. A sprawling module's
+//    child with `userData.liftWith = sibling` takes that sibling's lift instead (no flatten of its own), and so do the module's
+//    colliders inside its bbox (unless inside an own-lift child's): e.g. a site layer spanning more than 160 m that must stay
+//    level with the building it surrounds (krach, which then drapes the outer site on the terrain in afterLift).
+//  - `afterLift({ terrain, baseY, baseAt })`: called once right after the loader's lift (and its terrain flattening), before
+//    the colliders are placed; for a module that drapes part of its geometry on the final terrain itself (krach's site layer).
 //  - `solids`: legacy [[x,z]...][] or { poly: [[x,z]...], baseY?, topY?, surface? } (y relative to the module's base unless
 //    terrainAware). Legacy prisms span [baseY - 2, baseY + top] (2 m plinth skirt below the slope).
+//    Optional per-solid `noProxy: true` keeps a solid out of the far proxy; `proxyFrom: y` (same frame as baseY) puts an
+//    elevated solid (baseY > 0.3, e.g. an upper storey over an open ground-floor lobby) into the far proxy anyway, extruded
+//    from y instead of its collider base, so the far silhouette stays closed while the collider leaves the lobby open.
 //  - `boxes`: [{ min: [x,y,z], max: [x,y,z], surface?, noNav? }] -> G.physics.addBox (slabs, mezzanines, lintels, stair steps
 //    <= 0.24 m, counters). Ground-level boxes 0.9 m+ tall without noNav also block the nav grid.
 //  - `interiorBoxes`: [{ min, max }] -> hifi/index.js puts the one containing the camera into level.interiorBoxes[0].
@@ -26,6 +34,9 @@
 //  - `navOpen`: [[x, z, r] | [x0, z0, x1, z1, width]] -> carved walkable on the nav grid (doorways, lobbies).
 //  - walk mode floor: `floor(x, z)` (+ baseY) and every box top within a step of the feet, else terrain.heightAt(x, z).
 // URL: ?hot=a,b (only these), ?hot=0 (none), ?stubs=1 (also load the integrator's test stubs from src/campus/hifi/stubs/).
+//  - `covers`: [[x,z]...][] polygons that stand in for the solids in hotspotCovers (street/road furniture and carriageways stay
+//    off them, padded 0.8 m). For a module that splits one footprint solid into many (an enterable lobby): pass the old
+//    footprint so the roads.js lamp sequence and street furniture do not ripple (krach, round 9d).
 //  - `noGrass`: [[x,z]...][] world polygons where the module draws paving/decks over the terrain: the near-camera grass tufts
 //    stay off them (they also stay off every solid). Or flatten a plaza pad with G.terrain.flattenPoly(poly, y, blend,
 //    { paved: true }), which levels it and records it the same way.
@@ -201,11 +212,14 @@ function liftModule(T, h, box, solidPolys) {
     all.push({ ch, r, d: Math.hypot(r[2] - r[0], r[3] - r[1]) });
   }
   const med = T.footprintBaseY(rectPoly([box.min.x, box.min.z, box.max.x, box.max.z]));
+  const ys = new Map(), follow = [];
   for (const a of all) {
+    if (a.ch.userData.liftWith?.isObject3D && a.ch.userData.liftWith.parent === h.group) { follow.push(a); continue; }
     const y = a.d <= SPRAWL ? T.footprintBaseY(rectPoly(a.r)) : med;
-    a.ch.position.y += y;
+    a.ch.position.y += y; ys.set(a.ch, y);
     if (a.d <= SPRAWL) { parts.push({ bb: a.r, y }); if (T.flattenPoly) T.flattenPoly(rectPoly(a.r, 0.5), y, FLAT_BLEND); }
   }
+  for (const a of follow) { const y = ys.get(a.ch.userData.liftWith) ?? med; a.ch.position.y += y; parts.push({ bb: a.r, y }); } // same lift as the named sibling, no flatten; its colliders follow it (after the own-lift parts)
   const baseAt = (x, z) => { for (const q of parts) if (x >= q.bb[0] - 0.5 && x <= q.bb[2] + 0.5 && z >= q.bb[1] - 0.5 && z <= q.bb[3] + 0.5) return q.y; return med; };
   return { baseY: med, baseAt, parts, sprawl: true }; // (per child: a child added later is not lifted)
 }
@@ -240,6 +254,7 @@ function postProcess(G, name, h) {
   const raw = (h.solids || []).map((p) => ({ src: p, poly: polyOf(p) })).filter((q) => q.poly && q.poly.length > 2);
   raw.forEach((q) => { q.poly = q.poly.map((r) => [+r[0], +r[1]]); });
   const lift = aware ? { baseY: 0, baseAt: () => 0, parts: [] } : liftModule(T, h, box, raw.map((q) => q.poly));
+  if (typeof h.afterLift === 'function' && T && !T.flat) { try { h.afterLift({ terrain: T, baseY: lift.baseY, baseAt: lift.baseAt }); } catch (e) { console.warn('[hotspots] afterLift failed', name, e); } }
   const solids = raw.map(({ src, poly }) => {
     const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
     const bb = bbox2(poly), cx = (bb[0] + bb[2]) / 2, cz = (bb[1] + bb[3]) / 2;
@@ -252,7 +267,8 @@ function postProcess(G, name, h) {
     else base = (aware ? (T ? T.footprintBaseY(poly) : 0) : shift) - PLINTH;
     if (aware && o.topY === undefined && T) top = Math.max(top, T.footprintBaseY(poly) + 1.2); // world tops already
     const elevated = o.baseY !== undefined && (aware ? +o.baseY - (T ? T.footprintBaseY(poly) : 0) : +o.baseY) > 0.3;
-    return { poly, bb, base, top: top + (aware ? 0 : shift), relTop: aware ? top - base - PLINTH : top, surface: o.surface || 'concrete', elevated, noNav: !!o.noNav, noProxy: !!o.noProxy };
+    const proxyBase = o.proxyFrom != null && isFinite(+o.proxyFrom) ? +o.proxyFrom + (aware ? 0 : shift) : undefined;
+    return { poly, bb, base, top: top + (aware ? 0 : shift), relTop: aware ? top - base - PLINTH : top, surface: o.surface || 'concrete', elevated, noNav: !!o.noNav, noProxy: !!o.noProxy, proxyBase };
   });
   const boxes = (h.boxes || []).filter((q) => q && q.min && q.max).map((q) => {
     const min = v3(q.min), max = v3(q.max), cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2, sh = lift.baseAt(cx, cz);
@@ -265,7 +281,7 @@ function postProcess(G, name, h) {
     return { min, max, key: name }; // key: the module (hifi/index.js re-captures the interior env probe when it changes)
   });
   const lights = (h.lights || []).filter((q) => q && q.isLight);
-  for (const lt of lights) if (!lt.parent) h.group.add(lt);
+  for (const lt of lights) if (!lt.parent) { if (lift.sprawl) lt.position.y += lift.baseAt(lt.position.x, lt.position.z); h.group.add(lt); } // (sprawling: added after the per-child lift)
   describeOnly(lights);
   const navOpen = (h.navOpen || []).filter((q) => Array.isArray(q) && (q.length === 3 || q.length === 5));
   const floor0 = typeof h.floor === 'function' ? h.floor : null;
@@ -277,6 +293,7 @@ function postProcess(G, name, h) {
     footprints: (h.footprints || []).filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })),
     group: h.group, solids, clear: (h.clear || []).map((p) => ({ poly: p, bb: bbox2(p) })), view: h.view,
     noGrass: (h.noGrass || []).filter((p) => Array.isArray(p) && p.length > 2),
+    covers: Array.isArray(h.covers) ? h.covers.filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })) : null,
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update, farPack: h.farPack,
     terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
   };
@@ -527,7 +544,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       }
     }
     try { // far proxy: only solids taller than 2.5 m (piers, walls, buildings), not benches
-      const geos = l.solids.filter((s) => !s.elevated && !s.noProxy && (s.relTop ?? s.top) > 2.5).map((s) => { const b0 = s.base ?? 0; const sh = new Shape(s.poly.map(([x, z]) => new Vector2(x, -z))); return new ExtrudeGeometry(sh, { depth: Math.max(0.5, s.top - b0), bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, b0, 0); });
+      const geos = l.solids.filter((s) => (!s.elevated || s.proxyBase !== undefined) && !s.noProxy && (s.relTop ?? s.top) > 2.5).map((s) => { const b0 = s.proxyBase ?? s.base ?? 0; const sh = new Shape(s.poly.map(([x, z]) => new Vector2(x, -z))); return new ExtrudeGeometry(sh, { depth: Math.max(0.5, s.top - b0), bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, b0, 0); });
       if (geos.length) { const g = mergeGeometries(geos.map((q) => q.toNonIndexed())); addProxy(l, g); geos.forEach((q) => q.dispose()); }
     } catch (e) { console.warn('[hotspots] proxy failed for', l.name, e); }
   };
@@ -724,7 +741,7 @@ export function hotspotCovers(hot, pad = 0.8, { tight = false } = {}) {
   const CS = 32, grid = new Map();
   const add = (x0, z0, x1, z1, e) => { for (let i = Math.floor(x0 / CS); i <= Math.floor(x1 / CS); i++) for (let j = Math.floor(z0 / CS); j <= Math.floor(z1 / CS); j++) { const k = i * 8192 + j; (grid.get(k) || grid.set(k, []).get(k)).push(e); } };
   for (const l of hot.list) {
-    for (const s of l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb, p: tight ? s.poly : null });
+    for (const s of l.covers || l.solids) add(s.bb[0] - pad, s.bb[1] - pad, s.bb[2] + pad, s.bb[3] + pad, { b: s.bb, p: tight ? s.poly : null });
     for (const c of l.clear) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c });
   }
   for (const c of hot.preClear || []) add(c.bb[0], c.bb[1], c.bb[2], c.bb[3], { c }); // deferred modules' static lod.clear

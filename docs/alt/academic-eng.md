@@ -62,9 +62,9 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/academic-eng/maple.jpg` (1024², recoloured to pale maple) | lawson interior (fascia, stair, doors, wall panels) | https://ambientcg.com/view?id=Wood063 | ambientCG | CC0 |
 | `public/campus/hotspots/academic-eng/terrazzo.jpg` (1024²) | lawson interior floor | https://ambientcg.com/view?id=Terrazzo013 | ambientCG | CC0 |
 | `public/campus/hotspots/academic-eng/walnut.jpg` (1024²) | cl50 interior (Hall 224 desks) | https://ambientcg.com/view?id=Wood066 | ambientCG | CC0 |
-| `public/campus/hotspots/academic-eng/terrazzo.jpg`, `carpet-blue.jpg` (reused, no new file) | cl50 interior (concourse floor, aisles) | see the rows above | ambientCG | CC0 |
-| interior canvas textures (split-face CMU block, galaxy / Earth / Shuttle panels) | cl50 interior | generated in code | n/a | n/a |
-| `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson / cl50 interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
+| `public/campus/walk/walc/brick-hifi.jpg`, `brick-n.jpg` (reused, no new file) | cl50 interior (concourse walls) | reused from the WALC module (`tools/walc-textures.py`), recorded in its notes | see WALC | see WALC |
+| interior canvas textures (split-face CMU block, galaxy / Earth / Shuttle panels, sealed-concrete floor, wayfinding sign atlas, lecture slide) | cl50 interior | generated in code | n/a | n/a |
+| `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
 | interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |

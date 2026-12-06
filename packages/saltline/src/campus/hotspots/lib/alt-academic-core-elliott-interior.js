@@ -84,9 +84,9 @@ export function elliottInteriorMats() {
     terrazzo: mapped(m(0xf4eee2, 0.4), T('hifi/elliott/terrazzo.jpg'), 0.25),
     planks: mapped(m(0xb8a690, 0.6), T('hifi/elliott/stage-planks.jpg'), 0.35),
     velour: mapped(m(0xd8d0d0, 0.95), T('hifi/elliott/velour.jpg'), 0.5),
-    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x1e1918, 0.9, DIM), wood: m(0x5a3a26, 0.55),
+    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x2b1a13, 0.8, DIM), wood: m(0x5a3a26, 0.55),
     flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
-    black: m(0x0d0d0e, 0.95), prosc: m(0x17181e, 0.85, DIM), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
+    black: m(0x0d0d0e, 0.95), prosc: m(0x2a1812, 0.75, { envMapIntensity: 0.25 }), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
     // polish (6 Dec): the house reads dark like the ref (concert photo): near-black walls/ceiling/beams, two seat tones on
     // alternate rows, dark seat-back shells, cool blue house cove + ceiling lenses, amber aisle step lights (the warm cove)
     // (the house's dark surfaces take a fraction of the interior env probe: the lit foyer/stage in the probe greyed them)

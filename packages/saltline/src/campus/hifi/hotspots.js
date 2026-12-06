@@ -159,13 +159,32 @@ function heightField(group) {
 const m4 = new Matrix4();
 // group bounds for culling / viewpoints: like Box3.setFromObject, but skips degenerate helper meshes (the kits' 1 cm
 // 'lod-pump' boxes and empty LOD placeholders sit at the world origin and would stretch the box to (0,0))
-function groupBox(group) {
+// Tree impostor / ground-shade chunks (env/trees.js impostorChunkGeometry, built into a module by buildWalkTrees) carry a
+// hand-set culling box 12 / 40 m wider than their trees: here they count with their real extent (the trunk points in x/z,
+// the culling box's heights), so a module with built-in trees does not get an over-wide terrain flatten. Opt-in per module
+// (`treeBounds: 'real'` in its result) or for the whole map with ?gbox=new: switching every module at once moves 56 modules'
+// flattens and bases (up to 1.1 m, through neighbours' terrain), which needs a wide re-bake (alt/world.md round 9i).
+const LOOSE = new Set(['tree_shades', 'tree_impostors']), ALL_REAL = param('gbox') === 'new';
+function meshBox(o, b, real = false) {
+  if (o.isInstancedMesh) return b.makeEmpty().expandByObject(o);
+  const g = o.geometry;
+  if (!g.boundingBox) g.computeBoundingBox();
+  b.copy(g.boundingBox);
+  if (real && LOOSE.has(o.name)) {
+    const p = g.attributes.position, n = p.count;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    if (n) { b.min.x = x0; b.min.z = z0; b.max.x = x1; b.max.z = z1; }
+  }
+  return b.applyMatrix4(o.matrixWorld);
+}
+function groupBox(group, real = ALL_REAL) {
   const box = new Box3(), b = new Box3(), s = new Vector3();
   group.updateMatrixWorld(true);
   group.traverse((o) => {
     if (!o.geometry?.attributes?.position) return;
-    if (o.isInstancedMesh) { if (!o.count) return; b.makeEmpty().expandByObject(o); }
-    else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
+    if (o.isInstancedMesh && !o.count) return;
+    meshBox(o, b, real);
     if (b.isEmpty() || b.getSize(s).length() < 0.05) return;
     box.union(b);
   });
@@ -203,7 +222,7 @@ function hull(pts) { // monotone chain, [[x,z]...]
  * Lift a non-terrainAware module onto the terrain. Returns { baseY, baseAt(x, z) } where baseAt gives the lift applied at
  * a point (per-child for sprawling modules). Flattens the terrain under the lifted footprints.
  */
-function liftModule(T, h, box, solidPolys) {
+function liftModule(T, h, box, solidPolys, real = false) {
   const none = { baseY: 0, baseAt: () => 0, parts: [] };
   if (!T || T.flat || !isFinite(box.min.x)) return none;
   const diag = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z);
@@ -213,15 +232,16 @@ function liftModule(T, h, box, solidPolys) {
     const ring = pts.length >= 3 ? hull(pts) : rectPoly([box.min.x, box.min.z, box.max.x, box.max.z]);
     const baseY = T.footprintBaseY(ring);
     h.group.position.y += baseY;
-    if (T.flattenPoly) T.flattenPoly(rectPoly(bbox2(ring.concat(rectPoly([box.min.x, box.min.z, box.max.x, box.max.z], -Math.min(4, diag * 0.1)))), 0.5), baseY, FLAT_BLEND);
-    return { baseY, baseAt: () => baseY, parts: [] }; // (the group itself is lifted: children added later ride along)
+    const flat = rectPoly(bbox2(ring.concat(rectPoly([box.min.x, box.min.z, box.max.x, box.max.z], -Math.min(4, diag * 0.1)))), 0.5);
+    if (T.flattenPoly) T.flattenPoly(flat, baseY, FLAT_BLEND);
+    return { baseY, baseAt: () => baseY, parts: [], flat: [bbox2(flat)] }; // (the group itself is lifted: children added later ride along)
   }
   // sprawling: one lift per direct child (scattered vehicles/props), the module median for children spanning everything
   const parts = [], b = new Box3(), all = [];
   h.group.updateMatrixWorld(true);
   for (const ch of h.group.children) {
     b.makeEmpty();
-    ch.traverse((o) => { if (o.geometry?.attributes?.position && !(o.isInstancedMesh && !o.count)) { const bb = new Box3().setFromObject(o); if (!bb.isEmpty() && bb.getSize(new Vector3()).length() > 0.05) b.union(bb); } });
+    ch.traverse((o) => { if (o.geometry?.attributes?.position && !(o.isInstancedMesh && !o.count)) { const bb = meshBox(o, new Box3(), real); if (!bb.isEmpty() && bb.getSize(new Vector3()).length() > 0.05) b.union(bb); } });
     if (b.isEmpty()) continue;
     const r = [b.min.x, b.min.z, b.max.x, b.max.z];
     all.push({ ch, r, d: Math.hypot(r[2] - r[0], r[3] - r[1]) });
@@ -236,7 +256,7 @@ function liftModule(T, h, box, solidPolys) {
   }
   for (const a of follow) { const y = ys.get(a.ch.userData.liftWith) ?? med; a.ch.position.y += y; parts.push({ bb: a.r, y }); } // same lift as the named sibling, no flatten; its colliders follow it (after the own-lift parts)
   const baseAt = (x, z) => { for (const q of parts) if (x >= q.bb[0] - 0.5 && x <= q.bb[2] + 0.5 && z >= q.bb[1] - 0.5 && z <= q.bb[3] + 0.5) return q.y; return med; };
-  return { baseY: med, baseAt, parts, sprawl: true }; // (per child: a child added later is not lifted)
+  return { baseY: med, baseAt, parts, sprawl: true, flat: parts.filter((q, i) => i < parts.length - follow.length).map((q) => [q.bb[0] - 0.5, q.bb[1] - 0.5, q.bb[2] + 0.5, q.bb[3] + 0.5]) }; // (per child: a child added later is not lifted)
 }
 
 const nextFrame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 0)));
@@ -319,11 +339,11 @@ function interiorOf(h, lift, interiorBoxes, centre) {
 function postProcess(G, name, h) {
   const T = G.terrain || null;
   const aware = !!h.terrainAware;
-  const H = heightField(h.group), box = groupBox(h.group);
+  const realTrees = ALL_REAL || h.treeBounds === 'real', H = heightField(h.group), box = groupBox(h.group, realTrees);
   const gTop0 = isFinite(box.max.y) ? box.max.y : 10;
   const raw = (h.solids || []).map((p) => ({ src: p, poly: polyOf(p) })).filter((q) => q.poly && q.poly.length > 2);
   raw.forEach((q) => { q.poly = q.poly.map((r) => [+r[0], +r[1]]); });
-  const lift = aware ? { baseY: 0, baseAt: () => 0, parts: [] } : liftModule(T, h, box, raw.map((q) => q.poly));
+  const lift = aware ? { baseY: 0, baseAt: () => 0, parts: [] } : liftModule(T, h, box, raw.map((q) => q.poly), realTrees);
   if (typeof h.afterLift === 'function' && T && !T.flat) { try { h.afterLift({ terrain: T, baseY: lift.baseY, baseAt: lift.baseAt }); } catch (e) { console.warn('[hotspots] afterLift failed', name, e); } }
   const solids = raw.map(({ src, poly }) => {
     const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
@@ -376,7 +396,8 @@ function postProcess(G, name, h) {
     noGrass: (h.noGrass || []).filter((p) => Array.isArray(p) && p.length > 2),
     covers: Array.isArray(h.covers) ? h.covers.filter((p) => Array.isArray(p) && p.length > 2).map((p) => ({ poly: p, bb: bbox2(p) })) : null,
     floor, centre: { x: c.x, z: c.z }, radius, top: gTop0 + lift.baseY, base: lift.baseY, stats: h.stats, update: h.update, farPack: h.farPack,
-    terrainAware: aware, boxes, interiorBoxes, lights, navOpen,
+    terrainAware: aware, boxes, interiorBoxes, lights, navOpen, flat: lift.flat || [], // flat: the terrain rects the lift flattened
+
   };
   // eager interiors (header): an `interior`-less module's interior-kit contents get the loader's distance cull
   if (!h.interior && h.interiorAuto !== false && interiorBoxes.length && h.group && param('bake') !== '1' && param('interiors') !== '0') {

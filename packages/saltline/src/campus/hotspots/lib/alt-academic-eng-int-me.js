@@ -25,6 +25,20 @@ import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { ST, U, V } from './alt-academic-eng-phys-kit.js';
 
+// polished floor: keep the env brightness, drop most of its colour (after krach.js greyEnv; one keyed program, compiled
+// while the lazy group is hidden), so the sky probe does not tint the cream terrazzo blue
+const greyEnv = (m, key) => {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef USE_ENVMAP
+      radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.15);
+      iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.15);
+      #endif`);
+  };
+  m.customProgramCacheKey = () => key + 'EnvGrey';
+  return m;
+};
+
 // ---------------------------------------------------------------- plan (local = st metres)
 // heights: floor, ground ceiling, gallery floor, upper ceiling, shaft top, gable eave and ridge, balcony soffit
 const FL = 0.02, CE = 4.1, L2 = 4.6, CE2 = 8.1, SHT = 12.6, UP = 13.6, RID = 16, BS = 3.85;
@@ -35,7 +49,7 @@ const VZ0 = 135, VZ1 = 146, HX0 = 11, HX1 = 17, HZ0 = 136, HZ1 = 146, HZM = 141,
 // stair: first riser at STX, centre line STZ, width 1.6, along +x
 const STX = 10.1, STZ = 135.8, STW = 1.6, TREAD = 0.29, NST = Math.ceil((L2 - FL) / 0.18 - 1e-9), SH = (L2 - FL) / NST, SEND = STX + NST * TREAD;
 // clock: dial centre and radius (facing -x), arches
-const DX = 17.6, DY = 6.9, DZ = 144.25, DR = 0.95;
+const DX = 17.6, DY = 6.8, DZ = 144.25, DR = 1.07; // polish: dial 12% larger (was 0.95 at 6.9)
 // SE entrance facade (MIDW face 5): P5 -> P6, EU along it, EN inward (~ +s); FP(u, o) = point u along, o inward
 const P5 = ST(104.2, -76.8), P6 = ST(114.5, -85.1);
 const EL = Math.hypot(P6[0] - P5[0], P6[1] - P5[1]), EU = [(P6[0] - P5[0]) / EL, (P6[1] - P5[1]) / EL], EN = [EU[1], -EU[0]];
@@ -116,10 +130,10 @@ function materials() {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   // terrazzo: polished light grey with fine white / grey / black chips (metour-atrium2; 512 px = 2 m)
   const terr = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#e4dfd4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { g.fillStyle = R() < 0.5 ? 'rgba(250,250,246,0.10)' : 'rgba(170,168,160,0.07)'; g.beginPath(); g.ellipse(R() * w, R() * h, 30 + R() * 70, 20 + R() * 50, R() * 3, 0, Math.PI * 2); g.fill(); }
-    const C = ['#f4f3ef', '#b9b7b0', '#cfcdc6', '#9a9890', '#e9e7e1', '#55534f', '#7c7a74'];
-    for (let i = 0; i < 10000; i++) { g.fillStyle = C[(R() * (R() < 0.06 ? 7 : 5)) | 0]; const s = 1 + R() * R() * 3.2; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
+    g.fillStyle = '#ede6d8'; g.fillRect(0, 0, w, h); // warm cream (polish: was cool grey)
+    for (let i = 0; i < 70; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,252,244,0.10)' : 'rgba(196,182,160,0.07)'; g.beginPath(); g.ellipse(R() * w, R() * h, 30 + R() * 70, 20 + R() * 50, R() * 3, 0, Math.PI * 2); g.fill(); }
+    const C = ['#fbf8f1', '#d6cdbd', '#e2dacb', '#b9ad99', '#f3eee4', '#6a6258', '#948a7b'];
+    for (let i = 0; i < 16000; i++) { g.fillStyle = C[(R() * (R() < 0.05 ? 7 : 5)) | 0]; const s = 0.7 + R() * R() * 1.6; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); } // fine chips
   });
   // cream wall panels: one canvas per 2.4 x 1.6 m panel, reveal joint on the left and bottom edges
   const panel = canvasTex(256, 256, (g, w, h) => {
@@ -231,7 +245,7 @@ function materials() {
   rep(terr, 1 / 2); rep(panel, 1 / 2.4, 1 / 1.6); rep(tile, 1 / 1.2); rep(carpet, 1 / 1.2);
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   const M = {
-    terr: std({ map: terr, roughness: 0.2, envMapIntensity: 0.3, emissive: 0x2a261f }),
+    terr: greyEnv(std({ map: terr, roughness: 0.16, envMapIntensity: 1.0, emissive: 0x2e2a22 }), 'meTerr'),
     panel: std({ map: panel, roughness: 0.8, emissive: 0x24211b }),
     tile: std({ map: tile, roughness: 0.9, emissive: 0x3a3730 }),
     carpet: std({ map: carpet, roughness: 1, emissive: 0x0e0c0a }),
@@ -426,7 +440,18 @@ function plan(K, dry) {
 
   // ---------------------------------------------------------------- the stair (void left edge) with glass guards both sides
   if (!dry) {
-    K.stairs({ x: STX, z: STZ, dir: [1, 0], width: STW, y0: FL, rise: L2 - FL, tread: TREAD, maxStep: 0.18, rails: false, mat: 'terr', riserMat: 'white', stringerMat: 'white' });
+    K.stairs({ x: STX, z: STZ, dir: [1, 0], width: STW, y0: FL, rise: L2 - FL, tread: TREAD, maxStep: 0.18, rails: false, mat: 'terr', riserMat: 'white', stringerMat: 'panel' });
+    // painted-steel stringer plate (0.35 m, its top 3 cm over the nosings) on both cheeks with a light edge band
+    // (polish: the cheek read as a flat wedge)
+    const V = B('vcS'), tS = FL + SH + 0.03, xe = SEND - TREAD, tE = L2 + 0.03, x1 = STX + ((0.35 - SH - 0.03) / SH) * TREAD;
+    for (const [z, n] of [[STZ - STW / 2 - 0.006, -1], [STZ + STW / 2 + 0.006, 1]]) {
+      qn(V, [STX, FL, z], [x1, FL, z], [xe, tE - 0.35, z], [xe, tE, z], [0, 0, n], undefined, DST);
+      tn(V, [STX, FL, z], [xe, tE, z], [STX, tS, z], [0, 0, n], undefined, undefined, undefined, DST);
+      qn(V, [xe, tE - 0.35, z], [SEND, tE - 0.35, z], [SEND, tE, z], [xe, tE, z], [0, 0, n], undefined, DST);
+      const zb = z + n * 0.004;
+      qn(V, [STX, tS - 0.04, zb], [xe, tE - 0.04, zb], [xe, tE, zb], [STX, tS, zb], [0, 0, n], undefined, ALU);
+      qn(V, [xe, tE - 0.04, zb], [SEND, tE - 0.04, zb], [SEND, tE, zb], [xe, tE, zb], [0, 0, n], undefined, ALU);
+    }
   } else {
     K.stairs({ x: STX, z: STZ, dir: [1, 0], width: STW, y0: FL, rise: L2 - FL, tread: TREAD, maxStep: 0.18, rails: false });
   }
@@ -468,7 +493,7 @@ function plan(K, dry) {
 
   // ---------------------------------------------------------------- the Heavilon Hall clock (1895) on its balcony
   // two brown tube arches (legs from the balcony to the dial centre, half-circle over it)
-  const ARZ = [143.1, 145.4], ARR = (ARZ[1] - ARZ[0]) / 2, ARC = (ARZ[0] + ARZ[1]) / 2;
+  const ARZ = [143.0, 145.5], ARR = (ARZ[1] - ARZ[0]) / 2, ARC = (ARZ[0] + ARZ[1]) / 2;
   for (const x of [17.42, 17.78]) {
     for (const z of ARZ) beam('vc', [x, L2, z], [x, DY, z], 0.075, BRN);
     for (let i = 0; i < 14; i++) {
@@ -651,6 +676,19 @@ function plan(K, dry) {
   easel(14.0, 133.3, face(0, 1), [0, 384, 128, 512]);
   const bin = (x, z) => { CY('vc', x, z, 0.24, FL, 0.95, 12, BLK); CY('vcS', x, z, 0.25, 0.95, 1.05, 12, STEEL); hitP(ring(x, z, 0.26, 8), 0, 1.05); };
   bin(-0.8, 134.2); bin(6.4, 145.1); bin(9.4, 130.6);
+  // polish: lobby density near the centre columns (kept off the door, void, toy-case and lab walk lines)
+  const bench = (x, z) => { // 1.8 m maple slab bench on two steel frames, along s
+    fx(x - 0.9, 0.42, z - 0.24, x + 0.9, 0.47, z + 0.24, 'wood');
+    for (const dx of [-0.7, 0.7]) { fx(x + dx - 0.03, FL, z - 0.22, x + dx + 0.03, 0.42, z - 0.17, 'vcS', DST); fx(x + dx - 0.03, FL, z + 0.17, x + dx + 0.03, 0.42, z + 0.22, 'vcS', DST); fx(x + dx - 0.03, 0.36, z - 0.22, x + dx + 0.03, 0.42, z + 0.22, 'vcS', DST); }
+    hit(x - 0.92, z - 0.26, x + 0.92, z + 0.26, 0, 0.47);
+  };
+  bench(-2.6, 145.9); bench(-2.6, 133.5);
+  const htable = (x, z) => { // high round table on a steel pedestal
+    CY('wood', x, z, 0.36, 1.02, 1.06, 16); beam('vcS', [x, FL, z], [x, 1.02, z], 0.07, DST); CY('vcS', x, z, 0.26, FL, FL + 0.03, 12, DST);
+    hitP(ring(x, z, 0.36, 8), 0, 1.06);
+  };
+  htable(4.6, 143.5); htable(4.6, 136.5);
+  easel(6.4, 134.7, face(-1, 0), [128, 384, 256, 512]);
   // commons lounge on the left gallery (metour-commons): tub chairs round low tables, poster easels
   const chair = (x, z, ry, y = L2) => {
     rb(x, y + 0.24, z, 0.7, 0.3, 0.68, ry, 'fab', TEAL);

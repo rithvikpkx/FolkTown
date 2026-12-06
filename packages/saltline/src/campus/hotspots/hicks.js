@@ -633,7 +633,7 @@ function monitor(K, x, z, sv, h = 0.74) { // desktop monitor on a foot, facing t
 let DEV = rnd(311);
 function* contentPlan(K) { // world: a generator (yields between sections), so the mesh pass is built ~6 ms a frame
   // twin grand stairs, back to back from the court floor up to the lobby (22 risers of 0.193 m)
-  for (const [x, dir] of [[119.04, -Math.PI / 2], [119.76, Math.PI / 2]]) K.stairs({ x, z: 305.5, dir, width: 2.8, rise: LOB, tread: 0.32, mat: 'floor', railMat: 'steel' });
+  for (const [x, dir] of [[119.04, -Math.PI / 2], [119.76, Math.PI / 2]]) { K.stairs({ x, z: 305.5, dir, width: 2.8, rise: LOB, tread: 0.32, mat: 'floor', railMat: 'steel' }); yield; }
   const rail = (a, b) => K.railing(a, b, { y0: LOB, glass: true, mat: 'steel' });
   rail([112, 302], [126.8, 302]); rail([112, 309.5], [115.4, 309.5]); rail([117.6, 309.5], [121.2, 309.5]); rail([123.4, 309.5], [126.8, 309.5]);
   rail([112, 302], [112, 304.1]); rail([112, 306.9], [112, 309.5]); rail([126.8, 302], [126.8, 304.1]); rail([126.8, 306.9], [126.8, 309.5]);
@@ -655,12 +655,14 @@ function* contentPlan(K) { // world: a generator (yields between sections), so t
     const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
     sh([a, 303.0], [b, 303.0]); sh([b, 305.98], [a, 305.98]); sh([a, 306.0], [b, 306.0]); sh([b, 309.0], [a, 309.0]);
   }
+  yield;
   for (const x of [77.8, 83.8, 89.9]) for (const z of [312.6, 315.2, 320.6, 323.2, 328.2]) {
     K.table(x, z, { w: 1.6, d: 0.8, chairs: 2, chairMat: 'pattern' });
     for (const u of [-0.4, 0.4]) for (const sv of [-1, 1]) { // 4 seats; the front row are computer desks (monitors), the rest laptops
       if (z === 312.6) monitor(K, x + u, z + sv * 0.2, sv); else if (DEV() < 0.55) laptop(K, x + u, z + sv * 0.2, sv, false);
     }
   }
+  yield;
   for (const x of [99, 106.6, 114]) for (const z of [314.3, 321.85, 328.3]) pod(K, x, z, 4.6);
   for (const z of [314.3, 321.85, 328.3]) pod(K, 123, z, 3.6);
   pod(K, 131.5, 328.3, 3.6); pod(K, 137.2, 328.3, 3.6);

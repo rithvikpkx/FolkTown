@@ -7,7 +7,7 @@
 //   World x/z, module-local y (exterior grade 0, floor 1.0, ceiling 3.6). Colliders eager (dry kit), meshes lazy (meshOnly kit).
 // References: reference/alt/cary-quad/interior/ (UNS 2005 lounge award photo, UNS 2007 Knight Spot photo). Canvas textures only.
 import { CanvasTexture, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { currentTod } from '../../env/sky.js';
 
 const F = 1.0, CY = 3.6;
@@ -121,16 +121,19 @@ function atlasTex() {
 }
 
 /** materials, keyed for the kit (only called in build()) */
+// world: each painter once (the warm list paints them ahead of the build, one per slice)
+const TEXW = [brownTex, atlasTex, slatTex, carpetTex, mosaicTex];
+const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const glow = (color, map, k = 1) => std({ color: 0x000000, emissive: color, emissiveIntensity: k, emissiveMap: map || null, roughness: 0.9 });
   const glass = std({ color: 0xd6e4ea, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.18, depthWrite: false }); glass.userData.clearGlass = true;
-  const bt = brownTex(), at = atlasTex();
+  const bt = tx(brownTex), at = tx(atlasTex);
   const M = {
     olive: std({ color: 0xbca684, roughness: 0.9 }), tan: std({ color: 0xdcbc8c, roughness: 0.9 }), ceil: std({ color: 0xd8cbb0, roughness: 0.95 }),
-    dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xcc9050, roughness: 0.35 }), slats: std({ map: slatTex(), roughness: 0.4 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
+    dceil: std({ color: 0x2b2019, roughness: 0.95 }), woodc: std({ color: 0xcc9050, roughness: 0.35 }), slats: std({ map: tx(slatTex), roughness: 0.4 }), red: std({ color: 0x7a1f1a, roughness: 0.6 }),
     base: std({ color: 0x3a2416, roughness: 0.6 }), brown: std({ map: bt, color: 0xffe2c4, roughness: 0.1 }), conc: std({ map: bt, color: 0xffc890, roughness: 0.14 }),
-    carpet: std({ map: carpetTex(), roughness: 1 }), gold: std({ color: 0xc9a050, roughness: 0.5, metalness: 0.4 }), mosaic: std({ map: mosaicTex(), roughness: 0.3, metalness: 0.15 }),
+    carpet: std({ map: tx(carpetTex), roughness: 1 }), gold: std({ color: 0xc9a050, roughness: 0.5, metalness: 0.4 }), mosaic: std({ map: tx(mosaicTex), roughness: 0.3, metalness: 0.15 }),
     prints: std({ map: at, roughness: 0.25 }), screens: glow(0xffffff, at, 1.0), fabric: std({ color: 0xc9a36a, roughness: 0.95 }),
     seatRed: std({ color: 0x6e1622, roughness: 0.85 }), seatCream: std({ color: 0xead690, roughness: 0.5 }), frame: std({ color: 0x161616, roughness: 0.5, metalness: 0.3 }),
     top: std({ color: 0xc8a26a, roughness: 0.4 }), cream: std({ color: 0xe6cf9f, roughness: 0.8 }), glass,
@@ -153,7 +156,7 @@ function todPump(M) {
 }
 
 // ---------------------------------------------------------------- the plan (runs twice: dry kit now, meshOnly kit in build)
-function plan(K) {
+function* plan(K) { // world: a generator (yields between sections: the build runs in ~6 ms slices)
   const PI = Math.PI, B = (k) => K.buf(k);
   const qn = (Bk, a, b, c, d, n, uvs) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]); };
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0);
@@ -254,6 +257,7 @@ function plan(K) {
     if (inGrill(...a) && inGrill(...b)) lineH('base', a[0], a[1], b[0], b[1], F + 0.002, 0.02);
   }
   for (const [a, b] of [[[XW + 0.05, -531.2], [-369.2, -530.5]], [[-363.4, -530.5], [XP - 0.05, -532.6]]]) lineH('base', a[0], a[1], b[0], b[1], F + 0.002, 0.02);
+  yield;
   // carpet from the TV wall to a wavy edge with a brass strip; gold inlay grid on the polished floor beyond it
   for (let i = 0; i < 30; i++) {
     const z0 = -531.2 + (i * (ZS + 531.2)) / 30, z1 = -531.2 + ((i + 1) * (ZS + 531.2)) / 30, e0 = edgeX(z0), e1 = edgeX(z1), y = F + 0.008;
@@ -264,6 +268,7 @@ function plan(K) {
   for (const x of [-350.4, -348.6, -346.8]) lineH('gold', x, ZN, x, ZS, F + 0.004, 0.05);
   for (const z of [-531.9, -530.1, -528.3, -526.5, -524.7, -522.9, -521.1]) lineH('gold', edgeX(z) + 0.05, z, XE, z, F + 0.004, 0.05);
 
+  yield;
   // walls: north (windows + the door well), west end, the grill's south wall, the TV wall, south, east
   const holesN = WIN_N.map(([u]) => winHole(u));
   face('olive', 'x', ZN, 1, XW, -360.0, F, CY, holesN);
@@ -279,12 +284,14 @@ function plan(K) {
   face('tan', 'x', ZS, -1, XP, XE, F, CY, WIN_S.map(([u]) => winHole(u)));
   for (const [u, cp] of WIN_S) win('x', ZS, cp, -1, u);
   face('tan', 'z', XE, -1, ZN, ZS, F, CY);
+  yield;
   // grill wainscot (dark panel band below the sills) and lounge skirting
   abox('base', 'x', XW, -360.0, F, F + 0.72, ZN, ZN + 0.03); abox('base', 'z', ZN, ZB, F, F + 0.72, XW, XW + 0.03); abox('base', 'x', XW, XP, F, F + 0.72, ZB, ZB - 0.03);
   for (const [a, b] of [[-360.0, -356.0], [-353.6, XE]]) abox('base', 'x', a, b, F, F + 0.1, ZN, ZN + 0.015);
   abox('base', 'x', XP, XE, F, F + 0.1, ZS, ZS - 0.015); abox('base', 'z', ZB, ZS, F, F + 0.1, XP, XP + 0.015); abox('base', 'z', ZN, ZS, F, F + 0.1, XE, XE - 0.015);
   door('x', ZB, -1, -371.6, -370.5); door('z', XE, -1, -532.75, -531.65);
 
+  yield;
   // entry: stone threshold in the open door, six 0.167 m steps up the well between low cheek walls with wood caps and rails
   sbx('stone', DX0, -0.3, -534.0, DX1, 0.03, ZN, { surface: 'stone' });
   K.stairs({ x: -354.8, z: ZN, dir: 0, width: 2.0, y0: 0, rise: F, tread: 0.3, maxStep: 0.17, rails: false, mat: 'stone', riserMat: 'stone', stringerMat: 'stone', surface: 'stone' });
@@ -295,6 +302,7 @@ function plan(K) {
   }
   solid(DX0, ZN, DX1, WZ, -2, 0, { surface: 'stone', noNav: true });
 
+  yield;
   // ================================================================ Knight Spot grill
   hplane('dceil', XW, ZN, XP, ZB, CY, true);
   { // elliptical honey-wood slat cloud: a shallow vault rising from 3.2 at the red fascia to 3.42 at the centre, fine slat
@@ -311,21 +319,25 @@ function plan(K) {
     for (const x of [XW + 0.5, XP - 0.6]) for (const z of [ZN + 0.5, ZB - 0.5]) if (!inCloud(x, z)) disc('light', x, CY - 0.005, z, 0.075, true, 8);
   }
   bx('red', XP - 0.2, 3.45, ZN, XP + 0.2, CY, ZB); // bulkhead over the opening into the lounge
+  yield;
   // high counter with ten red stools and five bronze pendants above it
   bx('woodc', -371.7, F, -531.95, -361.3, F + 1.0, -531.55); bx('base', -371.8, F + 1.0, -532.05, -361.2, F + 1.05, -531.45);
   K.beam(B('alu'), [-371.6, F + 0.28, -531.45], [-361.4, F + 0.28, -531.45], 0.04);
   solid(-371.8, -532.05, -361.2, -531.45, F, F + 1.05, { surface: 'wood' });
   for (let i = 0; i < 10; i++) stool(-371.3 + i * 1.066, -530.95);
   for (let i = 0; i < 5; i++) { const x = -371.0 + i * 2.3, z = -531.75, top = inCloud(x, z) ? cloudY(x, z) : CY; K.beam(B('frame'), [x, top, z], [x, 2.62, z], 0.012); cone('frame', x, z, 2.62, 0.06, 2.46, 0.2); disc('light', x, 2.475, z, 0.12, true, 10); }
+  yield;
   // glowing discs on cream plates between the north windows, the KNIGHT SPOT sign, a poster, a wall TV
   for (const u of [-370.1, -366.2, -361.8]) { abox('cream', 'x', u - 0.45, u + 0.45, F + 1.15, F + 2.05, ZN, ZN + 0.04); vdisc('light', 'x', ZN + 0.045, 1, u, F + 1.6, 0.34); }
   abox('base', 'x', -368.1, -364.5, F + 1.68, F + 2.22, ZB, ZB - 0.04); panel('screens', 'x', ZB - 0.045, -1, -368.0, -364.6, F + 1.72, F + 2.18, UV.sign);
   abox('base', 'x', -363.15, -362.05, F + 1.2, F + 2.3, ZB, ZB - 0.025); panel('prints', 'x', ZB - 0.03, -1, -363.1, -362.1, F + 1.25, F + 2.25, UV.poster);
   abox('frame', 'z', -533.05, -531.85, F + 1.58, F + 2.27, XW, XW + 0.08); panel('screens', 'z', XW + 0.085, 1, -533.0, -531.9, F + 1.61, F + 2.24, UV.tv);
+  yield;
   // copper-red mosaic columns with dark plinths
   for (const [x, z] of [[-372.55, -528.35], [-359.5, -527.9]]) { K.column(x, z, { r: 0.38, y0: F, y1: CY, mat: 'mosaic', seg: 16, surface: 'stone' }); cyl('base', [x, F, z], [x, F + 0.1, z], 0.41, 16); }
   for (const x of [-369.6, -366.2, -362.8]) rtable(x, -529.0, 0.5, 'prints', PRINT, 'seatCream', PI / 4 + (x + 366.2) * 0.12);
 
+  yield;
   // ================================================================ lounge
   hplane('ceil', XP, ZN, XE, ZS, CY, true);
   for (let x = XP + 0.6; x < XE - 0.05; x += 0.6) bx('reveal', x - 0.007, CY - 0.008, ZN, x + 0.007, CY, ZS); // thin off-white T-bars
@@ -334,8 +346,10 @@ function plan(K) {
   bx('ceil', -349.42, 3.3, -527.0, -348.98, CY, ZS); // bulkhead over the vending room's west glass
   for (const x of [-358.0, -355.6, -353.4]) for (const z of [-530.2, -528.5, -525.8, -523.4, -521.6]) disc('light', x, CY - 0.014, z, 0.09, true, 10);
   for (const [x, z] of [[-350.4, -531.9], [-347.2, -531.9], [-350.4, -528.8], [-347.2, -528.8], [-347.1, -525.4], [-347.1, -522.3]]) { cyl('alu', [x, CY - 0.07, z], [x, CY, z], 0.34, 16); disc('light', x, CY - 0.072, z, 0.31, true, 16); }
+  yield;
   // cream round columns on the carpet edge
   for (const z of [-529.6, -524.4]) { K.column(-351.9, z, { r: 0.36, y0: F, y1: CY - 0.24, mat: 'cream', seg: 16, surface: 'stone' }); cyl('base', [-351.9, F, z], [-351.9, F + 0.12, z], 0.385, 16); }
+  yield;
   // TV and black cabinet on the west wall, the curved channel-tufted sectional facing it
   abox('frame', 'z', -524.92, -523.28, F + 0.8, F + 1.75, XP, XP + 0.06); panel('screens', 'z', XP + 0.065, 1, -524.85, -523.35, F + 0.85, F + 1.7, UV.tv);
   sbx('frame', XP, F, -525.0, XP + 0.45, F + 0.6, -523.2, { surface: 'wood' });
@@ -356,6 +370,7 @@ function plan(K) {
   }
   rtable(-357.4, -530.0, 0.55, 'top', null, 'seatRed'); rtable(-354.0, -527.8, 0.55, 'top', null, 'seatRed', 0.3); rtable(-353.6, -521.9, 0.55, 'top', null, 'seatRed', 0.1);
   rtable(-347.6, -530.9, 0.5, 'top', null, 'seatRed', 0.2);
+  yield;
   // glazed vending room: aluminium-framed glass on two sides (doorway z -524.9..-523.5), three lit machines on the east wall
   const GT = 3.3;
   for (const [a, b] of [[-527.2, -524.9], [-523.5, ZS]]) { vquad('glass', 'z', -349.2, a, b, F, GT, 1); solid(-349.25, a, -349.15, b, F, GT, { surface: 'glass' }); }
@@ -370,6 +385,7 @@ function plan(K) {
   });
   solid(-345.9, -526.9, XE, -523.5, F, F + 1.85, { surface: 'metal' });
 
+  yield;
   // ================================================================ lights (7) and fake pools
   const L = [
     [-369.6, 3.0, -530.4, 19, 12, 0xffc684], [-363.0, 3.0, -530.4, 19, 12, 0xffc684],
@@ -379,6 +395,7 @@ function plan(K) {
   for (const [x, y, z, intensity, distance, color] of L) { K.light(x, y, z, { intensity, distance, color }); K.lightPool(x, z, z > -532 || x > -354 ? 2.6 : 1.8, { y: F + 0.013, color, intensity: 0.14 }); }
   for (let i = 0; i < 5; i++) K.lightPool(-371.0 + i * 2.3, -531.75, 0.9, { y: F + 1.065, color: 0xffd8a0, intensity: 0.2 });
 
+  yield;
   // ================================================================ colliders for the shell (y -2..CY; the exterior solid keeps 3.6..19.8)
   const W = { surface: 'stone' };
   solid(XWO, ZNO, DX0, ZN, -2, CY, W); solid(DX1, ZNO, XEO, ZN, -2, CY, W); solid(DX0, ZNO, DX1, ZN, DH, CY, { surface: 'stone', noNav: true });
@@ -397,24 +414,27 @@ function plan(K) {
  */
 export function caryInterior(baseY = 0) {
   const D = createInterior({ dry: true, baseY, name: 'cary-interior' });
-  plan(D);
+  runPlan(plan(D)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   for (const l of lights) l.position.y -= baseY; // hifi/hotspots.js parents these to the module group, which sits at baseY
-  let pump = null;
+  let pump = null, warmM = null, building = null;
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
       // show 4: the windows are opaque from outside, so only the open north door shows the rooms (from Spitzer Court, 35 m)
       anchor: [-359, -527], radius: 120, show: 4,
       entrances: [[-354.8, -535.0, baseY + 1.5]], see: 35,
-      build: () => {
-        const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'cary-interior' });
-        plan(K);
+      // world: the canvas textures, then the materials, a few ms a frame while the camera approaches (hotspots.js warmList)
+      warm: [...TEXW.map((f) => () => tx(f)), () => { warmM ??= materials(); }],
+      // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+      build: () => (building ??= (async () => {
+        const M = warmM ?? materials(), K = createInterior({ materials: M, meshOnly: true, name: 'cary-interior' });
+        warmM = null; await runPlan(plan(K), 6);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
         K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades the rooms; no sun-cascade draws
         return { group: K.group };
-      },
+      })()),
     },
     update: () => { if (pump) pump(); },
   };

@@ -142,10 +142,12 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   }
   bx('wood', -470.2, FY, 38.41, -469.2, 2.2, 38.45); bx('dark', -470.3, FY, 38.39, -470.2, 2.3, 38.45); bx('dark', -469.2, FY, 38.39, -469.1, 2.3, 38.45); bx('dark', -470.3, 2.2, 38.39, -469.1, 2.3, 38.45);
   bx('steel', -469.4, 1.0, 38.36, -469.3, 1.06, 38.41);
+  yield;
   // plaster linings over the brick facade (north, west, east) with the exterior windows cut through
   lining('z', LZN, LXW, LXE, FY, LH, [...onN, [HONORS_INT.PORTAL[0], HONORS_INT.PORTAL[1], 0, HONORS_INT.PORTAL[2]]], -1);
   lining('x', LXW, LZN, 38.45, FY, LH, [...onW, [HONORS_INT.CD[0], HONORS_INT.CD[1], 0, HONORS_INT.CD[2]]], -1);
   for (const [a0, a1] of [[LZN, 24.3], [31.1, 38.45]]) lining('x', LXE, a0, a1, FY, LH, onE, 1);
+  yield;
   // cherry wainscot (below the 0.72 m window sills) + crown rail (above the 3.85 m window heads)
   for (const [x0, x1] of [[LXW, -463.25], [-458.25, LXE]]) bx('wood', x0, FY, LZN, x1, 0.72, LZN + 0.04);
   for (const [z0, z1] of [[LZN, 25.6], [27.9, 38.45]]) bx('wood', LXW, FY, z0, LXW + 0.04, 0.72, z1);
@@ -153,9 +155,11 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   for (const [x0, x1] of [[LXW, -470.35], [-469.05, -463.0], [-459.0, -455.75], [-454.25, -453.25], [-451.75, LXE]]) bx('wood', x0, FY, 38.41, x1, 0.72, 38.45);
   bx('wood', LXW, 3.88, LZN, LXE, LH, LZN + 0.07); bx('wood', LXW, 3.88, 38.38, LXE, LH, 38.45);
   bx('wood', LXW, 3.88, LZN, LXW + 0.07, LH, 38.45); bx('wood', LXE - 0.07, 3.88, LZN, LXE, LH, 38.45);
+  yield;
   // limestone surround inside the portal + cherry casing of the corridor opening (through the wall to the lining)
   bx('floor', -463.25, FY, 16.2, -463.05, 3.88, LZN + 0.06); bx('floor', -458.45, FY, 16.2, -458.25, 3.88, LZN + 0.06); bx('floor', -463.25, 3.7, 16.2, -458.25, 3.95, LZN + 0.06);
   bx('wood', X0, FY, 25.6, LXW + 0.06, 2.52, 25.75); bx('wood', X0, FY, 27.75, LXW + 0.06, 2.52, 27.9); bx('wood', X0, 2.4, 25.6, LXW + 0.06, 2.56, 27.9);
+  yield;
   // the north portal's glass door leaves, swung open into the lobby (bronze frames)
   for (const [hx, sg] of [[N1[0], 1], [N1[1], -1]]) {
     const x = hx + sg * 0.05, z0 = 15.66, z1 = z0 + (N1[1] - N1[0]) / 2 - 0.06;
@@ -164,6 +168,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     bx('bronze', x - 0.03, 1.0, z1 - 0.3, x + 0.03, 1.04, z1 - 0.12);
     K.buf('glass').q([x, FY + 0.22, z0 + 0.07], [x, FY + 0.22, z1 - 0.07], [x, N1[2] - 0.12, z1 - 0.07], [x, N1[2] - 0.12, z0 + 0.07]);
   }
+  yield;
   // cherry beam grid with downlights in the coffers
   const gx = [-468.5, -464.8, -461.1, -457.4, -453.7], gz = [19.9, 23.6, 27.3, 31.0, 34.7];
   for (const x of gx) bx('wood', x - 0.13, LH - 0.3, LZ0, x + 0.13, LH, 38.45);
@@ -174,6 +179,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     ceil('light', x - 0.11, z - 0.11, x + 0.11, z + 0.11, LH - 0.006);
     if ((i + j) % 2 === 0) K.lightPool(x, z, 1.7, { y: FY + 0.012, intensity: 0.12, color: 0xfff0d8 });
   }
+  yield;
   // east bay lining with the cherry name wall + reception desk (limestone top) facing the entry axis
   K.wallWithOpenings([-450.25, 24.3], [-450.25, 31.1], { y1: LH, thick: 0.3, mat: 'wall' });
   bx('wood', -450.46, FY, 24.6, -450.4, 3.85, 30.8);
@@ -185,6 +191,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   }
   K.counter([-454.2, 30.0], [-454.2, 25.4], { h: 1.05, depth: 0.75, mat: 'wood', topMat: 'floor', kickMat: 'dark' });
   K.counter([-452.0, 29.6], [-452.0, 25.8], { h: 0.76, depth: 0.6, mat: 'wood', topMat: 'wood', kickMat: 'dark' }); // back credenza
+  yield;
   // two lounges on blue rugs, floor lamps
   for (const [lx, lz, yaw] of [[-466.6, 21.9, 0], [-466.6, 32.6, Math.PI], [-455.6, 20.4, 0]]) {
     bx('carpet', lx - 2.7, FY, lz - 2.2, lx + 2.7, FY + 0.012, lz + 2.2);
@@ -195,6 +202,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   yield;
   // ================= GREAT HALL =================
   for (const [z0, z1] of PIERS) brickBox(X0, FY, z0, HX0, HH, z1);
+  yield;
   // framed campus landscapes over the end walls' wainscot (2 on the partition either side of the opening, 3 on the south
   // wall), each with a bronze picture light
   const art = (cell, xc, zf, sg, w, h, y0) => { // sg: +1 faces +z (north partition), -1 faces -z (south wall)
@@ -208,6 +216,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   };
   art(0, -467.3, 38.75, 1, 3.2, 2.2, 3.3); art(1, -454.8, 38.75, 1, 3.2, 2.2, 3.3);
   art(3, -467.6, 67.8, -1, 2.9, 2.0, 3.4); art(2, -461.1, 67.8, -1, 3.8, 2.6, 3.1); art(4, -454.6, 67.8, -1, 2.9, 2.0, 3.4);
+  yield;
   // east bookcase lining, south paneled wall, north face of the partition
   K.wallWithOpenings([-450.45, 38.75], [-450.45, HZ1], { y1: HH, thick: 0.3, mat: 'wall', caps: false });
   K.wallWithOpenings([X0, 67.925], [-450.3, 67.925], { y1: HH, thick: 0.25, mat: 'wall', caps: false });
@@ -218,6 +227,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     bx('wood', x0, 2.6, z0 - (z0 > 60 ? 0.06 : 0), x1, 2.74, z1 + (z0 > 60 ? 0 : 0.06));
     for (let x = x0 + 0.75; x < x1 - 0.3; x += 1.5) bx('darkwood', x - 0.04, FY + 0.1, z0 > 60 ? z0 - 0.02 : z1, x + 0.04, 2.55, z0 > 60 ? z0 : z1 + 0.02);
   }
+  yield;
   // 5 mahogany ribs: pilasters (plinth, capital), curved laminated brackets, transverse beams; headers + centre beam
   const xp = [HX0 + 0.175, HX1 - 0.175], W = K.buf('wood');
   for (const z of RIBS) {
@@ -238,6 +248,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
   }
   bx('wood', HX0, 6.85, 38.75, HX0 + 0.35, HH, HZ1); bx('wood', HX1 - 0.35, 6.85, 38.75, HX1, HH, HZ1);
   bx('wood', HX0, 6.85, 38.75, HX1, HH, 39.05); bx('wood', -461.15, 7.08, 38.75, -460.85, HH, HZ1);
+  yield;
   // recessed round cans (web-4): a lamp disc in a white trim ring, 8 per bay between the ribs (emissive only, no lights)
   const can = (x, z) => {
     const n = 12, L = K.buf('light'), T = K.buf('trim');
@@ -251,6 +262,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     const z = (RIBS[i] + RIBS[i + 1]) / 2;
     for (const dz of [-1.7, 1.7]) can(x, z + dz);
   }
+  yield;
   // daylight through the courtyard bays: a multiply veil just inside the glass lifts the view out (the ref is exposed for
   // the room, so the courtyard reads bright); dst * (1 + veil)
   if (live) for (const w of wins) {
@@ -258,12 +270,14 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     const x = HX0 - 0.2;
     K.buf('veil').q([x, w.y0, w.z0], [x, w.y0, w.z1], [x, w.y1, w.z1], [x, w.y1, w.z0]);
   }
+  yield;
   // pilaster sconces (frosted cylinders) on the middle ribs
   for (const z of RIBS.slice(1, 4)) for (const [xf, sg] of [[HX0 + 0.35, 1], [HX1 - 0.35, -1]]) {
     const a = xf, b = xf + sg * 0.07, c = xf + sg * 0.2;
     bx('bronze', Math.min(a, b), 2.2, z - 0.05, Math.max(a, b), 3.0, z + 0.05);
     bx('candle', Math.min(b, c), 2.3, z - 0.075, Math.max(b, c), 2.88, z + 0.075);
   }
+  yield;
   // bronze ring chandeliers with frosted candle globes
   const Bz = K.buf('bronze'), Cd = K.buf('candle');
   for (const cz of CHZ) {
@@ -277,6 +291,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     K.beam(Bz, [cx, 6.3, cz], [cx, HH, cz], 0.045); K.box(Bz, cx, HH - 0.03, cz, 0.28, 0.06, 0.28);
     K.lightPool(cx, cz, 3.6, { y: FY + 0.012, intensity: 0.2, color: 0xffd9a0 });
   }
+  yield;
   // the courtyard doors (bay 3, middle column): glass leaves swung open into the hall
   for (const [hz, sg] of [[W1[0], 1], [W1[1], -1]]) {
     const z = hz + sg * 0.05, x0 = -471.86, x1 = x0 + (W1[1] - W1[0]) / 2 - 0.06;
@@ -285,6 +300,7 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
     bx('bronze', x1 - 0.3, 1.0, z - 0.03, x1 - 0.12, 1.04, z + 0.03);
     K.buf('glass').q([x0 + 0.07, FY + 0.22, z], [x1 - 0.07, FY + 0.22, z], [x1 - 0.07, W1[2] - 0.12, z], [x0 + 0.07, W1[2] - 0.12, z]);
   }
+  yield;
   // dark espresso tables (1.8 x 0.9) with 4 slat-back chairs each, rows thinned with gaps between the tables and a wide
   // cross aisle to the courtyard doors (42 tables)
   const TX = [-469.2, -466.5, -463.8, -458.2, -455.5, -452.8], TZ = [41.6, 44.5, 47.4, 50.3, 53.2, 61.0, 63.9];

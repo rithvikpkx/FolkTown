@@ -112,14 +112,23 @@ export function runPlan(g, budget = 0) {
   if (!budget) { let r = g.next(); while (!r.done) r = g.next(); return r.value; }
   const frame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 16)));
   return (async () => {
+    // diagnostics (hotspots.js IN.sync): globalThis.__ftPlanSlice = the longest slice after the first (the first is in the
+    // caller's synchronous part), __ftPlanEnd = when the plan resolved (the caller's tail, K.finish etc., is timed from it),
+    // __ftPlanTrace (an array, when set) gets every plan step's ms, '|' between frames
+    const T = Array.isArray(globalThis.__ftPlanTrace) ? globalThis.__ftPlanTrace : null;
+    const note = (ms, first) => { if (T) T.push('|'); if (!first && ms > (globalThis.__ftPlanSlice || 0)) globalThis.__ftPlanSlice = ms; };
+    const step = () => { if (!T) return g.next(); const t = performance.now(), q = g.next(); T.push(+(performance.now() - t).toFixed(1)); return q; };
     let t0 = performance.now(), first = true;
-    let r = g.next();
+    let r = step();
     while (!r.done) {
       const ms = performance.now() - t0;
-      if (ms > budget) { if (!first && ms > (globalThis.__ftPlanSlice || 0)) globalThis.__ftPlanSlice = ms; first = false; await frame(); t0 = performance.now(); }
-      r = g.next();
+      if (ms > budget) { note(ms, first); first = false; await frame(); t0 = performance.now(); }
+      r = step();
     }
-    const ms = performance.now() - t0; if (!first && ms > (globalThis.__ftPlanSlice || 0)) globalThis.__ftPlanSlice = ms; // (diagnostics: hotspots.js IN.sync)
+    const ms = performance.now() - t0; note(ms, first);
+    // the caller finishes the build (K.finish: merged buffers) right after this resolves: give it a fresh frame if this one is spent
+    if (ms > budget / 2) await frame();
+    globalThis.__ftPlanEnd = performance.now();
     return r.value;
   })();
 }

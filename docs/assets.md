@@ -461,6 +461,9 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
 | interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/granite-tile.jpg` (1024², 1.8 m per tile) | msee interior floor and stair treads | https://polyhaven.com/a/granite_tile_03 | Charlotte Baglioni (Poly Haven) | CC0 |
+| `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
+| interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 
@@ -470,7 +473,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | potr | 5 + ortho note | Purdue CoE page, Flickr jkozik and BoilerMap (all rights reserved), BSA LifeStructures photo. Aerial crops (Esri, IndianaMap CC0) scratch only | 5 |
 | phys | 8 | Julian Herzog CC BY 4.0, Tichnor Brothers public domain, Boston Public Library BY 2.0; Flickr davydeagle, BoilerMap, laurenkdavis (all rights reserved), thoth188 BY-NC-SA | 5 |
 | bhee | 2 | Purdue ECE news (photographer not credited) | both |
-| msee | 3 | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0 | 2 |
+| msee | 3 + 3 interior | Purdue ECE pages (unknown), Jainrajat11 CC BY-SA 3.0; interior: Purdue ECE 2019 news story (unknown, `reference/alt/msee/interior/sources.txt`) | 2 + the 3 interior photos |
 | dsai | 3 | JMoga11 CC BY-SA 4.0, MSKTD & Associates architect photo (all rights reserved) | 1 |
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |

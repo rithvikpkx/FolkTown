@@ -307,6 +307,19 @@ Density pass (coordinator note after photo pair 4374)
   smaller diamonds, so the sectionals and club chairs still read as patterned fabric at 10 m or more.
 - The team-room light moved to (283, 2.7, 396.6), distance 12, to cover all five rooms. There are still 8 lights.
 
+Third polish (coordinator notes after the density pass)
+- Alcove blotch: the booth alcoves (walls and ceiling) moved from `vc` to the brighter `vcE` bucket (same program). The
+  dark patch was the screen-space AO in a small deep box on a mid green; that AO fades on bright pixels, so the green
+  and blue alcoves now read evenly lit. No new light (still 8).
+- Booth backs: no longer one 1.45 m slab. The body stops at 1.36, with two top rolls split at mid (stepped for a rounded
+  read), vertical channel seams at the quarters and a horizontal seam just above the lime cushion, on both faces, all
+  as thin proud strips in a darker blue on the existing `fab` bucket.
+- Rooms read occupied from the corridor: each team room has a wall display (black bezel, glowing team-project screen,
+  y 1.30 to 2.05) on the alcove's room-side face, just inside the glass, and a white drum pendant with a lit underside on
+  a cable over the table. The fifth room has a display on its east wall and two pendants. The displays sit above the
+  frosted band, so they show through the clear upper glass at a grazing angle.
+- Draws unchanged (all on existing buckets); colliders unchanged.
+
 Numbers
 - Interior: 22 meshes, 14.7k tris (density pass), 8 lights (K.light), lazy, no interior mesh casts shadows.
 - Near module: 19 module draws plus the 22 interior meshes, about 50k tris (4 of the module draws are the veil meshes);
@@ -333,7 +346,7 @@ Not interior: the hitch near Stanley Coulter (see the CL50 section) came from `r
 the trees and not from any interior here. It is fixed on map-refine.
 
 Shots: `docs/alt/shots/academic-eng/int-krannert-*.jpg` (photo pairs 4351, 4374, 4383, 4400; stair, landing, entry day,
-entry night, wide, far; density pass: rooms, case).
+entry night, wide, far; density pass: rooms, case; third polish: rooms re-shot, plus booths and pod).
 
 ## ME Gatewood Wing, Dr. Milton B. Hollander Atrium (`me`)
 

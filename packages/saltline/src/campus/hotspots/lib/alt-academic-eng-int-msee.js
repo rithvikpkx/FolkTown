@@ -87,7 +87,8 @@ function prismZ(B, pts, z0, z1) {
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
 function nameTex() { // bronze letters on transparent (2048 x 256 = 8.4 x 1.05 m)
-  return canvasTex(2048, 256, (g, w, h) => {
+  return canvasTex(1024, 128, (g) => { // world: half-res canvas, drawn at 2048 x 256 through scale(0.5) (2.8 -> 0.7 MB)
+    const w = 2048, h = 256; g.scale(0.5, 0.5);
     g.clearRect(0, 0, w, h);
     g.font = '600 168px Optima, Candara, "Gill Sans", "Gill Sans MT", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const gr = g.createLinearGradient(0, 50, 0, 210); gr.addColorStop(0, '#e6c487'); gr.addColorStop(0.45, '#b98a46'); gr.addColorStop(1, '#7c5526');

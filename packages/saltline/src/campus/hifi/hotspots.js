@@ -679,7 +679,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const proxyMat = new MeshStandardMaterial({ color: 0xa08672, roughness: 0.9, metalness: 0 });
   // draw-call savings (far-pack.js): LOD pumps driven from the scene instead of drawn (?pumps=0 off), far groups packed into
   // vertex-colour meshes (?farpack=0 off, or farPack: false in a module's build result or lod), far proxies merged per
-  // 256 m block (?proxyblock=0 off). None of it in the collision bake.
+  // block (?proxyblock=0 off). Pumps and far packs are off in the collision bake; proxy blocks are not (256 m blocks there).
   const bake = param('bake') === '1';
   const driver = G.scene && !bake && param('pumps') !== '0' ? createPumpDriver(G.scene) : null;
   const farOn = !!G.renderer && !bake && param('farpack') !== '0';
@@ -702,18 +702,44 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     }
     if (driver) { driver.add(pumps); fp.pumps = driver.count; }
   };
-  // far proxies of all modules whose centre is in one 256 m block share one mesh; the tick writes the index buffer with the
-  // ranges of the modules whose proxy is shown (only when that set changes), so per-module hiding works as before
-  const BLOCK = 256, blocks = new Map(), useBlocks = param('proxyblock') !== '0';
+  // far proxies of all modules whose centre is in one block share one mesh, so per-module hiding works as before.
+  // 256 m blocks (?proxyblk=256, and always in the collision bake): the tick writes the index buffer with the ranges of the
+  // modules whose proxy is shown (only when that set changes); a module joining rebuilds its block at once.
+  // frame-rate: 2048 m blocks (?proxyblk=1024 etc. for another size). Each module keeps a fixed slot of its block's index
+  // buffer (its own vertices, in the order the modules joined); the tick rewrites only the slots of proxies shown or hidden
+  // since the last refresh (a hidden slot is degenerate, every index 0, so it draws nothing), and the draw range spans the
+  // shown slots: a refresh costs the vertices of the proxies that changed, not the block's. Same triangles drawn as with
+  // 256 m blocks. A block is built once after the install loop, and again on the tick after a late module joins it.
+  const pbk = Number(param('proxyblk'));
+  const BLOCK = bake ? 256 : pbk >= 64 ? pbk : 2048, big = BLOCK !== 256, blocks = new Map(), useBlocks = param('proxyblock') !== '0';
+  fp.blockSize = BLOCK; fp.rebuilds = 0;
   const rebuildBlock = (b) => {
     let n = 0; for (const l of b.mods) n += l.proxyGeo.attributes.position.count;
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0;
-    for (const l of b.mods) { const a = l.proxyGeo.attributes, c = a.position.count; P.set(a.position.array.subarray(0, c * 3), o * 3); N.set(a.normal.array.subarray(0, c * 3), o * 3); l.proxyRange = [o, c]; o += c; }
+    for (const l of b.mods) { const a = l.proxyGeo.attributes, c = a.position.count; P.set(a.position.array.subarray(0, c * 3), o * 3); N.set(a.normal.array.subarray(0, c * 3), o * 3); l.proxyRange = [o, c]; l.proxy.shown = false; o += c; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3));
     const idx = new BufferAttribute(n > 65535 ? new Uint32Array(n) : new Uint16Array(n), 1); idx.setUsage(DynamicDrawUsage); g.setIndex(idx); g.setDrawRange(0, 0); g.computeBoundingSphere();
+    // (slots: lo..hi is the span written since the index buffer was last uploaded; a block that is not drawn uploads nothing)
+    if (big) { b.lo = Infinity; b.hi = 0; idx.onUpload(() => { b.lo = Infinity; b.hi = 0; }); }
     const m = new Mesh(g, proxyMat); m.name = 'hotspot_proxy_block_' + b.k; m.castShadow = false; m.visible = false;
     if (b.mesh) { root.remove(b.mesh); b.mesh.geometry.dispose(); }
-    b.mesh = m; root.add(m); b.dirty = true; fp.blocks = blocks.size;
+    b.mesh = m; root.add(m); b.dirty = true; b.stale = false; fp.blocks = blocks.size; fp.rebuilds++;
+  };
+  const refreshSlots = (b) => {
+    const idx = b.mesh.geometry.index, a = idx.array; let lo = Infinity, hi = 0;
+    for (const l of b.mods) {
+      const p = l.proxy, s = l.proxyRange[0], e = s + l.proxyRange[1];
+      if (p.visible !== p.shown) {
+        p.shown = p.visible;
+        if (p.visible) for (let i = s; i < e; i++) a[i] = i;
+        else a.fill(0, s, e);
+        if (s < b.lo) b.lo = s;
+        if (e > b.hi) b.hi = e;
+      }
+      if (p.visible) { if (s < lo) lo = s; if (e > hi) hi = e; }
+    }
+    if (b.hi > b.lo) { idx.clearUpdateRanges(); idx.addUpdateRange(b.lo, b.hi - b.lo); idx.needsUpdate = true; }
+    b.mesh.geometry.setDrawRange(hi > lo ? lo : 0, hi > lo ? hi - lo : 0); b.mesh.visible = hi > lo; b.dirty = false;
   };
   const refreshBlock = (b) => {
     const idx = b.mesh.geometry.index, a = idx.array; let n = 0;
@@ -726,7 +752,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     const k = Math.floor(l.centre.x / BLOCK) + '_' + Math.floor(l.centre.z / BLOCK);
     let b = blocks.get(k); if (!b) { b = { k, mods: [], mesh: null, dirty: true }; blocks.set(k, b); }
     l.proxyGeo = g; l.proxy = { name: 'hotspot_proxy_' + l.name, visible: false, block: b }; b.mods.push(l);
-    rebuildBlock(b);
+    if (big) b.stale = true;
+    else rebuildBlock(b);
   };
   const installOne = (l) => {
     root.add(l.group);
@@ -758,6 +785,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     } catch (e) { console.warn('[hotspots] proxy failed for', l.name, e); }
   };
   for (const l of hot.list) { l.lod = l.lod || null; installOne(l); }
+  for (const b of blocks.values()) if (b.stale) rebuildBlock(b);
 
   // lazy interiors (see the header): meshes built on first approach, one at a time; visibility owned here
   const intOff = bake || param('interiors') === '0', eye0 = startEye();
@@ -926,7 +954,10 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         if (l.proxy) { const pv = inView && d >= hd; if (pv !== l.proxy.visible) { l.proxy.visible = pv; if (l.proxy.block) l.proxy.block.dirty = true; } }
         if (l.group.visible && l.lights && l.lights.length && !(l.lightR !== undefined && h - l.lightR >= RANGE + 0.01)) lit.push(l.lights);
       }
-      for (const b of blocks.values()) if (b.dirty) refreshBlock(b);
+      for (const b of blocks.values()) {
+        if (b.stale) rebuildBlock(b);
+        if (b.dirty) { if (big) refreshSlots(b); else refreshBlock(b); }
+      }
       tickInteriors(p, fr);
       if (lightPool) lightPool.update(p, lit);
       if (pend.length && !busy && ++frame % 15 === 0 && (typeof window === 'undefined' || window.__ready)) {

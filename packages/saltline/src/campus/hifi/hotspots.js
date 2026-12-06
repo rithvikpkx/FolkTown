@@ -693,6 +693,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   // freeze.js says when a module counts as not moving and how that is checked. Never in the collision bake.
   const freezer = createFreezer(G);
   if (freezer) hot.freeze = freezer;
+  // frame-rate (C1): bumped when a module, an interior or an interior floor is shown or hidden, or a far pack reverted; a
+  // lazy sun shadow map (?frshlazy=1, shadow-lazy.js via hifi/index.js) is drawn again when it changes
+  hot.shadowEpoch = 0;
   // frame-rate (?texpack=0 off): far meshes of one module that share a material are merged across its far groups, the
   // index rewritten from the driver's after() when the far groups shown change (far-pack.js 3.); needs the driver
   const texAfter = driver && param('texpack') !== '0' ? driver.after : null;
@@ -886,8 +889,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       let show = inside || Math.hypot(dx, dz) < it.show;
       if (!show && fr) for (const e of it.entrances) if (Math.hypot(p.x - e.center.x, p.z - e.center.z) < it.see && fr.intersectsSphere(e)) { show = true; break; }
       if (!show && fr && it.auto && !it.auto.isEmpty() && Math.hypot(dx, dz) < it.see && fr.intersectsBox(it.auto)) show = true;
-      if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; }
-      if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) f.group.visible = v; }
+      if (show !== it.shown) { it.shown = show; it.group.visible = show; changed = true; hot.shadowEpoch++; }
+      if (show && it.floors.length) for (const f of it.floors) { const v = !inside || f.always || (p.y >= f.y0 && p.y < f.y1); if (f.group.visible !== v) { f.group.visible = v; hot.shadowEpoch++; } }
     }
     if (changed) intStatus();
   };
@@ -963,7 +966,8 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         sph.center.set(l.centre.x, hb + ht / 2, l.centre.z); sph.radius = Math.hypot(l.radius, ht / 2) + 60;
         const inView = fr.intersectsSphere(sph);
         const hd = l.hide || hide;
-        l.group.visible = !l.warming && inView && d < hd;
+        const vis = !l.warming && inView && d < hd;
+        if (l.group.visible !== vis) { l.group.visible = vis; hot.shadowEpoch++; }
         if (l.proxy) { const pv = inView && d >= hd; if (pv !== l.proxy.visible) { l.proxy.visible = pv; if (l.proxy.block) l.proxy.block.dirty = true; } }
         if (l.group.visible && l.lights && l.lights.length && !(l.lightR !== undefined && h - l.lightR >= RANGE + 0.01)) lit.push(l.lights);
       }
@@ -987,6 +991,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       l.fpN = (l.fpN || 0) + 1;
       if (l.fpN > 3 && l.fpN % 30) continue;
       if (l.farPacked.check()) {
+        hot.shadowEpoch++;
         fp.reverted.push(l.name); console.info('[hotspots] far pack reverted for', l.name, '(a packed mesh changed at run time)');
         if (param('lamplight') !== '0') try { lampLitTree(l.group); } catch { /* not fatal */ }
       }

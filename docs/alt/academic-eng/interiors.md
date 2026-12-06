@@ -606,6 +606,9 @@ Polish (coordinator notes after the first review: flat paper-kite cloud, saturat
   It had none, so its `userData.interior` materials held whatever probe another module captured last; on the current
   base that probe was lawn green and tinted every ceiling and wall green. Now the probe is captured in the room.
 - Colliders unchanged (the camera boxes are not colliders, but the collision audit reads interiorBoxes).
+- Sun shadows: the shells are collider-only, so the sun's shadow map reached inside and streaked the corridor parapet
+  (the dark smear in int-bhee-corr.jpg). Interior meshes now neither cast nor receive shadows, here and in krannert,
+  rawls, lawson and cl50 (the enclosed rooms; the skylit atriums keep receiving).
 
 Shots: `docs/alt/shots/academic-eng/int-bhee-*.jpg` (entry, door, vest, stair, landing, hall, lounge, lounge2, hkn, hkn2,
 plat2, corr, out).

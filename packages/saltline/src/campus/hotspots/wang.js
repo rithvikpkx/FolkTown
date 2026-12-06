@@ -13,6 +13,9 @@
 //   bike racks and the "516" monument sign.
 // References: reference/alt/wang/ (CSO Architects project photos, Purdue news dedication photo: needs-clearance), massing
 // from OSM + DSM (23.9 m max) + ortho; see docs/alt/academic-eng/wang.md.
+// Walk-in interior (lib/alt-academic-eng-int-wang.js, lazy: the ground lobby behind the tower's west door, the stair and the
+// ProEd suite on floor 2): SOLID is cut by its keyhole behind that door, and a veil (wang-veil: the tower storefront's dark
+// glass in bays 0-2 and the west door leaves) hides while the interior is shown.
 import { Group } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { Buf, std, tex, rng, ribbon } from './lib/common.js';
@@ -20,6 +23,7 @@ import { fq, fRevY, fBox, tube, vCyl, rBox, lodPump, sumTris } from './lib/g7-ex
 import { W, WR, stFace, stBox, stFill, holey, reveals, atlasQ, texQ, sweep, doorTex, farTex, mulchTex, membraneTex, lightConcTex, lantern, bench, bin, bikeRack, shrubs } from './lib/alt-academic-eng-phys-kit.js';
 import { textQuad } from './lib/alt-academic-eng-bhee-kit.js';
 import { letterTex } from './lib/alt-academic-eng-hamp-kit.js';
+import { wangInterior, wangNotch } from './lib/alt-academic-eng-int-wang.js';
 import { winAtlasW, cwTex, buffBrickTex, panelTex, seamTex, screenTex, signTex, numTex, barrel, sphere } from './lib/alt-academic-eng-wang-kit.js';
 
 const ID = 'wang', FAR = 250;
@@ -29,6 +33,8 @@ const S0 = 139.2, S1 = 242.8, T0 = 307.6, T1 = 338.6;
 const BR = [[S0, T0], [S1, T0], [S1, T1], [199.6, T1], [199.6, 341.1], [182.6, 341.1], [182.6, T1], [151, T1], [151, 321.2], [S0, 321.2]];
 const TWR = rr(178, 199.5, 305.2, 317), SLOT = rr(199.5, 204.5, 306.2, T0), STW = rr(136, 151, 321.2, 339.9);
 const SOLID = [[S0, T0], [178, T0], [178, 305.2], [199.5, 305.2], [199.5, 306.2], [204.5, 306.2], [204.5, T0], [S1, T0], [S1, T1], [199.6, T1], [199.6, 341.1], [182.6, 341.1], [182.6, T1], [151, T1], [151, 321.2], [S0, 321.2]];
+// SOLID with the interior's keyhole spliced in between [178, 305.2] and [199.5, 305.2] (the tower's storefront face)
+const CUT = [...SOLID.slice(0, 3), ...wangNotch(), ...SOLID.slice(3)];
 // storey heights (m above grade), from the CSO photos scaled to the 18.3 m parapet
 const Y = { b0: 3.95, b1: 4.55, gs: 5.55, g0: 5.75, g1: 11.4, gh: 12.25, f0: 13.2, f1: 16.0, fl: 16.6, c0: 17.3, top: 18.3 };
 const HT = 23.4, TT = 19.6; // silver tower, entrance tower coping
@@ -73,6 +79,7 @@ export async function build(G, zone) {
     blue: std({ color: 0x2a3e66, roughness: 0.5, metalness: 0.3 }),
   };
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
+  const VB = { store: new Buf(M.store), door: new Buf(M.door) }; // the veil (hidden while the walk-in interior shows)
   const KB = [1 / 2.4384, 1 / 2.4384, 0], KL = 1 / 1.6, KP = [1 / 6, 1 / 6, 0];
   const box = (buf, f, a, b, o0, o1, y0, y1, k = KL) => fBox(buf, f, Math.min(a, b), Math.max(a, b), o0, o1, y0, y1, k);
   const F = (a, b, ring) => stFace(a, b, ring);
@@ -181,11 +188,12 @@ export async function build(G, zone) {
     for (const [p0, p1] of piers) box(B.lime, f, p0, p1, -1.4, 0.08, 0, Y.b0);
     for (let i = 0; i < 3; i++) {
       const x0 = piers[i][1], x1 = piers[i + 1][0];
-      fRevY(B.soff, f, x0, x1, Y.b0, -0.35, -1.4); fq(B.store, f, x0, 0, x1, Y.b0, -1.4);
-      const m = Math.max(2, Math.round((x1 - x0) / 1.7));
-      for (let k = 0; k <= m; k++) { const x = x0 + ((x1 - x0) * k) / m; box(B.frame, f, x - 0.05, x + 0.05, -1.4, -1.32, 0, Y.b0, 1); }
+      // the interior draws its own storefront glass (bays 0-2) and swung west-door leaves (bay 0) from inside: veiled
+      fRevY(B.soff, f, x0, x1, Y.b0, -0.35, -1.4); fq(VB.store, f, x0, 0, x1, Y.b0, -1.4);
+      const m = Math.max(2, Math.round((x1 - x0) / 1.7)), c = (x0 + x1) / 2;
+      for (let k = 0; k <= m; k++) { const x = x0 + ((x1 - x0) * k) / m; if (i === 0 && Math.abs(x - c) < 1.06) continue; box(B.frame, f, x - 0.05, x + 0.05, -1.4, -1.32, 0, Y.b0, 1); }
       box(B.frame, f, x0, x1, -1.4, -1.32, 2.7, 2.8, 1);
-      if (i !== 1) { const c = (x0 + x1) / 2; texQ(B.door, f, c - 1.0, 0, c + 1.0, 2.7, -1.37); }
+      if (i !== 1) texQ(i === 0 ? VB.door : B.door, f, c - 1.0, 0, c + 1.0, 2.7, -1.37);
     }
     // sides: full height where the tower stands proud of the main face, parapet height above the roof behind
     const fA = F([178, 305.2], [178, 317], TWR), fB = F([199.5, 305.2], [199.5, 317], TWR), fBk = F([178, 317], [199.5, 317], TWR);
@@ -333,19 +341,25 @@ export async function build(G, zone) {
   // ---------------------------------------------------------------- assemble
   const near = new Group(), far = new Group();
   for (const b of Object.values(B)) if (b.p.length) near.add(b.mesh());
+  const veil = new Group(); veil.name = 'wang-veil';
+  for (const b of Object.values(VB)) if (b.p.length) veil.add(b.mesh());
+  near.add(veil);
+  const INT = wangInterior();
   for (const b of Object.values(Fb)) if (b.p.length) far.add(b.mesh());
   far.visible = false;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, forceFar = q?.get('far') === '1';
   const group = new Group(); group.name = ID;
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
   group.add(near, far, pump, trees);
-  const tris = sumTris(B), trisFar = sumTris(Fb);
-  const solids = [SOLID, STW].map(WR);
+  const tris = sumTris(B) + sumTris(VB), trisFar = sumTris(Fb);
+  const solids = [...[CUT, STW].map(WR), ...INT.solids];
   const clear = [WR(CLEAR)];
   const vp = W(222, 301.4), tg = W(189, 307);
   return {
-    id: ID, group, solids, clear, update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: T.length },
+    id: ID, group, solids, clear,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { veil.visible = !INT.interior.built?.visible; INT.interior.tod(); },
+    stats: { tris, trisFar, draws: near.children.length - 1 + veil.children.length, drawsFar: far.children.length, trees: T.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
   };
 }

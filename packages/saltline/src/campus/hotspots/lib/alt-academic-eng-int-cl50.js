@@ -14,7 +14,7 @@
 //  - two stairs at the SW / SE corridor ends up to the 2nd-floor lobby behind the curved bronze curtain wall, which opens into
 //    the top rear doors of the hall.
 import { Path, Shape, ShapeGeometry, Vector2, MeshStandardMaterial } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
@@ -125,9 +125,12 @@ function signTex() {
       txt('Lecture 14: Angular Momentum', 768, 446, 22, '#4b525c', 'center', 400); }
   }, { repeat: false });
 }
+// world: each canvas painted once (interior.warm paints them one per slice while the camera approaches)
+const TEXW = [floorTex, spaceTex, signTex];
+const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 function materials() {
   const rep = (t, k) => { t.repeat.set(k, k); return t; };
-  const fl = rep(floorTex(), 1 / 3), sp = spaceTex(), sg = signTex();
+  const fl = rep(tx(floorTex), 1 / 3), sp = tx(spaceTex), sg = tx(signTex);
   const bm = rep(tex('walk/walc/brick-hifi.jpg'), 1 / 2.438), bn = rep(tex('walk/walc/brick-n.jpg', { srgb: false }), 1 / 2.438);
   return {
     floor: std({ map: fl, color: 0xdcc6a2, roughness: 0.3, envMapIntensity: 0.4, emissive: 0x20170c }), // concourse + upper lobby: sealed light-taupe concrete
@@ -181,26 +184,29 @@ const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length 
 export function cl50Interior(ctx) {
   const o = { baseY: 0, origin: [0, 0], yaw: 0, name: 'cl50_interior', surface: 'concrete' };
   const D = createInterior({ ...o, dry: true });
-  const seats = plan(D, true, ctx);
+  const seats = runPlan(plan(D, true, ctx)); // world: unsliced (colliders now)
+  let warmM = null, building = null;
   const res = D.finish();
   const ap = (th, r) => [ctx.O[0] + r * Math.sin(th), ctx.O[1] + r * Math.cos(th)];
   const interior = {
     anchor: [-84, 106], radius: 120, show: 40,
     entrances: [[...ap(-0.253, RG - 0.6), 1.2], [...ap(0.1914, RG - 0.6), 1.2]],
-    build: () => {
-      const K = createInterior({ ...o, meshOnly: true, materials: materials() });
-      plan(K, false, ctx);
+    // world: canvases one per slice, then the materials, while approaching; the build in ~6 ms slices, once (re-entry: same promise)
+    warm: [...TEXW.map((f) => () => tx(f)), () => { warmM ??= materials(); }],
+    build: () => (building ??= (async () => {
+      const K = createInterior({ ...o, meshOnly: true, materials: warmM ?? materials() });
+      warmM = null; await runPlan(plan(K, false, ctx), 6);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
       interior.built = K.group;
       return { group: K.group };
-    },
+    })()),
   };
   return { solids: res.solids, boxes: res.boxes, interiorBoxes: res.interiorBoxes, lights: res.lights, navOpen: res.navOpen, interior, seats };
 }
 
-function plan(K, dry, c) {
+function* plan(K, dry, c) { // world: a generator (yields between sections), so the mesh pass is built ~6 ms a frame
   const B = (k) => K.buf(k);
   const box = (x0, z0, x1, z1, y0, y1, op = {}) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, op);
   const ap = (th, r) => [c.O[0] + r * Math.sin(th), c.O[1] + r * Math.cos(th)];
@@ -239,6 +245,7 @@ function plan(K, dry, c) {
   K.collide([[XWI - 0.3, 95.5], [XEI + 0.3, 95.5], ...arcT(RG, thX(XEI + 0.3, RG), thX(XWI - 0.3, RG), 16)], -0.3, FL, fl);
   box(-97, 91, -76, 95.5, -0.3, FL, fl);
 
+  yield;
   // ---------------------------------------------------------------- curved storefront wall: inner faces, glass door banks
   for (const s of segs) {
     if (s.tm > tOW && s.tm < tOE) continue; // the offices' own colliders
@@ -264,6 +271,7 @@ function plan(K, dry, c) {
     if (dry) K.navOpen.push([...ap(s.tm, 44), ...ap(s.tm, 40), 1.3]);
   }
 
+  yield;
   // ---------------------------------------------------------------- offices 121 / 125 / 129 between the door banks
   { const front = arcT(RO, tOW, tOE, 8);
     if (!dry) {
@@ -280,11 +288,13 @@ function plan(K, dry, c) {
     for (let i = 0; i < 8; i++) { const t0 = tOW + ((tOE - tOW) * i) / 8, t1 = tOW + ((tOE - tOW) * (i + 1)) / 8; K.collide([ap(t0, RO), ap(t1, RO), ap(t1, RG + 0.02), ap(t0, RG + 0.02)], 0, SOFF, WP); }
   }
 
+  yield;
   // ---------------------------------------------------------------- columns on the colonnade pier lines (SW + SE lobbies)
   { const a0 = -0.46443, st = 0.102371; // cl50.js pier angles
     for (const k of [1, 2, 7, 8]) { const [x, z] = ap(a0 + k * st, 39.6); K.column(x, z, { r: 0.3, seg: 16, y0: FL, y1: CC, mat: 'plaster', surface: 'concrete' }); fx(x - 0.36, CC - 0.12, z - 0.36, x + 0.36, CC, z + 0.36, 'trim'); }
   }
 
+  yield;
   // ---------------------------------------------------------------- perimeter + corridor walls, stair wells, colliders
   if (!dry) {
     const Pl = B('brick');
@@ -312,11 +322,13 @@ function plan(K, dry, c) {
   box(-97, 86, -76, 91, 0, TOP, WP); box(-97, 91, -96.7, 95.8, 0, TOP, WP); box(-76.3, 91, -76, 95.8, 0, TOP, WP);
   box(-98.7, 91, -70.7, 110.9, HC, TOP, WP); // hall roof
 
+  yield;
   // ---------------------------------------------------------------- stairs to the upper lobby
   const st = { width: 1.6, tread: 0.3, maxStep: 0.21, mat: 'trim', riserMat: 'plaster', stringerMat: 'plaster', railMat: 'steel', surface: 'concrete' };
   K.stairs({ ...st, x: -104.2, z: 104.3, dir: 0, y0: FL, rise: UP - FL });
   K.stairs({ ...st, x: -63.3, z: 104.3, dir: 0, y0: FL, rise: UP - FL });
 
+  yield;
   // ---------------------------------------------------------------- upper lobby behind the curtain wall
   const tWu = thX(XWI, RU), tEu = thX(XEI, RU);
   const UPR = [[XWI, 110.9], [XEI, 110.9], ...arcT(RU, tEu, tWu, 18)];
@@ -337,6 +349,7 @@ function plan(K, dry, c) {
     K.collide(q, UP, UP + 0.45, { surface: 'wood', noNav: true });
   }
 
+  yield;
   // ---------------------------------------------------------------- Lecture Hall 224: walls (CMU), front doors, rear doors
   const hw = { y0: FL, y1: HC, thick: 0.3, mat: 'cmu', revealMat: 'trim', caps: false, surface: 'concrete' };
   const DW = [[-96.85, 95.8], [-98.55, 99.1]], DE = [[-76.15, 95.8], [-70.85, 99.1]], RW = [[-98.7, 110.75], [-70.7, 110.75]];
@@ -364,6 +377,7 @@ function plan(K, dry, c) {
     leaves(DW[0], DW[1], LD / 2, 1.8, FL, FL + 2.4, 1); leaves(DE[0], DE[1], LE / 2, 1.8, FL, FL + 2.4, -1);
     leaves(RW[0], RW[1], 98.7 - 92.75, 1.3, UP, UP + 2.3, 1); leaves(RW[0], RW[1], 98.7 - 76.65, 1.3, UP, UP + 2.3, 1); }
 
+  yield;
   // ---------------------------------------------------------------- stage, front wall (boards + screen), proscenium soffit
   fx(-96.7, FL, 91, -76.3, FL + 0.2, 93, 'wood');
   box(-96.7, 91, -76.3, 93, FL, FL + 0.2, { surface: 'wood', noNav: true });
@@ -387,11 +401,14 @@ function plan(K, dry, c) {
   fx(-84.6, FL + 0.2, 91.55, -80.4, FL + 1.1, 92.35, 'walnut'); fx(-84.65, FL + 1.1, 91.5, -80.35, FL + 1.14, 92.4, 'dark');
   box(-84.65, 91.5, -80.35, 92.4, FL + 0.2, FL + 1.14, { surface: 'wood', noNav: true });
 
+  yield;
   // ---------------------------------------------------------------- seating: 14 centre rows + 8 per side block (474), walnut desks
   const sr = { dir: '+z', tread: TREAD, rise: RISE, pitch: 0.55, mat: 'hfloor', riserMat: 'trim', seatMat: 'fabric', frameMat: 'desk' };
   const ySide = FL + 6 * RISE, zSide = Z0 + 6 * TREAD, zBack = Z0 + 14 * TREAD;
   const cR = K.seatRows({ x0: -93.3, z0: Z0, x1: -76.1, z1: zBack }, { ...sr, rows: 14, y0: FL, aisles: [0.55, 16.65], aisle: 1.1 });
+  yield; // world: the three blocks in separate slices
   const wR = K.seatRows({ x0: -98.4, z0: zSide, x1: -93.3, z1: zBack }, { ...sr, rows: 8, y0: ySide, aisles: [0.8], aisle: 1.6 });
+  yield;
   const eR = K.seatRows({ x0: -76.1, z0: zSide, x1: -71.0, z1: zBack }, { ...sr, rows: 8, y0: ySide, aisles: [5.1 - 0.8], aisle: 1.6 });
   for (const [x0, x1] of [[-98.4, -93.3], [-76.1, -71.0]]) { // raised bases under the side blocks
     fx(x0, FL, zSide, x1, ySide - 0.02, zBack, 'trim'); fx(x0, ySide - 0.02, zSide, x1, ySide, zBack, 'hfloor');
@@ -405,6 +422,7 @@ function plan(K, dry, c) {
     for (let i = 6; i < 14; i++) { desk(-96.8, -93.3, i, FL); desk(-76.1, -72.6, i, FL); }
   }
 
+  yield;
   // ---------------------------------------------------------------- hall ceiling: coffer + downlights; space panels on the E wall
   const HCP = [[-97.1, 96.6], [-75.15, 96.6], [-71.0, 99.23], [-71.0, 110.6], [-98.4, 110.6], [-98.4, 99.17]];
   const COF = [[-94.5, 99.6], [-75.0, 99.6], [-75.0, 109.4], [-94.5, 109.4]];
@@ -448,12 +466,14 @@ function plan(K, dry, c) {
       pl(DW[0], DW[1], 1); pl(DE[0], DE[1], -1); }
   }
 
+  yield;
   // ---------------------------------------------------------------- corridor benches
   for (const [x0, x1, z0, z1] of [[-104.95, -104.45, 97.0, 99.4], [-63.05, -62.55, 97.0, 99.4]]) {
     fx(x0, FL + 0.4, z0, x1, FL + 0.46, z1, 'walnut'); fx(x0 + 0.05, FL, z0 + 0.1, x1 - 0.05, FL + 0.4, z0 + 0.16, 'steel'); fx(x0 + 0.05, FL, z1 - 0.16, x1 - 0.05, FL + 0.4, z1 - 0.1, 'steel');
     box(x0, z0, x1, z1, FL, FL + 0.46, { surface: 'wood', noNav: true });
   }
 
+  yield;
   // ---------------------------------------------------------------- lights (8) + fake fill pools
   const lt = (x, y, z, i, d, color = 0xfff2e2) => K.light(x, y, z, { intensity: i, distance: d, color, decay: 1.6 });
   lt(-90.5, HC - 1.3, 100.0, 24, 20); lt(-78.8, HC - 1.3, 100.0, 24, 20); lt(-84.6, HC - 1.3, 107.0, 26, 22);
@@ -465,6 +485,7 @@ function plan(K, dry, c) {
   for (const x of [-100, -91, -84, -77, -68]) K.lightPool(x, 113.4, 2.6, { y: UP + 0.012, intensity: 0.22, color: WARM });
   for (const x of [-92.5, -86.5, -80.5]) K.lightPool(x, 94.4, 2.2, { y: FL + 0.012, intensity: 0.2, sz: 0.6 }); // cans over the front floor
 
+  yield;
   // ---------------------------------------------------------------- camera containment boxes, nav
   K.interior({ x0: -98.7, z0: 91, x1: -70.7, z1: 110.9 }, 0, HC);
   K.interior({ x0: XWI, z0: 95.8, x1: -98.7, z1: 113 }, 0, CC); K.interior({ x0: -70.7, z0: 95.8, x1: XEI, z1: 113 }, 0, CC);

@@ -12,7 +12,7 @@
 // a meshOnly kit on first approach; it stays deterministic. Frame: world x/z, y above the lambert module's Y0 (the module is
 // terrainAware, so the kit carries baseY = Y0 and every collider is world). Canvas textures only.
 import { DoubleSide, MeshStandardMaterial } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { brickTex } from './alt-athletics-kit.js';
 import { rng } from './common.js';
@@ -174,7 +174,7 @@ function todPump(M) {
 }
 
 // ---------------------------------------------------------------- the plan (dry kit at load, meshOnly kit in build)
-function plan(K, live) {
+function* plan(K, live) { // world: a generator (yields between sections: the build runs in ~6 ms slices)
   const PI = Math.PI;
   const B = (k, c = false) => K.buf(k, c);
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
@@ -220,6 +220,7 @@ function plan(K, live) {
   for (let i = 0; i <= NL; i++) { const r = RIN + i * LANE; ring(r - 0.018, r + 0.018, FY + 0.02, C.white); }
   hq('floor', XC + 8, ZC + RIN, XC + 8.05, ZC + ROUT, FY + 0.02, false, 0.5, C.white); // start / finish line (south straight)
   hq('floor', XC - 8.05, ZC - ROUT, XC - 8, ZC - RIN, FY + 0.02, false, 0.5, C.white);
+  yield;
   // gold sprint straight
   const GZ1 = GZ0 + 8 * GL;
   hq('floor', GX0, GZ0, GX1, GZ1, FY + 0.012, false, 0.5, C.gold);
@@ -229,12 +230,14 @@ function plan(K, live) {
   for (let j = 1; j <= 8; j++) decal(GX1 - 2.6, GZ0 + (j - 0.5) * GL, 0.55, 0.85, [1, 0], A.num(j));
   decal(XC + 15, ZC - 5, 15, 9.4, [0, -1], A.P);
 
+  yield;
   // long-jump sand pit (low black frame) and take-off board
   box('dark', XC - 4.15, 0, ZC - 10.75, XC + 4.15, 0.1, ZC - 7.45);
   hq('floor', XC - 4, ZC - 10.6, XC + 4, ZC - 7.6, 0.104, false, 0.5, C.sand);
   solid(XC - 4.15, ZC - 10.75, XC + 4.15, ZC - 7.45, 0, 0.1);
   hq('floor', XC + 5.4, ZC - 9.6, XC + 5.6, ZC - 8.6, FY + 0.015, false, 0.5, C.white);
 
+  yield;
   // pole-vault pit: black base, tan top with the P square, PURDUE label, front box, white uprights
   const pit = (x0, z0, x1, z1, hb, ht) => { box('dark', x0, 0, z0, x1, hb, z1); box('pad', x0 + 0.04, hb, z0 + 0.04, x1 - 0.04, ht, z1 - 0.04); solid(x0, z0, x1, z1, 0, ht); };
   pit(XC - 20, ZC - 9, XC - 15, ZC - 3, 0.55, 0.8);
@@ -245,6 +248,7 @@ function plan(K, live) {
   const upright = (x, z, h) => sbox('steel', x - 0.06, 0, z - 0.06, x + 0.06, h, z + 0.06, 'metal');
   upright(XC - 14.9, ZC - 8.6, 4.8); upright(XC - 14.9, ZC - 3.4, 4.8);
   box('steel', XC - 14.92, 4.58, ZC - 8.54, XC - 14.88, 4.62, ZC - 3.46);
+  yield;
   // high-jump pit
   pit(XC + 27, ZC - 4, XC + 31, ZC + 2, 0.5, 0.7);
   decal(XC + 29, ZC - 1, 1.6, 1.6, [-1, 0], A.pv, 0.705);
@@ -252,6 +256,7 @@ function plan(K, live) {
   panel('x', ZC + 2.01, 1, XC + 28.2, XC + 29.8, 0.06, 0.46, A.label);
   upright(XC + 26.6, ZC - 3.3, 2.6); upright(XC + 26.6, ZC + 1.3, 2.6);
   box('steel', XC + 26.58, 1.88, ZC - 3.24, XC + 26.62, 1.92, ZC + 1.24);
+  yield;
   // hurdle carts (black frames, stacked white hurdle boards)
   for (let k = 0; k < 4; k++) {
     const x0 = XC - 31, x1 = XC - 29.4, z0 = ZC - 8 + k * 2.0, z1 = z0 + 1.2;
@@ -260,6 +265,7 @@ function plan(K, live) {
     for (let h = 0; h < 4; h++) box('steel', x0 + 0.02, 0.4 + h * 0.1, z0 + 0.15 + h * 0.22, x1 - 0.02, 0.48 + h * 0.1, z0 + 0.2 + h * 0.22);
     solid(x0, z0, x1, z1, 0, 0.85, 'metal');
   }
+  yield;
   // PPP plyo boxes along the west strip
   for (const zg of [ZC - 10, ZC + 5]) for (let j = 0; j < 3; j++) {
     const z0 = zg + j * 1.7, z1 = z0 + 1.4;
@@ -267,6 +273,7 @@ function plan(K, live) {
     panel('z', -200.94, 1, z0 + 0.1, z1 - 0.1, 0.13, 0.53, A.ppp);
   }
 
+  yield;
   // ================================================================ balconies: solid block, fascia with banners, bleachers, stairs
   const balcony = (x0, x1, zw, zf, s, word) => { // zw wall z, zf fascia z, s fascia normal (+1 north block faces +z)
     const z0 = Math.min(zw, zf), z1 = Math.max(zw, zf);
@@ -299,6 +306,7 @@ function plan(K, live) {
   K.stairs({ ...stair, x: BN0 - 4.8, z: NZ + 5.15, dir: [1, 0] });
   K.stairs({ ...stair, x: BS1 + 4.8, z: SZ - 5.15, dir: [-1, 0] });
 
+  yield;
   // ================================================================ side walls (north z = NZ faces +z, south z = SZ faces -z)
   for (const [zw, s] of [[NZ, 1], [SZ, -1]]) {
     const top = DECK(zw);
@@ -327,6 +335,7 @@ function plan(K, live) {
     });
   }
 
+  yield;
   // ================================================================ end walls (west x = WX faces +x, east x = EX faces -x)
   const WINS = [[-9, 7.0, 13.4], [-5.4, 7.0, 14.2], [-1.8, 6.4, 15.8], [1.8, 6.4, 15.8], [5.4, 7.0, 14.2], [9, 7.0, 13.4]];
   for (const [xw, s] of [[WX, 1], [EX, -1]]) {
@@ -361,6 +370,7 @@ function plan(K, live) {
     panel('z', xw + s * 0.155, s, bz0, bz1, by0, by1, A.board);
   }
 
+  yield;
   // ================================================================ roof: 14 arched ribs, haunch posts, purlin lattices, deck, LED bars
   const Rr = 8, PHE = Math.atan2(1, KS), DEP = 1.25, YF = 5.4;
   const nk = Math.hypot(1, KS);
@@ -405,12 +415,14 @@ function plan(K, live) {
       qn(Bh, [xb - 0.1, yd(da) - h + 0.03, zOf(da)], [xb + 0.1, yd(da) - h + 0.03, zOf(da)], [xb + 0.1, yd(db) - h + 0.03, zOf(db)], [xb - 0.1, yd(db) - h + 0.03, zOf(db)], [0, -1, side * KS]);
     }
   }
+  yield;
   // speaker cluster under the ridge, mid hall
   const yr = DECK(HZM);
   K.beam(B('dark'), [XC, yr, HZM], [XC, yr - 1.6, HZM], 0.06);
   box('dark', XC - 1.1, yr - 3.0, HZM - 1.1, XC + 1.1, yr - 1.6, HZM + 1.1);
   for (const [dx, dz] of [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]]) box('dark', XC + dx - 0.45, yr - 2.9, HZM + dz - 0.45, XC + dx + 0.45, yr - 2.0, HZM + dz + 0.45);
 
+  yield;
   // ================================================================ vestibule (west tower) and the hall opening
   const fx0 = faceX(VZ0), fx1 = faceX(VZ1);
   hq('floor', -208.15, VZ0, VX1, VZ1, FY, false, 0.5, C.cream);
@@ -418,6 +430,7 @@ function plan(K, live) {
   hq('dark', -207.9, -568.6, -206.3, -562.5, FY + 0.006, false);
   hq('ceiling', SFX, VZ0, VX1, VZ1, VH, true);
   solid(-208.35, VZ0, VX1, VZ1, -0.35, FY); solid(VX1, OZ0, WX, OZ1, -0.35, FY);
+  yield;
   // walls: grey wainscot under cream plaster
   const vwall = (ax, c, s, u0, u1, y0 = 0) => {
     if (y0 < 1.1) vq('wall', ax, c, s, u0, u1, y0, 1.1, 0.5, C.wains);
@@ -425,11 +438,13 @@ function plan(K, live) {
   };
   vwall('x', VZ0, 1, fx0 - 0.1, VX1); vwall('x', VZ1, -1, fx1 - 0.1, VX1);
   vwall('z', VX1, -1, VZ0, OZ0); vwall('z', VX1, -1, OZ1, VZ1); vq('wall', 'z', VX1, -1, OZ0, OZ1, OH, VH, 0.5, C.vest);
+  yield;
   // opening jambs and soffit, dark frame on the vestibule side
   vq('wall', 'x', OZ0, 1, VX1, WX, 0, OH, 0.5, C.cmu); vq('wall', 'x', OZ1, -1, VX1, WX, 0, OH, 0.5, C.cmu);
   hq('trim', VX1, OZ0, WX, OZ1, OH, true);
   box('metal', VX1 - 0.04, 0, OZ0, VX1 + 0.02, OH + 0.1, OZ0 + 0.1); box('metal', VX1 - 0.04, 0, OZ1 - 0.1, VX1 + 0.02, OH + 0.1, OZ1);
   box('metal', VX1 - 0.04, OH, OZ0, VX1 + 0.02, OH + 0.1, OZ1);
+  yield;
   // storefront: inner wall faces either side and above, limestone jamb reveals, glass, bronze mullions, open door leaves
   vq('wall', 'z', SFX, 1, VZ0, SF0, 0, VH, 0.5, C.vest); vq('wall', 'z', SFX, 1, SF1, VZ1, 0, VH, 0.5, C.vest); vq('wall', 'z', SFX, 1, SF0, SF1, TRH, VH, 0.5, C.vest);
   vq('trim', 'x', SF0, 1, faceX(SF0) - 0.02, SFX, 0, TRH, 0.5); vq('trim', 'x', SF1, -1, faceX(SF1) - 0.02, SFX, 0, TRH, 0.5);
@@ -452,6 +467,7 @@ function plan(K, live) {
     qn(Bg, [x0, 0.12, zh + sg * 0.025], [x1, 0.12, zh + sg * 0.025], [x1, DH - 0.1, zh + sg * 0.025], [x0, DH - 0.1, zh + sg * 0.025], [0, 0, sg]);
     solid(x0, za, x1, zb, 0, DH, 'glass');
   }
+  yield;
   // trophy case on the north wall, the name on the south wall, ceiling light strips
   {
     const x0 = -207.3, x1 = -205.0, z0 = VZ0, z1 = VZ0 + 0.55;
@@ -471,9 +487,11 @@ function plan(K, live) {
   panel('x', VZ1 - 0.02, -1, -207.6, -204.8, 2.55, 2.99, A.sign);
   for (const z of [-569.2, -561.9]) K.fixtureStrip([-207.3, z], [-205.0, z], VH - 0.01, { w: 0.14, mat: 'light', housingMat: 'trim', housing: false });
   K.fixtureStrip([-207.3, -565.55], [-205.0, -565.55], VH - 0.01, { w: 0.14, mat: 'light', housing: false });
+  yield;
   // exterior limestone landing in front of the storefront
   sbox('trim', -210.6, -0.5, -569.4, -208.15, FY, -561.7, 'stone', undefined);
 
+  yield;
   // ================================================================ lights (5), interior boxes, nav
   for (const dx of [-35, -13, 13, 35]) K.light(XC + dx, 11.5, ZC, { color: 0xf4f6ff, intensity: 115, distance: 44 });
   K.light(-206.1, 3.2, -565.5, { color: 0xfff1dc, intensity: 10, distance: 9 });
@@ -494,17 +512,20 @@ export function lambertInterior(Y0 = 0) {
   const materials = mats();
   const o = { baseY: Y0, origin: [0, 0], yaw: 0, materials, name: 'lambert-interior' };
   const D = createInterior({ ...o, dry: true });
-  plan(D, false);
+  runPlan(plan(D, false)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
-  let pump = null;
+  let pump = null, building = null;
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
   out.interior = {
     // the hall is closed from outside (dark gable glass), so it shows from the storefront doors only
     anchor: [-158, -565], radius: 140, show: 6, see: 80,
     entrances: [[-208.2, -565.55, Y0 + 1.5]],
-    build: () => {
+    // world: the lazy materials (and their canvas textures) one per slice while the camera approaches (hotspots.js warmList)
+    warm: materials,
+    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      plan(K, true);
+      await runPlan(plan(K, true), 6);
       const { tris } = K.finish();
       K.group.traverse((m) => {
         if (!m.isMesh) return;
@@ -515,7 +536,7 @@ export function lambertInterior(Y0 = 0) {
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       pump = todPump(materials); pump();
       return { group: K.group };
-    },
+    })()),
   };
   out.update = () => { if (pump) pump(); };
   out.isShown = () => !!(out.group && out.group.visible && out.group.parent);

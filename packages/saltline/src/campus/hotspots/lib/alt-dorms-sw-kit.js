@@ -240,23 +240,35 @@ export function makeKit(seed = 1) {
     if (lintel) fBox(lintel, f, s0 - 0.1, s1 + 0.1, -0.01, 0.03, y1, y1 + 0.2, 1);
   };
   // recessed storefront with an interior box; y1 = head height; door: centre s of a door pair (or array of them)
-  K.store = (f, s0, s1, y1, { doors = [], dep = 0.3, dI = 6, inter = B.dining, fr = B.alum, head = null, mw = 1.5, ends = [true, true], tr = 0, soffit = B.dark, jamb = B.dark } = {}) => {
+  // interior (dorms-north, Earhart; opt-in, defaults unchanged): inter null drops the fake room behind the glass (floor, ceiling,
+  // backdrop) for a real interior; open: door centres (from doors) whose leaves stand open (no glass below the door head, no
+  // meeting stile, no pulls; the interior draws the swung leaves)
+  K.store = (f, s0, s1, y1, { doors = [], dep = 0.3, dI = 6, inter = B.dining, fr = B.alum, head = null, mw = 1.5, ends = [true, true], tr = 0, soffit = B.dark, jamb = B.dark, open = null } = {}) => {
     const o = -dep, y0 = 0.02;
-    fq(B.glassT, f, s0, 0.15, s1, y1, o);
-    fq(fr, f, s0, y0, s1, 0.15, o + 0.02);
+    if (open && open.length) { // glass split round the open door spans: full height between them, the transom over them
+      const sp = open.map((c) => [c - 1.0, c + 1.0]).sort((a, b) => a[0] - b[0]);
+      let a = s0;
+      for (const [p, q] of sp) { if (p > a) fq(B.glassT, f, a, 0.15, p, y1, o); fq(B.glassT, f, p, 2.35, q, y1, o); a = q; }
+      if (s1 > a) fq(B.glassT, f, a, 0.15, s1, y1, o);
+    } else fq(B.glassT, f, s0, 0.15, s1, y1, o);
+    const inOpen = (s) => open && open.some((c) => s > c - 1.0 + 1e-3 && s < c + 1.0 - 1e-3); // (open doorways: no sill, mullions stop at the head)
+    if (open && open.length) { let a = s0; for (const c of [...open].sort((p, q) => p - q)) { if (c - 1.0 > a) fq(fr, f, a, y0, c - 1.0, 0.15, o + 0.02); a = c + 1.0; } if (s1 > a) fq(fr, f, a, y0, s1, 0.15, o + 0.02); }
+    else fq(fr, f, s0, y0, s1, 0.15, o + 0.02);
     if (head) { fq(head, f, s0, y1, s1, head.top ?? y1 + 0.4, 0); }
     const kj = kOf(jamb)[0];
     fRevS(jamb, f, s0, y0, y1, 0, o, kj); fRevS(jamb, f, s1, y0, y1, 0, o, kj); fRevY(soffit, f, s0, s1, y1, 0, o, 0.5);
     if (dep > 0.8) B.ifloor.q(f.P(s0, y0, 0), f.P(s1, y0, 0), f.P(s1, y0, o), f.P(s0, y0, o), 0.5, 0.5); // vestibule floor
     const n = Math.max(1, Math.round((s1 - s0) / mw)), w = (s1 - s0) / n;
-    for (let i = 0; i <= n; i++) { const s = s0 + i * w; fBox(fr, f, s - 0.04, s + 0.04, o - 0.02, o + 0.06, 0.15, y1, 1); }
+    for (let i = 0; i <= n; i++) { const s = s0 + i * w; fBox(fr, f, s - 0.04, s + 0.04, o - 0.02, o + 0.06, inOpen(s) ? 2.35 : 0.15, y1, 1); }
     fBox(fr, f, s0, s1, o - 0.02, o + 0.05, y1 - 0.08, y1, 1);
     if (tr) fBox(fr, f, s0, s1, o - 0.02, o + 0.05, tr - 0.04, tr + 0.04, 1);
     for (const c of [].concat(doors)) {
+      const op = open && open.includes(c);
       fBox(fr, f, c - 1.0, c + 1.0, o - 0.02, o + 0.07, 2.25, 2.35, 1);
-      for (const s of [c - 1.0, c, c + 1.0]) fBox(fr, f, s - 0.05, s + 0.05, o - 0.02, o + 0.07, 0.02, 2.3, 1);
-      fBox(B.steel, f, c - 0.75, c - 0.12, o + 0.07, o + 0.11, 1.0, 1.04, 1); fBox(B.steel, f, c + 0.12, c + 0.75, o + 0.07, o + 0.11, 1.0, 1.04, 1);
+      for (const s of op ? [c - 1.0, c + 1.0] : [c - 1.0, c, c + 1.0]) fBox(fr, f, s - 0.05, s + 0.05, o - 0.02, o + 0.07, 0.02, 2.3, 1);
+      if (!op) { fBox(B.steel, f, c - 0.75, c - 0.12, o + 0.07, o + 0.11, 1.0, 1.04, 1); fBox(B.steel, f, c + 0.12, c + 0.75, o + 0.07, o + 0.11, 1.0, 1.04, 1); }
     }
+    if (inter === null) return;
     const yc = Math.min(y1 + 0.1, 4.2);
     B.ifloor.q(f.P(s0, y0, o), f.P(s1, y0, o), f.P(s1, y0, -dI), f.P(s0, y0, -dI), 0.5, 0.5);
     B.ceil.q(f.P(s0, yc, -dI), f.P(s1, yc, -dI), f.P(s1, yc, o), f.P(s0, yc, o), 0.3, 0.3);

@@ -1,0 +1,15 @@
+Earhart Dining Court interior references (dorms-north; hotspots/lib/earhart-interior.js)
+
+earhart-souper-deli-award-2004.jpg
+  https://www.purdue.edu/uns/images/%2B2004/earhart-award.jpg
+  Purdue News Service, photo David Umberger (2004). Licence unknown: needs-clearance. Reference only, no texture taken.
+  Shows: the Souper Deli drum (curved fascia, brushed sign), maple counters, black granite tops, sage-green and red wall tile,
+  vinyl floor (terracotta servery, sage border, taupe-mauve field, slate band).
+
+pd-earhart-electra-1936.jpg
+  https://commons.wikimedia.org/wiki/File:Amelia_Earhart_with_the_new_Electra_1936.jpg
+  Wide World Photos, 1936. Public domain (Commons). Used in public/campus/hifi/dn-interiors/earhart-photos.jpg.
+
+pd-earhart-electra-nose.jpg
+  https://commons.wikimedia.org/wiki/File:Amelia_Earhart_standing_under_nose_of_her_Lockheed_Model_10-E_Electra,_small.jpg
+  Underwood & Underwood, 1936/37. Public domain (Commons). Used in public/campus/hifi/dn-interiors/earhart-photos.jpg.

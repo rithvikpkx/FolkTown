@@ -313,6 +313,31 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **Budgets:** 36 draws and 44.5k tris for the whole Windsor interior. There are 12 light descriptors, and the hifi pool keeps the nearest 8.
 - **Shots:** `docs/alt/shots/dorms-north/int-vawter-{ext,entry,fireplace,desk,back,vest,porch}.jpg`.
 
+### Earhart Dining Court interior (6 Dec, `earhart-interior.js`)
+- **Code:** `hotspots/lib/earhart-interior.js`, wired in `hotspots/earhart.js` (every edit marked `interior:`). Colliders, interiorBoxes, navOpen and the 8 light descriptors come from a dry pass at load; the meshes are built on approach by a sliced plan (16 sections of 0.1 to about 5 ms each, run about 6 ms a frame) behind a promise guard, so leaving and re-entering mid-build cannot start a second build. `interior.warm` draws the six canvas textures and builds the materials ahead of the build frame.
+- **Room** (37.4 × 25.5 m, behind the storefront): the 2004 award photo's look.
+  - Vinyl floor drawn once over the room: terracotta servery band, sage border, taupe-mauve field, slate band, and an arc in front of the deli.
+  - Lay-in acoustic ceiling with troffers. A black fascia carries brushed station signs (GRILL, SOUPER DELI, PIZZA, HOME STYLE, BEVERAGES).
+  - The Souper Deli drum is an arc counter with soup kettles under a curved soffit. The grill, pizza and home-style stations are straight maple counters with black granite tops, sneeze glass, food pans and heat lamps. Behind them are back counters, an oven, real-text menu boards, and kitchen doors set in sage and red tile.
+  - Salad, beverage and dessert islands. Booths along the glass, 2-tops and 4-tops, maple-cased columns, and a host podium.
+  - Two framed public-domain photos of Amelia Earhart with the Electra (`public/campus/hifi/dn-interiors/earhart-photos.jpg`).
+- **Vestibule:** both door pairs in the outer front and in the inner screen stand open. Glass is split round the open spans.
+- **Kit opt-ins** (default off and documented, so Shreve is unchanged):
+  - `K.store` `open` (door centres whose leaves stand open);
+  - `inter: null` (no fake room behind the glass);
+  - `buildTwin` `cfg.open.store` and `cfg.vest.open`.
+- **`earhart.js`:**
+  - Eager stand-ins (floor, ceiling, back and end walls) show until the interior builds.
+  - The FRONT and VEST solids are replaced by the interior shell colliders: the blocks either side, the glass line, the vestibule sides and front split at the doors, and everything above the ceiling. The lantern solid is clipped to z ≤ 161.
+  - `covers` keeps the full footprint for hotspot covers.
+- **Budgets:** 22 draws, 29.3k tris, 8 lights. Interior meshes cast no shadows.
+- **Perf** (uncapped approach from (-937, 480) to the vestibule, headless, 2 runs per arm, interior on vs `&interiors=0`):
+  - Frames over 50 ms: 10 and 9 with the interior on, 9 and 11 with it off. Worst frame 119 and 138 ms on, 96 and 119 ms off. p50 14.3 and 16.0 ms on, 13.4 and 15.8 ms off. p95 33.1 and 34.0 ms on, 30.9 and 33.4 ms off. All the long frames come in the load and streaming phase, away from the build.
+  - Build: 250–270 ms over about 12 frames. The sync part is 6–8 ms, and frames in the build window run 18–35 ms. One run had a single 58 ms frame on the build-start frame.
+  - The interior adds 2 programs, both `interior_light_pool` (the kit's shared floor-pool material). They compile asynchronously while the interior is hidden, before its first draw.
+- **Colliders:** checked with the capsule sim (`moveCapsule`), not `?walk=1`. The route through both vestibule door pairs, the room, and out the other pair passes. Walking into each servery counter, the deli arc, the booths along the glass and the vestibule glass stops at the face. No stale plugs at the opened doors.
+- **Shots:** `docs/alt/shots/dorms-north/int-earhart-*.jpg`.
+
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:
 - The grey slab at y 11.3 is the east wing's roof seen from below. It is not floating.

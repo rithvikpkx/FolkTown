@@ -8,7 +8,7 @@
 // (colliders, light descriptors, interiorBoxes, navOpen) and on a mesh-only kit on first approach. It must stay
 // deterministic. Frame: the honors module's own frame (world x/z, y 0 = the module base; the loader lifts both).
 import { AddEquation, CustomBlending, DoubleSide, DstColorFactor, MeshBasicMaterial, MeshStandardMaterial, OneFactor } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { ashlarTex, textTex } from './g4-west-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng } from './common.js';
@@ -82,7 +82,7 @@ function artTex() {
   return ctex(c);
 }
 
-function plan(K, live, wins) {
+function* plan(K, live, wins) { // world: a generator (yields between rooms), so the mesh pass is built ~6 ms a frame
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(K.buf(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
   const ceil = (k, x0, z0, x1, z1, y) => K.buf(k).q([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
   const C = (x0, z0, x1, z1, y0, y1, o) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
@@ -129,6 +129,7 @@ function plan(K, live, wins) {
   ceil('ceiling', CX0, CZ0, X0, CZ1, CH);
   ceil('floor', -463.05, 15.45, -458.45, LZN, 3.88); // limestone soffit between the porch glass and the lobby
 
+  yield;
   // ================= LOBBY =================
   // partition to the Great Hall: cased 3.6 m opening on the entry axis; lobby side carries the elevator core + stair door
   K.wallWithOpenings([X0, PZ], [X1, PZ], { y0: 0, y1: HH, thick: 0.3, mat: 'wall', revealMat: 'wood', doors: [{ u: 11.2, width: 3.6, y1: 3.4 }] });
@@ -141,10 +142,12 @@ function plan(K, live, wins) {
   }
   bx('wood', -470.2, FY, 38.41, -469.2, 2.2, 38.45); bx('dark', -470.3, FY, 38.39, -470.2, 2.3, 38.45); bx('dark', -469.2, FY, 38.39, -469.1, 2.3, 38.45); bx('dark', -470.3, 2.2, 38.39, -469.1, 2.3, 38.45);
   bx('steel', -469.4, 1.0, 38.36, -469.3, 1.06, 38.41);
+  yield;
   // plaster linings over the brick facade (north, west, east) with the exterior windows cut through
   lining('z', LZN, LXW, LXE, FY, LH, [...onN, [HONORS_INT.PORTAL[0], HONORS_INT.PORTAL[1], 0, HONORS_INT.PORTAL[2]]], -1);
   lining('x', LXW, LZN, 38.45, FY, LH, [...onW, [HONORS_INT.CD[0], HONORS_INT.CD[1], 0, HONORS_INT.CD[2]]], -1);
   for (const [a0, a1] of [[LZN, 24.3], [31.1, 38.45]]) lining('x', LXE, a0, a1, FY, LH, onE, 1);
+  yield;
   // cherry wainscot (below the 0.72 m window sills) + crown rail (above the 3.85 m window heads)
   for (const [x0, x1] of [[LXW, -463.25], [-458.25, LXE]]) bx('wood', x0, FY, LZN, x1, 0.72, LZN + 0.04);
   for (const [z0, z1] of [[LZN, 25.6], [27.9, 38.45]]) bx('wood', LXW, FY, z0, LXW + 0.04, 0.72, z1);
@@ -152,9 +155,11 @@ function plan(K, live, wins) {
   for (const [x0, x1] of [[LXW, -470.35], [-469.05, -463.0], [-459.0, -455.75], [-454.25, -453.25], [-451.75, LXE]]) bx('wood', x0, FY, 38.41, x1, 0.72, 38.45);
   bx('wood', LXW, 3.88, LZN, LXE, LH, LZN + 0.07); bx('wood', LXW, 3.88, 38.38, LXE, LH, 38.45);
   bx('wood', LXW, 3.88, LZN, LXW + 0.07, LH, 38.45); bx('wood', LXE - 0.07, 3.88, LZN, LXE, LH, 38.45);
+  yield;
   // limestone surround inside the portal + cherry casing of the corridor opening (through the wall to the lining)
   bx('floor', -463.25, FY, 16.2, -463.05, 3.88, LZN + 0.06); bx('floor', -458.45, FY, 16.2, -458.25, 3.88, LZN + 0.06); bx('floor', -463.25, 3.7, 16.2, -458.25, 3.95, LZN + 0.06);
   bx('wood', X0, FY, 25.6, LXW + 0.06, 2.52, 25.75); bx('wood', X0, FY, 27.75, LXW + 0.06, 2.52, 27.9); bx('wood', X0, 2.4, 25.6, LXW + 0.06, 2.56, 27.9);
+  yield;
   // the north portal's glass door leaves, swung open into the lobby (bronze frames)
   for (const [hx, sg] of [[N1[0], 1], [N1[1], -1]]) {
     const x = hx + sg * 0.05, z0 = 15.66, z1 = z0 + (N1[1] - N1[0]) / 2 - 0.06;
@@ -163,6 +168,7 @@ function plan(K, live, wins) {
     bx('bronze', x - 0.03, 1.0, z1 - 0.3, x + 0.03, 1.04, z1 - 0.12);
     K.buf('glass').q([x, FY + 0.22, z0 + 0.07], [x, FY + 0.22, z1 - 0.07], [x, N1[2] - 0.12, z1 - 0.07], [x, N1[2] - 0.12, z0 + 0.07]);
   }
+  yield;
   // cherry beam grid with downlights in the coffers
   const gx = [-468.5, -464.8, -461.1, -457.4, -453.7], gz = [19.9, 23.6, 27.3, 31.0, 34.7];
   for (const x of gx) bx('wood', x - 0.13, LH - 0.3, LZ0, x + 0.13, LH, 38.45);
@@ -173,6 +179,7 @@ function plan(K, live, wins) {
     ceil('light', x - 0.11, z - 0.11, x + 0.11, z + 0.11, LH - 0.006);
     if ((i + j) % 2 === 0) K.lightPool(x, z, 1.7, { y: FY + 0.012, intensity: 0.12, color: 0xfff0d8 });
   }
+  yield;
   // east bay lining with the cherry name wall + reception desk (limestone top) facing the entry axis
   K.wallWithOpenings([-450.25, 24.3], [-450.25, 31.1], { y1: LH, thick: 0.3, mat: 'wall' });
   bx('wood', -450.46, FY, 24.6, -450.4, 3.85, 30.8);
@@ -184,6 +191,7 @@ function plan(K, live, wins) {
   }
   K.counter([-454.2, 30.0], [-454.2, 25.4], { h: 1.05, depth: 0.75, mat: 'wood', topMat: 'floor', kickMat: 'dark' });
   K.counter([-452.0, 29.6], [-452.0, 25.8], { h: 0.76, depth: 0.6, mat: 'wood', topMat: 'wood', kickMat: 'dark' }); // back credenza
+  yield;
   // two lounges on blue rugs, floor lamps
   for (const [lx, lz, yaw] of [[-466.6, 21.9, 0], [-466.6, 32.6, Math.PI], [-455.6, 20.4, 0]]) {
     bx('carpet', lx - 2.7, FY, lz - 2.2, lx + 2.7, FY + 0.012, lz + 2.2);
@@ -191,8 +199,10 @@ function plan(K, live, wins) {
     for (const sx of [-1, 1]) K.lamp(lx + sx * 2.35, lz + (yaw ? 1.5 : -1.5), { h: 1.55, mat: 'bronze', lightMat: 'candle' });
   }
 
+  yield;
   // ================= GREAT HALL =================
   for (const [z0, z1] of PIERS) brickBox(X0, FY, z0, HX0, HH, z1);
+  yield;
   // framed campus landscapes over the end walls' wainscot (2 on the partition either side of the opening, 3 on the south
   // wall), each with a bronze picture light
   const art = (cell, xc, zf, sg, w, h, y0) => { // sg: +1 faces +z (north partition), -1 faces -z (south wall)
@@ -206,16 +216,18 @@ function plan(K, live, wins) {
   };
   art(0, -467.3, 38.75, 1, 3.2, 2.2, 3.3); art(1, -454.8, 38.75, 1, 3.2, 2.2, 3.3);
   art(3, -467.6, 67.8, -1, 2.9, 2.0, 3.4); art(2, -461.1, 67.8, -1, 3.8, 2.6, 3.1); art(4, -454.6, 67.8, -1, 2.9, 2.0, 3.4);
+  yield;
   // east bookcase lining, south paneled wall, north face of the partition
   K.wallWithOpenings([-450.45, 38.75], [-450.45, HZ1], { y1: HH, thick: 0.3, mat: 'wall', caps: false });
   K.wallWithOpenings([X0, 67.925], [-450.3, 67.925], { y1: HH, thick: 0.25, mat: 'wall', caps: false });
-  for (let i = 0; i + 1 < RIBS.length; i++) K.bookshelves([HX1 - 0.01, RIBS[i] + 0.22], [HX1 - 0.01, RIBS[i + 1] - 0.22], { y0: FY, h: 2.75, depth: 0.34, shelves: 6, mat: 'wood' });
+  for (let i = 0; i + 1 < RIBS.length; i++) { K.bookshelves([HX1 - 0.01, RIBS[i] + 0.22], [HX1 - 0.01, RIBS[i + 1] - 0.22], { y0: FY, h: 2.75, depth: 0.34, shelves: 6, mat: 'wood' }); yield; } // world: a bay a slice
   bx('wood', HX1 - 0.42, FY + 2.75, RIBS[0], HX1, FY + 2.9, RIBS[4]);
   for (const [z0, z1, x0, x1] of [[67.74, 67.8, HX0, HX1], [38.75, 38.81, HX0, -463.0], [38.75, 38.81, -459.0, HX1]]) {
     bx('wood', x0, FY, z0, x1, 2.6, z1);
     bx('wood', x0, 2.6, z0 - (z0 > 60 ? 0.06 : 0), x1, 2.74, z1 + (z0 > 60 ? 0 : 0.06));
     for (let x = x0 + 0.75; x < x1 - 0.3; x += 1.5) bx('darkwood', x - 0.04, FY + 0.1, z0 > 60 ? z0 - 0.02 : z1, x + 0.04, 2.55, z0 > 60 ? z0 : z1 + 0.02);
   }
+  yield;
   // 5 mahogany ribs: pilasters (plinth, capital), curved laminated brackets, transverse beams; headers + centre beam
   const xp = [HX0 + 0.175, HX1 - 0.175], W = K.buf('wood');
   for (const z of RIBS) {
@@ -236,6 +248,7 @@ function plan(K, live, wins) {
   }
   bx('wood', HX0, 6.85, 38.75, HX0 + 0.35, HH, HZ1); bx('wood', HX1 - 0.35, 6.85, 38.75, HX1, HH, HZ1);
   bx('wood', HX0, 6.85, 38.75, HX1, HH, 39.05); bx('wood', -461.15, 7.08, 38.75, -460.85, HH, HZ1);
+  yield;
   // recessed round cans (web-4): a lamp disc in a white trim ring, 8 per bay between the ribs (emissive only, no lights)
   const can = (x, z) => {
     const n = 12, L = K.buf('light'), T = K.buf('trim');
@@ -249,6 +262,7 @@ function plan(K, live, wins) {
     const z = (RIBS[i] + RIBS[i + 1]) / 2;
     for (const dz of [-1.7, 1.7]) can(x, z + dz);
   }
+  yield;
   // daylight through the courtyard bays: a multiply veil just inside the glass lifts the view out (the ref is exposed for
   // the room, so the courtyard reads bright); dst * (1 + veil)
   if (live) for (const w of wins) {
@@ -256,12 +270,14 @@ function plan(K, live, wins) {
     const x = HX0 - 0.2;
     K.buf('veil').q([x, w.y0, w.z0], [x, w.y0, w.z1], [x, w.y1, w.z1], [x, w.y1, w.z0]);
   }
+  yield;
   // pilaster sconces (frosted cylinders) on the middle ribs
   for (const z of RIBS.slice(1, 4)) for (const [xf, sg] of [[HX0 + 0.35, 1], [HX1 - 0.35, -1]]) {
     const a = xf, b = xf + sg * 0.07, c = xf + sg * 0.2;
     bx('bronze', Math.min(a, b), 2.2, z - 0.05, Math.max(a, b), 3.0, z + 0.05);
     bx('candle', Math.min(b, c), 2.3, z - 0.075, Math.max(b, c), 2.88, z + 0.075);
   }
+  yield;
   // bronze ring chandeliers with frosted candle globes
   const Bz = K.buf('bronze'), Cd = K.buf('candle');
   for (const cz of CHZ) {
@@ -275,6 +291,7 @@ function plan(K, live, wins) {
     K.beam(Bz, [cx, 6.3, cz], [cx, HH, cz], 0.045); K.box(Bz, cx, HH - 0.03, cz, 0.28, 0.06, 0.28);
     K.lightPool(cx, cz, 3.6, { y: FY + 0.012, intensity: 0.2, color: 0xffd9a0 });
   }
+  yield;
   // the courtyard doors (bay 3, middle column): glass leaves swung open into the hall
   for (const [hz, sg] of [[W1[0], 1], [W1[1], -1]]) {
     const z = hz + sg * 0.05, x0 = -471.86, x1 = x0 + (W1[1] - W1[0]) / 2 - 0.06;
@@ -283,6 +300,7 @@ function plan(K, live, wins) {
     bx('bronze', x1 - 0.3, 1.0, z - 0.03, x1 - 0.12, 1.04, z + 0.03);
     K.buf('glass').q([x0 + 0.07, FY + 0.22, z], [x1 - 0.07, FY + 0.22, z], [x1 - 0.07, W1[2] - 0.12, z], [x0 + 0.07, W1[2] - 0.12, z]);
   }
+  yield;
   // dark espresso tables (1.8 x 0.9) with 4 slat-back chairs each, rows thinned with gaps between the tables and a wide
   // cross aisle to the courtyard doors (42 tables)
   const TX = [-469.2, -466.5, -463.8, -458.2, -455.5, -452.8], TZ = [41.6, 44.5, 47.4, 50.3, 53.2, 61.0, 63.9];
@@ -302,6 +320,7 @@ function plan(K, live, wins) {
     for (const sx of [-1, 1]) for (const dz of [-0.45, 0.45]) chair(x + sx * 0.8, z + dz, sx > 0 ? Math.PI / 2 : -Math.PI / 2);
   }
 
+  yield;
   // ================= RESIDENCE CORRIDOR (NW wing, ground floor) =================
   K.wallWithOpenings([CX0, CZ0], [X0, CZ0], { y1: CH, thick: 0.2, mat: 'wall', caps: false });
   K.wallWithOpenings([X0, CZ1], [CX0, CZ1], { y1: CH, thick: 0.2, mat: 'wall', caps: false });
@@ -320,6 +339,7 @@ function plan(K, live, wins) {
     K.lightPool(x, 26.75, 1.3, { y: FY + 0.012, intensity: 0.14, color: 0xfff3e0 });
   }
 
+  yield;
   // ================= lights (8: the hifi/lights.js pool), camera boxes, nav =================
   for (const z of CHZ) K.light(-461, 5.15, z, { color: 0xffdca4, intensity: 19, distance: 17 });
   K.light(-466, 3.7, 25, { color: 0xfff0d8, intensity: 12, distance: 14 });
@@ -388,23 +408,27 @@ export function honorsInterior({ brick, glass, wins = [] }) {
   });
   const o = { baseY: 0, origin: [0, 0], yaw: 0, materials, name: 'honors-interior' };
   const D = createInterior({ ...o, dry: true });
-  plan(D, false, wins);
+  runPlan(plan(D, false, wins)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
+  let building = null;
   out.interior = {
     anchor: [-461, 42], radius: 120, show: 40, see: 60, // see 90 -> 60 (world perf: no draws from inside Bechtel)
     // the portal doors, the lobby's street windows (north, Russell St), the courtyard doors and the Great Hall bays
     entrances: [[-460.75, 14.6, 1.6], [-467, 16.2, 2], [-454, 16.2, 2], [-450, 20, 2], [-450, 35, 2], [-472.2, 57.5, 2], [-472.2, 43.5, 3.5], [-472.2, 50.5, 3.5], [-472.2, 64.5, 3.5]],
-    build: () => {
+    // world: the lazy materials (and their canvas textures) one per slice while the camera approaches (hotspots.js warmList)
+    warm: materials,
+    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      plan(K, true, wins);
+      await runPlan(plan(K, true, wins), 6);
       const { tris } = K.finish();
       // no sun-shadow casting: the shell shades the rooms, and 19 meshes in the cascades were +58 draws outside
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };
-    },
+    })()),
   };
   // terrain sunk under the rooms (honors.js flattens these just below the floor)
   out.pads = [

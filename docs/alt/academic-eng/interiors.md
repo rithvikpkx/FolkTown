@@ -669,15 +669,31 @@ Numbers
 References: `reference/alt/rawls/interior/` (7 photos: Purdue News Service, FRP Inc. / Scholer renderings, Krannert
 School pages; author unknown, needs-clearance; list in `sources.txt`).
 
-Textures: wood reuses `maple.jpg` (cherry and tan by vertex colour), the carpet `carpet-blue` and the granite `granite-tile`
-(CC0, see `docs/assets.md`); the cream plaster panels and the sign atlas (name band, plaque, directory, TV slide, café menu,
+Textures: wood reuses `maple.jpg` (cherry by vertex colour) and the granite `granite-tile`
+(CC0, see `docs/assets.md`); the cream plaster panels, the carpet and the sign atlas (name band, plaque, directory, TV slide, café menu,
 EXIT, room plates, clock, the floor medallion, donor wall, posters, banners) are canvas generated.
 
 Gaps
 - The layout is inferred; offices, classrooms and the upper floors' rooms are doors only. Only the first balcony can be
   reached (the stair stops there; the upper balconies and bridges are walk-solid but have no stair).
-- The clerestory is the exterior's glass; the tympanum glass is opaque. The real fascias are thicker and lit warmer from
-  below than ours (int-rawls-sbs.jpg).
+- The clerestory is the exterior's glass; the tympanum glass is opaque. The real fascias are thicker than ours
+  (int-rawls-sbs.jpg).
+
+Polish (coordinator notes after the first review: too dark, near-black floor, green guards, orange-red cherry)
+- Plaster (`cream`) self-lit warm (emissive 0x7a7262 through the plaster canvas, envMap 0.3) so the walls and fascias read
+  daylit, not lit only by the point lights. The balcony soffits and the back walls' top 1.3 m band use a new `glow`
+  plaster (amber emissive 0xd08a42), and the strip at each fascia's lip is a warm `cove` emissive rather than the white
+  light strip (r3d835368). The two balcony lights are now warm cove washes in the void just off the wave edges (346,
+  7.2, 391.6 and 366, 11.5, 391.8). The vault light is neutral white at 60 (was 40, blue). Still 8 lights.
+- The vault and the end tympana: white self-lit (`vault`, envMap 0) that follows the time of day (white by day, warm at
+  sunset, dark blue at night) via `interior.tod()`, which rawls.js `update()` calls.
+- Carpet: a canvas mid charcoal (#64686f) with light, dark and blue flecks replaces the dark `carpet-blue` tint. Treads and
+  balcony floors are a shade darker.
+- Glass guards: tint 0xf0f4f3, alpha 0.04 to 0.4, neutral edge, so you see through them (rbed4cc58).
+- Cherry 0xdab896 (honey, refs rf02479ad and r15748b62), doors 0xbc9068, grooves 0x80603e. The colonnade columns above
+  the cherry sleeves are smooth pale tan plaster (0xf2dcb4), not wood. The pilasters are a lighter blue-grey (0xa4b8cc).
+- Two draws added (`glow`, `cove`): 14 meshes, 13.3k tris. Colliders unchanged. Perf after the polish: inside p95 10.3 ms,
+  worst 11.6; approach 2917 frames, p95 11.5 ms, worst 29.4, 0 over 50 ms, 0 new programs.
 
 Shots: `docs/alt/shots/academic-eng/int-rawls-*.jpg` (entry, entry-night, lobby, lobby2, ref3d, atrium-night, stair, floor,
 upper, down, l0, out) and `int-rawls-sbs.jpg` (r3d835368 / ref3d, rf02479ad / stair, r15748b62 / floor, rbed4cc58 / down).

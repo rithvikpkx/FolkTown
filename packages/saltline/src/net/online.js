@@ -1072,9 +1072,9 @@ if (typeof window !== 'undefined') {
     get closeReason() {
       return closeReason;
     },
-    /** The game server a join from this page uses (or is using), or null if there is none. */
+    /** The game server this page is joined to, else the one a join would ask first, else null. */
     get serverUrl() {
-      return gameServer().url;
+      return serverInUse || gameServer().url;
     },
     get session() {
       return onlineSession();

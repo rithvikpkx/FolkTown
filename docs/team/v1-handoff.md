@@ -5,6 +5,9 @@ From Rithvik, 2 Dec 2026, 21:10 EST. Give this whole file to your agent. Part 1 
 > [!NOTE]
 > **Update from Atharv, 3 December 2026.** The branch workflow in Part 1 still holds with one change: `v1-release` and `high-fidelity-alternate` were deleted after `main` held every commit of theirs, so branch off `main`, merge into `dev`, test on the dev preview, then merge `dev` into `main`. Part 2's server deploy is done: the server runs `main` with world `dfca46d7…` (re-baked that evening for the collision corrections and on 4 December for the bench fix, see `docs/build-status.md`), and online play works on the site. The rules on secrets, the Collision bake, the deploy budget and force-pushing still hold.
 
+> [!NOTE]
+> **Update from Atharv, 5 December 2026.** You no longer wait for a server deploy to test online. On `dev` and every branch cut from it, the `dev` preview plays on a server that follows `dev` by itself, and any other branch gets a server with `pnpm test-server up` (push the branch first; `pnpm test-server down` gives it back). **Agents: ask the person you work with whether to start one when they want to try a branch online.** No key is needed, only push access. The details are in `docs/multiplayer.md`, "The dev server" and "Test servers". Only the live server, for a release to `main`, is still deployed by hand.
+
 Background reading in this folder, not instructions: [diagnosis-2026-12-01.md](diagnosis-2026-12-01.md) (why the project took longer than a weekend) and [zone1-plan-draft.md](zone1-plan-draft.md) (an unapproved plan from before the merge).
 
 ---

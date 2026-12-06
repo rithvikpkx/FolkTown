@@ -12,12 +12,36 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **Online play:** works on the site. The game server was last deployed on 4 December with the bench fix (`pnpm deploy:server`, see `docs/multiplayer.md`), and `/healthz` reports world `dfca46d7…`, the same as the site. When the colliders change, re-bake, then deploy the server right before the site, or the server refuses clients with 4003.
 
+**Testing a branch online (since 5 December, on `dev`):** nobody deploys a server for testing any more. The `dev` preview and every other branch preview play on servers that take their builds from the previews themselves (`docs/multiplayer.md`, "The dev server" and "Test servers"). **Agents:** when the person you work with wants to try a branch online, or you have pushed a branch that changes the colliders or the server, ask them whether to start a test server; on a yes run `pnpm test-server up` (push the branch first), and `pnpm test-server down` when they are done or the branch is merged. `pnpm test-server status` shows who holds what. A branch whose server and world are the same as `dev`'s needs none. The live server is still deployed by hand, right before a release to `main`.
+
 **Checks on v1 (2 December, on an M1 MacBook with 16 GB):**
 - `pnpm test` (78 files, 1500 passed, 3 skipped) and `pnpm -r typecheck` pass. The Collision bake's 22,500 probes agree with the game, and the golden traces are current.
 - The shooter and walk smoke checks load with no console errors.
 - `pnpm net:checks` passes all four cases: drop and takeover on the first run, lag and names on the second. On the first run the lag case stalled for 10 s after joining; the pre-merge `multiplayer` build also failed two of its checks on this machine. The names case flagged the head's non-blocking font sheet (it has an `onload`), so the check now looks only in the body.
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
+
+## Servers that deploy themselves: the dev server and test servers (5 December 2026): ON DEV, NOT ON MAIN
+
+Until now only the holder of the panel key could put a world on a game server, so a branch that re-baked the collision could not be played online until he deployed. Now a server takes its build from the site's preview:
+
+- **The site's build** (`tools/net/site-build.mjs`, which `vercel.json` runs) also builds the game server and serves it at `/server/server.mjs`, listed with the Collision bake in `/server/manifest.json`. Its version is made from the contents (`site-` and 12 hex digits), and is the same on Vercel and on a laptop.
+- **A follower** (`tools/net/follow-site.mjs`, on the server as `follow.mjs`) runs the game server, reads that list every 20 s, and on a new version downloads what changed, checks the SHA-256s, drains, swaps and restarts. A build that does not stay up 30 s is taken back out.
+- **The dev server** (DanBot "Dev Server", `af2d7cbd`, node Dono-01) follows the `dev` preview for good.
+- **Four test servers** (`t1` to `t4`, the empty "Dono 3" servers on the live server's node, behind its name and certificate) follow whichever branch preview claims them and run nothing otherwise. `pnpm test-server up` claims one for the branch that is checked out, `down` gives it back, `status` shows them all. A claim is a ref, `refs/test-servers/<slot>/<preview host>`, so push access is all it takes.
+- **A preview's page** is built with the list of servers and joins the one whose `/healthz` reports the version in its own manifest (`packages/saltline/src/net/servers.js`). Production is unchanged: one server, its address from `VITE_GAME_SERVER_URL`.
+
+Checked on 5 December:
+
+- This branch's preview (`https://folktown-git-claude-purdue-sho-9ef1b1-rithvikpkx-7614s-projects.vercel.app`) was claimed with `pnpm test-server up`: `t1` went from idle to the preview's build (`site-8d8e1ec1152f`, world `bac211ac…`) by itself, and a headless Chrome on the preview created a Room on it (the server showed 1 Room, 1 player; no console errors).
+- The version built on Vercel is the one a local build of the same commit gives.
+- `pnpm test` passes (66 files, 1,487 tests, 3 skipped), among them the follower against stand-in servers that are real processes, the claim tool against a real git repository, and a whole deploy to the fake panel that ends on the site's build. `pnpm -r typecheck` passes. `pnpm lint` fails only in files this work did not touch (`tools/sv-*.mjs`, `docs/hifi/g4-west-*`, `packages/map-tools/…`, two JSON files under `tools/`).
+
+Not finished:
+
+- **The dev server has no certificate**, so browsers can't reach it: it is on another node than the live server and needs its own DuckDNS name, `folktown-dev.duckdns.org` → 82.38.134.68 (the owner's DuckDNS account), then a certificate and one deploy (the commands are in `docs/multiplayer.md`). Until then `t4` holds `dev` through a claim made by hand (`refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`), which a sweep never removes; give it back with `pnpm test-server down --slot t4` once the dev server answers.
+- `AGENTS.md` (and `CLAUDE.md`, a link to it) does not mention test servers, because the team's rule is not to edit it until Ojas and Rithvik agree. The instruction for agents is in the START HERE section above and in `docs/multiplayer.md`.
+- Known gaps 123 to 125.
 
 ## Interiors of 5 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
 

@@ -352,9 +352,8 @@ export function createPool(io) {
           );
           return { slot: mine.slot, url: mine.url, site, ready: true };
         }
-        say(
-          `Waiting for ${mine.slot} to take ${list.json.version}: it ${h.json ? `says ${describe(h)}` : describe(h)}.`,
-        );
+        const now = h.json ? `says ${describe(h)}` : h.status ? describe(h) : `is ${describe(h)}`;
+        say(`Waiting for ${mine.slot} to take ${list.json.version}: it ${now}.`);
       }
       if (Date.now() >= end) {
         log(

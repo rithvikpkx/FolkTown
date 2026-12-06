@@ -312,6 +312,14 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **Warm:** the module opts into `interior.warm`, which pre-draws the canvas textures and pre-builds the materials. This covers Windsor and Vawter, since they share the module.
 - **Budgets:** 36 draws and 44.5k tris for the whole Windsor interior. There are 12 light descriptors, and the hifi pool keeps the nearest 8.
 - **Shots:** `docs/alt/shots/dorms-north/int-vawter-{ext,entry,fireplace,desk,back,vest,porch}.jpg`.
+- **Polish (6 Dec, edits marked `polish:`):**
+  - Upholstery: sofas and wingbacks are built from a chamfered-box helper (`rbox`). Each has a skirted base, a framed back with a camel hump, rolled arms and loose seat and back cushions. Wingbacks also get wings.
+  - Paintings: three real public-domain T. C. Steele landscapes in one texture (`public/campus/hifi/dn-interiors/windsor-paintings.jpg`). Sources are in `reference/alt/windsor/paintings/sources.txt` and `docs/assets.md`. Two hang on the nave piers and two in the Vawter lobby.
+  - Menus: three real-text boards (GRILL/DELI, HOME STYLE/PASTA, SOUP & SALAD/SWEETS) drawn into the atlas, which is now 1024 × 1024. They are on the nave bulkhead screens and the vestibule screen.
+  - Vestibule: the open leaves have oak stiles and rails, a raised lower panel and glass in the upper sash with a muntin cross.
+  - Colliders are unchanged, so no re-bake is needed. Budgets: 37 draws and 47.5k tris.
+  - Build: the module uses the kit's `runPlan` (IN.sync and `?itrace=1` diagnostics). The plan now has 17 slices, because the lobby, the nave furniture and each aisle were split. No step is over 6.4 ms. Frames total 7.6 to 8.8 ms, with 8.7 to 9.3 ms sync and a 7.2 to 8.7 ms `K.finish` tail. The approach A/B against `&interiors=0` (2 runs each) shows no programs from Windsor, and its long frames are at the baseline level.
+  - Shots: `int-vawter-sofa.jpg` and `int-windsor-menu.jpg`, plus refreshed `int-vawter-{fireplace,back,vest}.jpg` and `int-windsor-nave.jpg`.
 
 ### Earhart Dining Court interior (6 Dec, `earhart-interior.js`)
 - **Code:** `hotspots/lib/earhart-interior.js`, wired in `hotspots/earhart.js` (every edit marked `interior:`). Colliders, interiorBoxes, navOpen and the 8 light descriptors come from a dry pass at load; the meshes are built on approach by a sliced plan (16 sections of 0.1 to about 5 ms each, run about 6 ms a frame) behind a promise guard, so leaving and re-entering mid-build cannot start a second build. `interior.warm` draws the six canvas textures and builds the materials ahead of the build frame.
@@ -337,6 +345,16 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
   - The interior adds 2 programs, both `interior_light_pool` (the kit's shared floor-pool material). They compile asynchronously while the interior is hidden, before its first draw.
 - **Colliders:** checked with the capsule sim (`moveCapsule`), not `?walk=1`. The route through both vestibule door pairs, the room, and out the other pair passes. Walking into each servery counter, the deli arc, the booths along the glass and the vestibule glass stops at the face. No stale plugs at the opened doors.
 - **Shots:** `docs/alt/shots/dorms-north/int-earhart-*.jpg`.
+- **Polish (6 Dec, edits marked `polish:`, one kit edit marked `interior:`):**
+  - Vestibule soffit z-fight: the kit vestibule ceiling sat at 3.12, the same height as the canopy soffit. With `cfg.vest.open` (Earhart only, the one module with a `vest`) it now sits at 3.105, so Shreve and the other twins are unchanged. The vestibule light disc moved down with it.
+  - Floor: the vinyl colours are a step lighter, and roughness went from 0.35 to 0.5. At 0.35 the floor mirrored the dark plenum at grazing angles and read black looking north.
+  - Booths: the seat is a bevelled cushion (`rbox`, the chamfered box from windsor-interior.js). The back is a bevelled cushion with a dark tufted seam and a rounded roll under the maple cap, which is raised 30 mm. The booth collider is unchanged.
+  - Tables: there are now two long tables (row 176.8 mid room with 8 chairs a side, and row 182.6 by the front seating with 6 a side, on two pedestals), replacing five grid cells. About three in ten of the remaining cells are 2-tops on either axis, and the rest are 4-tops. Every table is nudged off the grid by up to ±0.11 m. Every chair is pulled out and turned a little, and about one in four is pulled well out (0.15 to 0.3 m, up to ±0.45 rad). The jitter comes from its own seeded stream, so the colours and the food are unchanged. The aisles the capsule route uses stay clear.
+  - **The table colliders changed, so the Earhart module needs a re-bake.**
+  - Build: the module now uses the kit's `runPlan` (IN.sync and `?itrace=1`). No step is over 2.6 ms. Budgets: 22 draws and 30.7k tris.
+  - Perf, uncapped approach, 2 runs per arm, on vs `&interiors=0`: the build frame was 35.4 and 33.5 ms, with 6.3 to 6.8 ms sync. Frames over 50 ms: 9 and 9 on, 8 and 8 off, all in the load phase, away from the build. The only programs added are the two shared `interior_light_pool` ones, as before.
+  - Capsule route: every pass leg is ok, and every walk-into leg stops at the face.
+  - Shots: refreshed `int-earhart-{vest,room}.jpg`, plus a new `int-earhart-booths.jpg`.
 
 ### Owen Hall (`owen`): context fixes
 The coordinator flagged three objects from a camera at (-520, g+6, -560). That camera is inside the east wing (GIS x -531.6..-519.5), so two of the three are the building seen from within:

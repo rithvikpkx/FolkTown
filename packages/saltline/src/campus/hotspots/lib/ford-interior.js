@@ -68,7 +68,7 @@ function thymeBackdrop(g, y, W, H) {
 let ATLAS = null;
 function atlas() {
   if (ATLAS) return ATLAS;
-  const W = 1024, H = 128, c = cv(W, H * ROWS.length), g = c.getContext('2d'), uv = [];
+  const W = 1024, H = 128, c = cv(W / 2, H * ROWS.length / 2), g = c.getContext('2d'), uv = []; g.scale(0.5, 0.5); // world: half-res canvas, same drawing + uvs (6 -> 1.5 MB)
   ROWS.forEach((r, i) => {
     if (r.draw) { r.draw(g, i * H, W, H); uv.push({ u0: 0, u1: 1, v0: 1 - (i + 1) / ROWS.length, v1: 1 - i / ROWS.length, aspect: W / H }); return; }
     g.fillStyle = r.bg; g.fillRect(0, i * H, W, H);

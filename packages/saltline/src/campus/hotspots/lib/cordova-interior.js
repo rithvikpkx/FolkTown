@@ -146,7 +146,7 @@ const NR = ROWS.length;
 let ATLAS = null;
 function atlas() {
   if (ATLAS) return ATLAS;
-  const W = 1024, H = 128, c = cv(W, H * NR), g = c.getContext('2d'), uv = [];
+  const W = 1024, H = 128, c = cv(W / 2, H * NR / 2), g = c.getContext('2d'), uv = []; g.scale(0.5, 0.5); // world: half-res canvas, same drawing + uvs (5.3 -> 1.3 MB)
   ROWS.forEach((r, i) => {
     const v0 = 1 - (i + 1) / NR, v1 = 1 - i / NR;
     if (r.draw) { r.draw(g, i * H, W, H); uv.push({ u0: 0, u1: 1, v0, v1, aspect: W / H }); return; }

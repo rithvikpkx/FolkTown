@@ -223,15 +223,33 @@ export function hall(G, S) {
   };
   const baseWin = (f, s0, y0, s1, y1) => K.win(f, s0, y0, s1, y1, { dep: 0.12, reveal: B.stone, frame: B.frame, fw: 0.05, flatFrame: true, rows: [y0 + (y1 - y0) / 3, y0 + (2 * (y1 - y0)) / 3], blinds: 0.25 });
   // storefront (aluminium, see-through glass) with a lit vestibule box behind it, interior-ready: doors = [[s0, s1], ...] leaves
-  const store = (f, s0, s1, y0, y1, { xs = [], ys = [], doors = [], dep = 0.18, vest = 2.6, revBuf = B.stone, decal = null } = {}) => {
+  // open: an enterable storefront (the module draws the room behind it): no vestibule box, no glass or bottom rail in the door
+  // gap, the leaves swung 90 degrees inward against the jambs
+  const store = (f, s0, s1, y0, y1, { xs = [], ys = [], doors = [], dep = 0.18, vest = 2.6, revBuf = B.stone, decal = null, open = false } = {}) => {
     const P = f.P, ob = -dep - vest;
     rev(revBuf, f, s0, y0, s1, y1, dep, 0.4, 0.4);
+    const mw = 0.045, a0 = -dep - 0.03, a1 = -dep + 0.07;
+    if (open && doors.length) {
+      const dA = Math.min(...doors.flat()), dB = Math.max(...doors.flat()), head = ys[0] ?? y0 + 2.3, dc = (dA + dB) / 2;
+      K.quad(B.dglass, f, s0, y0, dA, y1, -dep); K.quad(B.dglass, f, dB, y0, s1, y1, -dep); K.quad(B.dglass, f, dA, head, dB, y1, -dep);
+      for (const x of [s0 + mw, ...xs, s1 - mw]) K.blk(B.door, f, x - mw, y0, x + mw, y1, a0, a1);
+      for (const y of [...ys, y1 - mw]) K.blk(B.door, f, s0, y - mw, s1, y + mw, a0, a1);
+      K.blk(B.door, f, s0, y0, dA, y0 + 2 * mw, a0, a1); K.blk(B.door, f, dB, y0, s1, y0 + 2 * mw, a0, a1);
+      for (const [a, b] of doors) { // leaf: hinge at the outer jamb, 5 cm thick, reaching (b - a) into the room
+        const out = Math.abs(a - dc) > Math.abs(b - dc), h0 = out ? a : b - 0.05, h1 = h0 + 0.05, o1 = a0, o0 = a0 - (b - a) + 0.02, yh = Math.min(head, y0 + 2.4) - 0.02;
+        K.blk(B.door, f, h0, y0 + 0.01, h1, y0 + 0.13, o0, o1); K.blk(B.door, f, h0, yh - 0.1, h1, yh, o0, o1);
+        K.blk(B.door, f, h0, y0 + 0.01, h1, yh, o0, o0 + 0.1); K.blk(B.door, f, h0, y0 + 0.01, h1, yh, o1 - 0.1, o1);
+        const hm = (h0 + h1) / 2; B.dglass.q(P(hm, y0 + 0.13, o1 - 0.1), P(hm, y0 + 0.13, o0 + 0.1), P(hm, yh - 0.1, o0 + 0.1), P(hm, yh - 0.1, o1 - 0.1), 1, 1);
+        tube(B.steel, P(hm + (out ? 0.06 : -0.06), y0 + 1.0, o0 + 0.16), P(hm + (out ? 0.06 : -0.06), y0 + 1.0, o1 - 0.3), 0.018, 5);
+      }
+      if (decal) signQuad(B.decal, f, decal[0], decal[1], decal[2], decal[3], -dep + 0.075);
+      return;
+    }
     K.quad(B.vest, f, s0, y0, s1, y1, ob); // back wall (seen through the glass)
     B.vest.q(P(s0, y0, -dep), P(s0, y0, ob), P(s0, y1, ob), P(s0, y1, -dep), 0.5, 0.5); B.vest.q(P(s1, y0, ob), P(s1, y0, -dep), P(s1, y1, -dep), P(s1, y1, ob), 0.5, 0.5);
     B.vceil.q(P(s0, y1 - 0.01, -dep), P(s0, y1 - 0.01, ob), P(s1, y1 - 0.01, ob), P(s1, y1 - 0.01, -dep), 0.5, 0.5);
     B.vfloor.q(P(s0, y0 + 0.01, ob), P(s0, y0 + 0.01, -dep), P(s1, y0 + 0.01, -dep), P(s1, y0 + 0.01, ob), 0.5, 0.5);
     K.quad(B.dglass, f, s0, y0, s1, y1, -dep);
-    const mw = 0.045, a0 = -dep - 0.03, a1 = -dep + 0.07;
     for (const x of [s0 + mw, ...xs, s1 - mw]) K.blk(B.door, f, x - mw, y0, x + mw, y1, a0, a1);
     for (const y of [y0 + mw, ...ys, y1 - mw]) K.blk(B.door, f, s0, y - mw, s1, y + mw, a0, a1);
     for (const [a, b] of doors) {
@@ -315,7 +333,7 @@ export function hall(G, S) {
     const sw = f.at(v.wx, v.ring[0][1]) < f.L / 2 ? 0 : f.L; // s of the wing end
     if (toLot && v.lobby) { // entrance lobby: 2-storey storefront with gold decal, steps, shrubs
       const c = f.L / 2, gw = Math.min(5.6, f.L - 3.2), g0 = c - gw / 2, g1 = c + gw / 2, yd = 0.85, yt = 5.75;
-      D.open.push({ r: [g0, yd, g1, yt], fn: () => store(f, g0, g1, yd, yt, { xs: [c - 0.95, c + 0.95], ys: [yd + 2.4, yd + 2.62, yd + 3.95], doors: [[c - 0.95, c], [c, c + 0.95]], vest: 4.2, revBuf: B.cream, decal: [g0 + 0.3, yd + 2.75, g1 - 0.3, yd + 3.85] }) });
+      D.open.push({ r: [g0, yd, g1, yt], fn: () => store(f, g0, g1, yd, yt, { xs: [c - 0.95, c + 0.95], ys: [yd + 2.4, yd + 2.62, yd + 3.95], doors: [[c - 0.95, c], [c, c + 0.95]], vest: 4.2, revBuf: B.cream, decal: [g0 + 0.3, yd + 2.75, g1 - 0.3, yd + 3.85], open: !!S.openLobby?.(v) }) });
       D.bands.push({ buf: B.cream, y0: yt + 0.05, y1: yt + 0.3, o1: 0.05, s0: g0 - 0.25, s1: g1 + 0.25 });
       D.items.push({ s0: g0, s1: g1, y0: -1, fn: () => { const e = stair(f, g0 - 0.2, g1 + 0.2, yd, { land: 1.8, steps: [c - 1.7, c + 1.7], rails: [c - 1.0, c + 1.0], cheek: false }); SITE.lobbyFeet.push({ f, c, out: e }); for (const s of [g0 - 0.9, g1 + 0.9]) { const p = f.P(s, 0, 1.2); K.shrubs([[p[0], p[2]], [...(() => { const q = f.P(s + (s < c ? -1.3 : 1.3), 0, 1.0); return [q[0], q[2]]; })()]], 0.75, 1.0); } } });
     } else if (toCourt && !v.lobby) { // courtyard link: glazed stair strip at the wing end with a door at grade, punched windows elsewhere

@@ -50,6 +50,27 @@ Rounds: 1 tower too wide/squat, bell mansard flat, hip too prominent, brick satu
 
 Gaps: west façade, roof behind the cornice and the west sides of the mansards and tower are inferred (no west or aerial photos found); lancet tracery and gable trim simplified; stair layout from photos (OSM shows east steps only).
 
+### University Hall Student Commons interior (6 Dec, lazy)
+
+The 2025 renovation's two-storey Student Commons is enterable through the three pavilion doors (both east, NW). The plan is in `hotspots/lib/alt-academic-core-univ-interior.js` (`univPlan`, `univInteriorMats`, `UI`); a dry pass gives the colliders, 8 lights, 6 navOpen carves and the interior boxes at load, and the meshes are built on first approach (meshOnly kit, castShadow false): 20 meshes, 31.1k tris, about 450 ms in Chrome. `interiorFog: 0.25`.
+
+Spaces (from the Purdue Stories renderings `Purdue-UniversityHall-StudentCommons.jpg` and `-Academy-Overlook.jpg`):
+- F1 (1.9): white marble with a grey-green patterned carpet under the café tables in the void; round white café tables with taupe chairs, a high oak counter with stools (east), burgundy high-back booths and ottomans (west); oak wainscot with cap rail, oak window casings with the round-cornered surround bead, brass sconces, EXIT signs; an oak slat ceiling under the west balcony;
+- the full-height feature wall on the south partition: dark panel, oak shelf grid, plank books and the framed WHY I CHOSE PURDUE screen;
+- six hero cast-iron columns on the balcony edges, modelled on the reinstalled original (`Purdue-UniversityHall-original-Column-reinstalled-2025.jpg`): sleeve base, round shaft, bolted collar band, flare under a square cap plate (lathe profiles per storey);
+- F2 (6.6) marble balcony on steel fascia beams with brackets, cast-iron filigree railing (alpha texture: bars and stadium loops) with a brass handrail; booths and ottomans west, study desks east; reached by an oak stair along the north edge of the void;
+- the oak coffered ceiling over the void (11.75) with square downlights in a white surround (11.2).
+
+Exterior changes: the footprint prism is split into shell solids (closed end blocks |z| ≥ 12.05, centre walls, pavilion jogs and ends, pavilion fronts open at the doors with lintels, attic/roof over the Commons ceiling and the tower with `proxyFrom 0`). Commons windows use a front-side parallax glass so the view from inside goes out; the doors are open frames with a fanlight bar. The entrance landings, every step of the three flights and the west flight/landing rails now have their own colliders (shooter mode climbs solids, not `floor()`).
+
+Walk-in (`.scratch/uh-walkin.mjs`, real physics, capsule r 0.32 h 1.8): with `colfix=0` all 12 checks pass (both east flights, landings and doors, across the Commons, oak stair to the balcony, both balcony railings hold, west door out and down its flight, jump in the void). With the committed collision fixes ON, 5 fail: the 13 `university-hall` adds in `collision-fixes.json` are plugs from the old closed building (railing plugs on the old west stair, a door plug at x ≈ −11.3 across the west door, two bars across the east flights) and need the coordinator's re-bake.
+
+Perf (`tools/hifi/interior-perf.mjs university-hall`): 400/200/100/50/20 m shipped vs no interior within noise (draws equal at 400/200; 85–92 fps), inside 94 fps, p95 12.1 ms, 975 draws; approach 27 s, worst 16.7 ms, 0 frames over 50 ms, 0 new programs.
+
+Shots: `shots/academic-core/int-univ-*.jpg` (entrance, entrance-night, door, commons, void-up, cafe, stair, overlook, overlook2, west, column) and `int-univ-sbs.jpg` (rendering | game).
+
+Gaps: two Memorial Mall trees (`memorial-mall.js`, not ours) 4 m off the east centre wall at about (−82.1, 228.0) and (−81.6, 220.4) push their crowns through the wall under the F2 slab (int-univ-column); chairs are lighter than the ref's dark grey; no people, laptops or table props; the F2 rooms off the balcony are fake doors; the stair is a straight oak flight (the ref's stair hall is off-camera); the west windows look out on inferred landscaping.
+
 ## Stanley Coulter Hall (`stanley-coulter.js`)
 
 First pass by H1 (U of 1917 wings + 1994 north addition, ArcGIS footprint, Esri ortho roof plan). Lead pass (session 4) against photos w01 (south front from Oval Drive), w02 (SW corner), w03 (portal), w06 (east face with the Bell Tower):
@@ -394,6 +415,10 @@ Per building:
 | Elliott curtain velour `hifi/elliott/velour.jpg` (red-toned) | https://polyhaven.com/a/velour_velvet | Poly Haven | CC0 |
 | Elliott interior fluting, seat fabric, Deco inlay, EXIT signs (canvas) | generated in code | FolkTown | n/a |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
+| University Hall interior marble `hifi/univ/marble.jpg` | https://ambientcg.com/view?id=Marble012 | ambientCG (Lennart Demes) | CC0 |
+| University Hall interior oak `hifi/univ/oak.jpg` | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
+| University Hall interior carpet, iron filigree alpha, screen, EXIT signs (canvas) | generated in code | FolkTown | n/a |
+| University Hall interior reference photos/renderings (not shipped) `reference/alt/univ/interior/` | https://stories.purdue.edu/restoring-purdues-university-hall-as-a-campus-crown-jewel/, https://www.cla.purdue.edu/news/college/2025/university-hall-renovation-and-preservation.html (listed in `sources.txt`) | Purdue University Marketing and Communications / College of Liberal Arts; renderings Workshop Architects / MSKTD; archival Purdue Archives | needs-clearance |
 | Hicks / Math / Recitation reference photos (not shipped) | `reference/alt/hicks/sources.txt`, `reference/alt/math/sources.txt`, `reference/alt/recitation/sources.txt` | various | needs-clearance unless listed there |
 | Hicks reading-room floor `hifi/hicks/oak-floor.jpg` | https://polyhaven.com/a/laminate_floor_02 | Poly Haven | CC0 |
 | Hicks booth-chair pattern, carpet (canvas) | generated in code | FolkTown | n/a |

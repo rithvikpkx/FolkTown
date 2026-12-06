@@ -63,7 +63,8 @@ export async function build(G = {}, zone = {}) {
     warm: [1.0, 0.80, 0.46], cool: [0.98, 0.86, 0.62], wall: [0.68, 0.56, 0.44], floor: [0.22, 0.16, 0.12],
     strength: 1.35, blinds: 0.2, fresnel: 1.05, seed: 81, name: 'honors_commons_glass_hero',
   });
-  const heroClear = clearArchGlassMaterial({ name: 'honors_hero_clear_glass', minAlpha: 0.06, maxAlpha: 0.7 });
+  // near-colourless and less reflective so the courtyard reads bright through the Great Hall bays (web-4)
+  const heroClear = clearArchGlassMaterial({ name: 'honors_hero_clear_glass', tint: 0xeef2f0, envMapIntensity: 0.7, minAlpha: 0.03, maxAlpha: 0.45 });
   const glassBayMat = parallaxGlassMaterial({
     color: 0x628096, room: [3.2, 3.1, 5.2], lit: 0.62,
     warm: [1.0, 0.82, 0.54], cool: [0.84, 0.92, 1.0], wall: [0.66, 0.64, 0.58],
@@ -79,6 +80,7 @@ export async function build(G = {}, zone = {}) {
     stone: new MeshStandardMaterial({ side: DoubleSide, map: ashlarTex({ base: [222, 216, 204], tile: 4, bw: 1.2, bh: 0.6, seed: 19, vary: 8 }), roughness: 0.82 }),
     spandrel: new MeshStandardMaterial({ side: DoubleSide, color: 0xe4e2dc, roughness: 0.52, metalness: 0.15 }), // pale off-white/cream spandrels (photo 01)
     bronze: new MeshStandardMaterial({ side: DoubleSide, color: 0x35322e, metalness: 0.55, roughness: 0.42 }),
+    heroFrame: new MeshStandardMaterial({ side: DoubleSide, color: 0x171513, metalness: 0.45, roughness: 0.5 }),
     precast: new MeshStandardMaterial({ side: DoubleSide, color: 0xd6d4ce, roughness: 0.78 }),
     sconce: new MeshStandardMaterial({ side: DoubleSide, color: 0xfff8e6, emissive: 0xffe4aa, emissiveIntensity: 2.0, roughness: 0.25 }),
     ember: new MeshStandardMaterial({ side: DoubleSide, color: 0xff8830, emissive: 0xd84c10, emissiveIntensity: 1.8, roughness: 0.6 }),
@@ -96,7 +98,7 @@ export async function build(G = {}, zone = {}) {
     if (o.glass === 'glassCommons') {
       const c = f.P((s0 + s1) / 2, (y0 + y1) / 2, 0);
       if (c[1] < 7.5 && HONORS_INT.hero(c[0], c[2])) {
-        o = { ...o, glass: 'glassHero' };
+        o = { ...o, glass: 'glassHero', frame: o.frame === 'bronze' ? 'heroFrame' : o.frame }; // near-black bronze mullions (web-4)
         const p0 = f.P(s0, 0, 0), p1 = f.P(s1, 0, 0);
         heroWins.push({ x0: Math.min(p0[0], p1[0]), x1: Math.max(p0[0], p1[0]), z0: Math.min(p0[2], p1[2]), z1: Math.max(p0[2], p1[2]), y0, y1 });
       }

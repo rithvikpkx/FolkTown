@@ -1,7 +1,7 @@
 // Collision against what is drawn, over the whole map, in headless Chrome. page.js does the work in the game page,
 // one 64 m square at a time (with 32 m of margin); this drives it and keeps the results.
 //
-//   node tools/collision-audit/audit.mjs [--out dir] [--squares all|colliders|modules|x0,z0,x1,z1] [--raw] [--png] [--resume]
+//   node tools/collision-audit/audit.mjs [--out dir] [--squares all|colliders|modules|x0,z0,x1,z1] [--raw] [--png] [--resume] [--lazy-interiors]
 //
 //   --squares  all: every square of the map (the default: what is drawn where no collider is, a wood or a fence,
 //              needs looking at too); colliders: only the squares that hold a collider; modules: only those of the
@@ -10,6 +10,10 @@
 //              (without it: the world as the game ships it, to see what is left)
 //   --png      a map of every square next to its results
 //   --resume   keep the squares <out> already holds (from a run that stopped, or one over fewer squares) and run the rest
+//   --lazy-interiors  the old behaviour: lazy interiors (hotspots.js `lazyInterior`) are not built, so the furniture an
+//              interior draws is missing while its colliders (in the eager result) are there, and the squares propose
+//              dropping them. By default the page loads with ?interiors=eager, the audit waits until every interior is
+//              built, and page.js voxelises every built interior whatever its distance-based visibility
 //
 // It uses the last build (pnpm --filter saltline build) and takes about a third of a second a square. A collider that stands
 // where nothing is drawn "may give way": the flood then goes through it and may find the next one behind it, so
@@ -29,7 +33,8 @@ const BARE_MIN = 8, BARE_PART = 0.25; // as in page.js
 const pageSrc = readFileSync(new URL('./page.js', import.meta.url), 'utf8');
 // decisions a person made after looking: modules where colliders may give way one behind the other, colliders that stay
 const review = JSON.parse(readFileSync(new URL('./review.json', import.meta.url), 'utf8'));
-const query = `autostart=1&noaudio=1&eager=1${raw ? '&colfix=0' : ''}`;
+const lazyInt = args.includes('--lazy-interiors');
+const query = `autostart=1&noaudio=1&eager=1${raw ? '&colfix=0' : ''}${lazyInt ? '' : '&interiors=eager'}`;
 
 requireDist();
 mkdirSync(out, { recursive: true });
@@ -110,7 +115,16 @@ const session = () => withPage([], { uncapped: true }, async ({ send, ev, logs }
   await ev(`setInterval(() => { const g = window.__G && window.__G.game; if (g && g.state === 'paused' && g.resume) g.resume(); }, 250); 1`);
   const waker = setInterval(wake, 5000);
   try {
+    if (!lazyInt) {
+      // ?interiors=eager builds them one at a time after the load: wait for all of them (built or failed)
+      const st = `(() => { const L = window.__hifi.hot.list.filter((l) => l.interior); return { n: L.length, left: L.filter((l) => l.interior.state === 'pending' || l.interior.state === 'building').map((l) => l.name), failed: L.filter((l) => l.interior.state === 'failed').map((l) => l.name) }; })()`;
+      let s = null;
+      for (const s0 = Date.now(); Date.now() - s0 < 600_000; await sleep(500)) { try { s = await ev(st); } catch { continue; } if (s && !s.left.length) break; }
+      if (!s || s.left.length) throw new Error(`interiors not built: ${JSON.stringify(s && s.left)}`);
+      if (!init) console.log(`${s.n} interiors built${s.failed.length ? `, FAILED: ${s.failed.join(', ')}` : ''}`);
+    }
     await ev(pageSrc);
+    if (!lazyInt) await ev('window.__A.allInteriors = true; 1');
     const now = await call('window.__A.init()');
     if (now.failed?.length || now.pending?.length) throw new Error(`modules missing: ${JSON.stringify([now.failed, now.pending])}`);
     if (!init) {
@@ -120,7 +134,7 @@ const session = () => withPage([], { uncapped: true }, async ({ send, ev, logs }
       const had = resume && existsSync(`${out}/summary.json`) ? JSON.parse(readFileSync(`${out}/summary.json`, 'utf8')) : null;
       if (had) {
         const before = JSON.parse(readFileSync(`${out}/init.json`, 'utf8'));
-        if (before.cols !== init.cols || before.sum !== init.sum || had.raw !== raw) throw new Error(`${out} holds an audit of other colliders: it cannot be resumed`);
+        if (before.cols !== init.cols || before.sum !== init.sum || had.raw !== raw || (had.interiors || 'lazy') !== (lazyInt ? 'lazy' : 'eager')) throw new Error(`${out} holds an audit of other colliders: it cannot be resumed`);
       }
       writeFileSync(`${out}/init.json`, JSON.stringify(init));
       writeFileSync(`${out}/cols.json`, JSON.stringify(cols));
@@ -182,7 +196,7 @@ while (await session()) console.log('starting Chrome afresh', secs());
 
 const sum = { squares: squares.length, runs, giveWay: carv.size, tall: 0, low: 0, far: 0, inv: 0, wall: 0, carve: 0 };
 for (const t of totals.values()) for (const k of ['tall', 'low', 'far', 'inv', 'wall', 'carve']) sum[k] += t[k];
-writeFileSync(`${out}/summary.json`, JSON.stringify({ ...sum, raw, carvable: [...carv.keys()], perSquare: Object.fromEntries(totals) }));
+writeFileSync(`${out}/summary.json`, JSON.stringify({ ...sum, raw, interiors: lazyInt ? 'lazy' : 'eager', carvable: [...carv.keys()], perSquare: Object.fromEntries(totals) }));
 console.log(`${raw ? 'without' : 'with'} the corrections, ${sum.squares} squares (0.25 m cells):`);
 console.log(`  standing places cut by drawn geometry: ${sum.tall} by a wall (a metre or more in one piece), ${sum.low} by something lower or by a floor drawn over the ground`);
 console.log(`  places where a collider stops the player with nothing drawn within 0.75 m: ${sum.inv} (${sum.far} with nothing within 2 m)`);

@@ -262,11 +262,20 @@
       for (const c of o.children) walk(c, mod);
     };
     const pass = () => {
+      // audit.mjs (not --lazy-interiors): every built lazy interior is drawn, whatever hotspots.js' distance-based
+      // visibility (and floor split) says for the shot camera, then put back as it was
+      const forced = [];
+      if (A.allInteriors) for (const l of H.hot.list) {
+        const it = l.interior;
+        if (!it || it.state !== 'built' || !it.group) continue;
+        for (const g of [it.group, ...(it.floors || []).map((f) => f.group)]) if (!g.visible) { g.visible = true; forced.push(g); }
+      }
       root.updateMatrixWorld(true);
       for (const c of root.children) {
         if (c.name.startsWith('hotspot_proxy_') || c.name === 'hifi_cam_probe') continue;
         walk(c, A.modOf.get(c) || c.name);
       }
+      for (const g of forced) g.visible = false;
     };
     const cx = tx + size / 2, cz = tz + size / 2, gy = T.heightAt(cx, cz);
     const poses = opt.poses || [[cx, gy + 40, cz, cx + 0.01, gy, cz + 0.4], [cx, gy + 1.7, cz, cx + 10, gy + 1.7, cz]];

@@ -508,6 +508,19 @@ it no longer reads grey), tables and chairs are cherry instead of near-black, th
 redder cherry with more sheen, the pale ceiling carries a little emissive for bounce, and the
 chandelier lights are a bit stronger (19, range 17). No geometry or collider change.
 
+Window wall pass (coordinator notes, no colliders): the hero clear glass in `honors.js` is now
+near-colourless and less reflective (tint 0xeef2f0, alpha 0.03 to 0.45, env 0.7). The hero
+windows' mullions use their own near-black bronze. A multiply "daylight veil" quad sits just
+inside each courtyard bay (dst × about 1.65, one mesh, no light) so the courtyard reads bright the
+way web-4 is exposed for the room. At night it only lifts the lamps a little. The brick piers
+take a little emissive from their own map so they read red in the hall's shade. The ceiling has
+32 round recessed cans (lamp disc in a white trim ring, emissive only) in place of the 16
+square ones. The table and chair cherry is matte (roughness 0.64, env 0.28) so the tops lose
+the sky sheen. Now 22 meshes, 64,934 triangles, 8 lights. Draws: 20 m 821 shipped vs 848
+hidden, 50 m 928 / 901, 200 m and 400 m within noise. Inside: 751 calls at 99 fps. Approach:
+worst frame 34.6 ms, 0 frames over 50 ms, 0 new programs. Shots: `int-honors-bay.jpg`,
+`int-honors-bay-night.jpg`, and a refreshed `int-honors-hall.jpg`.
+
 Draws at 20 m, re-measured after the shadow fix (`interior-perf.mjs honors`): shipped 818 calls
 vs 847 with the interior hidden (within noise; before the fix 874 vs 797, the +77 being 19 meshes
 drawn into 3 shadow cascades plus the main pass). 50 m 925 / 900, 200 m and 400 m identical,
@@ -561,7 +574,10 @@ Spaces, all reachable on foot from the SE glass entrance (double doors in the cu
   tufted banquette on the west wall with five square two-tops (maroon and grey-blue
   tops, dark pedestals), cherry chairs, warm artichoke-style pendants over each table,
   two murals, and the curved glass rail looking over the hall. One light (moved from the
-  lobby, which now has one) lights the gallery and its stair.
+  lobby, which now has one) lights the gallery and its stair. Touch-up (coordinator notes, no
+  colliders): the treads take a little emissive from their own terrazzo map so they read
+  mid-grey in the slot, the deck columns are matte painted (limestone white, no metal), and the
+  two-tops are a laminate with a faint streak and speckle map that also drives the roughness.
 
 The servery island now has perforated silver front panels in maple frames, and three
 set-back plate cubbies with two shelves of white plate stacks (scholer-0201-65). The

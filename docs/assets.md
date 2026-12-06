@@ -598,7 +598,6 @@ All other textures are already in the repo and recorded in `docs/assets.md`:
 - Wiley Dining interior (`wiley-interior.js`): the four textures (terrazzo, wave carpet, wood slats, and an atlas holding the station signs, paintings, menu screens, swipe screen, cooler, lattice wallpaper, grill backsplash, the court's name and the pizza oven face) are drawn on a canvas in code. The brick reuses the exterior's `bricks085` (ambientCG, CC0). No new files.
 - `reference/alt/wiley/interior/wiley-servery-open-flame-scholer-0510-03.jpg`, `wiley-dining-hall-counter-scholer-0510-17.jpg`, `wiley-booth-alcove-scholer-0510-18.jpg` and `wiley-servery-hall-terrazzo-scholer-0510-21.jpg` (http://www.scholer.com/portfolio/education/colleges_universities/pu_wl/wiley_dining.html): Scholer Corporation project photos, reference only, needs-clearance. Details in `reference/alt/wiley/interior/sources.txt`.
 - `reference/alt/cary-quad/interior/cary-lounge-award-2005.jpg` (https://www.purdue.edu/uns/images/%2B2005/carylounge-award.jpg) and `cary-knightspot-grill-2007.jpg` (https://www.purdue.edu/uns/images/%2B2007/cary-newgrill.jpg): Purdue News Service photos, reference only, needs-clearance. Details in `reference/alt/cary-quad/interior/sources.txt`.
-- `reference/alt/windsor/interior/windsor-dining-award-2007.jpg`, `windsor-servery-2005.jpg` (purdue.edu/uns, Purdue News Service) and `rg-duhme-hall-img1..3.jpg`, `rg-wood-hall-img1..4.jpg` (https://rgcollaborative.com/projects/Education/purdue-university-duhme-hall and …-wood-hall, RG Collaborative): reference only, needs-clearance. Details in `reference/alt/windsor/interior/sources.txt`. Windsor interior textures (`windsor-interior.js`) are drawn on a canvas in code, apart from the shared exterior brick and slate.
 
 Reference photographs are used for comparison only and are not shipped. The source URL, author and licence of each are listed per building in:
 - Wiley Hall lobby interior (`wiley-lobby.js`): the four textures (fleck carpet, teak veneer, plaid, and an atlas with the paintings, posters, P shields, desk sign, piano keys, mailboxes, cork board and name board) are drawn on a canvas in code. No new files.
@@ -714,6 +713,8 @@ No external assets used so far.
 | Asphalt031 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 |
 | qwantani_night_puresky (2K HDRI, darkened jpg) | https://polyhaven.com/a/qwantani_night_puresky | Greg Zaal, Jarod Guest (Poly Haven) | CC0 |
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
+| KTX2 copies, `public/ktx2/**` (round 9k, derived) | Encoded from the file at the same path under `public/` | Same as that original's row | Same as that original's row |
+| Basis Universal transcoder, `public/basis/` | three r180 `examples/jsm/libs/basis/` (https://github.com/BinomialLLC/basis_universal) | Binomial LLC | Apache 2.0 |
 
 ## high-fidelity-alternate reference photos
 

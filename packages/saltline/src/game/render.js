@@ -1103,7 +1103,7 @@ ${ge}`,
         let Oe = z.uniforms,
           mt = e.level && e.level.interiorBoxes && e.level.interiorBoxes[0];
         mt
-          ? (Oe.uBoxMin.value.copy(mt.min), Oe.uBoxMax.value.copy(mt.max), (Oe.uBoxDust.value = x.volInteriorDust))
+          ? (Oe.uBoxMin.value.copy(mt.min), Oe.uBoxMax.value.copy(mt.max), (Oe.uBoxDust.value = mt.fog != null ? mt.fog - 1 : x.volInteriorDust)) // team world: per-box `fog` (hifi/hotspots.js interiorFog): extinction x fog in the box (uBoxDust -1 = clear)
           : (Oe.uBoxDust.value = 0);
         let $e = ce.shadow && ce.shadow.map ? ce.shadow.map.texture : null;
         ((Oe.tShadow.value = $e),

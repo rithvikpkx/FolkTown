@@ -27,7 +27,7 @@ const FLR = 0.16, CEIL = 4.69, SCEIL = 4.25; // m: lobby floor line, lobby + mez
 const inMat = (m) => { m.userData.interior = true; return m; }; // render.js interior env probe
 // g: speckled cream terrazzo (photo), 4 m tile; vertical honey-oak boards 0.1 m (photo), 2 m tile; patterned ottoman fabric
 const terrTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(41); g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = R(), s = 0.8 + R() * 1.8; g.fillStyle = v < 0.4 ? 'rgba(78,76,72,.3)' : v < 0.75 ? 'rgba(255,255,252,.45)' : 'rgba(186,166,136,.26)'; g.fillRect(R() * w, R() * h, s, s); } });
-const oakTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(43), n = 20, bw = w / n; for (let i = 0; i < n; i++) { const k = 0.93 + R() * 0.1; g.fillStyle = `rgb(${Math.min(255, 238 * k) | 0},${(204 * k) | 0},${(158 * k) | 0})`; g.fillRect(i * bw, 0, bw, h); for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(160,112,64,${0.03 + R() * 0.05})`; g.fillRect(i * bw + R() * bw, 0, 1 + R() * 2, h); } g.fillStyle = 'rgba(120,84,48,.18)'; g.fillRect(i * bw, 0, 1, h); } });
+const oakTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(43), n = 20, bw = w / n; for (let i = 0; i < n; i++) { const k = 0.93 + R() * 0.1; g.fillStyle = `rgb(${Math.min(255, 242 * k) | 0},${(196 * k) | 0},${(154 * k) | 0})`; g.fillRect(i * bw, 0, bw, h); for (let j = 0; j < 14; j++) { g.fillStyle = `rgba(160,112,64,${0.03 + R() * 0.05})`; g.fillRect(i * bw + R() * bw, 0, 1 + R() * 2, h); } g.fillStyle = 'rgba(120,84,48,.18)'; g.fillRect(i * bw, 0, 1, h); } });
 const poufTex = () => canvasTex(256, 256, (g, w, h) => { const pal = ['#5d6a72', '#c9c2b4', '#d08a3c', '#3f4d57']; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = pal[(x * 3 + y * 5 + ((x * y) % 3)) % 4]; g.beginPath(); g.moveTo(x * 32, y * 32 + 16); g.lineTo(x * 32 + 16, y * 32); g.lineTo(x * 32 + 32, y * 32 + 16); g.lineTo(x * 32 + 16, y * 32 + 32); g.fill(); } });
 const plaqueTex = () => canvasTex(512, 320, (g, w, h) => { const R = rng(47); g.fillStyle = '#f4f3ef'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a4f55'; g.font = '600 30px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('KRACH LEADERSHIP CENTER', w / 2, 52); g.font = '400 16px Helvetica, Arial, sans-serif'; g.fillText('made possible through the generosity of', w / 2, 82); g.fillStyle = '#80868c'; for (let r = 0; r < 9; r++) for (let c = 0; c < 3; c++) g.fillRect(40 + c * 150 + R() * 14, 110 + r * 21, 90 + R() * 30, 6); }, { repeat: false });
 // materials built on first access (the lazy pass), never by the dry collider pass
@@ -142,8 +142,8 @@ export async function build(G, zone) {
   // team world (9f, coordinator critique): the ref lobby is near-white terrazzo and light maple; ours read mid-grey and dark. Lighter
   // albedos, plus a stronger interior env probe on the big surfaces (envMapIntensity is a uniform: no new programs) for the bounce.
   const bright = (m, e) => { m.envMapIntensity = e; m.userData.keepEnvIntensity = true; return inMat(m); };
-  const OAK = bright(std({ map: oakTex(), roughness: 0.5, emissive: 0x1c150d }), 1.3);
-  const TR = K.addMat('kTerr', bright(std({ map: terrTex(), roughness: 0.18, emissive: 0x2c2b28 }), 1.8)), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', bright(std({ color: 0xf0ede7, roughness: 0.9 }), 1.4));
+  const OAK = bright(std({ map: oakTex(), roughness: 0.5, emissive: 0x1e140c }), 1.0);
+  const TR = K.addMat('kTerr', bright(std({ map: terrTex(), roughness: 0.18, emissive: 0x46443f }), 1.8)), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', bright(std({ color: 0xf0ede7, roughness: 0.9 }), 1.4));
   // lobby ceiling (Krach only; B.ceil is the kit's): the kit ceiling (same program) with more emissive for the bounce off the pale floor.
   // Not on the interior probe: its -Y face sees the lawn under the (lazy) floor and turned the down-facing ceiling green (9f shots)
   const CE = K.addMat('kCeil', Object.assign(K.M.ceil.clone(), { emissiveIntensity: 0.62 }));
@@ -300,15 +300,16 @@ export async function build(G, zone) {
       I.buf('plaque').q([-628.92, 1.3, -30.95], [-627.48, 1.3, -30.95], [-627.48, 2.2, -30.95], [-628.92, 2.2, -30.95], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
       I.box(I.buf('white'), -628.2, 1.75, -30.975, 1.54, 1.0, 0.04);
     }
-    for (const [x, z, r] of [[-639, -23, 3], [-630, -22, 3], [-616, -26.5, 3.5], [-613, -29.8, 3], [-627.5, -28.9, 2.5], [-620, -22, 2.5], [-611, -24.6, 3]]) I.lightPool(x, z, r, { intensity: 0.42 });
-    for (const [x, y, z] of [[-637, 3.7, -26], [-628, 3.7, -27], [-616, 4.0, -25.5], [-612, 3.7, -29.5]]) I.light(x, y, z, { intensity: 11, distance: 13 });
+    for (const [x, z, r] of [[-639, -23, 3], [-630, -22, 3], [-616, -26.5, 3.5], [-613, -29.8, 3], [-627.5, -28.9, 2.5], [-620, -22, 2.5], [-611, -24.6, 3]]) I.lightPool(x, z, r, { intensity: 0.5 });
+    for (const [x, y, z] of [[-637, 3.7, -26], [-628, 3.7, -27], [-616, 4.0, -25.5], [-612, 3.7, -29.5]]) I.light(x, y, z, { intensity: 13, distance: 14 });
     I.interior({ x0: -642.3, x1: -623.4, z0: -31, z1: -18.85 }, 0, LC); I.interior({ x0: -623.4, x1: -608.1, z0: -31, z1: -22.05 }, 0, 8.84);
     for (const [x, z] of [[-633.1, -20], [-627.7, -20], [-640.8, -21.8]]) I.navDisc(x, z, 1.2);
   };
   const lz = lazyInterior(plan, { baseY: FLR, origin: [0, 0], yaw: 0, materials: IM, name: 'krach-interior' },
     { anchor: [-625, -25], show: 40, see: 90, entrances: [[-633.1, -18.6, 1.4], [-627.7, -18.6, 1.4], [-642.5, -21.8, 1.4], [-615.3, -21.6, 2.5]] });
   const out = K.finishH({ solids: [...SOL, ...lz.solids], centre: C, trees, stats: {} });
-  Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING], covers: [RING], noGrass: [RING] }); // covers/noGrass: the world layers see the one footprint solid they saw before the lobby split it
+  // interiorFog 0.25 (team world, 9f): the default 7x dusty-interior air veiled the 33 m lobby grey by day; a quarter of outdoor air
+  Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, interiorFog: 0.25, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING], covers: [RING], noGrass: [RING] }); // covers/noGrass: the world layers see the one footprint solid they saw before the lobby split it
   // team world: krach-near (building + site, > 160 m with the walks) and the props took the module median, 0.72 m above the
   // building's lifted pad, while the colliders, far LOD and lazy interior follow the building: keep them all on the building's lift,
   // then drape the site (everything 2.2 m or more outside the ring: walks, plaza, beds, lamps, benches, trees) onto the terrain

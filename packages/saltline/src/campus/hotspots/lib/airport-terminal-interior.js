@@ -7,7 +7,7 @@
 //   Baggage Claim doors and the hanging "TSA" / "Baggage Claim" signs. The GATE LOUNGE has black beam seating in
 //   back-to-back rows facing the apron windows, a TV, the gate desk and sign, the FIDS, and restrooms. Both rooms
 //   share a white wall with a black band, a black open ceiling (deck, open-web joists, girders), round black ducts
-//   with diffusers, and white flat LED panels.
+//   with drops to round diffusers, a grey sprinkler run with pendant heads, and white flat LED panels.
 //   References: reference/alt/airport-terminal/earhart-terminal-interior-lobby.jpg (mural, P, stanchions, TSA sign),
 //   earhart-terminal-interior-blockp.jpg (counters, kiosks, United sign, Baggage Claim), earhart-terminal-gate-lounge.jpg.
 //   Portrait: Wikimedia Commons "Amelia Earhart, 1928.jpg" (Wide World Photos, public domain), sepia-toned
@@ -27,7 +27,7 @@ import { BASE, rng } from './common.js';
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
 function lazyMats(defs) {
   const o = {}, c = {};
-  for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k]()) });
+  for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k].call(o)) }); // `this` = the lazy set (screen shares atlas)
   return o;
 }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -60,6 +60,7 @@ const A = {
   uaSign: [1024, 128, 1280, 512], uaLogo: [1280, 128, 2048, 256], fids: [1280, 256, 2048, 512],
   tv: [0, 512, 512, 800], kiosk: [512, 512, 640, 704], gate: [640, 512, 1152, 640], exit: [640, 640, 768, 704],
   men: [768, 640, 896, 768], women: [896, 640, 1024, 768], tsaWall: [1152, 512, 2048, 640], rules: [1152, 640, 1408, 960],
+  tsaR: [1408, 640, 1920, 752], ada: [1920, 640, 2048, 768],
 };
 const FONT = (w, s) => `${w} ${s}px "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif`;
 function txt(g, s, x, y, font, fill, align = 'center') { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; g.fillText(s, x, y); }
@@ -70,7 +71,8 @@ function atlasTex() {
     // floor P inlay: tan fill, white keyline, wide black rim (2:1)
     motionPWide(g, 512, 256, 400, { fill: '#cdb47c', key: '#efede6', rim: '#18191a', rw: 64, kw: 22 });
     // hanging signs: tan with black type
-    for (const [r, s] of [[A.tsa, '\u2191  TSA'], [A.bag, '\u2190  Baggage Claim']]) {
+    // (tsaR: the lobby ref's arrow sign over the mural, arrow turned to point at this layout's checkpoint)
+    for (const [r, s] of [[A.tsa, '\u2191  TSA'], [A.bag, '\u2190  Baggage Claim'], [A.tsaR, 'TSA  \u2192']]) {
       g.fillStyle = TAN; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); g.strokeStyle = '#8a7650'; g.lineWidth = 4; g.strokeRect(r[0] + 2, r[1] + 2, r[2] - r[0] - 4, r[3] - r[1] - 4);
       txt(g, s, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 2, FONT('600', 64), '#1a1a1a');
     }
@@ -111,6 +113,12 @@ function atlasTex() {
       if (w) { g.beginPath(); g.moveTo(x + 64, y + 40); g.lineTo(x + 86, y + 92); g.lineTo(x + 42, y + 92); g.closePath(); g.fill(); g.fillRect(x + 52, y + 92, 8, 26); g.fillRect(x + 68, y + 92, 8, 26); }
       else { g.fillRect(x + 50, y + 40, 28, 46); g.fillRect(x + 51, y + 86, 11, 32); g.fillRect(x + 66, y + 86, 11, 32); }
     }
+    // accessible-seat marker (white wheelchair on the black seat back)
+    { const [x, y] = A.ada; g.fillStyle = '#151617'; g.fillRect(x, y, 128, 128); g.strokeStyle = '#f2f2f0'; g.fillStyle = '#f2f2f0'; g.lineWidth = 9; g.lineCap = 'round';
+      g.beginPath(); g.arc(x + 56, y + 22, 10, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(x + 54, y + 38); g.lineTo(x + 54, y + 72); g.lineTo(x + 82, y + 72); g.lineTo(x + 94, y + 102); g.stroke();
+      g.beginPath(); g.moveTo(x + 54, y + 52); g.lineTo(x + 78, y + 52); g.stroke();
+      g.beginPath(); g.arc(x + 54, y + 86, 26, -0.6, 3.6); g.stroke(); }
     // TSA checkpoint panel
     { const [x, y] = A.tsaWall; g.fillStyle = '#17181a'; g.fillRect(x, y, 896, 128); g.fillStyle = GOLD; g.fillRect(x, y + 118, 896, 10);
       txt(g, 'TSA SECURITY CHECKPOINT', x + 448, y + 52, FONT('700', 58), '#ffffff'); txt(g, 'GATE 1  \u2192', x + 448, y + 98, FONT('600', 26), GOLD); }
@@ -124,8 +132,13 @@ function muralTex() {
   const W = 2048, H = 564, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), GOLD = '#d8bf86';
   const bg = () => { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#2b2724'); gr.addColorStop(0.35, '#272727'); gr.addColorStop(1, '#2d2d2f'); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
-  const left = () => { txt(g, 'A LEGEND.', 34, 62, FONT('700', 58), '#f4f1ea', 'left'); txt(g, 'A BOILERMAKER.', 34, 124, FONT('700', 58), '#f4f1ea', 'left'); };
+  // left panel (the portrait's, warm sepia charcoal) meets the cooler welcome panel on a slanted seam, as in the ref;
+  // "A LEGEND. / A BOILERMAKER." set large over the portrait's shoulder
+  const LP = '#3a332d', LPa = (a) => `rgba(58,51,45,${a})`;
+  const left = () => { txt(g, 'A LEGEND.', 30, 74, FONT('700', 84), '#f6f3ec', 'left'); txt(g, 'A BOILERMAKER.', 30, 160, FONT('700', 84), '#f6f3ec', 'left'); };
   bg();
+  g.fillStyle = LP; g.beginPath(); g.moveTo(0, 0); g.lineTo(760, 0); g.lineTo(700, H); g.lineTo(0, H); g.closePath(); g.fill();
+  g.strokeStyle = '#1b1b1c'; g.lineWidth = 6; g.beginPath(); g.moveTo(760, 0); g.lineTo(700, H); g.stroke();
   // the welcome panel
   txt(g, 'WELCOME TO', 1130, 138, FONT('700', 70), '#f4f2ec');
   g.fillStyle = GOLD; g.fillRect(820, 182, 620, 76); txt(g, 'AMELIA EARHART TERMINAL', 1130, 222, FONT('700', 56), '#141414');
@@ -147,27 +160,32 @@ function muralTex() {
     const img = new Image();
     img.onload = () => {
       g.drawImage(img, 100, -50, 560, 700);
-      const fr = g.createLinearGradient(520, 0, 700, 0); fr.addColorStop(0, 'rgba(43,39,36,0)'); fr.addColorStop(1, 'rgba(43,39,36,1)'); g.fillStyle = fr; g.fillRect(520, 0, 180, H);
-      const fl = g.createLinearGradient(0, 0, 160, 0); fl.addColorStop(0, 'rgba(43,39,36,0.9)'); fl.addColorStop(1, 'rgba(43,39,36,0)'); g.fillStyle = fl; g.fillRect(100, 0, 160, H);
-      const fb = g.createLinearGradient(0, 430, 0, H); fb.addColorStop(0, 'rgba(43,39,36,0)'); fb.addColorStop(1, 'rgba(43,39,36,0.85)'); g.fillStyle = fb; g.fillRect(100, 430, 600, H - 430);
+      const fr = g.createLinearGradient(520, 0, 690, 0); fr.addColorStop(0, LPa(0)); fr.addColorStop(1, LPa(1)); g.fillStyle = fr; g.fillRect(520, 0, 170, H);
+      g.fillStyle = LP; g.beginPath(); g.moveTo(690, 0); g.lineTo(760, 0); g.lineTo(700, H); g.lineTo(690, H); g.closePath(); g.fill();
+      g.strokeStyle = '#1b1b1c'; g.lineWidth = 6; g.beginPath(); g.moveTo(760, 0); g.lineTo(700, H); g.stroke();
+      const fl = g.createLinearGradient(0, 0, 160, 0); fl.addColorStop(0, LPa(0.9)); fl.addColorStop(1, LPa(0)); g.fillStyle = fl; g.fillRect(100, 0, 160, H);
+      const fb = g.createLinearGradient(0, 430, 0, H); fb.addColorStop(0, LPa(0)); fb.addColorStop(1, LPa(0.85)); g.fillStyle = fb; g.fillRect(100, 430, 600, H - 430);
       left(); t.needsUpdate = true;
     };
     img.src = BASE + 'hotspots/airport/earhart-portrait.jpg';
   }
   return t;
 }
-function speckleTex() { // 2 m of polished grey concrete: light field with dark and light aggregate flecks
-  return canvasTex(512, 512, (g) => {
-    const R = rng(91); g.fillStyle = '#d3d1cc'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '120,118,112' : '232,230,226'},0.18)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 6 + R() * 20, 4 + R() * 14, R() * 3, 0, 7); g.fill(); }
-    for (let i = 0; i < 12000; i++) { const v = R() < 0.45 ? 140 + R() * 45 : 220 + R() * 28; g.fillStyle = `rgb(${v | 0},${(v - 2) | 0},${(v - 5) | 0})`; g.fillRect(R() * 512, R() * 512, 1 + R() * 1.6, 1 + R() * 1.6); }
+function speckleTex() { // polished terrazzo-like concrete: a light, even field with fine aggregate (repeated 1.6x per 2 m)
+  const t = canvasTex(512, 512, (g) => {
+    const R = rng(91); g.fillStyle = '#dad8d3'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '200,198,192' : '236,234,230'},0.07)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 8 + R() * 14, 6 + R() * 10, R() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 22000; i++) { const d = R() < 0.42, v = d ? 105 + R() * 60 : 232 + R() * 20, s = d ? 0.8 + R() * 1.0 : 0.8 + R() * 1.0; g.fillStyle = `rgb(${v | 0},${(v - 2) | 0},${(v - 5) | 0})`; g.fillRect(R() * 512, R() * 512, s, s); }
   });
+  t.repeat.set(1.6, 1.6);
+  return t;
 }
 
 function mats() {
   return lazyMats({
-    floor: () => S({ map: speckleTex(), color: 0xd0cec9, roughness: 0.22, metalness: 0.0, envMapIntensity: 1.2 }),
-    wall: () => S({ color: 0xf0efeb, roughness: 0.9 }),
+    // roughness 0.34 (was 0.22): the point lights spread to a soft sheen instead of two hot glare spots
+    floor: () => S({ map: speckleTex(), color: 0xdcdad6, roughness: 0.34, metalness: 0.0, envMapIntensity: 1.0 }),
+    wall: () => S({ color: 0xdedcd7, roughness: 0.92 }),
     dark: () => S({ color: 0x1e1f21, roughness: 0.85 }),
     light: () => S({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 3.0, roughness: 1 }),
     paint: () => S({ vertexColors: true, roughness: 0.6 }),
@@ -189,6 +207,7 @@ function plan(K, live, M) {
   const C = {
     char: lin(0x3a3b3e), white: lin(0xe9e9e6), chrome: lin(0xc4c7cb), black: lin(0x161718), blue: lin(0x1f3f92), grey: lin(0xb8bbbe),
     lgrey: lin(0xd9dadc), door: lin(0x5b4130), dgrey: lin(0x2c3034), steel: lin(0x9ea3a8), belt: lin(0x1a1a1c), tan: lin(0xd9c48f), bin: lin(0x2a2c2f),
+    seam: lin(0x3c3f43), pipe: lin(0x6e7276),
   };
   const box = (k, x0, y0, z0, x1, y1, z1, col) => K.box(B(k, !!col), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, col);
   const solid = (x0, z0, x1, z1, y0, y1, surface = 'concrete', noNav = false) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, { surface, noNav });
@@ -215,7 +234,7 @@ function plan(K, live, M) {
     for (let i = 0; i + 1 < us.length; i++) {
       const a = us[i], b = us[i + 1], m = (a + b) / 2, h = holes.find((o) => m > o.u0 && m < o.u1);
       for (const [y0, y1] of h ? [[0, h.y0], [h.y1, DK]] : [[0, DK]]) if (y1 - y0 > 0.005) band(ax, c, s, a, b, y0, y1);
-      if (base && (!h || h.y0 > 0.05)) vq('dark', ax, c + s * 0.012, s, a, b, FY, FY + 0.1, 0.5); // rubber base
+      if (base && (!h || h.y0 > 0.05)) vq('dark', ax, c + s * 0.012, s, a, b, FY, FY + 0.16, 0.5); // dark rubber base
     }
   };
   /** reveal of a hole through a wall at c, depth dep outward (against s), white */
@@ -254,10 +273,28 @@ function plan(K, live, M) {
     }
     for (const x of [-1486.6, -1479.4]) box('dark', x - 0.15, DK - 0.75, NZ, x + 0.15, DK, SZ);
   }
-  // round black ducts with drop diffusers, white LED flat panels on a suspended line
+  // round black spiral ducts (lighter seam bands every 1.2 m) with long drops to large round diffusers, as in the
+  // lobby ref; white LED flat panels on a suspended line
   for (const x of [-1488.6, -1476.6]) {
     cylZ('dark', x, 4.85, NZ + 0.8, SZ - 0.8, 0.32, 10);
-    for (let z = NZ + 2.6; z < SZ - 1.5; z += 4.2) { if (Math.abs(z - PZ0) < 1.0) continue; cylY('dark', x, z, 4.16, 4.6, 0.24, 10); disc('wall', x, z, 4.14, 0.36, 12); disc('dark', x, z, 4.13, 0.14, 8); }
+    for (let z = NZ + 1.4; z < SZ - 1.0; z += 1.2) cylZ('paint', x, 4.85, z, z + 0.035, 0.335, 10, C.seam);
+    for (let z = NZ + 2.6; z < SZ - 1.5; z += 4.2) {
+      if (Math.abs(z - PZ0) < 1.0) continue;
+      cylY('dark', x, z, 4.02, 4.6, 0.26, 10);
+      for (const y of [4.2, 4.4]) cylY('paint', x, z, y, y + 0.03, 0.272, 10, C.seam);
+      cylY('paint', x, z, 3.9, 4.02, 0.44, 12, C.lgrey); disc('paint', x, z, 3.9, 0.44, 12, C.lgrey); // diffuser ring
+      disc('paint', x, z, 3.895, 0.3, 12, C.grey); disc('paint', x, z, 3.89, 0.16, 8, C.dgrey);
+    }
+  }
+  { // sprinkler: a grey main along z, branch lines along x every 3.2 m with pendant heads, and a conduit bundle
+    const Bm = 'paint', yb = DK - 0.62;
+    cylZ(Bm, -1482.9, yb + 0.08, NZ + 0.4, SZ - 0.4, 0.05, 6, C.pipe);
+    for (let z = NZ + 1.0; z < SZ - 0.5; z += 3.2) {
+      if (Math.abs(z - PZ0) < 0.4) continue;
+      K.beam(B(Bm, true), [WX + 0.3, yb, z], [EX - 0.3, yb, z], 0.028, C.pipe);
+      for (let x = WX + 1.6; x < EX - 1.0; x += 3.0) { box(Bm, x - 0.012, yb - 0.32, z - 0.012, x + 0.012, yb, z + 0.012, C.pipe); box('metal', x - 0.035, yb - 0.36, z - 0.035, x + 0.035, yb - 0.32, z + 0.035, C.chrome); }
+    }
+    for (let k = 0; k < 4; k++) cylZ(Bm, -1474.4 + k * 0.09, DK - 0.36, NZ + 0.3, SZ - 0.3, 0.025, 5, C.grey);
   }
   for (const x of [-1491.4, -1484.9, -1482.2, -1479.5, -1473.4]) for (let z = NZ + 1.9; z < SZ - 1; z += 3.2) {
     if (Math.abs(z - PZ0) < 1.2) continue;
@@ -350,6 +387,7 @@ function plan(K, live, M) {
   };
   hang(-1482.4, -1480.4, 1226.2, 3.45, 3.86, A.tsa, true);
   hang(-1477.6, -1475.0, 1227.6, 3.45, 3.86, A.bag, false);
+  hang(-1477.6, -1475.2, 1218.6, 3.45, 3.86, A.tsaR, false); // over the mural's north end (the lobby ref)
   // exit signs
   panel('x', NZ + 0.03, 1, DX0 + 0.6, DX1 - 0.6, 3.82, 4.02, A.exit, 'screen');
 
@@ -408,6 +446,10 @@ function plan(K, live, M) {
       box('metal', xs, 0.3, zc - 0.05, xs + n * pitch, 0.37, zc + 0.05, C.chrome); // beam
       for (let k = 0; k <= 3; k++) { const x = xs + 0.3 + ((n * pitch - 0.6) * k) / 3; box('metal', x - 0.04, 0.0, zc - 0.04, x + 0.04, 0.32, zc + 0.04, C.chrome); box('metal', x - 0.04, 0.0, zc - 0.62, x + 0.04, 0.05, zc + 0.62, C.chrome); }
       solid(xs - 0.05, zc - 0.66, xs + n * pitch + 0.05, zc + 0.66, 0, 0.85, 'metal');
+    }
+    // accessible-seat markers: the west-end seat of the west group, north-facing row, front of the back (gate ref)
+    { const x0 = GROUPS[0][0], x1 = GROUPS[0][1], n = Math.floor((x1 - x0) / pitch), xs = x0 + ((x1 - x0) - n * pitch) / 2, cx = xs + 0.5 * pitch;
+      for (const zc of BANDS.slice(0, 2)) panel('x', zc - 0.36 + 0.27 - 0.004, -1, cx - 0.1, cx + 0.1, 0.64, 0.84, A.ada);
     }
     // TV on the west wall
     box('paint', WX, 1.88, 1236.5, WX + 0.07, 2.97, 1238.4, C.black); panel('z', WX + 0.075, 1, 1236.56, 1238.34, 1.93, 2.92, A.tv, 'screen');

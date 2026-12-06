@@ -13,7 +13,10 @@
 //  - MID: the 3-storey connector/east entrance block (flat at 13 m) with the Hollander atrium skylight.
 //  - Shops: gable range (eave 12, ridge 15) and the NE flat block (8 m, monitor to 10.6) with the service alley between.
 // Excluded: the American Railway Building (separate) and the Engineering Fountain plaza (own module).
-import { Group } from 'three';
+// Walk-in: the Hollander atrium behind the MID block's SE door (lib/alt-academic-eng-int-me.js, team alt/academic-eng, a
+// minimal edit to this module): the MID solid is cut by meNotch(); a veil (me-veil: the SE door, its ground-floor glass,
+// the opaque skylight gable and a roof patch over the shaft) hides while the interior is shown.
+import { Group, Shape, Path, ShapeGeometry } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { Buf, std, tex, rng, fillPoly } from './lib/common.js';
 import { canvasTex, makeFace, fq, fRevS, fBox, xBox, tube, vCyl, lodPump, sumTris } from './lib/g7-extras-kit.js';
@@ -23,6 +26,7 @@ import {
   lantern, bollard, bench, bin, bikeRack, shrubs,
 } from './lib/alt-academic-eng-phys-kit.js';
 import { polyHip, polyCaps, gableRoof, frame } from './lib/alt-academic-eng-me-kit.js';
+import { meInterior, meNotch } from './lib/alt-academic-eng-int-me.js';
 
 const ID = 'me', FAR = 250;
 const GF = frame([42.7, -74.9], [0.98491, 0.17304]);
@@ -83,6 +87,8 @@ export async function build(G, zone) {
     green: std({ color: 0x2f6a4a, roughness: 0.5, metalness: 0.2 }),
   };
   const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
+  // veil (hidden while the walk-in atrium is shown): SE door + ground glass, skylight gable + ribs, roof patch over the shaft
+  const VB = { door: new Buf(M.door), gwin: new Buf(M.gwin), sky: new Buf(M.sky), cornice: new Buf(M.cornice), white: new Buf(M.white) };
   const KB = [1 / 2.4384, 1 / 2.4384, 0], KL = 1 / 1.6;
   const wf = (a, b, ring) => makeFace(a, b, ring); // world face, normal out of ring
 
@@ -150,13 +156,26 @@ export async function build(G, zone) {
     }
     return cs;
   };
+  // flat roof over a world ring with world-ring holes (fillPoly with Shape holes), faces up
+  function fillHoles(buf, ring, holes, y, s = 0.25) {
+    const sh = new Shape(ring.map(([x, z]) => ({ x, y: -z })));
+    for (const h of holes) sh.holes.push(new Path(h.map(([x, z]) => ({ x, y: -z }))));
+    const g = new ShapeGeometry(sh), p = g.attributes.position, ix = g.index.array;
+    for (let i = 0; i < ix.length; i += 3) {
+      const v = [0, 1, 2].map((k) => [p.getX(ix[i + k]), y, -p.getY(ix[i + k])]);
+      const e1 = [v[1][0] - v[0][0], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][2] - v[0][2]], up = e1[1] * e2[0] - e1[0] * e2[1] > 0;
+      const [a, b, c] = up ? v : [v[0], v[2], v[1]];
+      buf.tri(a, b, c, [a[0] * s, a[2] * s], [b[0] * s, b[2] * s], [c[0] * s, c[2] * s]);
+    }
+    g.dispose();
+  }
   // disc rim (short cylinder band) lying in a face plane
   function vCylFace(buf, f, c, y, r, o0, o1, n = 12) { for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2; buf.q(f.P(c + Math.cos(a0) * r, y + Math.sin(a0) * r, o0), f.P(c + Math.cos(a1) * r, y + Math.sin(a1) * r, o0), f.P(c + Math.cos(a1) * r, y + Math.sin(a1) * r, o1), f.P(c + Math.cos(a0) * r, y + Math.sin(a0) * r, o1), KL, KL); } }
 
   // ---------------------------------------------------------------- Gatewood facade (2011)
   // rows: ground windows 0.75-3.7, limestone band 4.1-4.5, floors 2-3 in a recessed brick panel (5.2-7.9 / 8.9-11.6),
   // limestone sill band 12.1-12.35, top windows 12.6-14.9, dark metal cornice 15.6-16.4 (top = 13: 3-storey version for MID)
-  const gwFace = (f, cs, { a = 0, b = f.L, y0 = 0, top = GEAVE, arch = null, doors = [], stone = null, ww = 1.55 } = {}) => {
+  const gwFace = (f, cs, { a = 0, b = f.L, y0 = 0, top = GEAVE, arch = null, doors = [], stone = null, ww = 1.55, gv = null } = {}) => {
     const brk = B.gbrick, wtop = top - 0.8, holes = [], panels = [];
     const ok = (c, hw) => c - hw > a + 0.25 && c + hw < b - 0.25 && (arch === null || Math.abs(c - arch) > 2.2 + hw + 0.25);
     for (const c of cs) {
@@ -169,8 +188,8 @@ export async function build(G, zone) {
     for (const c of panels) holes.push([c - PH, 5.05, c + PH, 11.75, -1]);
     if (arch !== null && y0 < 0.5) holes.push([arch - 2.2, 0, arch + 2.2, 8.4, -3]);
     holey(brk, f, a, b, y0, wtop, holes, KB);
-    for (const h of holes) if (h[4] >= 0) glaze(f, h, { rev: brk, wm: B.gwin, sill: h[5], dep: 0.2 });
-    for (const h of holes) if (h[4] === -2) { texQ(B.door, f, h[0], 0, h[2], 3.2, -0.25); fq(B.gwin, f, h[0], 3.2, h[2], 3.7, -0.25, 1, 1); reveals(B.lime, f, h[0], 0, h[2], 3.7, 0.25, 0, KL); }
+    for (const h of holes) if (h[4] >= 0) glaze(f, h, { rev: brk, wm: gv && h[3] < 4 ? gv.gwin : B.gwin, sill: h[5], dep: 0.2 });
+    for (const h of holes) if (h[4] === -2) { texQ(gv ? gv.door : B.door, f, h[0], 0, h[2], 3.2, -0.25); fq(gv ? gv.gwin : B.gwin, f, h[0], 3.2, h[2], 3.7, -0.25, 1, 1); reveals(B.lime, f, h[0], 0, h[2], 3.7, 0.25, 0, KL); }
     for (const c of panels) {
       reveals(brk, f, c - PH, 5.05, c + PH, 11.75, 0.12, 0, KB[0]);
       const inner = [[c - 0.8, 5.2, c + 0.8, 7.9, 0, true], [c - 0.8, 8.9, c + 0.8, 11.6, 0, false]];
@@ -261,17 +280,19 @@ export async function build(G, zone) {
       const f = wf(MIDW[i], MIDW[(i + 1) % n], MIDW);
       if (f.L < 3.2) { fq(B.gbrick, f, 0, 0, f.L, MIDH - 0.8, 0, KB[0], KB[1]); fBox(B.lime, f, -0.05, f.L + 0.05, -0.03, 0.06, 4.1, 4.5, KL); continue; }
       const nb = Math.max(1, Math.round(f.L / 3.0)), bw = f.L / nb, cs = Array.from({ length: nb }, (_, k) => (k + 0.5) * bw);
-      gwFace(f, cs, { top: MIDH, doors: i === 2 ? [cs[0]] : i === 5 ? [cs[Math.floor(nb / 2)]] : [] });
+      gwFace(f, cs, { top: MIDH, doors: i === 2 ? [cs[0]] : i === 5 ? [cs[Math.floor(nb / 2)]] : [], gv: i === 5 ? VB : null });
     }
     // gable-side wall above the shop roof
     { const f = wf(MIDW[10], MIDW[11], MIDW); fq(B.gbrick, f, 0, GABE - 1, f.L, MIDH - 0.8, 0, KB[0], KB[1]); }
     sweep(B.cornice, MIDW, [[0, MIDH - 0.8], [0.1, MIDH - 0.8], [0.1, MIDH - 0.6], [0.45, MIDH - 0.35], [0.45, MIDH], [0.5, MIDH + 0.02]], 0.5, 0.5, (i) => skipE.has(i));
-    fillPoly(B.white, MIDW, MIDH - 0.02, 0.3);
+    // flat roof with a hole over the atrium's skylight shaft (s 11..17, t 136..146); the veil patches it
+    const shaft = WR(rect(11, 17, 136, 146));
+    fillHoles(B.white, MIDW, [shaft], MIDH - 0.02, 0.3); fillPoly(VB.white, shaft, MIDH - 0.02, 0.3);
     // Hollander atrium skylight: glazed gable on the flat roof + the sloped glazing along the big block's north side
     const sk = WR(rect(11, 21, 136, 146));
     for (let i = 0; i < 4; i++) { const f = makeFace(sk[i], sk[(i + 1) % 4], sk); fq(B.cornice, f, 0, MIDH, f.L, MIDH + 0.6, 0); }
-    gableRoof(B.sky, B.sky, WR([[11, 136], [21, 136], [21, 146], [11, 146]]).map((p) => p), { eave: MIDH + 0.6, ridge: MIDH + 3.0, ov: 0.05 }, 1 / 10, 1 / 10, 1 / 10);
-    for (let k = 1; k < 5; k++) { const s = 11 + k * 2, a = W(s, 136), b = W(s, 141), c = W(s, 146); tube(B.cornice, [a[0], MIDH + 0.65, a[1]], [b[0], MIDH + 3.05, b[1]], 0.05, 4); tube(B.cornice, [b[0], MIDH + 3.05, b[1]], [c[0], MIDH + 0.65, c[1]], 0.05, 4); }
+    gableRoof(VB.sky, VB.sky, WR([[11, 136], [21, 136], [21, 146], [11, 146]]).map((p) => p), { eave: MIDH + 0.6, ridge: MIDH + 3.0, ov: 0.05 }, 1 / 10, 1 / 10, 1 / 10);
+    for (let k = 1; k < 5; k++) { const s = 11 + k * 2, a = W(s, 136), b = W(s, 141), c = W(s, 146); tube(VB.cornice, [a[0], MIDH + 0.65, a[1]], [b[0], MIDH + 3.05, b[1]], 0.05, 4); tube(VB.cornice, [b[0], MIDH + 3.05, b[1]], [c[0], MIDH + 0.65, c[1]], 0.05, 4); }
     { const p0 = GF.P(24, 22), p1 = GF.P(45.5, 22), q0 = GF.P(24, 25.5), q1 = GF.P(45.5, 25.5); B.sky.q([q0[0], MIDH + 0.2, q0[1]], [q1[0], MIDH + 0.2, q1[1]], [p1[0], 15.2, p1[1]], [p0[0], 15.2, p0[1]], 0.1, 0.1); for (let k = 0; k <= 9; k++) { const g = 24 + (k * 21.5) / 9, a = GF.P(g, 25.5), b = GF.P(g, 22); tube(B.cornice, [a[0], MIDH + 0.25, a[1]], [b[0], 15.25, b[1]], 0.04, 4); } }
     // rooftop mechanical units
     for (const [g, h, w, d] of [[52, 14, 4, 2.6], [57, 17, 3, 3], [62, 19, 2.4, 2.4]]) { const r = GF.rect(g, g + w, h, h + d); xBox(B.metal, r, MIDH, MIDH + 1.8, 0.5); }
@@ -369,19 +390,28 @@ export async function build(G, zone) {
   // ================================================================ assemble
   const near = new Group(), far = new Group();
   for (const b of Object.values(B)) if (b.p.length) near.add(b.mesh());
+  const veil = new Group(); veil.name = 'me-veil';
+  for (const b of Object.values(VB)) if (b.p.length) veil.add(b.mesh());
+  near.add(veil);
   for (const b of Object.values(F)) if (b.p.length) far.add(b.mesh());
   far.visible = false;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, forceFar = q?.get('far') === '1';
   const group = new Group(); group.name = ID;
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
   group.add(near, far, pump, trees);
-  const tris = sumTris(B), trisFar = sumTris(F);
-  const solids = [OLDW, GNWW, GWBW, GBBW, MIDW, WR(GAB), WR(FLT), WR(LNK), WR(LOWB)];
+  const tris = sumTris(B) + sumTris(VB), trisFar = sumTris(F);
+  // walk-in atrium: the MID solid is cut by the hall keyhole (inserted on the SE face, MIDW[5] -> MIDW[6]); the interior
+  // owns the hall's floor, walls, galleries and roof colliders
+  const INT = meInterior();
+  const MIDCUT = [...MIDW.slice(0, 6), ...WR(meNotch()), ...MIDW.slice(6)];
+  const solids = [OLDW, GNWW, GWBW, GBBW, MIDCUT, WR(GAB), WR(FLT), WR(LNK), WR(LOWB), ...INT.solids];
   const clear = [WR(rect(44.4, 56, 88, 194)), GF.rect(-1, 47, -7, 0), [[36, -98], [42.4, -98], [42.4, -74.9], [36, -76]], WR(rect(-22, 46.8, 168.8, 193))];
   const vp = W(66, 143), tg = W(46.8, 155.6);
   return {
-    id: ID, group, solids, clear, update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: T.length },
+    id: ID, group, solids, clear,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); },
+    stats: { tris, trisFar, draws: near.children.length - 1 + veil.children.length, drawsFar: far.children.length, trees: T.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
   };
 }

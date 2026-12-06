@@ -109,9 +109,10 @@ Numbers (`tools/hifi/interior-perf.mjs cl50`, after the polish)
 - Inside the hall: 1112 calls, 2.83M tris (whole scene), 74 fps.
 - Approach walk: worst frame 65 ms, 1 frame over 50 ms, 0 new shader programs (was 87.6 ms and 2 frames).
 - The remaining hitch is not the interior. It always fires at about (-83.9, 142), 41 m from the hall, with interiors on or
-  off (`?interiors=0`). At that frame the interior's built and shown state and the program count do not change. A
-  static teleport across z 140 to 144 toggles only `stanley-coulter/campus_trees` meshes. It belongs to the Stanley
-  Coulter tree LOD, not to cl50.
+  off (`?interiors=0`). At that frame the interior's built and shown state and the program count do not change, so it
+  is not cl50. Correction (world team profile, 6 Dec): I first put it down to the Stanley Coulter tree LOD, because a
+  teleport there toggles `stanley-coulter/campus_trees`. The real cause was `roads.js` areaFill tile builds for a large
+  plaza polygon. That is fixed on map-refine (the 47 ms frame is now about 31 ms).
 - Calls, shipped against `?interiors=0`: 20 m 1072/877, 50 m 1123/934, 100 m 1105/954, 200 m equal, 400 m 1196/1285.
   The 100 m difference is not cl50: its interior is hidden there (checked in the page). `?interiors=0` changes what
   other modules draw, so treat that baseline as noisy.
@@ -311,8 +312,8 @@ Gaps
 - Team rooms are not enterable; the service block is inferred; the pod was moved to match photo 4383.
 - The lounge depth (to z 397) is inferred.
 
-Not interior: the Stanley Coulter tree-toggle hitch (see the CL50 section) belongs to the stanley-coulter vegetation,
-not to any interior here.
+Not interior: the hitch near Stanley Coulter (see the CL50 section) came from `roads.js` areaFill tile builds, not from
+the trees and not from any interior here. It is fixed on map-refine.
 
 Shots: `docs/alt/shots/academic-eng/int-krannert-*.jpg` (photo pairs 4351, 4374, 4383, 4400; stair, landing, entry day,
 entry night, wide, far).

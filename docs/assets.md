@@ -473,7 +473,7 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |
 | `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | krannert interior (slat coffers, pod, fascia, table tops) | see the rows above | ambientCG | CC0 |
-| interior canvas textures (cream terrazzo, map-line carpet, blue runner, acoustic tile, teal currency mural, fabric weave, starburst upholstery, circle lattice, pebbles, Purdue / Drawing Room sign atlas) | krannert interior | generated in code | n/a | n/a |
+| interior canvas textures (cream terrazzo, grey swirl carpet, blue runner, acoustic tile, teal currency mural, fabric weave, starburst upholstery, print upholstery, donor wall, circle lattice, pebbles, Purdue / Drawing Room sign atlas) | krannert interior | generated in code | n/a | n/a |
 
 Reference photographs are not shipped. They are only used for modelling and the side-by-side shots in `docs/alt/shots/academic-eng/`. Each file's URL, author, licence and size is listed in `reference/alt/<id>/sources.txt`:
 

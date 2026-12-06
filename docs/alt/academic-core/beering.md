@@ -41,9 +41,25 @@ Final shots: `docs/alt/shots/academic-core/beering-{sbs-w02,sbs-w01,sbs-w19,w26,
 
 Round 1 (v1) had wrong roof pitch, missing drum cornice and a flat tower top. Round 2 fixed the massing, added the attic colonnade, lantern and courses. Round 3 corrected the w02 camera by PnP and moved a lamp out of the porch.
 
+## Lazy interior (Dec 2026): south lobby, main corridor, classroom
+
+Code: `lib/alt-academic-core-beering-interior.js` (`beeringPlan`, a generator sliced by `runPlan`; materials are lazy and their canvases are painted in `interior.warm`). The south porch storefront is opened: its parallax glass is replaced by three plain glass quads (the two side bays and the transom), and the two door pairs stand open. The mullions stay and line up with the interior frames. The kit frame is origin [−168.05, 194.55] with yaw −π/2 and base y 0.05, so local +z runs west and local +x runs south. `show: 25`, `see: 60`.
+
+- **Lobby** (x −176.6..−168.25, z 189.05..199.75, ceiling 4.4 m): terrazzo floor, a building sign wall, a lounge group, a teal TV wall, open storefront leaves.
+- **Main corridor** (x −176.6..−142.6, z 185.45..189.05, ceiling 3.7 m): VCT, troffers, cork boards, wood doors in painted frames, and seating nooks with armchairs and a high-top table. The windows line up with the tower's ground-floor windows.
+- **Alcoves** 1 and 2 off the corridor (ceiling 3.0 m), each with a bench.
+- **Classroom** through a door (x −176.6..−166.55, z 176.95..185.15, ceiling 3.0 m): flat floor, rows of tables and chairs on a centre aisle, whiteboard and screen at the front.
+- Upper floors are not modelled; the exterior glass still covers them.
+- Colliders: `solids()` keeps indices 0–9 stable (`collision-fixes.json` drops `["s", 9]`). Index 1 is now the tower's north part (to z 176.65), and index 7 is the south part of the porch block (from z 199.95). `interiorSolids()` adds 17 entries at 10–26: tower blocks around the interior (E1a–E1d, TW-E2, the south strip), upper proxies over the corridor, classroom, both alcoves and the lobby (proxyFrom 0, noNav), the porch jambs, a recess lintel from 4.0 (noNav) and the two porch columns. The interior adds 67 dry-pass boxes (walls, furniture, the centre mullion between the door pairs, the open door leaves, noNav). navOpen gets the porch-to-lobby lane. A re-bake and rect audit are needed.
+- Budgets: 8,396 tris, 29 draws, 7 lights, castShadow false. Node mesh pass: 8 slices, the longest 1.6 ms. Dry pass 3.5 ms.
+- Walk-in, shooter physics (`.scratch/br-walkin.mjs`): porch, north door pair, lobby, both corridor ends, alcove 2 in and out, the classroom door, the centre aisle to the front, and out through the south door pair. The storefront side bay (from both sides), window wall, classroom table, corridor end, a nook armchair and the alcove bench all block. A jump in the lobby lands on the floor.
+- Reference: `reference/alt/beering/interior/` (i01 basement corridor, i02 Vision Room; Flickr, all rights reserved, needs-clearance). These give the finishes (cream CMU, teal accent wall, wood doors in red frames, two-tone VCT, acoustic ceiling).
+- Shots: `docs/alt/shots/academic-core/int-br-{approach,porch,lobby,corr,nook,class}.jpg`.
+
 ## Honest gaps
 
-- Lobby interior behind glazing is not modelled (parallax glass only).
+- **Layout inferred.** No free photos of the ground-floor lobby or main corridor were found. The plan is inferred from the shell, the two photos and the renovation scope, and is kept generic: no signature features are invented.
+- The player stands 5 cm below the interior floor surface (base y 0.05), the same as on the porch paving.
 - The porch canopy is a straight box, not the slight curve in photos.
 - Reference photos span 2008–2025; tree sizes follow the recent drone shots.
 - The 2024 drum‑garden construction fence in w02 is left out (temporary).
@@ -58,3 +74,5 @@ Round 1 (v1) had wrong roof pitch, missing drum cornice and a flat tower top. Ro
 | tile col/nrm/rgh | recoloured copy of `hifi/recitation` clay tile (see recitation report for its source) | as recitation | as recitation |
 | Reference photos w01–w42 | URLs in `reference/alt/beering/sources.txt` (bcrmco.com, alamy, cla.purdue.edu, Flickr, purdue.edu, Purdue Exponent, activerain, fineartamerica) | various | needs-clearance (reference only, not shipped) |
 | Footprint | OSM way/117147176 | OpenStreetMap contributors | ODbL |
+| Interior reference photos i01–i02 (not shipped) | `reference/alt/beering/sources.txt`, interior section (Flickr: Steven Yang; mat231) | various | all rights reserved, **needs-clearance** |
+| Interior canvases (painted block, terrazzo, VCT, carpet, acoustic tile, cork, signage, whiteboard, screen) | procedural, `lib/alt-academic-core-beering-interior.js` | academic-core (code) | project code |

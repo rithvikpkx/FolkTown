@@ -5,7 +5,11 @@
 //    corner crowned by a white colonnaded drum;
 //  - West stair tower with a louvred lantern and pyramidal tile roof; NE block with rooftop penthouse;
 //  - Lecture-hall drum (south-east of the WB) with a deep cream cornice and the east porch facing the yellow pencil sculpture.
+// Lazy interior (lib/alt-academic-core-beering-interior.js) behind the porch doors, which stand open: the lobby, the main
+// corridor along the tall wing's south face with its window nooks and two study alcoves, one classroom; layout inferred.
 import { packPlain } from './lib/alt-academic-core-pack.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
+import { beeringPlan, beeringInteriorMats, BRI } from './lib/alt-academic-core-beering-interior.js';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
 import {
   Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster, bayTexture,
@@ -356,7 +360,9 @@ function tallWing(K) {
 function drum(K) {
   const C = [[0, 0.75, 0.05], [3.9, 4.3, 0.06], [7.6, 7.75, 0.04]];
   // east porch wall (x = -165.25, z 189.6..199.5)
-  const W = wallC(K, [-165.25, 199.5], [-165.25, 189.6], BR(0, D_WALL, [op(4.95, 8.8, 0, 4.0, { glass: 'gglass', d: 2.8, mull: [0.12, 0.3, 0.5, 0.7, 0.88], tran: [0.76], rm: 'stone', sill: false, noSill: true })], { normal: [1, 0] }), C);
+  // the centre door pairs stand open into the lazy interior (no glass there); the side bays and the transom keep the lobby glass
+  const GOV = [{ mat: 'gglass', u0: 0.55, u1: 3.19, v0: 0, v1: 4.0 }, { mat: 'gglass', u0: 6.71, u1: 9.35, v0: 0, v1: 4.0 }, { mat: 'gglass', u0: 3.19, u1: 6.71, v0: 3.04, v1: 4.0 }];
+  const W = wallC(K, [-165.25, 199.5], [-165.25, 189.6], BR(0, D_WALL, [op(4.95, 8.8, 0, 4.0, { glass: null, overlay: GOV, d: 2.8, mull: [0.12, 0.3, 0.5, 0.7, 0.88], tran: [0.76], rm: 'stone', sill: false, noSill: true })], { normal: [1, 0] }), C);
   void W;
   for (const z of [192.6, 196.4]) { K.cyl('brick', -165.75, z, 0.42, 0, 4.0, 10); K.cyl('stone', -165.75, z, 0.5, 0, 0.75, 10); K.cyl('stone', -165.75, z, 0.5, 3.6, 4.0, 10); }
   K.box('cream', -166.6, 4.0, 189.6, -163.0, 4.6, 199.0); // porch canopy
@@ -468,22 +474,82 @@ function farKit(M) {
 }
 
 function solids() {
+  // indices 0..9 are stable (collision-fixes refer to them): the tall wing (1) and the drum (7) are split round the lazy
+  // interior; the other pieces of the split are appended after 9 (see interiorSolids)
   return [
     { poly: rect(WX0, WZ0, WX1, WZ1), baseY: 0, topY: W_RIDGE, surface: 'concrete' },
-    { poly: TW_TOPR, baseY: 0, topY: T_TOP + 0.2, surface: 'concrete' },
+    { poly: rect(TX0, TZ0, -166.25, 176.65), baseY: 0, topY: T_TOP + 0.2, surface: 'concrete' }, // TW north of the classroom
     { poly: rect(RX0, TZ0, RX1, TZ1), baseY: 0, topY: LAN + 4.5, surface: 'concrete' },
     { poly: rect(NX0, TZ0, NX1, NZ1), baseY: 0, topY: N_COP, surface: 'concrete' },
     { poly: rect(-141.9, 172.0, -134.1, 178.0), baseY: N_COP, topY: 33.6, surface: 'metal' },
     { poly: rect(...ATT), baseY: T_TOP, topY: 28.8, surface: 'concrete' },
     { poly: arc(CC[0], CC[1], 4.3, 0, 360, 12).slice(0, 12), baseY: T_TOP, topY: 28.0, surface: 'concrete' },
-    { poly: DRUM, baseY: 0, topY: D_COR, surface: 'concrete' },
+    { poly: [[-176.8, 199.95], [-164.68, 199.95], ...DARC.slice(1), [-176.8, 226.8]], baseY: 0, topY: D_COR, surface: 'concrete' }, // drum south of the lobby
     { poly: rect(PENCIL[0] - 0.4, PENCIL[1] - 0.4, PENCIL[0] + 0.4, PENCIL[1] + 0.4), baseY: 0, topY: 6.8, surface: 'metal' },
     { poly: rect(-142.4, 227.1, -139.6, 228.9), baseY: 0, topY: 2.6, surface: 'metal' },
+    ...interiorSolids(),
   ];
+}
+// the rest of the tall wing and the drum round the interior (world; the interior floor is at BY): solid where there is no room,
+// projectile proxies (proxyFrom 0, noNav) over the rooms' ceilings, the porch jambs and the lintel over the recess, the porch columns
+const BY = 0.05;
+function interiorSolids() {
+  const top = T_TOP + 0.2, S = (poly, baseY, topY, o = {}) => ({ poly, baseY, topY, surface: 'concrete', ...o });
+  const P = { proxyFrom: 0, noNav: true };
+  return [
+    S([[-166.25, TZ0], [NX0, TZ0], [NX0, NZ1], [-142.25, NZ1], [-142.25, 182.65], [-166.25, 182.65]], 0, top), // TW east of the classroom
+    S(rect(-166.25, 182.65, -160.85, 185.15), 0, top), // between the classroom and alcove 1
+    S(rect(-156.25, 182.65, -151.85, 185.15), 0, top), // between the alcoves
+    S(rect(-147.25, 182.65, -142.25, 185.15), 0, top), // east of alcove 2
+    S([[-142.25, NZ1], [TX1, NZ1], ...CORNER.slice().reverse(), [-142.25, TZ1]], 0, top), // TW east of the corridor
+    S(rect(-168.05, 189.35, -142.25, TZ1), 0, top), // the south wall outside the corridor's window wall
+    S(rect(TX0, 185.15, -142.25, 189.35), BY + BRI.CC + 0.05, top, P), // over the corridor
+    S(rect(TX0, 176.65, -166.25, 185.15), BY + BRI.RC + 0.1, top, P), // over the classroom
+    S(rect(-160.85, 182.65, -156.25, 185.15), BY + BRI.AC + 0.1, top, P), // over the alcoves
+    S(rect(-151.85, 182.65, -147.25, 185.15), BY + BRI.AC + 0.1, top, P),
+    S(rect(TX0, 189.35, -168.05, TZ1), BY + BRI.LC + 0.1, top, P), // over the lobby
+    S(rect(TX0, TZ1, -168.05, 199.95), BY + BRI.LC + 0.1, D_COR, P),
+    S(rect(-168.05, TZ1, LOBBY_X, 190.15), 0, D_COR), // porch jambs
+    S([[-168.05, 198.95], [LOBBY_X, 198.95], [-165.2, 199.5], [-164.68, 199.95], [-168.05, 199.95]], 0, D_COR),
+    S(rect(-168.05, 190.15, LOBBY_X, 198.95), 4.0, D_COR, { noNav: true }), // over the porch recess
+    S(rect(-166.25, 192.1, LOBBY_X, 193.1), 0, 4.0), // porch columns
+    S(rect(-166.25, 195.9, LOBBY_X, 196.9), 0, 4.0),
+  ];
+}
+
+// interior colliders, lights and nav from a dry pass of the plan; the geometry is built lazily near the porch.
+// Frame: origin at the porch glazing plane on the centre doors, yaw -pi/2 (local +z = world west, local +x = world south).
+function interiorParts() {
+  const frame = { origin: [-168.05, 194.55], yaw: -Math.PI / 2, baseY: BY, name: 'beering-interior' };
+  const DK = createInterior({ ...frame, dry: true });
+  runPlan(beeringPlan(DK, true));
+  const dk = DK.finish();
+  const IM = beeringInteriorMats();
+  let building = null;
+  const buildInterior = () => (building ??= (async () => {
+    const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
+    await runPlan(beeringPlan(IK, false), 6);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    return { group: IK.group };
+  })());
+  const W = (x, z) => DK.toW(x, z);
+  const interior = { anchor: W(-7, -6), radius: 120, show: 25, see: 60, entrances: [[...W(0, 1.0), BY + 1.2]], warm: IM, build: buildInterior };
+  // camera containment and haze (world-aligned): lobby, corridor, classroom, the two alcoves
+  const R = [
+    [-176.6, 189.05, -168.25, 199.75, BRI.LC], [-176.6, 185.45, -142.6, 189.05, BRI.CC], [-176.6, 176.95, -166.55, 185.15, BRI.RC],
+    [-160.55, 182.95, -156.55, 185.45, BRI.AC], [-151.55, 182.95, -147.55, 185.45, BRI.AC],
+  ];
+  const interiorBoxes = [...R.map(([x0, z0, x1, z1, h]) => ({ min: [x0, BY - 0.3, z0], max: [x1, BY + h + 0.1, z1] })), ...dk.interiorBoxes];
+  const hazeBoxes = R.map(([x0, z0, x1, z1, h]) => ({ c: [(x0 + x1) / 2, BY + h / 2, (z0 + z1) / 2], h: [(x1 - x0) / 2, h / 2, (z1 - z0) / 2], yaw: 0 }));
+  const navOpen = [...dk.navOpen, [-163.5, 194.55, -170.5, 194.55, 2.0]];
+  return { solids: dk.solids, boxes: dk.boxes, lights: dk.lights, interiorBoxes, hazeBoxes, navOpen, interior };
 }
 
 export async function build(G = {}, zone) {
   void G; void zone;
+  const IP = interiorParts();
   const M = mats();
   const nearK = nearKit(M), farK = farKit(M);
   packPlain(nearK, farK);
@@ -518,7 +584,9 @@ export async function build(G = {}, zone) {
     clear: [offsetRing(FP, 2.6), rect(-166, 189, -118, 235.3), rect(-215, 150, -205, 231), rect(-206, 228, -150, 235.3)],
     group,
     noGrass: PAVED,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    solids: [...solids(), ...IP.solids, ...walkTreeSolids(walkPts), ...coniferSolids(firPts)], // trunk colliders appended
+    boxes: IP.boxes,
+    interiorBoxes: IP.interiorBoxes, hazeBoxes: IP.hazeBoxes, lights: IP.lights, navOpen: IP.navOpen, interior: IP.interior, interiorFog: 0.1,
     view: { x: vx, z: vz, yaw: Math.atan2(-(-158 - vx), -(196 - vz)) },
     stats,
     update() {},

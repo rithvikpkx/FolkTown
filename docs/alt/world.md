@@ -492,7 +492,7 @@ The approach hitches left after 9i were the lazy interiors' synchronous `build()
   - Inside the radius, an interior's `warm` list has to drain (a few ms per frame) before its build starts, so `build()` never paints canvases. Before this, a neighbour built without warm painted its canvases inside the build (cl50: 73.7 ms).
   - Warm also runs while another interior is building. Only the build itself waits on `ibusy`.
   - Diagnostics: `IN.sync[name] = [first-frame ms, lamp + onInterior ms, longest later slice ms, finish tail ms]`. `?itrace=1` records the per-step ms in `IN.trace[name]`, with `|` between frames.
-- **Converted to generator plans** (each edit marked `world:`; painting moved into `warm`): honors, ford, cordova, union, wiley, lambert, aquatic, cary, cl50, elliott (`elliottPlan`), hicks (`contentPlan`) and University Hall (`univPlan`). The heaviest single steps were split: the honors bookcases (14 ms), the hicks stacks (23 ms) and the Elliott seats (11 ms).
+- **Converted to generator plans** (each edit marked `world:`; painting moved into `warm`): honors, ford, cordova, union, wiley, lambert, aquatic, cary, cl50, elliott (`elliottPlan`), hicks (`contentPlan`), University Hall (`univPlan`) and Krannert (its 13 canvases share one rng, so `materialSteps` is a generator the warm list steps through in order, one group of canvases per slice). The heaviest single steps were split: the honors bookcases (14 ms), the hicks stacks (23 ms), the Elliott seats (11 ms) and the three cl50 seat blocks (12 to 14 ms).
 - **Build frame, before and after** (uncapped, one fresh approach each, ms; after = first frame / longest later slice / finish tail). The machine is shared with other teams' Chrome jobs, so single values vary by up to 2×.
 
   | Interior | Before (sync build) | After |
@@ -500,7 +500,7 @@ The approach hitches left after 9i were the lazy interiors' synchronous `build()
   | honors | 67 (42) | 6.7 / 7.2 / 4.5 |
   | ford-dining | 54 (46.7) | 8.4 / 6.4 / 3.4 |
   | cordova | 50.3 | 7.5 / 2.7 / 1.6 |
-  | krannert | 42.9 | not converted (academic-eng) |
+  | krannert | 42.9 | 7.6 to 9.8 / 3.4 / 1.4 to 1.9 |
   | cl50 | 41.3 | 6.5 to 10.8 / 8.1 / 3.9 |
   | union | 34.4 | 7.7 / 7.6 / 3.6 |
   | elliott | 30.8 | 11.1 to 15.9 / 7.3 to 11.9 / 6 to 9.6 |

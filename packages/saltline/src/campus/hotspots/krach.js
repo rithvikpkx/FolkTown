@@ -146,6 +146,17 @@ export async function build(G, zone) {
   const bright = (m, e) => { m.envMapIntensity = e; m.userData.keepEnvIntensity = true; return inMat(m); };
   const OAK = bright(std({ map: oakTex(), roughness: 0.5, emissive: 0x1e140c }), 1.0);
   const TRM = bright(std({ map: terrTex(), roughness: 0.18, emissive: 0x46443f }), TR_ENV);
+  // 9h (critique a): the south zone read salmon. Probe A/B: the same material everywhere, sun off and map off changed nothing,
+  // env off removed it: the unprojected interior probe the polished floor mirrors holds the brick across the street through
+  // the glass. Keep the env's brightness but drop most of its colour (one program, keyed; night.js lampLit chains onto it).
+  TRM.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef USE_ENVMAP
+      radiance = mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.15);
+      iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.15);
+      #endif`);
+  };
+  TRM.customProgramCacheKey = () => 'kTerrEnvGrey';
   const TR = K.addMat('kTerr', TRM), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', bright(std({ color: 0xf0ede7, roughness: 0.9 }), 1.4));
   // lobby ceiling (Krach only; B.ceil is the kit's): the kit ceiling (same program) with more emissive for the bounce off the pale floor.
   // Not on the interior probe: its -Y face sees the lawn under the (lazy) floor and turned the down-facing ceiling green (9f shots)

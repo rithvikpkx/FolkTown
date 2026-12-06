@@ -13,6 +13,7 @@ import { farTex, pbr } from './lib/g5-farwest-kit.js';
 import { hallKit, pgGlass, signTex } from './lib/alt-fields-corec-halls.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
 import { lazyInterior } from './lib/interior-kit.js';
+import { onTodLook } from '../env/sky.js';
 import data from './data/krach.json';
 
 const FL = [0, 5.0, 9.3, 13.6], ROOF = 17.9, TOP = 19.2; // m: floor lines (ground 5 m, then 4.3 m); m: parapet 1.3 m (stair photo brick header)
@@ -24,6 +25,7 @@ const SB = [1 / 1.9, 1 / 0.95]; // bricks085 tile = 1.9 x 0.95 m (14 courses)
 const C = [-607, -30];
 // ---- enterable lobby (team world, round 9d; refs reference/hifi-v2/interiors/krach/: Sasaki lobby + front-stair photos, 1st-floor plan)
 const FLR = 0.16, CEIL = 4.69, SCEIL = 4.25; // m: lobby floor line, lobby + mezzanine soffit, storefront zone ceiling (store glass head)
+const TR_ENV = 1.8, TR_ENV_NIGHT = 0.7; // terrazzo env weight by day / at night (9h)
 const inMat = (m) => { m.userData.interior = true; return m; }; // render.js interior env probe
 // g: speckled cream terrazzo (photo), 4 m tile; vertical honey-oak boards 0.1 m (photo), 2 m tile; patterned ottoman fabric
 const terrTex = () => canvasTex(512, 512, (g, w, h) => { const R = rng(41); g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = R(), s = 0.8 + R() * 1.8; g.fillStyle = v < 0.4 ? 'rgba(78,76,72,.3)' : v < 0.75 ? 'rgba(255,255,252,.45)' : 'rgba(186,166,136,.26)'; g.fillRect(R() * w, R() * h, s, s); } });
@@ -143,10 +145,14 @@ export async function build(G, zone) {
   // albedos, plus a stronger interior env probe on the big surfaces (envMapIntensity is a uniform: no new programs) for the bounce.
   const bright = (m, e) => { m.envMapIntensity = e; m.userData.keepEnvIntensity = true; return inMat(m); };
   const OAK = bright(std({ map: oakTex(), roughness: 0.5, emissive: 0x1e140c }), 1.0);
-  const TR = K.addMat('kTerr', bright(std({ map: terrTex(), roughness: 0.18, emissive: 0x46443f }), 1.8)), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', bright(std({ color: 0xf0ede7, roughness: 0.9 }), 1.4));
+  const TRM = bright(std({ map: terrTex(), roughness: 0.18, emissive: 0x46443f }), TR_ENV);
+  const TR = K.addMat('kTerr', TRM), OKB = K.addMat('kOak', OAK), PL = K.addMat('kPlaster', bright(std({ color: 0xf0ede7, roughness: 0.9 }), 1.4));
   // lobby ceiling (Krach only; B.ceil is the kit's): the kit ceiling (same program) with more emissive for the bounce off the pale floor.
   // Not on the interior probe: its -Y face sees the lawn under the (lazy) floor and turned the down-facing ceiling green (9f shots)
   const CE = K.addMat('kCeil', Object.assign(K.M.ceil.clone(), { emissiveIntensity: 0.62 }));
+  // 9h (critique c): at night the probe the floor mirrors is the dark blue-grey street through the glass; the terrazzo turned
+  // grey-blue, so its env weight drops at night (a uniform, no new program)
+  onTodLook((night) => { TRM.envMapIntensity = night ? TR_ENV_NIGHT : TR_ENV; });
   const TD = K.addMat('kTread', inMat(std({ color: 0xe4e6e6, roughness: 0.6, metalness: 0, emissive: 0x34363a }))), SG = K.addMat('kStringer', inMat(std({ color: 0x96a0a8, roughness: 0.45, metalness: 0.3, emissive: 0x14161a })));
   const FRO = K.addMat('kFrost', inMat(std({ color: 0xc5d4dc, transparent: true, opacity: 0.55, depthWrite: false, roughness: 0.3 })));
   const L0 = [[-642.05, -18.85], [-623.85, -18.85], [-623.85, -21.3], [-622.85, -21.23], [-607.75, -22.07], [-608.11, -28.65], [-608.1, -31.0], [-641.4, -31.0], [-642.6, -27.8], [-642.36, -24.2]]; // lobby + stair hall floor
@@ -249,7 +255,7 @@ export async function build(G, zone) {
   const IM = lazyMats({
     stripe: () => inMat(std({ color: 0x2a2c2f, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), charcoal: () => inMat(std({ color: 0x34373b, roughness: 0.6 })),
     yellow: () => inMat(std({ color: 0xe8b62a, roughness: 0.55 })), tan: () => inMat(std({ color: 0xb59a78, roughness: 0.85 })), grey: () => inMat(std({ color: 0x7d8186, roughness: 0.85 })),
-    col: () => inMat(std({ color: 0x6a7178, roughness: 0.45, metalness: 0.4 })), walnut: () => inMat(std({ color: 0x5a3b26, roughness: 0.6 })), pouf: () => inMat(std({ map: poufTex(), roughness: 0.9 })),
+    col: () => inMat(std({ color: 0x9ba1a7, roughness: 0.5, metalness: 0.15, emissive: 0x1c1e21 })), // 9h: mid-grey painted steel (was 0x6a7178 metal 0.4: read near-black) walnut: () => inMat(std({ color: 0x5a3b26, roughness: 0.6 })), pouf: () => inMat(std({ map: poufTex(), roughness: 0.9 })),
     white: () => inMat(std({ color: 0xf1efea, roughness: 0.4 })), plaque: () => inMat(std({ map: plaqueTex(), roughness: 0.5 })), oak: () => OAK,
     led: () => std({ color: 0xffffff, emissive: 0xf7f9fc, emissiveIntensity: 2 }), drum: () => std({ color: 0xffe2b8, emissive: 0xffe2b8, emissiveIntensity: 1.4, roughness: 0.6 }),
   });
@@ -258,8 +264,8 @@ export async function build(G, zone) {
     const rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     const up = (Bf, x0, x1, z0, z1, y, uvs) => Bf.q([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], 1, 1, uvs);
     { const S = I.buf('stripe'); for (const [x0, x1, z0, z1] of [[-641, -608.5, -30.75, -30.55], [-641, -611, -26.6, -26.2], [-641.5, -625, -22.35, -22.0], [-634, -609, -28.55, -28.3], [-638, -629, -24.35, -24.0], [-627, -619, -27.55, -27.3]]) up(S, x0, x1, z0, z1, 0.004); } // the dark terrazzo spine stripes
-    for (const [x, z] of [[-620.2, -27.99], [-617.2, -28.15], [-614.2, -28.32], [-611.2, -28.49]]) I.column(x, z, { r: 0.3, seg: 16, y1: LC, mat: 'col' }); // grey steel columns (photo)
-    for (const [x, z] of [[-636, -24.5], [-629.5, -24.5]]) I.column(x, z, { r: 0.3, seg: 16, y1: LS, mat: 'col' });
+    for (const [x, z] of [[-620.2, -27.99], [-617.2, -28.15], [-614.2, -28.32], [-611.2, -28.49]]) I.column(x, z, { r: 0.2, cr: 0.3, seg: 16, y1: LC, mat: 'col' }); // grey steel columns (photo; 9h: slimmer, collider kept at 0.3)
+    for (const [x, z] of [[-636, -24.5], [-629.5, -24.5]]) I.column(x, z, { r: 0.2, cr: 0.3, seg: 16, y1: LS, mat: 'col' });
     // SW window lounge: yellow chairs facing in, small white tables
     for (const x of [-641.0, -639.3, -637.4, -636.0]) I.chair(x, -20.0 + (x === -639.3 ? 0.1 : x === -636.0 ? 0.05 : 0), { yaw: 0, mat: 'yellow', legMat: 'charcoal' });
     for (const x of [-640.15, -636.7]) I.table(x, -20, { r: 0.28, h: 0.5, chairs: 0, mat: 'white', legMat: 'charcoal' });
@@ -307,6 +313,9 @@ export async function build(G, zone) {
   };
   const lz = lazyInterior(plan, { baseY: FLR, origin: [0, 0], yaw: 0, materials: IM, name: 'krach-interior' },
     { anchor: [-625, -25], show: 40, see: 90, entrances: [[-633.1, -18.6, 1.4], [-627.7, -18.6, 1.4], [-642.5, -21.8, 1.4], [-615.3, -21.6, 2.5]] });
+  // team world: the trees off the pad (2.2 m+ outside the ring) are set on the terrain in afterLift (trees.js relift).
+  // buildWalkTrees re-writes its instance matrices from its own tree list on every update, so moving instances did not stick.
+  const keepXZ = (x, z) => { if (inPoly(x, z, RING)) return true; for (let i = 0, j = RING.length - 1; i < RING.length; j = i++) { const [ax, az] = RING[j], dx = RING[i][0] - ax, dz = RING[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.2) return true; } return false; };
   const out = K.finishH({ solids: [...SOL, ...lz.solids], centre: C, trees, stats: {} });
   // interiorFog 0.25 (team world, 9f): the default 7x dusty-interior air veiled the 33 m lobby grey by day; a quarter of outdoor air
   Object.assign(out, { boxes: lz.boxes, interiorBoxes: lz.interiorBoxes, interiorFog: 0.25, lights: lz.lights, navOpen: [...NAV, ...lz.navOpen], interior: lz.interior, footprints: [RING], covers: [RING], noGrass: [RING] }); // covers/noGrass: the world layers see the one footprint solid they saw before the lobby split it
@@ -318,10 +327,11 @@ export async function build(G, zone) {
   const site = out.group.children.filter((c) => c !== far && (c.name === 'krach-near' || c.name === 'props'));
   if (far) for (const c of site) c.userData.liftWith = far;
   out.afterLift = ({ terrain: T }) => {
-    const keep = (x, z) => { if (inPoly(x, z, RING)) return true; for (let i = 0, j = RING.length - 1; i < RING.length; j = i++) { const [ax, az] = RING[j], dx = RING[i][0] - ax, dz = RING[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.2) return true; } return false; };
+    const keep = keepXZ;
     const w = new Vector3(), inv = new Matrix4(), m4 = new Matrix4(), base = new Vector3();
     for (const c of site) {
       c.updateMatrixWorld(true); c.getWorldPosition(base); // base.y: the lift the site was designed on (site y 0 = ground)
+      if (c.relift) { c.relift((x, z, y) => { const h = T.heightAt(x, z) - base.y; return keep(x, z) && h <= y + 0.05 ? null : h; }); continue; } // props: the tree group (its instances and impostors)
       c.traverse((m) => {
         if (!m.isMesh || !m.geometry?.attributes?.position) return;
         if (m.isInstancedMesh) {

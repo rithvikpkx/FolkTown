@@ -145,8 +145,8 @@ export async function build() {
   const trees = [[-831.6, -105.5, 'linden', 0.9], [-831.2, -113.5, 'maple', 1.0], [-831.8, -121.5, 'oak', 0.85]];
   const out = K.finish({ solids, centre: [-864, -136], trees, stats: {} });
   // aquatic: the tree impostor / shade chunks carry a 12 / 40 m bounding-box margin (env/trees.js), which stretched the
-  // loader's bbox flatten east over the Aquatic Center's pool basin; clamp their boxes to the trees + 3 m (spheres kept for culling)
-  out.group.traverse((o) => { if ((o.name === 'tree_shades' || o.name === 'tree_impostors') && o.geometry) { o.geometry.computeBoundingBox(); o.geometry.boundingBox.expandByScalar(3); } });
+  // loader's bbox flatten east over the Aquatic Center's pool basin; the loader measures the real tree extent instead
+  out.treeBounds = 'real';
   out.replaces = ['way/283275002'];
   out.view = { x: -905, z: -188, yaw: Math.atan2(-(-864 + 905), -(-136 + 188)) }; // (-905,-200) sat in a blocked nav cell
   return out;

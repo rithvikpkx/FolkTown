@@ -852,9 +852,10 @@ The tree impostor and shade chunk meshes carry a hand-set bounding box with a 12
 margin (`env/trees.js`). The loader's `groupBox` unioned it, so TREC's bbox flatten reached
 x -794.7. That flatten runs after aquatic (module-id order) and lifted the terrain to -1.84 over
 the west half of the pool and the dive well: grass inside the basin, and a floor 0.7 m too high
-for physics. TREC now clamps those chunk boxes to its trees + 3 m (spheres untouched, so culling
-is unchanged). TREC's own pad still covers its building, walks and courts
-(`int-aquatic-trec-pad.jpg`). World has the general `groupBox` fix queued as a separate task.
+for physics. TREC now returns `treeBounds: 'real'` (world's opt-in, 7b860fa9), so the loader
+measures the real tree extent and TREC's flatten ends at about x -820, z -97.8. TREC's own pad
+still covers its building, walks and courts (`int-aquatic-trec-pad.jpg`). World has queued
+the map-wide switch as a separate task.
 
 References: `reference/alt/aquatic/fl-000-8682844277.jpg` (starting blocks, lane ropes),
 `fl-001-23292345350.jpg` (gold band, pennants, bleachers), `fl-039-8738798330.jpg` (the

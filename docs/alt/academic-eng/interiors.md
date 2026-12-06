@@ -574,7 +574,7 @@ on the site, stale 0)
   the cheeks are walkable at 3.05 from the landing, with the half-wall over the vestibule holding.
 
 Numbers
-- Interior: 16 meshes, 10.2k tris, 8 lights, 128 solids (plus the 7 step and rail solids outside), 45 interiorBoxes,
+- Interior: 16 meshes, 10.2k tris, 8 lights, 128 solids (plus the 7 step and rail solids outside), 45 boxes,
   6 navOpen, lazy, no interior mesh casts shadows. Dry plan (colliders, at load) 8.6 ms in node.
 - Inside: 466 to 1135 calls (whole scene), 31 to 60 fps in the shot run (machine shared with other teams).
 - `tools/hifi/interior-perf.mjs bhee`, second run (busy machine: the no-interior samples sat at p95 24 to 34 ms):
@@ -594,6 +594,18 @@ Gaps
 - The plan is inferred; the graduate teaming studio (1.2, 2) on the upper floors, the offices and the far side of the
   first floor are not modelled. The lab is seen through glass only.
 - The stair hall walls are plain; the real wall graphics and donor names are not known.
+
+Polish (coordinator notes after the first review: flat paper-kite cloud, saturated blue wall, boxy chairs)
+- Cloud: each of the 20 panels' four facets is coloured by the side it turns to (toward the windows, +a, is lighter) with
+  an alternating bias, between 0xb8925a and 0xf6dcae ('gold' is now a vertex-coloured bucket, emissive lowered to
+  0x2a1e10 so the dark side stays dark). The rng order is unchanged, so the panels sit where they did.
+- Blue wall 0x0f6a98 to 0x3f6f8c (a muted slate blue).
+- Armchairs: a darker deck and backboard, an inset seat cushion, and two back cushions split by a seam, leaning back about
+  10 degrees (a tilted box helper). Their colliders are unchanged.
+- Interior env: the plan now registers five camera boxes (lounge, stair hall, HKN, corridor, platform; air `fog` 1.0).
+  It had none, so its `userData.interior` materials held whatever probe another module captured last; on the current
+  base that probe was lawn green and tinted every ceiling and wall green. Now the probe is captured in the room.
+- Colliders unchanged (the camera boxes are not colliders, but the collision audit reads interiorBoxes).
 
 Shots: `docs/alt/shots/academic-eng/int-bhee-*.jpg` (entry, door, vest, stair, landing, hall, lounge, lounge2, hkn, hkn2,
 plat2, corr, out).
@@ -687,13 +699,16 @@ Polish (coordinator notes after the first review: too dark, near-black floor, gr
   7.2, 391.6 and 366, 11.5, 391.8). The vault light is neutral white at 60 (was 40, blue). Still 8 lights.
 - The vault and the end tympana: white self-lit (`vault`, envMap 0) that follows the time of day (white by day, warm at
   sunset, dark blue at night) via `interior.tod()`, which rawls.js `update()` calls.
-- Carpet: a canvas mid charcoal (#64686f) with light, dark and blue flecks replaces the dark `carpet-blue` tint. Treads and
+- Carpet: a canvas mid charcoal (#737880 after the second note, which lifted it about 15%; was #64686f) with light, dark and blue flecks replaces the dark `carpet-blue` tint. Treads and
   balcony floors are a shade darker.
 - Glass guards: tint 0xf0f4f3, alpha 0.04 to 0.4, neutral edge, so you see through them (rbed4cc58).
 - Cherry 0xdab896 (honey, refs rf02479ad and r15748b62), doors 0xbc9068, grooves 0x80603e. The colonnade columns above
   the cherry sleeves are smooth pale tan plaster (0xf2dcb4), not wood. The pilasters are a lighter blue-grey (0xa4b8cc).
 - Two draws added (`glow`, `cove`): 14 meshes, 13.3k tris. Colliders unchanged. Perf after the polish: inside p95 10.3 ms,
   worst 11.6; approach 2917 frames, p95 11.5 ms, worst 29.4, 0 over 50 ms, 0 new programs.
+- Touch-up (with the BHEE polish): carpet lifted about 15% (#737880, emissive 0x2a2c31), and two camera boxes (atrium,
+  lobby; air `fog` 1.0) so the interior env probe is captured in the atrium instead of in whatever module came last (see
+  BHEE). The look barely changed on this base. Colliders unchanged.
 
 Shots: `docs/alt/shots/academic-eng/int-rawls-*.jpg` (entry, entry-night, lobby, lobby2, ref3d, atrium-night, stair, floor,
 upper, down, l0, out) and `int-rawls-sbs.jpg` (r3d835368 / ref3d, rf02479ad / stair, r15748b62 / floor, rbed4cc58 / down).

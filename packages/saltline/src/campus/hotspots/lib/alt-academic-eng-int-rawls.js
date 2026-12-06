@@ -214,7 +214,7 @@ function signTex() {
 function carpTex() {
   const R = rng(34);
   return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#64686f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#737880'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 40; i++) { g.fillStyle = R() < 0.5 ? 'rgba(130,136,150,0.08)' : 'rgba(40,42,48,0.08)'; g.beginPath(); g.ellipse(R() * w, R() * h, 20 + R() * 70, 14 + R() * 40, R() * 3, 0, Math.PI * 2); g.fill(); }
     for (let i = 0; i < 16000; i++) { const r = R(); g.fillStyle = r < 0.42 ? 'rgba(34,36,42,0.5)' : r < 0.84 ? 'rgba(150,154,164,0.45)' : r < 0.95 ? 'rgba(96,110,140,0.5)' : 'rgba(210,210,214,0.55)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
   });
@@ -229,7 +229,7 @@ function materials() {
   // polish: the atrium is daylit and bright (refs): plaster self-lit warm with a low envMap (no sky tint); the soffits and
   // the back walls' cove band glow amber from the concealed cove lights; the vault (and the end tympana) read white
   const M = {
-    carp: std({ map: rep(tx(carpTex), 1 / 1.5), vertexColors: true, roughness: 0.9, envMapIntensity: 0.4, emissive: 0x24262a }),
+    carp: std({ map: rep(tx(carpTex), 1 / 1.5), vertexColors: true, roughness: 0.9, envMapIntensity: 0.4, emissive: 0x2a2c31 }),
     slate: greyEnv(std({ map: rep(tex('hotspots/academic-eng/granite-tile.jpg'), 1 / 1.2), vertexColors: true, roughness: 0.38, envMapIntensity: 0.55, emissive: 0x101113 }), 'rawlsSlate'),
     wood: std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.8), vertexColors: true, roughness: 0.5, envMapIntensity: 0.6, emissive: 0x201810 }), // cherry / tan per vertex
     cream: std({ map: cream, vertexColors: true, roughness: 0.85, envMapIntensity: 0.3, emissive: 0x7a7262, emissiveMap: cream }),
@@ -312,6 +312,12 @@ function* plan(K, dry) {
     if (plate) SG('z', zw + n * 0.014, x + w / 2 + 0.16, x + w / 2 + 0.56, y0 + 1.4, y0 + 1.5, n, plate);
   };
 
+  // camera boxes (render.js interior env probe, captured at a box's centre; air as outdoors): without them the materials held
+  // whatever probe another module last captured (BHEE's turned lawn green on the 6 Dec base)
+  if (dry) {
+    K.interior({ x0: XD, z0: AZ0, x1: AX1, z1: AZ1 }, FY - 0.2, RF, { fog: 1.0 }); // atrium
+    K.interior({ x0: XD, z0: LZ0, x1: LX1, z1: AZ0 }, FY - 0.2, LC, { fog: 1.0 }); // lobby
+  }
   // ---------------------------------------------------------------- floors (+ floor colliders)
   // lobby: dark granite with a darker border and the medallion; the door reveal; a walk-off mat; the atrium's navy-charcoal carpet
   Q('slate', 'y', FY, XD, LX1, LZ0, AZ0, 1, SLATE);

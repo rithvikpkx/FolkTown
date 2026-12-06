@@ -52,9 +52,10 @@ const DZ0 = DC[1] - DH, DZ1 = DC[1] + DH;
 
 const c3 = (h) => new Color(h).toArray();
 const WH = c3(0xeeeee8), W1 = c3(0xffffff), BLK = c3(0x141516), DST = c3(0x2e3034), STEEL = c3(0xbfc3c7), ALU = c3(0xd6d8da);
-const BRASS = c3(0xc8a050), BLUEW = c3(0x0f6a98), COBALT = c3(0x1f58a8), CUSH = c3(0xbcb8b0), CUSH2 = c3(0xe0dacb), TAN = c3(0xa86e3c);
+const BRASS = c3(0xc8a050), BLUEW = c3(0x3f6f8c), COBALT = c3(0x1f58a8), CUSH = c3(0xbcb8b0), CUSH2 = c3(0xe0dacb), TAN = c3(0xa86e3c);
 const GBASE = c3(0x6a6c70), GTER = c3(0x8e9092), DTER = c3(0x5a5c60), BUFF = c3(0xf3ead8), CREAM = c3(0xe8e0cc), MAT = c3(0x3a3c40);
 const GRNW = c3(0x3f8a4e), TEAL = c3(0x2a8a88), RWOOD = c3(0xb0603e), PURP = c3(0x6a3c8c), GOLD = c3(0xf0bf2c), WOVEN = c3(0xc9b48e);
+const FOLD0 = c3(0xb8925a), FOLD1 = c3(0xf6dcae); // the cloud's dark / light facets
 const SHELL = c3(0x2f6fb5), CHAR = c3(0x6e7178), GRNC = c3(0xa9bba6), PLANT = c3(0x3f6a34), PANE = c3(0x26303a), LABF = c3(0xa4a5a2);
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -297,7 +298,7 @@ function materials() {
     fab: std({ vertexColors: true, roughness: 0.95, emissive: 0x0a0908 }),
     leath: std({ vertexColors: true, roughness: 0.5, emissive: 0x0c0806 }),
     oak: std({ map: maple, vertexColors: true, roughness: 0.5, emissive: 0x3a2b16 }), // pale maple (tinted per vertex: red-wood doors)
-    gold: std({ color: 0xf0cf96, roughness: 0.6, emissive: 0x5a4020, side: DoubleSide }), // the folded cloud panels (8)
+    gold: std({ vertexColors: true, roughness: 0.6, emissive: 0x2a1e10, side: DoubleSide }), // the folded cloud panels (8): light / dark facets per vertex
     glass: clearArchGlassMaterial({ name: 'bhee_int_glass' }),
     light: new MeshStandardMaterial({ name: 'bhee_int_light', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
     sign: std({ map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.5 }),
@@ -338,7 +339,7 @@ export function bheeInterior() {
 }
 
 function* plan(K, dry) {
-  const COLK = new Set(['vc', 'vcS', 'fab', 'leath', 'terr', 'carp', 'oak']);
+  const COLK = new Set(['vc', 'vcS', 'fab', 'leath', 'terr', 'carp', 'oak', 'gold']);
   const B = (k) => K.buf(k, COLK.has(k));
   const cc = (k, col) => (COLK.has(k) ? col || (k === 'oak' ? W1 : WH) : undefined);
   const Q = (k, axis, c, u0, u1, v0, v1, n, col, uvs) => { if (!dry) aq(B(k), axis, c, u0, u1, v0, v1, n, uvs, cc(k, col)); };
@@ -369,6 +370,16 @@ function* plan(K, dry) {
   const SGY = (x0, z0, x1, z1, y, px) => { if (dry) return; const u0 = px[0] / 2048, u1 = px[2] / 2048, v0 = 1 - px[3] / 1024, v1 = 1 - px[1] / 1024;
     qn(B('sign'), [x0, y, z1], [x0, y, z0], [x1, y, z0], [x1, y, z1], [0, 1, 0], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); };
 
+  // camera boxes (render.js interior env probe, captured at a box's centre; air as outdoors): without them the rooms held whatever
+  // probe another module last captured (a lawn-green one tinted every ceiling and wall green)
+  if (dry) {
+    const air = { fog: 1.0 };
+    K.interior({ x0: CX1, z0: HB1, x1: XF, z1: LB1 }, F1 - 0.2, LCE, air); // lounge
+    K.interior({ x0: CX1, z0: HB0, x1: XF, z1: HB1 }, E - 0.2, HCE, air); // stair hall
+    K.interior({ x0: CX1, z0: KB0, x1: XF, z1: HB0 }, F1 - 0.2, KCE, air); // HKN
+    K.interior({ x0: CX0, z0: CZ0, x1: CX1, z1: CZ1 }, F1 - 0.2, CCE, air); // corridor
+    K.interior({ x0: PX0, z0: PZ0, x1: CX0, z1: PZ1 }, F1 - 0.2, PCE, air); // platform
+  }
   // ---------------------------------------------------------------- floors (+ floor colliders)
   // vestibule: buff terrazzo with a dark border and a walk-off mat; the reveal floors of the three doors
   Q('terr', 'y', E, SX, XF, HB0, HB1, 1, BUFF);
@@ -559,7 +570,13 @@ function* plan(K, dry) {
       const cx = 48.4 + R() * 6.4, cz = 41.2 + R() * 9.8, y = 5.65 + R() * 0.75, s = 0.75 + R() * 0.5, ry = R() * Math.PI, f = 0.18 + R() * 0.14;
       const P = (lx, lz, dy) => { const p = L(cx, cz, ry, lx, lz); return [p[0], y + dy, p[1]]; };
       const c = P(0, 0, f), q = [P(-s, 0, 0.12 * (R() - 0.5)), P(0, -s * 0.7, -f * 0.4), P(s, 0, 0.12 * (R() - 0.5)), P(0, s * 0.7, -f * 0.4)];
-      for (let k = 0; k < 4; k++) TN('gold', c, q[k], q[(k + 1) % 4], [0, -1, 0]);
+      // each facet faces down; shade it by which side it turns to (the windows, +x), alternating so the fold reads
+      for (let k = 0; k < 4; k++) {
+        const a = q[k], b = q[(k + 1) % 4];
+        let n = crs(sub(a, c), sub(b, c)); if (n[1] > 0) n = [-n[0], -n[1], -n[2]];
+        const h = Math.hypot(n[0], n[2]) || 1, t = Math.min(1, Math.max(0, 0.5 + 0.4 * (n[0] * 0.85 + n[2] * 0.53) / h + (k % 2 ? -0.22 : 0.22)));
+        TN('gold', c, a, b, n, [FOLD0[0] + (FOLD1[0] - FOLD0[0]) * t, FOLD0[1] + (FOLD1[1] - FOLD0[1]) * t, FOLD0[2] + (FOLD1[2] - FOLD0[2]) * t]);
+      }
       if (!dry) beam('vcS', [cx, y + f, cz], [cx, LCE - 0.3, cz], 0.008, BLK);
     }
     // black cylinder cans among the panels (8)
@@ -572,12 +589,26 @@ function* plan(K, dry) {
   SG('x', XF - 0.012, 46.15, 46.85, F1 + 1.35, F1 + 1.53, -1, S.room);
 
   // furniture
+  /** box in a local frame P(lx, y, lz), its top leaning toward +lz by `tilt` rad */
+  const tbox = (P, lx, ly, lz, sx, sy, sz, tilt, col) => {
+    if (dry) return;
+    const t = Math.tan(tilt), V = (a, b, c) => P(lx + (a * sx) / 2, ly + (b * sy) / 2, lz + (c * sz) / 2 + ((b * sy) / 2) * t), o = P(lx, ly, lz);
+    for (const f of [[[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]],
+      [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]]]) {
+      const v = f.map((s) => V(...s)), m = [0, 1, 2].map((i) => (v[0][i] + v[2][i]) / 2 - o[i]);
+      QN('fab', v[0], v[1], v[2], v[3], m, col);
+    }
+  };
   const bchair = (x, z, ry, cush = CUSH) => { // blue tube-frame armchair with grey cushions (8)
     const P = (lx, y, lz) => { const p = L(x, z, ry, lx, lz); return [p[0], F1 + y, p[1]]; };
     for (const sx of [-0.34, 0.34]) { beam('vcS', P(sx, 0, -0.3), P(sx, 0.62, -0.3), 0.035, COBALT); beam('vcS', P(sx, 0.62, -0.3), P(sx, 0.64, 0.3), 0.035, COBALT); beam('vcS', P(sx, 0.64, 0.3), P(sx, 0, 0.34), 0.035, COBALT); }
     beam('vcS', P(-0.34, 0.04, 0.32), P(0.34, 0.04, 0.32), 0.03, COBALT);
-    { const c = L(x, z, ry, 0, -0.02); rb(c[0], F1 + 0.42, c[1], 0.62, 0.13, 0.58, ry, 'fab', cush); }
-    { const c = L(x, z, ry, 0, 0.27); rb(c[0], F1 + 0.72, c[1], 0.62, 0.46, 0.12, ry, 'fab', cush); }
+    // a darker deck and backboard; an inset seat cushion and two back cushions split by a seam, leaning back ~10 deg
+    const dk = [cush[0] * 0.62, cush[1] * 0.62, cush[2] * 0.64];
+    { const c = L(x, z, ry, 0, -0.02); rb(c[0], F1 + 0.39, c[1], 0.64, 0.07, 0.6, ry, 'fab', dk); }
+    { const c = L(x, z, ry, 0, -0.04); rb(c[0], F1 + 0.47, c[1], 0.58, 0.1, 0.54, ry, 'fab', cush); }
+    tbox(P, 0, 0.71, 0.31, 0.64, 0.5, 0.04, 0.17, dk);
+    for (const lx of [-0.151, 0.151]) tbox(P, lx, 0.73, 0.235, 0.29, 0.42, 0.1, 0.17, cush);
     hitR(x, z, 0.74, 0.72, ry, F1, F1 + 0.95);
   };
   const wtable = (x, z, w, d, r = 0.32) => { // white top on a black post and a blue disc base (8)

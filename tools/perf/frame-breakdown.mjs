@@ -84,7 +84,9 @@
  *   the page; no DevTools traffic during the timed frames. path.late: the late builds before and
  *   after (a module built during the path is a hitch that is not the renderer's).
  * - Last, per tab: warm = __hifi.warm {scans, scansSkipped, foundBy, foundLate, late, pending}
- *   (those that exist) and the count of __hifi.hot.late.built.
+ *   (those that exist) and the count of __hifi.hot.late.built; with them warm.farPack, a copy of
+ *   __hifi.hot.farPack (packs, proxy blocks, same-material merges, reverted modules), and
+ *   warm.freeze, __hifi.hot.freeze.report() when ?frfreeze=1 is on.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -1204,7 +1206,19 @@ function pageKit(cfg) {
         out.lateBuilt = built.length;
         out.lateBuiltNames = [...built];
       }
-      return w || built ? out : null;
+      const fp = h?.hot?.farPack;
+      if (fp) out.farPack = { ...fp, reverted: [...(fp.reverted || [])] };
+      const fz = h?.hot?.freeze;
+      if (fz?.report) {
+        const r = fz.report();
+        out.freeze = {
+          ...r,
+          moved: [...r.moved],
+          never: [...r.never],
+          liveWhy: r.liveWhy.slice(0, 40),
+        };
+      }
+      return w || built || fp ? out : null;
     },
     pathResult() {
       const frames = {};
@@ -1735,6 +1749,18 @@ async function onePose(launch, ctx, mode, name) {
     note(
       `  ${mode} ${name} warm: scans ${w.scans ?? '-'} skipped ${w.scansSkipped ?? '-'} foundBy ${JSON.stringify(w.foundBy ?? null)} late ${w.late ?? '-'} pending ${w.pending ?? '-'} lateBuilt ${w.lateBuilt ?? '-'} foundLate ${JSON.stringify(w.foundLate ?? [])}`,
     );
+    const fp = w.farPack;
+    if (fp) {
+      note(
+        `  ${mode} ${name} farPack: modules ${fp.modules} meshes ${fp.meshesIn}->${fp.meshesOut} pumps ${fp.pumps} blocks ${fp.blocks} tex modules ${fp.texModules ?? '-'} unions ${fp.texUnions ?? '-'} in ${fp.texIn ?? '-'} bytes ${fp.texBytes ?? '-'} writes ${fp.texWrites ?? '-'} reverted ${JSON.stringify(fp.reverted)}`,
+      );
+    }
+    if (w.freeze) {
+      const z = w.freeze;
+      note(
+        `  ${mode} ${name} freeze: roots ${z.roots} frozen ${z.frozen} live ${z.live} objects ${z.objects} moved ${JSON.stringify(z.moved)} never ${JSON.stringify(z.never)}`,
+      );
+    }
   } finally {
     if (tab) res.errors = tab.logs.slice(0, 40);
     await closeTab(launch, tab);

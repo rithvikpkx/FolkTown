@@ -8,7 +8,7 @@
 // (colliders, light descriptors, interiorBoxes, navOpen) and on a mesh-only kit on first approach. It must stay
 // deterministic. Frame: the honors module's own frame (world x/z, y 0 = the module base; the loader lifts both).
 import { AddEquation, CustomBlending, DoubleSide, DstColorFactor, MeshBasicMaterial, MeshStandardMaterial, OneFactor } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { ashlarTex, textTex } from './g4-west-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng } from './common.js';
@@ -82,7 +82,7 @@ function artTex() {
   return ctex(c);
 }
 
-function plan(K, live, wins) {
+function* plan(K, live, wins) { // world: a generator (yields between rooms), so the mesh pass is built ~6 ms a frame
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(K.buf(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
   const ceil = (k, x0, z0, x1, z1, y) => K.buf(k).q([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
   const C = (x0, z0, x1, z1, y0, y1, o) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
@@ -129,6 +129,7 @@ function plan(K, live, wins) {
   ceil('ceiling', CX0, CZ0, X0, CZ1, CH);
   ceil('floor', -463.05, 15.45, -458.45, LZN, 3.88); // limestone soffit between the porch glass and the lobby
 
+  yield;
   // ================= LOBBY =================
   // partition to the Great Hall: cased 3.6 m opening on the entry axis; lobby side carries the elevator core + stair door
   K.wallWithOpenings([X0, PZ], [X1, PZ], { y0: 0, y1: HH, thick: 0.3, mat: 'wall', revealMat: 'wood', doors: [{ u: 11.2, width: 3.6, y1: 3.4 }] });
@@ -191,6 +192,7 @@ function plan(K, live, wins) {
     for (const sx of [-1, 1]) K.lamp(lx + sx * 2.35, lz + (yaw ? 1.5 : -1.5), { h: 1.55, mat: 'bronze', lightMat: 'candle' });
   }
 
+  yield;
   // ================= GREAT HALL =================
   for (const [z0, z1] of PIERS) brickBox(X0, FY, z0, HX0, HH, z1);
   // framed campus landscapes over the end walls' wainscot (2 on the partition either side of the opening, 3 on the south
@@ -302,6 +304,7 @@ function plan(K, live, wins) {
     for (const sx of [-1, 1]) for (const dz of [-0.45, 0.45]) chair(x + sx * 0.8, z + dz, sx > 0 ? Math.PI / 2 : -Math.PI / 2);
   }
 
+  yield;
   // ================= RESIDENCE CORRIDOR (NW wing, ground floor) =================
   K.wallWithOpenings([CX0, CZ0], [X0, CZ0], { y1: CH, thick: 0.2, mat: 'wall', caps: false });
   K.wallWithOpenings([X0, CZ1], [CX0, CZ1], { y1: CH, thick: 0.2, mat: 'wall', caps: false });
@@ -320,6 +323,7 @@ function plan(K, live, wins) {
     K.lightPool(x, 26.75, 1.3, { y: FY + 0.012, intensity: 0.14, color: 0xfff3e0 });
   }
 
+  yield;
   // ================= lights (8: the hifi/lights.js pool), camera boxes, nav =================
   for (const z of CHZ) K.light(-461, 5.15, z, { color: 0xffdca4, intensity: 19, distance: 17 });
   K.light(-466, 3.7, 25, { color: 0xfff0d8, intensity: 12, distance: 14 });
@@ -388,23 +392,27 @@ export function honorsInterior({ brick, glass, wins = [] }) {
   });
   const o = { baseY: 0, origin: [0, 0], yaw: 0, materials, name: 'honors-interior' };
   const D = createInterior({ ...o, dry: true });
-  plan(D, false, wins);
+  runPlan(plan(D, false, wins)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
+  let building = null;
   out.interior = {
     anchor: [-461, 42], radius: 120, show: 40, see: 60, // see 90 -> 60 (world perf: no draws from inside Bechtel)
     // the portal doors, the lobby's street windows (north, Russell St), the courtyard doors and the Great Hall bays
     entrances: [[-460.75, 14.6, 1.6], [-467, 16.2, 2], [-454, 16.2, 2], [-450, 20, 2], [-450, 35, 2], [-472.2, 57.5, 2], [-472.2, 43.5, 3.5], [-472.2, 50.5, 3.5], [-472.2, 64.5, 3.5]],
-    build: () => {
+    // world: the lazy materials (and their canvas textures) one per slice while the camera approaches (hotspots.js warmList)
+    warm: materials,
+    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      plan(K, true, wins);
+      await runPlan(plan(K, true, wins), 6);
       const { tris } = K.finish();
       // no sun-shadow casting: the shell shades the rooms, and 19 meshes in the cascades were +58 draws outside
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };
-    },
+    })()),
   };
   // terrain sunk under the rooms (honors.js flattens these just below the floor)
   out.pads = [

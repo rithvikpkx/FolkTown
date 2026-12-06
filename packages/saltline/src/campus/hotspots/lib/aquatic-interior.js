@@ -15,7 +15,7 @@
 // a meshOnly kit on first approach; it stays deterministic. Frame: world x/z, y in the aquatic module's frame (the module is
 // not terrainAware: the loader lifts its group, solids, boxes and interiorBoxes by the same baseY). Canvas textures only.
 import { DoubleSide, MeshStandardMaterial } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { rng } from './common.js';
 import { currentTod } from '../../env/sky.js';
@@ -242,7 +242,7 @@ function todPump(M) {
 }
 
 // ---------------------------------------------------------------- the plan (dry kit at load, meshOnly kit in build)
-function plan(K, live) {
+function* plan(K, live) { // world: a generator (yields between sections: the build runs in ~6 ms slices)
   const B = (k, c = false) => K.buf(k, c);
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
   const tn = (Bk, a, b, c, n, u, col) => { u = u || [[0, 0], [1, 0], [1, 1]]; if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.tri(a, b, c, u[0], u[1], u[2], col); else Bk.tri(a, c, b, u[0], u[2], u[1], col); };
@@ -295,6 +295,7 @@ function plan(K, live) {
   // ================================================================ decks, basins, bulkhead
   const DECKS = [[HX0, HZ0, HX1, DZ0], [HX0, DZ0, DX0, DZ1], [DX1, DZ0, HX1, DZ1], [HX0, DZ1, HX1, PZ0], [HX0, PZ0, PX0, PZ1], [PX1, PZ0, HX1, PZ1], [HX0, PZ1, HX1, HZ1]];
   for (const [x0, z0, x1, z1] of DECKS) { hq('tile', x0, z0, x1, z1, FY, false, TU, C.deck); solid(x0, z0, x1, z1, -2.5, FY); }
+  yield;
   // bulkhead (walkable across the pool)
   hq('white', PX0, BZ0, PX1, BZ1, FY, false, TU);
   for (const [z, s] of [[BZ0, -1], [BZ1, 1]]) vq('white', 'x', z, s, PX0, PX1, PF, FY, TU);
@@ -311,6 +312,7 @@ function plan(K, live) {
     hq('white', x0 - cw, z0, x0, z1, cy, false, TU); hq('white', x1, z0, x1 + cw, z1, cy, false, TU);
   };
   basin(DX0, DZ0, DX1, DZ1); basin(PX0, PZ0, PX1, BZ0); basin(PX0, BZ1, PX1, PZ1);
+  yield;
   // lane lines with T ends, end-wall targets
   const laneLines = (z0, z1) => {
     for (let i = 0; i < 8; i++) {
@@ -321,6 +323,7 @@ function plan(K, live) {
     }
   };
   laneLines(PZ0, BZ0); laneLines(BZ1, PZ1);
+  yield;
   // lane ropes: 9 lines, gold near the walls, black with every fourth float blue
   const ropes = (z0, z1) => {
     const Bp = B('paint', true), n = Math.round((z1 - z0) / 0.5);
@@ -334,17 +337,20 @@ function plan(K, live) {
     }
   };
   ropes(PZ0, BZ0); ropes(BZ1, PZ1);
+  yield;
   // corner step stairs down to the dry basin floors
   const st = { width: 1.2, y0: PF, rise: FY - PF, tread: 0.3, mat: 'white', riserMat: 'white', stringerMat: 'white', railMat: 'rail', surface: 'concrete' };
   K.stairs({ ...st, x: -799.9, z: PZ1 - 3, dir: [0, 1] });
   K.stairs({ ...st, x: -778.2, z: PZ0 + 3, dir: [0, -1] });
   K.stairs({ ...st, x: -796.35, z: DZ1 - 3, dir: [0, 1] });
+  yield;
   // depth markers on the deck (text up toward the water)
   for (const z of [PZ0 + 1.5, -96, BZ1 + 1.5, -70, PZ1 - 1.5]) { decal(PX0 - 0.75, z, 0.9, 0.45, [1, 0], A.depth(0)); decal(PX1 + 0.75, z, 0.9, 0.45, [-1, 0], A.depth(1)); }
   for (const x of [-793, -785, -777]) decal(x, DZ1 + 0.75, 0.9, 0.45, [0, -1], A.depth(2));
   decal(DX0 - 0.75, -119, 0.9, 0.45, [1, 0], A.depth(3)); decal(DX1 + 0.75, -119, 0.9, 0.45, [-1, 0], A.depth(3));
   decal(PX1 + 0.75, -102.5, 0.9, 0.45, [-1, 0], A.depth(4));
 
+  yield;
   // starting blocks (south end): grey top with the white P plate, white front edge, lane number on the back
   for (let i = 0; i < 8; i++) {
     const x = laneX(i), z0 = PZ1 + 0.02, z1 = PZ1 + 0.78;
@@ -357,6 +363,7 @@ function plan(K, live) {
     panel('x', z1 + 0.005, 1, x - 0.18, x + 0.18, 0.27, 0.63, A.num(i + 1));
     solid(x - 0.26, z0, x + 0.26, z1, 0, 0.78, 'metal');
   }
+  yield;
   // backstroke flags (posts, wire, gold / black / white triangles)
   for (const z of [PZ0 + 5, BZ0 - 5, BZ1 + 5, PZ1 - 5]) {
     for (const x of [PX0 - 0.6, PX1 + 0.6]) K.beam(B('rail'), [x, FY, z], [x, 2.1, z], 0.06);
@@ -365,12 +372,14 @@ function plan(K, live) {
     let k = 0;
     for (let x = PX0 - 0.3; x < PX1 + 0.2; x += 0.45, k++) tn(Bp, [x, 1.95, z], [x + 0.36, 1.95, z], [x + 0.18, 1.62, z], [0, 0, 1], null, [C.rgold, C.black, C.white][k % 3]);
   }
+  yield;
   // bleachers (east)
   {
     const z0 = -104, z1 = -61, bw = (z1 - z0) / 4;
     for (let i = 0; i < 4; i++) K.bleacherTier({ x0: -775, z0: z0 + i * bw, x1: -770.2, z1: z0 + (i + 1) * bw }, { dir: '+x', rows: 6, rise: 0.4, tread: 0.8, y0: FY, aisle: 1.2, mat: 'bleach', seatMat: 'bench', aisleMat: 'bleach' });
     K.railing([-770.3, z0], [-770.3, z1], { y0: FY + 2.4, mat: 'rail' });
   }
+  yield;
   // dive tower: cream core, 5 / 7.5 / 10 m platforms (not reachable), springboards
   sbox('wall', -790.5, 0, HZ0, -782.5, 10.4, -128.6, 'concrete', C.cream);
   panel('x', -128.58, 1, -789.0, -786.2, 2.4, 5.2, A.P);
@@ -390,18 +399,22 @@ function plan(K, live) {
   board(-795.5, 1, -129.2, -124.4, -129.4, -127.4); board(-777.4, 1, -129.2, -124.4, -129.4, -127.4);
   board(-792.8, 3, -129.8, -125.0, -130.0, -127.8); board(-780.0, 3, -129.8, -125.0, -130.0, -127.8);
 
+  yield;
   // ================================================================ hall walls: navy base, gold band, navy line, cream CMU
   const BANDS = [[0, 0.15, C.navy], [0.15, 5.6, C.gold], [5.6, 6.2, C.navy], [6.2, 99, C.cream]];
   const wallH = (ax, c, s, u0, u1, top, holes) => cells(u0, u1, top, holes, BANDS, (a, b, ya, yb, col) => vq('wall', ax, c, s, a, b, ya, yb, 0.5, col));
+  yield;
   // west (x = HX0, faces +x): high daylight strip, the leisure window wall, punched pairs in the south block
   const WH = [[-129, 12.2, -86.5, 17.6], [-110.1, 0.7, -91.1, 7.4]];
   for (const zc of [-77.5, -65.3, -58.05, -50.8]) { const a = zc - 0.8, b = Math.min(zc + 0.8, HZ1 - 0.15); WH.push([a, 1.2, b, 3.4], [a, 7.6, b, 10.4]); }
   wallH('z', HX0, 1, HZ0, ZS, CH1, WH); wallH('z', HX0, 1, ZS, HZ1, CH2, WH);
   win('z', HX0, 1, -129, -86.5, 12.2, 17.6, 1.6, 3); win('z', HX0, 1, -110.1, -91.1, 0.7, 7.4, 1.7, 3);
   for (const h of WH.slice(2)) win('z', HX0, 1, h[0], h[2], h[1], h[3], 0.8, 2);
+  yield;
   // north (z = HZ0, faces +z): high daylight strip, the partition opening
   wallH('x', HZ0, 1, HX0, HX1, CH1, [[-802.2, 14, -770.2, 17.6], [GX0, 0, GX1, GH]]);
   win('x', HZ0, 1, -802.2, -770.2, 14, 17.6, 1.6, 2);
+  yield;
   // east (x = HX1, faces -x): dark windows high up, metal mullions
   const EWH = [[-129, 8.0, -86, 10.2], [-82, 8.0, -52, 10.2]];
   wallH('z', HX1, -1, HZ0, ZS, CH1, EWH); wallH('z', HX1, -1, ZS, HZ1, CH2, EWH);
@@ -409,13 +422,16 @@ function plan(K, live) {
     const nb = win('z', HX1, -1, a, b, y0, y1, 1.5, 1, 'dkglass', 0.15);
     for (let i = 1; i < nb; i++) { const z = a + ((b - a) * i) / nb; box('metal', HX1, y0, z - 0.04, HX1 + 0.12, y1, z + 0.04); }
   }
+  yield;
   // south (z = HZ1, faces -z)
   wallH('x', HZ1, -1, HX0, HX1, CH2, []);
+  yield;
   // CMU piers under the trusses
   for (const z of TRZ) {
     if (!(z > -111 && z < -90)) sbox('wall', HX0, 0, z - 0.3, HX0 + 0.25, 6.2, z + 0.3, 'concrete', C.cream);
     sbox('wall', HX1 - 0.25, 0, z - 0.3, HX1, 6.2, z + 0.3, 'concrete', C.cream);
   }
+  yield;
   // small gold / black pennants along the side walls
   const wallPen = (ax, c, s, u0, u1, skip) => {
     const Bp = B('paint', true), cc = c + s * 0.03;
@@ -426,6 +442,7 @@ function plan(K, live) {
     }
   };
   wallPen('z', HX0, 1, HZ0, HZ1, [[-110.1, -91.1]]); wallPen('z', HX1, -1, HZ0, HZ1, []);
+  yield;
   // banners and BOILER UP (north), scoreboard, records, locker-room doors (south)
   [-801.5, -798.5, -795.5, -792.5].forEach((x, j) => panel('x', HZ0 + 0.03, 1, x - 1.0, x + 1.0, 8.5, 11.6, A.ban(j)));
   panel('x', HZ0 + 0.03, 1, -779, -771, 9.6, 10.6, A.boiler);
@@ -439,6 +456,7 @@ function plan(K, live) {
   box('dark', -803.35, 1.85, HZ1 - 0.08, -797.85, 3.95, HZ1);
   panel('x', HZ1 - 0.085, -1, -803.2, -798.0, 2.0, 3.8, A.rec);
 
+  yield;
   // ================================================================ roof: deck, step over the south block, trusses, purlins, LEDs
   hq('deck', HX0, HZ0, HX1, ZS, CH1, true, 0.5);
   hq('deck', HX0, ZS, HX1, HZ1, CH2, true, 0.5);
@@ -458,6 +476,7 @@ function plan(K, live) {
     const x = HX0 + 3 + 5.9 * k;
     K.fixtureStrip([x - 0.6, z], [x + 0.6, z], chAt(z) - 1.4, { w: 0.45, mat: 'light', housingMat: 'dark' });
   }
+  yield;
   // pennant strings across the hall: NCAA pennants alternating with big blue triangles, small blue triangles between
   for (const [z, y] of [[-119, 12.0], [-101, 12.0], [-89, 12.0], [-76, 9.2], [-64, 9.2]]) {
     K.beam(B('dark'), [HX0, y, z], [HX1, y, z], 0.02);
@@ -470,6 +489,7 @@ function plan(K, live) {
     }
   }
 
+  yield;
   // ================================================================ lobby (slanted north wall z = zf(x) + WO)
   const NN = [-0.0427, 0, 1];
   const zo = (x, o) => zf(x) + o;
@@ -488,6 +508,7 @@ function plan(K, live) {
     qn(Bk, p3(xa, ya, o0), p3(xb, ya, o0), p3(xb, ya, o1), p3(xa, ya, o1), [0, 1, 0], undefined, col);
     qn(Bk, p3(xa, yb, o0), p3(xb, yb, o0), p3(xb, yb, o1), p3(xa, yb, o1), [0, -1, 0], undefined, col);
   };
+  yield;
   // terrazzo: dark border, light field, the motion P; ceiling and light strips
   hsq('floor', LX0, LX1, 0, LZ1, FY, false, C.terrD);
   hsq('floor', LX0 + 0.6, LX1 - 0.6, WO + 0.6, LZ1 - 0.6, FY + 0.003, false, C.terr);
@@ -497,10 +518,12 @@ function plan(K, live) {
   solid(LX0, PZA, HX1, PZB, -0.5, FY);
   hsq('ceiling', LX0, LX1, 0, LZ1, CL, true);
   for (const z of [-140.6, -137.2, -133.8]) K.fixtureStrip([LX0 + 1.5, z], [LX1 - 1.5, z], CL - 0.01, { w: 0.14, mat: 'light', housing: false });
+  yield;
   // walls: grey wainscot under cream plaster
   const LB = [[0, 1.1, C.wains], [1.1, 99, C.lcream]];
   const SFX0 = -773.7, RBX0 = -780.3;
   cells(LX0, LX1, CL, [[EX0, 0, EX1, EH], [SFX0, 1, LX1, 3], [RBX0, 6, LX1, 7]], LB, (a, b, ya, yb, col) => sq('wall', a, b, ya, yb, WO, col));
+  yield;
   // storefront and clerestory ribbon: daylight behind the exterior glass, plaster reveals
   sq('day', SFX0, LX1, 1, 3, WO - 0.06, null, [[0, 0], [5, 0], [5, 1], [0, 1]]); sreveal(SFX0, LX1, 1, 3, WO - 0.06, WO, 'wall', C.lcream);
   sq('day', RBX0, LX1, 6, 7, WO - 0.06, null, [[0, 0], [10, 0], [10, 1], [0, 1]]); sreveal(RBX0, LX1, 6, 7, WO - 0.06, WO, 'wall', C.lcream);
@@ -508,10 +531,12 @@ function plan(K, live) {
   cells(zf(LX1), LZ1, CL, [], LB, (a, b, ya, yb, col) => vq('wall', 'z', LX1, -1, a, b, ya, yb, 0.5, col));
   cells(LX0, LX1, CL, [[GX0, 0, GX1, GH]], LB, (a, b, ya, yb, col) => vq('wall', 'x', LZ1, -1, a, b, ya, yb, 0.5, col));
   panel('z', LX0 + 0.02, 1, -141.6, -133.6, 4.2, 5.2, A.sign);
+  yield;
   // desk
   sbox('dark', -771.0, 0, -139.6, -770.2, 1.05, -134.6, 'wood');
   box('white', -771.05, 1.05, -139.65, -770.15, 1.09, -134.55);
 
+  yield;
   // ================================================================ entrance (brick opening EX0..EX1 in aquatic.js)
   const Bc = B('conc');
   qn(Bc, p3(EX0, 0, 0), p3(EX0, 0, WO), p3(EX0, EH, WO), p3(EX0, EH, 0), [1, 0, 0]);
@@ -531,6 +556,7 @@ function plan(K, live) {
   K.collide(spoly(EO1, EX1, 0.04, 0.28), 0, EH, { surface: 'glass' });
   K.collide(spoly(EO0, EO1, 0.04, 0.28), EDH, EH, { surface: 'glass', noNav: true });
   { const Bd = B('dark'), y = FY + 0.006; qn(Bd, p3(EX0 + 0.1, y, WO), p3(EX1 - 0.1, y, WO), p3(EX1 - 0.1, y, WO + 2.0), p3(EX0 + 0.1, y, WO + 2.0), [0, 1, 0]); }
+  yield;
   // exterior landing (precast) in front of the doors
   {
     const lx0 = EX0 - 0.6, lx1 = EX1 + 0.6, o0 = -2.2;
@@ -541,6 +567,7 @@ function plan(K, live) {
     K.collide(spoly(lx0, lx1, o0, 0.04), -0.5, FY, { surface: 'concrete', noNav: true });
   }
 
+  yield;
   // ================================================================ partition: glass with two door pairs (leaves open into the lobby)
   vq('wall', 'z', GX0, 1, PZA, PZB, 0, GH, 0.5, C.cream); vq('wall', 'z', GX1, -1, PZA, PZB, 0, GH, 0.5, C.cream);
   hq('wall', GX0, PZA, GX1, PZB, GH, true, 0.5, C.cream);
@@ -566,6 +593,7 @@ function plan(K, live) {
   box('metal', GX0, GH - 0.06, GZ - 0.05, GX1, GH, GZ + 0.05);
   solid(LX0, PZA, GX0, PZB, 0, CL); solid(GX1, PZA, LX1, PZB, 0, CL); solid(GX0, PZA, GX1, PZB, GH, CL);
 
+  yield;
   // ================================================================ lights (5), interior boxes, nav
   for (const [z, y] of [[-118, 13.5], [-96, 13.5], [-74, 10.5], [-58, 10.5]]) K.light(-786, y, z, { color: 0xf4f6ff, intensity: 115, distance: 44 });
   K.light(-774.7, 6.5, -137.5, { color: 0xfff1dc, intensity: 10, distance: 12 });
@@ -590,17 +618,20 @@ export function aquaticInterior() {
   const materials = mats();
   const o = { baseY: 0, origin: [0, 0], yaw: 0, materials, name: 'aquatic-interior' };
   const D = createInterior({ ...o, dry: true });
-  plan(D, false);
+  runPlan(plan(D, false)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
-  let pump = null, water = null;
+  let pump = null, water = null, building = null;
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
   out.interior = {
     // the shell's glass is opaque, so the hall shows from inside, near the walls and through the entrance doors
     anchor: [-786, -95], radius: 140, show: 8, see: 70,
     entrances: [[(EO0 + EO1) / 2, zf(-778.75) - 0.6, 1.5]],
-    build: () => {
+    // world: the lazy materials (and their canvas textures) one per slice while the camera approaches (hotspots.js warmList)
+    warm: materials,
+    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      plan(K, true);
+      await runPlan(plan(K, true), 6);
       const { tris } = K.finish();
       K.group.traverse((m) => {
         if (!m.isMesh) return;
@@ -622,7 +653,7 @@ export function aquaticInterior() {
         };
       });
       return { group: K.group };
-    },
+    })()),
   };
   out.isShown = () => !!(out.group && out.group.visible && out.group.parent);
   out.update = () => {

@@ -10,7 +10,7 @@
 // References: reference/alt/wiley/interior/ (Scholer Corporation project photos 0510-03, -17, -18, -21). Canvas textures + the
 //   exterior's brick photo (bricks085, already in the build).
 import { CanvasTexture, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { tex as fileTex } from './common.js';
 import { currentTod } from '../../env/sky.js';
 
@@ -115,15 +115,18 @@ function atlasTex() {
 }
 
 /** materials, keyed for the kit (only called in build()) */
+// world: each canvas painted once (interior.warm paints them one per slice while the camera approaches)
+const TEXW = [terrazzoTex, slatTex, atlasTex, carpetTex];
+const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 function materials() {
   const std = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
   const glow = (color, map, k = 1) => std({ color: 0x000000, emissive: color, emissiveIntensity: k, emissiveMap: map || null, roughness: 0.9 });
   const glass = std({ color: 0xd6e4ea, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false }); glass.userData.clearGlass = true;
-  const tz = terrazzoTex(), st = slatTex(), at = atlasTex();
+  const tz = tx(terrazzoTex), st = tx(slatTex), at = tx(atlasTex);
   const brick = fileTex('hifi/g5-farwest/bricks085-c.jpg'); brick.wrapS = brick.wrapT = RepeatWrapping; brick.repeat.set(1 / 1.9, 1 / 0.95);
   const M = {
     terrC: std({ map: tz, color: 0xf2e6cf, roughness: 0.3, metalness: 0.05 }), terrD: std({ map: tz, color: 0x6e6a66, roughness: 0.34, metalness: 0.05 }),
-    carpet: std({ map: carpetTex(), roughness: 1 }), slat: std({ map: st, color: 0xfad6ac, roughness: 0.7 }), veneer: std({ map: st, color: 0xf4c48a, roughness: 0.45 }), barwood: std({ map: st, color: 0x7a4a2c, roughness: 0.38 }), cherry: std({ map: st, color: 0x9a3e26, roughness: 0.4 }),
+    carpet: std({ map: tx(carpetTex), roughness: 1 }), slat: std({ map: st, color: 0xfad6ac, roughness: 0.7 }), veneer: std({ map: st, color: 0xf4c48a, roughness: 0.45 }), barwood: std({ map: st, color: 0x7a4a2c, roughness: 0.38 }), cherry: std({ map: st, color: 0x9a3e26, roughness: 0.4 }),
     plaster: std({ color: 0xe8dcc4, roughness: 0.92 }), ceil: std({ color: 0xece2cc, roughness: 0.95 }), brick: std({ map: brick, color: 0xe0a08c, roughness: 0.88 }),
     stone: std({ color: 0xdcd0b8, roughness: 0.8 }), dwood: std({ color: 0x3a2416, roughness: 0.55 }), woodc: std({ color: 0xc89058, roughness: 0.42 }),
     slate: std({ color: 0x3a3c3e, roughness: 0.35 }), red: std({ color: 0xa3201e, roughness: 0.55 }), lime: std({ color: 0x9ab83a, roughness: 0.55 }),
@@ -149,7 +152,7 @@ function todPump(M) {
 }
 
 // ---------------------------------------------------------------- the plan (runs twice: dry kit now, meshOnly kit in build)
-function plan(K) {
+function* plan(K) { // world: a generator (yields between sections), so the mesh pass is built ~6 ms a frame
   const PI = Math.PI, B = (k) => K.buf(k), R = rng(97);
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0);
@@ -213,10 +216,12 @@ function plan(K) {
     rectLine('terrD', x0 - 0.3, z0 - 0.3, x1 + 0.3, z1 + 0.3, F + 0.002, 0.3);
     rectLine('brass', x0 - 0.33, z0 - 0.33, x1 + 0.33, z1 + 0.33, F + 0.003, 0.03);
   }
+  yield;
   // aisle: a wide dark inlay band with brass edges, light medallions with a brass ring and a dark eye
   lineH('terrD', XA + 0.2, -138.6, -566.0, -138.6, F + 0.002, 1.3);
   for (const z of [-139.27, -137.93]) lineH('brass', XA + 0.2, z, -566.0, z, F + 0.003, 0.035);
   for (let x = -590.0; x < -567; x += 4.0) { disc('brass', x, F + 0.0035, -138.6, 0.5, false, 20); disc('terrC', x, F + 0.004, -138.6, 0.45, false, 20); disc('terrD', x, F + 0.0045, -138.6, 0.16, false, 12); }
+  yield;
   // servery floor: a dark terrazzo arc band and a brass line in front of the counters
   const arcH = (k, R0, R1, z0, z1, y, down, n) => {
     n = n ?? Math.max(2, Math.ceil(Math.abs(z1 - z0) / 0.6)); const Bk = B(k);
@@ -235,6 +240,7 @@ function plan(K) {
   arcH('terrD', 33.6, 34.4, -152.4, -124.8, F + 0.002, false);
   for (let i = 0, n = 46; i < n; i++) { const za = -152.4 + (27.6 * i) / n, zb = -152.4 + (27.6 * (i + 1)) / n; lineH('brass', AX(35.2, za), za, AX(35.2, zb), zb, F + 0.003, 0.04); }
 
+  yield;
   // ================================================================ dining hall: walls
   const WN = frame([XA, ZA], [XB, ZA], [0, 1]), WS = frame([XA, ZC], [XB, ZC], [0, -1]);
   const WWn = frame([XA, ZA], [XA, OZ0], [1, 0]), WWs = frame([XA, OZ1], [XA, ZC], [1, 0]), WE = frame([XB, ZA], [XB, ZC], [-1, 0]);
@@ -248,15 +254,18 @@ function plan(K) {
   brickWall(WWn, 0, WWn.L); brickWall(WWs, 0, WWs.L);
   face('plaster', frame([XA, OZ0], [XA, OZ1], [1, 0]), 0, OZ1 - OZ0, LY, WT); // header over the lobby opening (hall side)
   face('plaster', WE, 0, WE.L, F, WT); fbox('dwood', WE, 0, WE.L, F, F + 0.12, 0, 0.015);
+  yield;
   // restroom doors (to the pavilions) with signs; steel double doors to the kitchen
   for (const z of [-153.2, -122.9]) { const f = frame([XA, z - 0.5], [XA, z + 0.5], [1, 0]); door(f, 0, 1.0, 2.2, 'woodc'); fpanel('frame', f, 0.2, 0.8, F + 2.45, F + 2.75, 0.02, undefined); }
   for (const [z0, z1] of [[-151.6, -150.0], [-127.2, -125.6]]) {
     const f = frame([XB, z0], [XB, z1], [-1, 0]); door(f, 0, 0.8, 2.3, 'steel'); door(f, 0.8, 1.6, 2.3, 'steel');
     for (const s of [0.4, 1.2]) { const p = f.P(s, 0, 0.045); cyl('frame', [p[0], F + 1.55, p[2]], [p[0] - 0.005, F + 1.55, p[2]], 0.16, 12); }
   }
+  yield;
   // paintings on the closed gable bays (north and south walls between the windows)
   [[-580.5, 0], [-575.15, 1], [-569.8, 2]].forEach(([x, i]) => { for (const [f, sg] of [[WN, 1], [WS, -1]]) { const s = x - XA, zf = sg > 0 ? ZA : ZC; bx('dwood', x - 0.85, F + 1.5, Math.min(zf, zf + sg * 0.05), x + 0.85, F + 3.1, Math.max(zf, zf + sg * 0.05)); fpanel('prints', f, s - 0.78, s + 0.78, F + 1.57, F + 3.03, 0.055, UV.art[(i + (sg < 0 ? 1 : 0)) % 3]); } });
 
+  yield;
   // ================================================================ dining hall: sloped slat ceiling, the well, columns
   {
     const [x0, z0, x1, z1] = IR, slN = Math.hypot(z0 - ZA, CT - WT), slS = Math.hypot(ZC - z1, CT - WT), slW = Math.hypot(x0 - XA, CT - WT), slE = Math.hypot(XB - x1, CT - WT);
@@ -281,6 +290,7 @@ function plan(K) {
     K.column(x, z, { r: 0.32, y0: F, y1: CT - 0.2, mat: 'dwood', seg: 16, surface: 'wood' });
     cyl('stone', [x, F, z], [x, F + 0.35, z], 0.4, 16); cyl('dwood', [x, 3.95, z], [x, 4.15, z], 0.38, 16);
   }
+  yield;
   // white cylinder-cluster chandeliers on long rods
   const ceilY = (x, z) => Math.min(CT, WT + 5.2 * Math.min((x - XA) / 6.9, (XB - x) / 6.7, (z - ZA) / 6.9, (ZC - z) / 6.9));
   for (const [x, z] of [[-589.5, -153], [-581.5, -153], [-573.5, -153], [-589.5, -124.2], [-581.5, -124.2], [-573.5, -124.2], [-585, -138.6], [-575, -138.6]]) {
@@ -289,7 +299,9 @@ function plan(K) {
     cyl('light', [x, 4.05, z], [x, 4.6, z], 0.09, 8);
   }
 
+  yield;
   // ================================================================ dining hall: tables and chairs
+  yield;
   // honey ladder-back chair facing local +v (yaw ry)
   function chair(x, z, ry) {
     const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
@@ -316,6 +328,7 @@ function plan(K) {
     dtable(x, z, (i + j) % 2 === 0);
   }
 
+  yield;
   // ================================================================ servery: counters, soffit, back wall
   const Z0 = STA[0][0], Z1 = STA[3][1];
   arcV('veneer', 31.5, Z0, Z1, F + 0.12, F + 0.88); arcV('frame', 31.44, Z0, Z1, F, F + 0.12); arcV('steel', 30.7, Z0, Z1, F, F + 0.88, false);
@@ -325,11 +338,13 @@ function plan(K) {
   arcV('glass', 31.18, Z0, Z1, F + 0.96, F + 1.42); arcH('steel', 30.9, 31.22, Z0, Z1, F + 1.42, false);
   arcSolid(30.62, 32.0, Z0, Z1, F, F + 0.92, 'wood');
   for (const z of [Z0, ...STA.slice(1).map((s) => (s[0] + STA[STA.indexOf(s) - 1][1]) / 2), Z1]) { const x = AX(31.2, z); K.beam(B('steel'), [x, F + 0.92, z], [x, F + 1.44, z], 0.03); bx('frame', AX(31.5, z) - 0.04, F, z - 0.05, AX(31.5, z) + 0.06, F + 0.88, z + 0.05); }
+  yield;
   // food pans in each station (vertex-coloured food on steel)
   const FOOD = [[[0.32, 0.55, 0.2], [0.85, 0.2, 0.15], [0.92, 0.8, 0.35], [0.95, 0.92, 0.82], [0.6, 0.35, 0.2]], [[0.45, 0.25, 0.12], [0.62, 0.38, 0.18], [0.85, 0.65, 0.3], [0.3, 0.5, 0.2], [0.55, 0.3, 0.15]],
     [[0.85, 0.45, 0.2], [0.9, 0.7, 0.35], [0.8, 0.25, 0.15], [0.92, 0.82, 0.55], [0.7, 0.4, 0.2]], [[0.92, 0.75, 0.5], [0.95, 0.6, 0.7], [0.4, 0.22, 0.12], [0.98, 0.95, 0.88], [0.8, 0.5, 0.25]]];
   const Bf = K.buf('food', true);
   STA.forEach(([z0, z1], si) => { for (let i = 0; i < 6; i++) { const z = z0 + 0.4 + i * ((z1 - z0 - 0.8) / 5), x = AX(30.95, z), [rx, rz] = radial(30.95, z), ry = Math.atan2(-rz, rx); K.box(B('steel'), x, F + 0.935, z, 0.36, 0.03, 0.56, ry); K.box(Bf, x, F + 0.955, z, 0.32, 0.02, 0.52, ry, FOOD[si][(i + si) % 5]); } });
+  yield;
   // soffit over the servery: cream underside, wood / red / lime fascia, black station letters, downlights, amber pendants
   const SZ0 = -149.0, SZ1 = -128.2;
   { const n = 32, Bk = B('ceil'); for (let i = 0; i < n; i++) { const za = SZ0 + ((SZ1 - SZ0) * i) / n, zb = SZ0 + ((SZ1 - SZ0) * (i + 1)) / n; qn(Bk, [AX(33, za), SY, za], [AX(33, zb), SY, zb], [XB, SY, zb], [XB, SY, za], [0, -1, 0], [[AX(33, za), za], [AX(33, zb), zb], [XB, zb], [XB, za]]); } }
@@ -340,6 +355,7 @@ function plan(K) {
     for (let i = 0; i < 3; i++) { const z = z0 + w * (0.2 + 0.3 * i), x = AX(31.1, z); K.beam(B('frame'), [x, SY, z], [x, 2.62, z], 0.012); cone('amber', x, z, 2.42, 0.13, 2.64, 0.05, 10); disc('light', x, 2.42, z, 0.12, true, 10); }
     for (let i = 0; i < 4; i++) { const z = z0 + w * (0.125 + 0.25 * i); disc('light', AX(32.2, z), SY - 0.005, z, 0.08, true, 8); }
   });
+  yield;
   // back counter (split by the HEARTH oven), the OPEN FLAME grill under a hood, lattice wallpaper and menu screens on the wall
   const OV = [-137.45, -135.45];
   for (const [z0, z1] of [[-148.6, OV[0]], [OV[1], -129.4]]) { sbx('steel', -556.85, F, z0, XB, F + 0.88, z1, { surface: 'metal' }); bx('slate', -556.9, F + 0.88, z0, XB, F + 0.92, z1); }
@@ -352,6 +368,7 @@ function plan(K) {
     bx('frame', -556.82, F + 0.92, -142.3, -556.25, F + 1.0, -139.2); hplane('amber', -556.78, -142.2, -556.29, -139.3, F + 1.003); }
   for (const [z0, z1] of [[-148.4, -143.0], [-134.2, -129.6]]) qn(B('prints'), [XB - 0.012, F + 0.92, z1], [XB - 0.012, F + 0.92, z0], [XB - 0.012, SY, z0], [XB - 0.012, SY, z1], [-1, 0, 0], UV.lattice);
   STA.forEach(([z0, z1]) => { for (const c of [0.3, 0.7]) { const z = z0 + (z1 - z0) * c; bx('frame', XB - 0.06, 2.48, z - 0.62, XB, 3.12, z + 0.62); qn(B('screens'), [XB - 0.062, 2.51, z - 0.58], [XB - 0.062, 2.51, z + 0.58], [XB - 0.062, 3.09, z + 0.58], [XB - 0.062, 3.09, z - 0.58], [-1, 0, 0], UV.menu); } });
+  yield;
   // the hall's curved dark-wood bar (0510-17): two arcs either side of the aisle, a brass foot rail, tall ladder-back stools,
   //   under a round mahogany soffit with downlights and mini pendants, and a cluster of white cylinder pendants west of it
   for (const [z0, z1] of [[-147.0, -140.6], [-136.6, -130.2]]) {
@@ -390,6 +407,7 @@ function plan(K) {
       K.beam(B('frame'), [x, y + h + 0.05, z], [x, CT - 0.2, z], 0.006); cyl('light', [x, y, z], [x, y + h, z], 0.085, 8); cyl('frame', [x, y + h, z], [x, y + h + 0.05, z], 0.092, 8); // dark top cap
     }
   }
+  yield;
   // NE coffee bar (CAFFE ORIGINS): counter, pastry case, back bar with espresso machines, sign
   { const z0 = -156.9, z1 = -152.9;
     sbx('veneer', -557.9, F, z0, -557.25, F + 0.95, z1, { surface: 'wood' }); bx('slate', -557.98, F + 0.95, z0 - 0.05, -557.2, F + 0.99, z1 + 0.05);
@@ -399,12 +417,14 @@ function plan(K) {
     for (const z of [z0 + 0.8, z0 + 2.4]) { bx('steel', -556.7, F + 0.93, z - 0.38, -556.2, F + 1.42, z + 0.38); bx('frame', -556.72, F + 1.15, z - 0.3, -556.68, F + 1.3, z + 0.3); }
     const uv = UV.sign[4]; bx('red', XB - 0.04, 2.35, z0 + 0.1, XB, 2.95, z1 - 0.1); qn(B('prints'), [XB - 0.045, 2.4, z0 + 0.15], [XB - 0.045, 2.4, z1 - 0.15], [XB - 0.045, 2.9, z1 - 0.15], [XB - 0.045, 2.9, z0 + 0.15], [-1, 0, 0], uv);
     qn(B('screens'), [XB - 0.012, 1.5, z0 + 0.3], [XB - 0.012, 1.5, z1 - 0.3], [XB - 0.012, 2.25, z1 - 0.3], [XB - 0.012, 2.25, z0 + 0.3], [-1, 0, 0], UV.menu); }
+  yield;
   // SE drink coolers and a cup counter
   { const z0 = -124.3, z1 = -120.3;
     for (let i = 0; i < 3; i++) { const za = z0 + i * 1.33, zb = za + 1.25; bx('frame', -556.95, F, za, XB, F + 2.05, zb); qn(B('screens'), [-556.955, F + 0.1, za + 0.05], [-556.955, F + 0.1, zb - 0.05], [-556.955, F + 1.98, zb - 0.05], [-556.955, F + 1.98, za + 0.05], [-1, 0, 0], UV.cooler); }
     solid(-556.95, z0, XB, z1, F, F + 2.05, { surface: 'metal' });
     sbx('veneer', -559.6, F, z0 + 0.4, -558.9, F + 0.92, z1 - 0.4, { surface: 'wood' }); bx('slate', -559.65, F + 0.92, z0 + 0.35, -558.85, F + 0.96, z1 - 0.35); }
 
+  yield;
   // ================================================================ lobby
   hplane('terrC', XL, ZLN, HX0, ZLS, F); hplane('terrC', HX0, OZ0, XA, OZ1, F);
   rectLine('terrD', XL + 0.15, ZLN + 0.15, HX0 - 0.15, ZLS - 0.15, F + 0.002, 0.35);
@@ -412,10 +432,12 @@ function plan(K) {
   const LN = frame([XL, ZLN], [HX0, ZLN], [0, 1]), LS = frame([XL, ZLS], [HX0, ZLS], [0, -1]);
   const lobbyWall = (f, s0, s1, holes = []) => { face('plaster', f, s0, s1, F, LY, holes); fbox('veneer', f, s0, s1, F, F + 0.95, 0, 0.03); fbox('dwood', f, s0, s1, F + 0.95, F + 1.01, 0, 0.05); for (let s = s0 + 0.15; s + 0.9 < s1; s += 1.1) fbox('dwood', f, s + 0.1, s + 0.9, F + 0.18, F + 0.8, 0.03, 0.035); };
   lobbyWall(LN, 0, LN.L); lobbyWall(LS, 0, LS.L);
+  yield;
   // the opening into the hall: lobby-side pier faces, reveals, soffit
   for (const [z0, z1, sg] of [[ZLN, OZ0, 1], [OZ1, ZLS, -1]]) { const f = frame([HX0, z0], [HX0, z1], [-1, 0]); face('plaster', f, 0, f.L, F, LY); qn(B('plaster'), [HX0, F, sg > 0 ? OZ0 : OZ1], [XA, F, sg > 0 ? OZ0 : OZ1], [XA, WT, sg > 0 ? OZ0 : OZ1], [HX0, WT, sg > 0 ? OZ0 : OZ1], [0, 0, sg]); }
   hplane('plaster', HX0, OZ0, XA, OZ1, LY, true);
   bx('dwood', HX0 - 0.05, LY - 0.25, OZ0, XA + 0.05, LY, OZ1);
+  yield;
   // west wall pieces (door holes) and the bow returns
   for (const [z0, z1, d] of [[ZLN, ZRN, DN], [ZRS, ZLS, DS]]) {
     const f = frame([XL, z0], [XL, z1], [1, 0]), hole = { u0: Math.abs(d[0] - z0), u1: Math.abs(d[1] - z0), y0: 0, y1: DH };
@@ -426,6 +448,7 @@ function plan(K) {
     for (const u of [hole.u0, hole.u1]) { const a = f.P(u - 0.09, 0, 0), b = f.P(u + 0.09, 0, 0.06); bx('dwood', Math.min(a[0], b[0]), F, Math.min(a[2], b[2]), Math.max(a[0], b[0]), DH + 0.09, Math.max(a[2], b[2])); }
     { const a = f.P(hole.u0 - 0.09, 0, 0), b = f.P(hole.u1 + 0.09, 0, 0.06); bx('dwood', Math.min(a[0], b[0]), DH, Math.min(a[2], b[2]), Math.max(a[0], b[0]), DH + 0.12, Math.max(a[2], b[2])); }
   }
+  yield;
   // ceiling: plaster with a raised slat coffer, beam grid, amber bowl chandelier, downlights
   const CF = [-600.8, -144.0, -595.8, -131.0];
   for (const r of [[XL, ZLN, HX0, CF[1]], [XL, CF[3], HX0, ZLS], [XL, CF[1], CF[0], CF[3]], [CF[2], CF[1], HX0, CF[3]]]) hplane('ceil', ...r, LY, true);
@@ -437,11 +460,13 @@ function plan(K) {
   bx('dwood', CF[0] - 0.15, LY - 0.06, CF[1], CF[0], LY, CF[3]); bx('dwood', CF[2], LY - 0.06, CF[1], CF[2] + 0.15, LY, CF[3]);
   { const x = -598.3, z = -137.5; K.beam(B('brass'), [x, LY + 0.35, z], [x, 3.62, z], 0.03); cone('amber', x, z, 3.3, 0.2, 3.62, 0.7, 16); disc('light', x, 3.3, z, 0.2, true, 12); cyl('brass', [x, 3.6, z], [x, 3.66, z], 0.72, 16); }
   for (const z of [-147.4, -142.5, -132.5, -127.6]) for (const x of [-600.9, -596.4]) disc('light', x, LY - 0.005, z, 0.08, true, 8);
+  yield;
   // the court's name, paintings, card-swipe podiums
   bx('dwood', -600.4, F + 2.55, ZLN, -596.2, F + 3.15, ZLN + 0.05); fpanel('prints', LN, -600.35 - XL, -596.25 - XL, F + 2.6, F + 3.1, 0.055, UV.name);
   for (const [f, s, i] of [[LN, 2.1, 0], [LN, 6.5, 1], [LS, 2.1, 2], [LS, 6.5, 0]]) { fbox('dwood', f, s - 0.65, s + 0.65, F + 1.35, F + 2.45, 0, 0.04); fpanel('prints', f, s - 0.6, s + 0.6, F + 1.4, F + 2.4, 0.045, UV.art[i]); }
   for (const z of [-141.2, -135.8]) { sbx('veneer', -595.55, F, z - 0.25, -595.05, F + 1.05, z + 0.25, { surface: 'wood' }); bx('frame', -595.6, F + 1.05, z - 0.2, -595.1, F + 1.12, z + 0.2); qn(B('screens'), [-595.605, F + 0.8, z + 0.17], [-595.605, F + 0.8, z - 0.17], [-595.605, F + 1.02, z - 0.17], [-595.605, F + 1.02, z + 0.17], [-1, 0, 0], UV.swipe); }
 
+  yield;
   // ================================================================ bow: walls with windows, booths
   const out = BOW.map((s) => [bowX(s.za), s.za]).concat([[bowX(BOW[BOW.length - 1].zb), BOW[BOW.length - 1].zb]]);
   const proj = (p, r) => { const dx = p[0] - BOW_C[0], dz = p[1] - BOW_C[1], l = Math.hypot(dx, dz); return [BOW_C[0] + (dx * r) / l, BOW_C[1] + (dz * r) / l]; };
@@ -477,6 +502,7 @@ function plan(K) {
     K.collide([at(-0.7, -1.08), at(0.7, -1.08), at(0.7, 1.08), at(-0.7, 1.08)], F, F + 1.35, { surface: 'wood' });
     K.beam(B('brass'), [c[0], LY, c[1]], [c[0], 2.35, c[1]], 0.012); cone('amber', c[0], c[1], 2.12, 0.16, 2.35, 0.05, 10); disc('light', c[0], 2.12, c[1], 0.15, true, 10);
   });
+  yield;
   // bow returns, floor and ceiling (fans over the convex arc + the XL line)
   for (const [z, x0, sg] of [[ZRN, inn[0][0], 1], [ZRS, inn[inn.length - 1][0], -1]]) { const f = frame([x0, z], [XL, z], [0, sg]); face('plaster', f, 0, f.L, F, LY); fbox('veneer', f, 0, f.L, F, F + 0.55, 0, 0.02); }
   { const ctr = [-603.6, -137.16], ring = [...inn, [XL, ZRS], [XL, ZRN]];
@@ -486,6 +512,7 @@ function plan(K) {
     for (let i = 0; i + 1 < inn.length; i++) { const a = proj(inn[i], RI - 0.35), b = proj(inn[i + 1], RI - 0.35); lineH('terrD', a[0], a[1], b[0], b[1], F + 0.002, 0.3); }
   }
 
+  yield;
   // ================================================================ lights (8) and fake pools
   const L = [
     [-598.3, 3.6, -137.5, 16, 14, 0xffe0b8], [-603.6, 3.0, -137.5, 10, 9, 0xffcf96],
@@ -497,6 +524,7 @@ function plan(K) {
   K.lightPool(-598.3, -137.5, 2.6, { y: F + 0.012, color: 0xffd09a, intensity: 0.16 });
   for (let z = -146; z < -129; z += 3.3) K.lightPool(AX(31.9, z), z, 1.4, { y: F + 0.012, color: 0xffe0b0, intensity: 0.12 });
 
+  yield;
   // ================================================================ colliders for the shell (y -2..; the exterior solids keep the volumes above)
   const W = { surface: 'brick' }, Wn = { surface: 'brick', noNav: true };
   solid(XA, ZA, XB, ZC, -2, F, { surface: 'stone' }); solid(XL, ZLN, XA, ZLS, -2, F, { surface: 'stone' });
@@ -522,24 +550,26 @@ function plan(K) {
  */
 export function wileyInterior(baseY = 0) {
   const D = createInterior({ dry: true, baseY, name: 'wiley-interior' });
-  plan(D);
+  runPlan(plan(D)); // world: unsliced (colliders now)
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   for (const l of lights) l.position.y -= baseY; // hifi/hotspots.js parents these to the module group, which sits at baseY
-  let pump = null;
+  let pump = null, warmM = null, building = null;
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
       // show 4: the exterior glass is opaque (tinted panes), so only the two open door pairs show the rooms (from the plaza, 35 m)
       anchor: [-578, -138.5], radius: 120, show: 4,
       entrances: [[-604.5, -148.23, baseY + 1.5], [-604.5, -126.79, baseY + 1.5]], see: 35,
-      build: () => {
-        const M = materials(), K = createInterior({ materials: M, meshOnly: true, name: 'wiley-interior' });
-        plan(K);
+      // world: canvases one per slice, then the materials, while approaching; the build in ~6 ms slices, once (re-entry: same promise)
+      warm: [...TEXW.map((f) => () => tx(f)), () => { warmM ??= materials(); }],
+      build: () => (building ??= (async () => {
+        const M = warmM ?? materials(), K = createInterior({ materials: M, meshOnly: true, name: 'wiley-interior' });
+        warmM = null; await runPlan(plan(K), 6);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
         K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades the rooms; no sun-cascade draws
         return { group: K.group };
-      },
+      })()),
     },
     update: () => { if (pump) pump(); },
   };

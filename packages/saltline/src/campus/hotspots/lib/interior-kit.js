@@ -79,17 +79,49 @@ const poolMaterial = () => POOL || (POOL = new MeshBasicMaterial({ name: 'interi
  */
 export function lazyInterior(plan, o = {}, lazy = {}) {
   const D = createInterior({ ...o, dry: true });
-  plan(D);
+  runPlan(plan(D));
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
+  const { budget = 6, ...rest } = lazy;
+  const done = (K) => { const { tris } = K.finish(); K.group.userData.tris = tris; return { group: K.group }; };
+  let building = null;
   return {
     solids, boxes, interiorBoxes, lights, navOpen,
     interior: {
       warm: o.materials, // the loader reads the (lazy) materials ahead of the build, a few ms a frame (hotspots.js warmList)
-      ...lazy,
+      ...rest,
       entrances: (lazy.entrances || []).map((e) => { const w = D.toW(e[0], e[1]); return [w[0], w[1], (o.baseY || 0) + (isFinite(e[2]) ? +e[2] : 1.5)]; }),
-      build: () => { const K = createInterior({ ...o, meshOnly: true }); plan(K); const { tris } = K.finish(); K.group.userData.tris = tris; return { group: K.group }; },
+      // world: a plain plan builds in this frame (as before); a generator plan (function* with yields between rooms) builds
+      // `budget` ms a frame and returns a promise (the loader awaits it). One build only: re-entry gets the same promise.
+      build: () => {
+        if (building) return building;
+        const K = createInterior({ ...o, meshOnly: true }), r = runPlan(plan(K), budget);
+        return r && typeof r.then === 'function' ? (building = r.then(() => done(K))) : done(K);
+      },
     },
   };
+}
+
+/**
+ * world: run a plan. A generator (function* plan with `yield`s) runs all at once when budget is 0, otherwise it yields to the
+ * next frame whenever a slice passes `budget` ms and returns a promise. Either way the plan's return value comes back (as the
+ * value, or what the promise resolves to). A plain function's return (not an iterator) is passed through as it is. Same
+ * contract as dorms-north's windsor-interior runPlan (which returns null), plus the return value.
+ */
+export function runPlan(g, budget = 0) {
+  if (!g || typeof g.next !== 'function') return g;
+  if (!budget) { let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+  const frame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 16)));
+  return (async () => {
+    let t0 = performance.now(), first = true;
+    let r = g.next();
+    while (!r.done) {
+      const ms = performance.now() - t0;
+      if (ms > budget) { if (!first && ms > (globalThis.__ftPlanSlice || 0)) globalThis.__ftPlanSlice = ms; first = false; await frame(); t0 = performance.now(); }
+      r = g.next();
+    }
+    const ms = performance.now() - t0; if (!first && ms > (globalThis.__ftPlanSlice || 0)) globalThis.__ftPlanSlice = ms; // (diagnostics: hotspots.js IN.sync)
+    return r.value;
+  })();
 }
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

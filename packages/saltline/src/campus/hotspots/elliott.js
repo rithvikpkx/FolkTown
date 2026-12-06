@@ -30,7 +30,7 @@ import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, cte
 import { railing, handrail, lathe } from './lib/alt-academic-core-classical.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 import data from './data/elliott.json';
-import { createInterior } from './lib/interior-kit.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
 import { elliottPlan, elliottInteriorMats, HALL_POLY } from './lib/alt-academic-core-elliott-interior.js';
 
 const ID = 'elliott';
@@ -770,16 +770,19 @@ export async function build(G, zone) {
   S([[BX0, HZ], [BX1, HZ], ...BOX.slice(2)], { baseY: RING_TOP, topY: BT, proxyFrom: 0 }); // tall box over the foyer
   // interior colliders, lights, nav (eager); meshes are lazy (interior.build)
   const DK = createInterior({ baseY: 0, origin: O, yaw: TH, dry: true, name: ID + '-interior' });
-  elliottPlan(DK, true);
+  runPlan(elliottPlan(DK, true)); // world: unsliced (colliders now)
   const dk = DK.finish();
-  const ibuild = () => {
-    const IK = createInterior({ baseY: 0, origin: O, yaw: TH, meshOnly: true, materials: elliottInteriorMats(), name: ID + '-interior' });
-    elliottPlan(IK, false);
+  // world: materials made ahead while approaching (interior.warm); the build in ~6 ms slices, once (re-entry: same promise)
+  let warmM = null, building = null;
+  const iwarm = [() => { warmM ??= elliottInteriorMats(); }];
+  const ibuild = () => (building ??= (async () => {
+    const IK = createInterior({ baseY: 0, origin: O, yaw: TH, meshOnly: true, materials: warmM ?? elliottInteriorMats(), name: ID + '-interior' });
+    warmM = null; await runPlan(elliottPlan(IK, false), 6);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
     IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     return { group: IK.group };
-  };
+  })());
   // camera-containment boxes: world-aligned 2.5 m rows of runs inside the hall + foyer outline
   const interiorBoxes = [];
   {
@@ -821,7 +824,7 @@ export async function build(G, zone) {
   solids.push(...dk.solids); // interior (dry pass)
   noGrass.push(ringW);
   const navOpen = [...dk.navOpen, [...W(DC[0], 85.5), ...W(DC[0], 90.6), 1.6]]; // through the Deco door
-  const interior = { anchor: W(DC[0], 50), radius: 120, show: 10, see: 60, entrances: [[...W(DC[0], 88.5), ENT.y + 1.5]], build: ibuild };
+  const interior = { anchor: W(DC[0], 50), radius: 120, show: 10, see: 60, entrances: [[...W(DC[0], 88.5), ENT.y + 1.5]], warm: iwarm, build: ibuild };
   // team world: the hall as one yawed air box for render.js' interior haze (hotspots.js `hazeBoxes`), so the haze fills the whole
   // house instead of the 2.5 m camera row the camera stands in (the seams in the stage view); foyer boxes stay axis aligned
   const hazeBoxes = [{ c: [...W(29.3, 28.325)].flatMap((v, i) => (i ? [8.25, v] : [v])), h: [28.8, 8.75, 27.825], yaw: TH }];

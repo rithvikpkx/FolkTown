@@ -24,7 +24,7 @@ import { Group, Mesh, MeshBasicMaterial, BoxGeometry, DoubleSide, Color } from '
 import {
   Kit, Buf, T, flat, parallaxGlass, lodRoot, cv, ctex, hasDOM, shrubCluster, offsetRing, fillPoly, inPoly, clearGlass,
 } from './lib/g3-southwest-kit.js';
-import { createInterior } from './lib/interior-kit.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
 import { std } from './lib/common.js';
 import { buildWalkTrees } from '../env/trees.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
@@ -631,15 +631,17 @@ function monitor(K, x, z, sv, h = 0.74) { // desktop monitor on a foot, facing t
 
 // contents: built lazily on approach (meshes), colliders eager through the dry kit
 let DEV = rnd(311);
-function contentPlan(K) {
+function* contentPlan(K) { // world: a generator (yields between sections), so the mesh pass is built ~6 ms a frame
   // twin grand stairs, back to back from the court floor up to the lobby (22 risers of 0.193 m)
   for (const [x, dir] of [[119.04, -Math.PI / 2], [119.76, Math.PI / 2]]) K.stairs({ x, z: 305.5, dir, width: 2.8, rise: LOB, tread: 0.32, mat: 'floor', railMat: 'steel' });
   const rail = (a, b) => K.railing(a, b, { y0: LOB, glass: true, mat: 'steel' });
   rail([112, 302], [126.8, 302]); rail([112, 309.5], [115.4, 309.5]); rail([117.6, 309.5], [121.2, 309.5]); rail([123.4, 309.5], [126.8, 309.5]);
   rail([112, 302], [112, 304.1]); rail([112, 306.9], [112, 309.5]); rail([126.8, 302], [126.8, 304.1]); rail([126.8, 306.9], [126.8, 309.5]);
+  yield;
   // columns with oak fins, the oak walkway from the stair foot to the curtain wall
   for (const x of [80, 87.6, 95.2, 102.8, 110.4, 125.6, 133.2]) for (const z of [310.5, 318.1, 325.6]) if (!(x === 133.2 && z < 320)) column(K, x, z);
   bx(K, 'floor', 117.6, 0, 309.5, 121.2, 0.012, 331);
+  yield;
   // carpet islands (mesh only, 8 mm) under the stacks, the study tables, the pod rows and the group rooms; oak aisles between
   const rug = (x0, z0, x1, z1) => bx(K, 'carpet', x0, 0, z0, x1, 0.008, z1);
   rug(76.15, 302.15, 89.6, 310.2); rug(76.15, 311.3, 91.6, 329.8); rug(128.08, 302.15, 139.85, 321.9);
@@ -647,6 +649,7 @@ function contentPlan(K) {
   for (const [z, L] of [[314.3, 4.6], [321.85, 4.6], [328.3, 4.6]]) { rug2(96.8, z - L / 2 - 0.6, 116.3, z + L / 2 + 0.6); rug2(120.9 + 0.35, z - 2.4, 125.2, z + 2.4); }
   rug2(129.2, 325.6, 139.7, 331.0);
   DEV = rnd(311); // deterministic share of desks with a laptop / monitor (same plan in the dry and mesh passes)
+  yield;
   // stacks (north-west), study tables (west), booth pods (centre, along the curtain wall)
   for (const [a, b] of [[77, 82], [83.5, 88.5]]) {
     const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
@@ -661,6 +664,7 @@ function contentPlan(K) {
   for (const x of [99, 106.6, 114]) for (const z of [314.3, 321.85, 328.3]) pod(K, x, z, 4.6);
   for (const z of [314.3, 321.85, 328.3]) pod(K, 123, z, 3.6);
   pod(K, 131.5, 328.3, 3.6); pod(K, 137.2, 328.3, 3.6);
+  yield;
   // glass group-study rooms on the east
   K.wallWithOpenings([128, 302], [128, 322], {
     y1: CEIL, thick: 0.15, mat: 'part',
@@ -672,6 +676,7 @@ function contentPlan(K) {
     K.table(134.5, z, { w: 2.4, d: 1.0, chairs: 3, chairMat: 'pattern' }); bx(K, 'paint', 139.8, 0.9, z - 1.5, 139.84, 2.1, z + 1.5);
     for (const u of [-0.8, 0, 0.8]) for (const sv of [-1, 1]) if (DEV() < 0.45) laptop(K, 134.5 + u, z + sv * 0.25, sv, false);
   }
+  yield;
   // lobby: info desk, two lounge groups
   bx(K, 'wood', 107.6, LOB, 300.4, 110.4, LOB + 1.0, 301.1, true, { surface: 'wood' }); bx(K, 'trim', 107.55, LOB + 1.0, 300.35, 110.45, LOB + 1.05, 301.15);
   for (const [z, yaw, tz] of [[301.0, Math.PI, 302.2], [310.6, 0, 309.8]]) {
@@ -679,6 +684,7 @@ function contentPlan(K) {
     bx(K, 'wood', 129.2, LOB + 0.43, tz - 0.3, 129.8, LOB + 0.47, tz + 0.3); bx(K, 'steel', 129.47, LOB, tz - 0.03, 129.53, LOB + 0.43, tz + 0.03);
     K.collide(rect(129.2, tz - 0.3, 129.8, tz + 0.3), LOB, LOB + 0.5, { surface: 'wood' });
   }
+  yield;
   // lights: 8 (cool daylight along the curtain wall, warm over the court, one over the void)
   for (const x of [106, 116, 126]) K.light(x, 3.0, 328.5, { color: 0xfff0dc, intensity: 11, distance: 14 });
   for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312]]) K.light(x, 3.2, z, { color: 0xffe8cc, intensity: 12, distance: 15 });
@@ -766,14 +772,16 @@ export async function build(G = {}, zone) {
   siteG.add(pump);
   // colliders, interior boxes, lights, nav corridors: one dry pass of both plans in world y
   const DK = createInterior({ baseY: B + HY, dry: true });
-  shellPlan(DK); contentPlan(DK);
+  shellPlan(DK); runPlan(contentPlan(DK)); // world: unsliced (colliders now)
   const dk = DK.finish();
-  const ibuild = () => {
+  // world: the build in ~6 ms slices, once (re-entry: same promise)
+  let building = null;
+  const ibuild = () => (building ??= (async () => {
     const K = createInterior({ baseY: B + HY, meshOnly: true, materials: IM, name: ID + '-interior' });
-    contentPlan(K); const { tris } = K.finish(); K.group.userData.tris = tris;
+    await runPlan(contentPlan(K), 6); const { tris } = K.finish(); K.group.userData.tris = tris;
     K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
     return { group: K.group };
-  };
+  })());
   // the six lantern posts light the lawn at night (hifi/night.js lamp term; once per page)
   if (hasDOM && !lampsAdded) { lampsAdded = true; addLampLights(LAMP_XZ.map(([x, z]) => ({ x, y: B + 3.8, z, h: 3.8 }))); }
   const wy = (p) => ({ ...p, y: p.y + B });

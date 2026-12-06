@@ -693,14 +693,24 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   // freeze.js says when a module counts as not moving and how that is checked. Never in the collision bake.
   const freezer = createFreezer(G);
   if (freezer) hot.freeze = freezer;
-  const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0 };
+  // frame-rate (?texpack=0 off): far meshes of one module that share a material are merged across its far groups, the
+  // index rewritten from the driver's after() when the far groups shown change (far-pack.js 3.); needs the driver
+  const texAfter = driver && param('texpack') !== '0' ? driver.after : null;
+  // modules / meshesIn / meshesOut: the vertex-colour packs (2.); tex*: the same-material merges (3.), texBytes their
+  // memory (vertex copies and both index arrays), texWrites the index rewrites so far
+  const fp = hot.farPack = { modules: 0, meshesIn: 0, meshesOut: 0, pumps: 0, reverted: [], blocks: 0, texModules: 0, texUnions: 0, texIn: 0, texBytes: 0 };
+  Object.defineProperty(fp, 'texWrites', { enumerable: true, get: () => { let n = 0; for (const l of hot.list) if (l.farPacked?.tex) n += l.farPacked.tex.writes; return n; } });
   const packOne = (l) => {
     const pumps = findPumps(l.group);
     if (!pumps.length) return;
     if (farOn && l.farPack !== false && !(l.lod && l.lod.farPack === false)) {
       try {
-        const r = packFarGroups(l, pumps, G, { hide, flat: frPump });
-        if (r) { l.farPacked = r; fp.modules++; fp.meshesIn += r.meshesIn; fp.meshesOut += r.meshesOut; }
+        const r = packFarGroups(l, pumps, G, { hide, flat: frPump, after: texAfter });
+        if (r) {
+          l.farPacked = r;
+          if (r.packs.length) { fp.modules++; fp.meshesIn += r.meshesIn; fp.meshesOut += r.meshesOut; }
+          if (r.tex) { fp.texModules++; fp.texUnions += r.tex.unions; fp.texIn += r.tex.meshesIn; fp.texBytes += r.tex.bytes; }
+        }
       } catch (e) { console.warn('[hotspots] far pack', l.name, e); }
     }
     if (driver) { driver.add(pumps, frPump ? l.group : null); fp.pumps = driver.count; }

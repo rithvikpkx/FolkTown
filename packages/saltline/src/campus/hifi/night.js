@@ -248,7 +248,8 @@ export function lampLit(m, { tree = false, flat = /^campus_ground/.test(m?.name 
   return m;
 }
 // trees: env/trees.js materials carry userData.uTime (leaves, cards, cones, bark); impostors and shade decals by mesh name
-const isTree = (o, m) => m.userData.uTime !== undefined || /tree|leaf|leaves|canop|foliage|shrub|hedge/i.test(o.name || '') || /tree|leaf|leaves|canop|foliage/i.test(m.name || '');
+// (exported for far-pack.js, which merges far meshes only where this gives the merged mesh the same answer)
+export const isTree = (o, m) => m.userData.uTime !== undefined || /tree|leaf|leaves|canop|foliage|shrub|hedge/i.test(o.name || '') || /tree|leaf|leaves|canop|foliage/i.test(m.name || '');
 /** lampLit every lit mesh material under root not patched yet (hotspots, trees: no per-module edits); call before prewarm */
 export function lampLitTree(root) {
   nightGlassTree(root); // plain hotspot glass: night windows (glass.js), patched first so lampLit chains on top

@@ -512,12 +512,22 @@ export async function build(G, zone) {
   for (const t of osm) { let best = -1, bd = 4.5; peaks.forEach((p, i) => { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < bd && !used.has(i)) { bd = d; best = i; } }); if (best >= 0) { used.add(best); t.h = peaks[best].h; t.r = peaks[best].r; } }
   peaks.forEach((p, i) => { if (!used.has(i) && !nearWalk(p.x, p.z, 0.8) && !nearRoad(p.x, p.z, 1) && !osm.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 5)) osm.push({ x: p.x, z: p.z, h: p.h, r: p.r }); });
   const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
+  // team world: the trees by University Hall's east wall (x -86.1, z 219..229.6; two at about (-82.1, 228) and (-81.6, 220.4))
+  // pushed their crowns through it into the Student Commons interior. Narrow their crowns (sx, the shared tree system's
+  // horizontal scale; crown radius + cluster size per unit scale below) to stay 0.5 m clear; trunks and colliders unchanged.
+  const CROWN_R = { oak: 7.3, maple: 6.3, linden: 5.05, pear: 3.7, locust: 6.45, spruce: 4.3 };
+  const uhClear = (x, z, sp, scale) => {
+    const gap = x + 86.1 - 0.5, r = (CROWN_R[sp] || 7.3) * (scale ?? 1.25);
+    if (z < 219 - 4 || z > 229.6 + 4 || x < -86.1 || gap >= r * 1.2) return undefined; // 1.2: the system's widest default sx
+    return Math.max(0.3, gap / r);
+  };
   const treePts = osm.filter((t) => !nearWalk(t.x, t.z, 0.4) && Math.hypot(t.x - FOUNTAIN.x, t.z - FOUNTAIN.z) > FOUNTAIN.pool + 0.8 && Math.hypot(t.x - FLAG.x, t.z - FLAG.z) > 1.5 && Math.hypot(t.x - GRAVE.x, t.z - GRAVE.z) > GRAVE.loop + 0.6 && !inGate(t.x, t.z, 1)).map((t) => {
     // Hello Walk is lined by small upright Callery pears (m: tour photo + OSM/canopy pairs at x -42.4 and x 0.5): snap them symmetric at
     // +-6.1 m off the walk centre, ~6.9 m tall; sx asks the shared tree system for a narrow oval crown (ignored if unsupported)
     if (Math.abs(t.z - HW_Z) < 9 && t.x > -50 && t.x < 3) return { x: t.x, z: HW_Z + Math.sign(t.z - HW_Z) * 6.1, y: hAt(t.x, HW_Z + Math.sign(t.z - HW_Z) * 6.1), sp: 'pear', scale: 0.78, sx: 0.62 };
     const sp = t.r && t.r < 3.6 && t.h < 10.5 ? 'pear' : t.r > 7 ? 'oak' : hash(t.x, t.z) < 0.5 ? 'maple' : hash(t.z, t.x) < 0.6 ? 'linden' : 'oak';
-    return { x: t.x, z: t.z, y: hAt(t.x, t.z), sp, scale: t.h ? Math.max(0.6, Math.min(1.5, t.h / TOP[sp])) : undefined };
+    const scale = t.h ? Math.max(0.6, Math.min(1.5, t.h / TOP[sp])) : undefined;
+    return { x: t.x, z: t.z, y: hAt(t.x, t.z), sp, scale, sx: uhClear(t.x, t.z, sp, scale) };
   });
   const trees = buildWalkTrees({ trees: treePts });
   for (const t of treePts) solids.push(box4(t.x, t.z, 0.3 * (t.scale || 1) + 0.15));

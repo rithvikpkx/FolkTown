@@ -652,6 +652,15 @@ export function buildWalkTrees(zone) {
   g.stats = { near: 0, mid: 0, far: 0, total: 0 };
   g.addTrees = (list) => { if (list.length) add(list); g.stats.total = trees.length; };
   g.addTrees(src);
+  /** team world: re-seat trees already in the group (a module's afterLift draping its site onto the terrain). fn(x, z, y)
+   *  returns the new group-local y, or null to leave the tree. Instances are rewritten from the tree list on the next
+   *  update, and the impostor / shade chunks are rebuilt; moving instance matrices from outside does not stick. */
+  g.relift = (fn) => {
+    let n = 0;
+    for (const t of trees) { const y = fn(t.x, t.z, t.y); if (y != null && isFinite(y) && y !== t.y) { t.y = y; n++; } }
+    if (n) { for (const c of impReg.values()) if (c.mesh) { c.mesh.geometry.dispose(); c.mesh.geometry = impostorChunkGeometry(c.list, c.blob); } lastX = 1e9; }
+    return n;
+  };
   g.update = (camera) => {
     if (auxCamera(camera)) return; // team world: probe cube faces (local position 0,0,0) used to drag the LOD bubble to the origin
     time.value = performance.now() / 1000;

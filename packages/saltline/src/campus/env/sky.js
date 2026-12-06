@@ -51,6 +51,10 @@ let P = PRESETS[TOD];
 /** the preset the N key flips to from `name` (night <-> the start preset, or afternoon when starting at night) */
 export const otherTod = (name = cur) => (name === 'night' ? (TOD === 'night' ? 'afternoon' : TOD) : 'night');
 export const currentTod = () => cur;
+/** team world: fn(night) now and on every time-of-day change (N key, ?tod=), e.g. a material uniform that differs at night.
+ *  Returns an unsubscribe function. Costs nothing per frame. */
+const lookFns = new Set();
+export function onTodLook(fn) { lookFns.add(fn); try { fn(!!P.night); } catch (e) { console.warn('[sky] onTodLook', e); } return () => lookFns.delete(fn); }
 const EXP_Q = parseFloat(q.get('exposure')) || 1;
 // world frame: x east, z south. Direction TO the sun.
 const sunDir = (p = P) => {
@@ -156,6 +160,7 @@ function applyLook(G) {
   setTreeNight(!!P.night);
   setGlassNight(!!P.night);
   setCtxNight(!!P.night);
+  for (const fn of lookFns) { try { fn(!!P.night); } catch (e) { console.warn('[sky] onTodLook', e); } }
 }
 
 export async function installSky(G) {

@@ -312,6 +312,14 @@ The kit car (`car()` in `lib/alt-dorms-north-kit.js`) is a detailed procedural s
 - **Warm:** the module opts into `interior.warm`, which pre-draws the canvas textures and pre-builds the materials. This covers Windsor and Vawter, since they share the module.
 - **Budgets:** 36 draws and 44.5k tris for the whole Windsor interior. There are 12 light descriptors, and the hifi pool keeps the nearest 8.
 - **Shots:** `docs/alt/shots/dorms-north/int-vawter-{ext,entry,fireplace,desk,back,vest,porch}.jpg`.
+- **Polish (6 Dec, edits marked `polish:`):**
+  - Upholstery: sofas and wingbacks are built from a chamfered-box helper (`rbox`). Each has a skirted base, a framed back with a camel hump, rolled arms and loose seat and back cushions. Wingbacks also get wings.
+  - Paintings: three real public-domain T. C. Steele landscapes in one texture (`public/campus/hifi/dn-interiors/windsor-paintings.jpg`). Sources are in `reference/alt/windsor/paintings/sources.txt` and `docs/assets.md`. Two hang on the nave piers and two in the Vawter lobby.
+  - Menus: three real-text boards (GRILL/DELI, HOME STYLE/PASTA, SOUP & SALAD/SWEETS) drawn into the atlas, which is now 1024 × 1024. They are on the nave bulkhead screens and the vestibule screen.
+  - Vestibule: the open leaves have oak stiles and rails, a raised lower panel and glass in the upper sash with a muntin cross.
+  - Colliders are unchanged, so no re-bake is needed. Budgets: 37 draws and 47.5k tris.
+  - Build: the module uses the kit's `runPlan` (IN.sync and `?itrace=1` diagnostics). The plan now has 17 slices, because the lobby, the nave furniture and each aisle were split. No step is over 6.4 ms. Frames total 7.6 to 8.8 ms, with 8.7 to 9.3 ms sync and a 7.2 to 8.7 ms `K.finish` tail. The approach A/B against `&interiors=0` (2 runs each) shows no programs from Windsor, and its long frames are at the baseline level.
+  - Shots: `int-vawter-sofa.jpg` and `int-windsor-menu.jpg`, plus refreshed `int-vawter-{fireplace,back,vest}.jpg` and `int-windsor-nave.jpg`.
 
 ### Earhart Dining Court interior (6 Dec, `earhart-interior.js`)
 - **Code:** `hotspots/lib/earhart-interior.js`, wired in `hotspots/earhart.js` (every edit marked `interior:`). Colliders, interiorBoxes, navOpen and the 8 light descriptors come from a dry pass at load; the meshes are built on approach by a sliced plan (16 sections of 0.1 to about 5 ms each, run about 6 ms a frame) behind a promise guard, so leaving and re-entering mid-build cannot start a second build. `interior.warm` draws the six canvas textures and builds the materials ahead of the build frame.

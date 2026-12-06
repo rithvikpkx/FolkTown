@@ -273,24 +273,38 @@ Exterior changes (`krannert.js`)
 - Colliders changed: the footprint slab solid is split. Solid index 0 is now the west strip rect(XW, ZN, 245.2, ZL), and
   13 slab pieces are appended after the walk-tree trunks (south and west parts, the tower, the north walls either side
   of the door, a noNav lintel, the lift core, and noNav over-ceiling solids at 3.95 up, 8.9 up over the void). The
-  interior appends its own colliders (97 solids, 69 boxes). There are no krannert entries in `collision-fixes.json`.
+  interior appends its own colliders (97 solids, 79 boxes after the polish, which added booth and club-chair boxes).
+  There are no krannert entries in `collision-fixes.json`. No `krannert.js` collider change since the first pass.
   The bake is stale for `krannert`.
 - Capsule walk (`moveCapsule`, krannert.js colliders): canopy → door → lobby → lounge (and the deep lounge) → window
   counter blocks; lobby → east wing → pod/bar aisle; door side leaves block; stair foot → helix to 5.4 → landing →
   strip; the guards and the window glass block.
 
+Polish pass (after photos 4351 / 4374)
+- Upholstery: the curved sectional, the club chairs and the lounge seats use a printed fabric canvas (grey diamond,
+  dot and fleck print on a 0.5 m tile, tinted blue / teal by vertex colour).
+- Carpet: light grey (#a7acb4) field with small dark curling swirls and speckle, with the blue runner kept.
+- Ceiling: a suspended maple-slat cloud over the lounge (x 248.0 to 255.6, z 391.4 to 395.6, at 3.42) with a black
+  backer and fascia, linear LED lines and cables; three maple-slat coffers in the east wing; the linear pendants now
+  run parallel to the windows (z 385.9, at 3.2), one per window bay, with a light strip.
+- Density: tall blue-backed booths in the lounge and two in the east wing, round side tables, more tub and club
+  chairs, a wood table with tubs; window counters with blue stools as before.
+- Stair room: the void's west and south upper walls are maple with black reveals every 1.2 m; a donor wall on the
+  south wall (maple backer, navy panel "THE KRANNERT DRAWING ROOM" with name rows, gold rails).
+- Light: all eight lights warm (0xffe2c0) and lifted; tile and terrazzo emissives warmed.
+
 Numbers
-- Interior: 19 meshes, 10.9k tris, 8 lights (K.light), lazy, no interior mesh casts shadows.
-- Near module: 19 draws, 35.6k tris (4 of the draws are the veil meshes); far: 3 draws.
-- Approach walk (`tools/hifi/interior-perf.mjs krannert`): worst frame 31.8 ms, 0 frames over 50 ms, 0 new shader
-  programs. Inside: 801 calls (whole scene), p95 12.1 ms.
+- Interior: 21 meshes, 13.3k tris, 8 lights (K.light), lazy, no interior mesh casts shadows.
+- Near module: about 21 draws, 38k tris (4 of the draws are the veil meshes); far: 3 draws.
+- Approach walk (`tools/hifi/interior-perf.mjs krannert`, after the polish): worst frame 34 ms, 0 frames over 50 ms,
+  0 new shader programs. Inside: 751 calls (whole scene), p95 12.3 ms.
 - Far-pack: interior meshes are never packed. At (410, 372) the interior is hidden and the veil is back.
 
 References: `reference/alt/krannert/interior/` (six OfficeWorks project photos, needs-clearance; list in
 `sources.txt`).
 
-Textures: maple reuses `maple.jpg`; terrazzo, carpet, runner, tile, mural, fabrics, lattice and signs are canvas
-generated.
+Textures: maple reuses `maple.jpg`; terrazzo, swirl carpet, runner, tile, mural, fabrics, print upholstery, donor wall,
+lattice and signs are canvas generated.
 
 Gaps
 - The stair position, void size and L2 are inferred; L2 is a landing stub only.

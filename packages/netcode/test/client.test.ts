@@ -908,8 +908,8 @@ describe('NetClient against a fake server', () => {
     // The frames coming in are held for 600 ms, a pong among them: once by the network, updates
     // running on, and twice by a main-thread hitch, during which nothing runs and after which the
     // frames that came in meanwhile are handled in one burst, before or after the first update.
-    const run = (kind: 'stall' | 'hitch' | 'hitch, update first') => {
-      const rig = new Rig({ lag: rttLag(80, 20, 23) });
+    const run = (kind: 'stall' | 'hitch' | 'hitch, update first', clock?: ServerClockOptions) => {
+      const rig = new Rig({ lag: rttLag(80, 20, 23), clock });
       const { client, server } = rig;
       const s = client.stats;
       const lag = () =>
@@ -938,13 +938,15 @@ describe('NetClient against a fake server', () => {
       });
       return { before, soon, normalLag, maxLag, rtt: s.rttMs, target: s.queueTarget };
     };
-    const stall = run('stall');
-    // The network's stall is measured: the pong it held raises the RTT, the burst the jitter and
-    // with it the interpolation delay, and the others are drawn further behind for a while.
-    expect(stall.soon.rtt).toBeGreaterThan(stall.before.rtt + 60);
-    expect(stall.soon.jitter).toBeGreaterThan(20);
-    expect(stall.soon.delay).toBeGreaterThan(stall.before.delay + 30);
-    expect(stall.maxLag).toBeGreaterThan(stall.normalLag + 40);
+    const old = run('stall', { stallMs: Number.POSITIVE_INFINITY }); // before the stall rule
+    const stall = run('stall'); // after it (the default)
+    // Before the stall rule (stallMs: Infinity, the old behaviour), the network's stall is
+    // measured: the pong it held raises the RTT, the burst the jitter and with it the
+    // interpolation delay, and the others are drawn further behind for a while.
+    expect(old.soon.rtt).toBeGreaterThan(old.before.rtt + 60);
+    expect(old.soon.jitter).toBeGreaterThan(20);
+    expect(old.soon.delay).toBeGreaterThan(old.before.delay + 30);
+    expect(old.maxLag).toBeGreaterThan(old.normalLag + 40);
     for (const kind of ['hitch', 'hitch, update first'] as const) {
       const r = run(kind);
       expect(r.before, kind).toEqual(stall.before);
@@ -956,6 +958,144 @@ describe('NetClient against a fake server', () => {
       expect(r.rtt, kind).toBeLessThan(r.before.rtt + 15);
       // and the starvation it caused leaves the queue target at two.
       expect(r.target, kind).toBeCloseTo(2, 6);
+    }
+    // After the stall rule (the default), the network's stall costs what a hitch does: the
+    // snapshot ending it and the backlog behind it stay out of the jitter and the interpolation
+    // offset, and the pong it held counts as late.
+    expect(stall.before).toEqual(old.before);
+    expect(Math.abs(stall.soon.rtt - stall.before.rtt)).toBeLessThan(5);
+    expect(stall.soon.jitter).toBeLessThan(stall.before.jitter + 1);
+    expect(stall.soon.delay).toBeLessThan(stall.before.delay + 2);
+    expect(stall.maxLag).toBeLessThan(stall.normalLag + 10);
+    expect(stall.rtt).toBeLessThan(stall.before.rtt + 15);
+  });
+
+  it('recovers within a second of a stall of the network or the server', () => {
+    // Each stall starts as the first pong after 5 s leaves the server, and runs twice: before the
+    // stall rule (stallMs: Infinity, the old behaviour) and after it (the default). The network
+    // holds the frames both ways, then lets the backlog through; the server stops, then drops the
+    // ticks it cannot catch up on, so its tick jumps back.
+    const run = (
+      kind: 'network' | 'server',
+      ms: number,
+      lag: LagOptions,
+      clock?: ServerClockOptions,
+    ) => {
+      const rig = new Rig({ lag, clock, mode: 'still', seed: lag.seed });
+      const { client, server } = rig;
+      const s = client.stats;
+      const interp = client.interpolation;
+      const read = () => ({ rtt: s.rttMs, jitter: s.jitterMs, delay: s.interpDelayMs });
+      // How far behind the newest snapshot the others are drawn, ms.
+      const lagMs = () => (interp.newestTick - interp.renderTick) * TICK_MS;
+      rig.run(4000);
+      const normal = { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY };
+      rig.run(1000, () => {
+        normal.min = Math.min(normal.min, lagMs());
+        normal.max = Math.max(normal.max, lagMs());
+      });
+      const pongs = server.pongs;
+      while (server.pongs === pongs) rig.frame(); // a pong is on its way back
+      const pre = read();
+      const jumps = client.clock.jumps;
+      const end = rig.clock.now() + ms;
+      if (kind === 'server') server.stall(ms);
+      else rig.link.stall(ms);
+      let r = interp.renderTick;
+      let leaps = 0;
+      let peak = Number.NEGATIVE_INFINITY;
+      let maxDelay = 0;
+      let pinnedMs = 0;
+      const late = { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY };
+      const each = () => {
+        const now = rig.clock.now();
+        if (Math.abs(interp.renderTick - r) > 15) leaps++; // R jumped
+        r = interp.renderTick;
+        if (now <= end) return;
+        peak = Math.max(peak, lagMs());
+        maxDelay = Math.max(maxDelay, s.interpDelayMs);
+        if (s.interpDelayMs >= 190) pinnedMs = now - end;
+        if (now < end + 1000) return;
+        late.min = Math.min(late.min, lagMs());
+        late.max = Math.max(late.max, lagMs());
+      };
+      rig.run(end + 1000 - rig.clock.now(), each);
+      const soon = read();
+      rig.run(end + 3000 - rig.clock.now(), each);
+      return {
+        pre,
+        soon,
+        later: read(),
+        normal,
+        peak,
+        late,
+        last: lagMs(),
+        leaps,
+        maxDelay,
+        pinnedMs,
+        jumps: client.clock.jumps - jumps,
+        stalls: client.clock.stalls,
+      };
+    };
+    // The margins sit over what the estimates wander with no stall over the same spans (20 seeds,
+    // at 80 ± 20 and 150 ± 40): the RTT up to 11 and 17 ms, the jitter 3 and 6 ms (the delay twice
+    // that), and the lag 13 and 21 ms out of its range in the second before the stall.
+    for (const [rtt, jitter, tol] of [
+      [80, 20, { rtt: 15, jitter: 5, delay: 10, lag: 20 }],
+      [150, 40, { rtt: 25, jitter: 8, delay: 16, lag: 30 }],
+    ] as const) {
+      for (const [kind, ms] of [
+        ['network', 500],
+        ['network', 1500],
+        ['network', 3000],
+        ['server', 300],
+        ['server', 1500],
+        ['server', 3000],
+      ] as const) {
+        const lag = rttLag(rtt, jitter, 1);
+        const before = run(kind, ms, lag, { stallMs: Number.POSITIVE_INFINITY });
+        const after = run(kind, ms, lag);
+        const at = `${kind} stall of ${ms} ms at ${rtt} ± ${jitter}`;
+        const b = `${at}, before`;
+        const a = `${at}, after`;
+        expect(after.pre, at).toEqual(before.pre);
+        // Before the stall rule: the stall's gap raises the jitter and so the delay. The pong a
+        // network stall holds raises the RTT, and the backlog drags R back, by a jump from 1.5 s
+        // on. A server stall of 1.5 s or more holds a ping too, and pins the delay at its cap.
+        expect(before.maxDelay, b).toBeGreaterThan(before.pre.delay + 20);
+        if (kind === 'network' || ms >= 1500) {
+          expect(before.soon.rtt, b).toBeGreaterThan(before.pre.rtt + 50);
+        }
+        if (kind === 'network') {
+          expect(before.peak, b).toBeGreaterThan(before.normal.max + 35);
+          if (ms >= 1500) expect(before.leaps, b).toBeGreaterThan(0);
+        } else if (ms >= 1500) {
+          expect(before.maxDelay, b).toBe(200);
+          expect(before.pinnedMs, b).toBeGreaterThan(200);
+        }
+        // After it, the stall is singled out once and kept out of the RTT, the jitter and the
+        // interpolation offset: within a second all is back where it was, R having jumped only to
+        // re-anchor on the ticks the server dropped.
+        expect(after.stalls, a).toBe(1);
+        expect(after.leaps, a).toBeLessThanOrEqual(kind === 'server' ? 1 : 0);
+        expect(Math.abs(after.soon.rtt - after.pre.rtt), a).toBeLessThan(tol.rtt);
+        expect(Math.abs(after.later.rtt - after.pre.rtt), a).toBeLessThan(tol.rtt);
+        expect(Math.abs(after.soon.jitter - after.pre.jitter), a).toBeLessThan(tol.jitter);
+        expect(Math.abs(after.soon.delay - after.pre.delay), a).toBeLessThan(tol.delay);
+        expect(after.maxDelay, a).toBeLessThan(after.pre.delay + tol.delay);
+        expect(after.peak, a).toBeLessThan(after.normal.max + tol.lag);
+        expect(after.late.max, a).toBeLessThan(after.normal.max + tol.lag);
+        if (kind === 'server' && ms === 300 && rtt === 150) {
+          // A pong brackets the server's tick within about ±8 ticks here, so the 14 this stall
+          // drops are often seen late or not at all, as before the rule: R runs ahead of the
+          // newest snapshot until the arrival offset eases, which takes a second or two.
+          expect(after.jumps, a).toBeLessThanOrEqual(1);
+          expect(after.last, a).toBeGreaterThan(after.normal.min - tol.lag);
+        } else {
+          expect(after.jumps, a).toBe(kind === 'server' ? 1 : 0);
+          expect(after.late.min, a).toBeGreaterThan(after.normal.min - tol.lag);
+        }
+      }
     }
   });
 

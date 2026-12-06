@@ -31,6 +31,21 @@
  * kept sample; the first on-time pong then replaces it outright, rather than moving it 0.2 of the
  * way. A late snapshot does not feed the jitter.
  *
+ * Stalls: a snapshot over `stallMs` (200 ms, the longest interpolation delay) behind its
+ * predecessor's place in the arrival schedule, after a second with none over 100 ms behind, ends a
+ * stall of the network or the server. No delay could have ridden that out, so it is not jitter.
+ * That snapshot is held (`held`, counted in `stalls`), and so is each after it that is still behind
+ * the schedule of the snapshot before the stall: the backlog the network held up, or every one once
+ * the server has dropped ticks. Held snapshots, and the first after them, stay out of the jitter;
+ * the caller keeps held ones out of the interpolation offset, as late ones. A ping goes out at
+ * once. The hold ends at the first snapshot back on that schedule; at a pong showing a jump (the
+ * next snapshot then re-anchors); at a pong to a ping sent since the stall whose round trip is
+ * within `stallMs` of the smoothed one, so it did not wait behind a backlog; or at the latest the
+ * stall's length plus `stallMs` and a round trip after it ended. Pongs whose ping went out before
+ * the stall ended or that waited in the hold, and those handled once the snapshots have been
+ * silent for `stallMs` after a smooth second, count as late. Gaps under a second apart are a bad
+ * link rather than a stall: the jitter keeps following them.
+ *
  * Two getters let tools follow the join: `joinPongsDue`, the quick pongs still due since the last
  * start, and `rttSeedIsLate`. Once `joinPongsDue` is 0, the seed's last two pongs can still lower
  * the smoothed RTT.
@@ -70,6 +85,11 @@ export interface ServerClockOptions {
   maxQueueTarget?: number;
   /** Largest speed change, as a fraction (0.03). */
   maxDilation?: number;
+  /**
+   * A snapshot further behind its predecessor's schedule than this, after a smooth second, ends a
+   * stall, ms (200, the longest interpolation delay). Infinity: stalls are not singled out.
+   */
+  stallMs?: number;
 }
 
 /** Depth error, in commands, that dilation ignores. */
@@ -91,6 +111,10 @@ const MAX_RTT_MS = 10_000;
 const JUMP_TICKS = 6;
 /** Pongs after the quick ones that still seed the smoothed RTT. */
 const SEED_EXTRA_PONGS = 2;
+/** A snapshot further behind its predecessor's schedule breaks a smooth run, ms. */
+const GAP_MS = 100;
+/** A stall counts only after a smooth run of snapshots this long, ms. */
+const SMOOTH_MS = 1000;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -118,6 +142,8 @@ export class ServerClock {
   synced = false;
   /** Jumps of the server's tick seen in pongs since the last reset (each one drops the samples). */
   jumps = 0;
+  /** Stalls seen in the snapshots since the last reset. */
+  stalls = 0;
 
   private readonly opts: Required<ServerClockOptions>;
   private readonly rtts: Float64Array;
@@ -141,6 +167,20 @@ export class ServerClock {
   /** Seed pongs still to come since the last start, and their lowest RTT so far. */
   private seedPongsLeft = 0;
   private seedRttMs = Number.POSITIVE_INFINITY;
+  /** Since the start: arrival of the last snapshot over GAP_MS behind schedule, or the first. */
+  private smoothFrom = Number.NaN;
+  /** The last snapshot was held (see `held`), and the one before it. */
+  private snapHeld = false;
+  private prevHeld = false;
+  /** A stall's hold is on, until `holdUntil` at the latest. */
+  private holding = false;
+  private holdUntil = Number.NEGATIVE_INFINITY;
+  /** The last stall: the snapshot before it (tick, arrival), and when the one ending it came. */
+  private stallTick = Number.NaN;
+  private stallFrom = Number.NaN;
+  private stallEnd = Number.NaN;
+  /** When the last jump was seen. */
+  private jumpAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: ServerClockOptions = {}) {
     this.opts = {
@@ -153,6 +193,7 @@ export class ServerClock {
       jitterGain: options.jitterGain ?? 0,
       maxQueueTarget: options.maxQueueTarget ?? 6,
       maxDilation: options.maxDilation ?? 0.03,
+      stallMs: options.stallMs ?? 200,
     };
     this.tickMs = this.opts.tickMs;
     this.queueTarget = this.opts.baseQueueTarget;
@@ -183,6 +224,14 @@ export class ServerClock {
     return this.rttSeedLate;
   }
 
+  /**
+   * The last snapshot was held: it ended a stall, or came behind one before the hold ended (see
+   * the header). The caller keeps it out of the interpolation offset, as a late one.
+   */
+  get held(): boolean {
+    return this.snapHeld;
+  }
+
   /** Forgets everything (a fresh join). */
   reset(): void {
     this.rttMs = Number.NaN;
@@ -195,6 +244,7 @@ export class ServerClock {
     this.queue = Number.NaN;
     this.synced = false;
     this.jumps = 0;
+    this.stalls = 0;
     this.sampleCount = 0;
     this.sampleNext = 0;
     this.offsetTicks = Number.NaN;
@@ -210,6 +260,7 @@ export class ServerClock {
     this.joinPongsLeft = 0;
     this.seedPongsLeft = 0;
     this.seedRttMs = Number.POSITIVE_INFINITY;
+    this.forgetStall();
   }
 
   /**
@@ -227,6 +278,7 @@ export class ServerClock {
     this.nextPingAt = nowMs;
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
+    this.forgetStall();
     this.resetQueue(nowMs);
   }
 
@@ -244,22 +296,28 @@ export class ServerClock {
    * `late`: it was handled late. The seed pongs, late or not, set the smoothed RTT to their lowest.
    * Past them, a late pong moves it only while it holds nothing but late round trips (to the
    * lowest kept sample), and an on-time pong then replaces it outright, else moves it 0.2 of the
-   * way.
+   * way. A pong a stall held up counts as late.
    */
   onPong(clientTime: number, serverTicks: number, nowMs: number, late = false): void {
     const rtt = nowMs - clientTime;
     if (!(rtt >= 0 && rtt < MAX_RTT_MS)) return;
+    // In a hold, a round trip over `stallMs` longer than the smoothed one waited behind the stall.
+    const heldUp = this.holding && rtt > this.rttMs + this.opts.stallMs;
+    const slow = late || heldUp || clientTime < this.stallEnd || this.silent(nowMs);
     const offset = serverTicks - (clientTime + nowMs) / 2 / this.tickMs;
     // While samples are kept, `offsetTicks` and `minRttMs` are the best one's.
-    if (
+    const jumped =
       this.sampleCount > 0 &&
-      Math.abs(offset - this.offsetTicks) - (rtt + this.minRttMs) / 2 / this.tickMs > JUMP_TICKS
-    ) {
+      Math.abs(offset - this.offsetTicks) - (rtt + this.minRttMs) / 2 / this.tickMs > JUMP_TICKS;
+    if (jumped) {
       this.sampleCount = 0;
       this.sampleNext = 0;
       this.jumps++;
+      this.jumpAt = nowMs;
       this.nextPingAt = Math.min(this.nextPingAt, nowMs);
     }
+    // A jump, or a pong to a ping sent since the stall that did not wait itself, ends the hold.
+    if (this.holding && (jumped || (clientTime >= this.stallEnd && !heldUp))) this.holding = false;
     this.rtts[this.sampleNext] = rtt;
     this.offsets[this.sampleNext] = offset;
     this.sampleNext = (this.sampleNext + 1) % this.rtts.length;
@@ -277,8 +335,8 @@ export class ServerClock {
       this.seedRttMs = Math.min(this.seedRttMs, rtt);
       this.rttMs = this.seedRttMs;
       this.rttJitterMs = 0;
-      this.rttSeedLate = late && (first || this.rttSeedLate);
-    } else if (late) {
+      this.rttSeedLate = slow && (first || this.rttSeedLate);
+    } else if (slow) {
       if (Number.isNaN(this.rttMs) || this.rttSeedLate) {
         this.rttMs = this.minRttMs;
         this.rttJitterMs = 0;
@@ -305,17 +363,22 @@ export class ServerClock {
    * this client's commands are being applied (ack > 0) and it is not away.
    */
   onSnapshot(tick: number, queue: number, starved: boolean, nowMs: number, late = false): void {
+    this.snapHeld = false;
     if (!Number.isNaN(this.lastSnapArrival) && tick > this.lastSnapTick) {
+      const d = nowMs - this.lastSnapArrival - (tick - this.lastSnapTick) * this.tickMs;
       if (!late) {
-        const d = nowMs - this.lastSnapArrival - (tick - this.lastSnapTick) * this.tickMs;
-        this.jitterMs += (Math.abs(d) - this.jitterMs) / 16;
+        this.snapHeld = this.hold(tick, d, nowMs);
+        if (!this.snapHeld && !this.prevHeld) this.jitterMs += (Math.abs(d) - this.jitterMs) / 16;
       }
+      this.prevHeld = this.snapHeld;
+      if (d > GAP_MS) this.smoothFrom = nowMs;
       this.starveBoost = Math.max(
         0,
         this.starveBoost - ((nowMs - this.lastSnapArrival) / 1000) * STARVE_DECAY_PER_S,
       );
     }
     if (Number.isNaN(this.lastSnapTick) || tick > this.lastSnapTick) {
+      if (Number.isNaN(this.lastSnapTick)) this.smoothFrom = nowMs;
       this.lastSnapArrival = nowMs;
       this.lastSnapTick = tick;
     }
@@ -368,5 +431,53 @@ export class ServerClock {
    */
   get prefill(): number {
     return Math.round(this.queueTarget) + 1;
+  }
+
+  /**
+   * Whether the snapshot for `tick`, handled on time at `nowMs` and `d` ms behind its
+   * predecessor's schedule, is held: it ends a stall, or comes in the hold after one.
+   */
+  private hold(tick: number, d: number, nowMs: number): boolean {
+    if (this.holding) {
+      const behind = nowMs - this.stallFrom - (tick - this.stallTick) * this.tickMs;
+      if (behind > 0 && nowMs <= this.holdUntil) return true;
+      this.holding = false;
+      return false;
+    }
+    if (!(d > this.opts.stallMs && this.lastSnapArrival - this.smoothFrom >= SMOOTH_MS)) {
+      return false;
+    }
+    this.stalls++;
+    this.stallTick = this.lastSnapTick;
+    this.stallFrom = this.lastSnapArrival;
+    this.stallEnd = nowMs;
+    // A backlog drains in about the stall's length at most (on a link twice the stream's rate).
+    const rtt = Number.isNaN(this.rttMs) ? 300 : this.rttMs;
+    this.holdUntil = nowMs + (nowMs - this.stallFrom) + this.opts.stallMs + rtt;
+    // A jump shown during the silence has the next snapshot re-anchor already.
+    this.holding = !(this.jumpAt > this.stallFrom);
+    // Its pong shows whether the server's tick jumped.
+    this.nextPingAt = Math.min(this.nextPingAt, nowMs);
+    return true;
+  }
+
+  /** The snapshots have been silent at `nowMs` for over `stallMs`, after a smooth second. */
+  private silent(nowMs: number): boolean {
+    return (
+      nowMs - this.lastSnapArrival > this.opts.stallMs &&
+      this.lastSnapArrival - this.smoothFrom >= SMOOTH_MS
+    );
+  }
+
+  private forgetStall(): void {
+    this.smoothFrom = Number.NaN;
+    this.snapHeld = false;
+    this.prevHeld = false;
+    this.holding = false;
+    this.holdUntil = Number.NEGATIVE_INFINITY;
+    this.stallTick = Number.NaN;
+    this.stallFrom = Number.NaN;
+    this.stallEnd = Number.NaN;
+    this.jumpAt = Number.NEGATIVE_INFINITY;
   }
 }

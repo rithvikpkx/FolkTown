@@ -1,0 +1,13 @@
+Windsor Dining Court / Vawter lobby paintings (dorms-north, windsor-interior.js polish, 2026-12-06)
+Shipped as packages/saltline/public/campus/hifi/dn-interiors/windsor-paintings.jpg (1536x512, three 512x512 slots, each the
+painting centre-cropped to 1000:690 and stretched to the slot; slot 2 with its white border trimmed). All three are scans by the
+Indianapolis Museum of Art (Newfields) on Wikimedia Commons, licence on Commons: Public domain (painter died 1926).
+
+slot 0  pd-steele-brookville-1904.jpg   Theodore Clement Steele, "Brookville Landscape", 1904, IMA 2001.15
+        https://commons.wikimedia.org/wiki/File:Theodore_Clement_Steele_-_Brookville_Landscape_-_2001.15_-_Indianapolis_Museum_of_Art.jpg
+slot 1  pd-steele-oaks-red-1916.jpg     Theodore Clement Steele, "When the Oaks are Red (Brookville Landscape)", 1916, IMA 1999.156
+        https://commons.wikimedia.org/wiki/File:Theodore_Clement_Steele_-_When_the_Oaks_are_Red_(Brookville_Landscape)_-_1999.156_-_Indianapolis_Museum_of_Art.jpg
+slot 2  pd-steele-indiana-1909.jpg      Theodore Clement Steele, "Indiana Landscape", 1909, IMA 1994.146
+        https://commons.wikimedia.org/wiki/File:Theodore_Clement_Steele_-_Indiana_Landscape_-_1994.146_-_Indianapolis_Museum_of_Art.jpg
+
+Used: nave end-wall piers (slots 0, 1); Vawter lobby south wall, over the sofa (slot 2) and over the console (slot 1).

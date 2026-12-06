@@ -336,7 +336,7 @@ photos)
 - Stair: straight along the void's left edge, x 10.1 at t 135.8, 1.6 m wide, 26 risers of 0.176, tread 0.29, ending at
   s 17.64; landing to s 21 between t 135 and 136.6. Glass guards both sides with a wood rail.
 - Clock balcony: s 17 to 21, t 142.5 to 146, white soffit at 3.85, projecting into the void from the far gallery. Dial
-  centre (17.6, 6.9, 144.25), radius 0.95, facing the door.
+  centre (17.6, 6.8, 144.25), radius 1.07 (was 0.95 before the polish), facing the door; arch tops at 8.05.
 - Skylight shaft over the void: s 11 to 17, t 136 to 146, from 8.1 to 12.6 with white walls and L3 interior windows;
   a glazed gable on top (eave 13.6, ridge 16), which is where `me.js` drew its opaque roof gable.
 - Brown round columns on a 4 m rhythm around the void; rooms under the far gallery (the 3D printing lab storefront,
@@ -353,6 +353,16 @@ What is modelled
 - Lab glass with a lit workshop canvas behind, the 3D printing storefront, office glass on the near gallery.
 - 8 point lights (warm), no shadows.
 
+Polish pass (after the first review)
+- Terrazzo: warm cream base (#ede6d8) with a fine warm speckle (16k chips, 0.7 to 2.3 px), roughness 0.16, and the env
+  reflection desaturated with `greyEnv()` (same approach as `krach.js`) so the sky does not tint it blue.
+- Stair: the side cheeks take the cream panel tone, with a dark painted-steel stringer plate (0.35 m deep, 3 cm over the
+  nosings) on both sides and a 4 cm aluminium edge band along its top, so it reads as a stair, not a wedge.
+- Lobby: two maple benches on steel frames (s -2.6, t 145.9 and 133.5), two high tables (s 4.6, t 143.5 and 136.5) and
+  a poster easel by the centre columns (6.4, 134.7). All merge into the existing material meshes (no new draws) and each
+  has an interior-only collider; the me-walk lanes stay clear.
+- Clock dial 12% larger (radius 1.07, centre 6.8).
+
 Exterior changes (`me.js`)
 - A `me-veil` group hides while the interior is shown: the SE door and its ground-floor glass and transom on MID face 5
   (new `gv` option in `gwFace`), the skylight gable and its ribs, and a roof patch over the shaft.
@@ -367,12 +377,17 @@ Exterior changes (`me.js`)
   block; walking back out works; outside window pushes stop at s ≈ -7.4; the roof holds at 13 and the gable at 16.
 
 Numbers
-- Interior: 18 meshes, 8.2k tris, 8 lights, 47 interiorBoxes, 7 navOpen, lazy, no interior mesh casts shadows.
+- Interior: 18 meshes, 8.6k tris, 8 lights, 149 solids, 47 interiorBoxes, 7 navOpen, lazy, no interior mesh casts
+  shadows.
 - Near module: 36 draws (5 are the veil), 32k tris; far: 9 draws.
 - Inside: 700 to 1070 calls (whole scene), 60 fps in the shot runs.
 - Approach walk (`tools/hifi/interior-perf.mjs me`): worst frame 35.3 ms, 0 frames over 50 ms, 0 new shader programs.
   Static samples at 400 / 200 / 100 / 20 m and inside: p95 15.5 to 16.5 ms, the same as with no interior; one 52.9 ms
   frame in the 50 m sample (the lazy build), none on the walk.
+- After the polish (map-refine 215edcc0 merged, uncapped): approach 1906 frames, 74.9 fps (mean 13.4 ms), p95 15.6 ms,
+  worst 47.2 ms, 0 frames over 50 ms, 0 new programs. Static p95 14.9 to 15.6 ms at 200 / 100 / 50 / 20 m and inside,
+  matching the no-interior runs. The 400 m sample (the first after load, interior hidden) had one 177 ms frame, which
+  is load-time streaming, not the interior.
 - Within the 90 m `see` range, looking at the entrance, the interior stays shown by design (like MSEE).
 
 References: `reference/alt/me/interior/` (five Purdue ME tour photos, needs-clearance; the A Hazy toys photo, CC BY-SA

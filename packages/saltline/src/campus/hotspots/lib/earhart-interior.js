@@ -12,7 +12,7 @@
 //   meshes lazy (meshOnly kit, built in slices; interior.warm draws the canvases and makes the materials first).
 // References: reference/alt/earhart/interior/ (Purdue News 2004 Souper Deli award photo; Commons PD Electra photos).
 import { CanvasTexture, ClampToEdgeWrapping, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { tex as fileTex } from './common.js';
 
 const F = 0.03, CE = 3.4, SOF = 2.75; // floor, ceiling, servery soffit
@@ -36,11 +36,11 @@ function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 function vinylTex() { // the whole floor once (2004 award photo): terracotta servery, sage border, taupe-mauve field, slate band
   const W = 1024, H = 512, r = rng(19), c = cv(W, H), g = c.getContext('2d'), sx = W / 37.4, sy = H / 25.45;
   const px = (x) => (x - RX0) * sx, py = (z) => (ZG - z) * sy;
-  g.fillStyle = '#b3a29c'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#b9a7a0'; g.fillRect(0, 0, W, H); // polish: field lifted a little from #b3a29c
   for (let i = 0; i < 700; i++) { g.fillStyle = r() < 0.5 ? 'rgba(80,64,60,.06)' : 'rgba(205,190,184,.07)'; g.beginPath(); g.ellipse(r() * W, r() * H, 6 + r() * 20, 4 + r() * 14, r() * 3, 0, 7); g.fill(); }
   const band = (z, rad, col) => { g.fillStyle = col; g.beginPath(); g.rect(0, py(z), W, H - py(z)); g.moveTo(px(DC[0]) + rad * sx, py(DC[1])); g.ellipse(px(DC[0]), py(DC[1]), rad * sx, rad * sy, 0, 0, Math.PI * 2); g.fill(); };
-  band(168.35, 17.05, '#8a9a78'); band(167.9, 16.6, '#a8502e');
-  g.fillStyle = '#4a5a6e'; const o = (x0, z0, x1, z1) => g.fillRect(px(x0), py(z1), px(x1) - px(x0), py(z0) - py(z1));
+  band(168.35, 17.05, '#8e9e7c'); band(167.9, 16.6, '#ad542f'); // polish: sage, terracotta and slate a step lighter
+  g.fillStyle = '#4f6075'; const o = (x0, z0, x1, z1) => g.fillRect(px(x0), py(z1), px(x1) - px(x0), py(z0) - py(z1));
   o(-940.6, 169.4, -906.4, 169.75); o(-940.6, 183.85, -906.4, 184.2); o(-940.6, 169.4, -940.25, 184.2); o(-906.75, 169.4, -906.4, 184.2);
   for (let i = 0; i < 9000; i++) { g.fillStyle = ['rgba(255,255,255,.16)', 'rgba(30,24,20,.14)', 'rgba(230,210,170,.14)'][(r() * 3) | 0]; g.fillRect(r() * W, r() * H, 1, 1); }
   const t = tex(c); t.wrapS = t.wrapT = ClampToEdgeWrapping; t.repeat.set(1 / 37.4, 1 / 25.45); t.offset.set(-RX0 / 37.4, -RZ0 / 25.45); return t;
@@ -122,7 +122,8 @@ function materials() {
   const brick = fileTex('hifi/g5-farwest/bricks085-c.jpg'); brick.wrapS = brick.wrapT = RepeatWrapping; brick.repeat.set(1 / 1.9, 1 / 0.95);
   const photos = fileTex('hifi/dn-interiors/earhart-photos.jpg');
   const M = {
-    vinyl: std({ map: tx('vinyl'), roughness: 0.35 }), acoustic: std({ map: tx('acoustic'), roughness: 0.95 }),
+    vinyl: std({ map: tx('vinyl'), roughness: 0.5 }), // polish: 0.35 mirrored the dark ceiling plenum at grazing angles (the floor read black looking north)
+    acoustic: std({ map: tx('acoustic'), roughness: 0.95 }),
     paint: std({ color: 0xe6dcc6, roughness: 0.9 }), white: std({ color: 0xf2f0ea, roughness: 0.6 }), dark: std({ color: 0x1c1c1e, roughness: 0.8 }),
     tileS: std({ map: tx('wtile'), color: 0x8fae94, roughness: 0.3 }), tileR: std({ map: tx('wtile'), color: 0xb84a36, roughness: 0.3 }),
     maple: std({ map: wd, color: 0xfff0d8, roughness: 0.45 }), granite: std({ map: tx('granite'), roughness: 0.18, metalness: 0.1 }),
@@ -157,6 +158,24 @@ function* plan(K) {
   // a box on the deli drum: radii r0..r1, angles t0..t1 (centred on the mid angle, tangent along local x)
   const abox = (k, r0, r1, t0, t1, y0, y1, col) => { const tm = (t0 + t1) / 2, p = arc((r0 + r1) / 2, tm), len = 2 * r1 * Math.sin((t1 - t0) / 2) + 0.01; K.box(typeof k === 'string' ? B(k) : k, p[0], (y0 + y1) / 2, p[1], len, y1 - y0, r1 - r0, tm, col); };
   const rot = (x, z, ry, ox, oz) => [x + ox * Math.cos(ry) + oz * Math.sin(ry), z - ox * Math.sin(ry) + oz * Math.cos(ry)];
+  // polish: chamfered box (centre, size, rotation ry about y, bevel r on all 12 edges; 44 tris), as windsor-interior.js
+  const rbox = (Bk, cx, cy, cz, sx, sy, sz, ry, r, col) => {
+    const c = Math.cos(ry), s = Math.sin(ry), h = [sx / 2, sy / 2, sz / 2], ins = h.map((v) => Math.max(0.001, v - r));
+    const P = (x, y, z) => [cx + x * c + z * s, cy + y, cz - x * s + z * c], N = (x, y, z) => [x * c + z * s, y, -x * s + z * c];
+    const V = (g, ax) => P(...[0, 1, 2].map((k) => g[k] * (k === ax ? h[k] : ins[k])));
+    const z2 = [0, 0];
+    for (let ax = 0; ax < 3; ax++) {
+      const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+      for (const sg of [-1, 1]) { const g = (u, v) => { const t = [0, 0, 0]; t[ax] = sg; t[a1] = u; t[a2] = v; return t; }, n = [0, 0, 0]; n[ax] = sg;
+        qn(Bk, V(g(-1, -1), ax), V(g(1, -1), ax), V(g(1, 1), ax), V(g(-1, 1), ax), N(...n), undefined, col); }
+      for (const u of [-1, 1]) for (const v of [-1, 1]) { const g = (w) => { const t = [0, 0, 0]; t[ax] = w; t[a1] = u; t[a2] = v; return t; }, n = [0, 0, 0]; n[a1] = u; n[a2] = v;
+        qn(Bk, V(g(-1), a1), V(g(1), a1), V(g(1), a2), V(g(-1), a2), N(...n), undefined, col); }
+    }
+    for (const gx of [-1, 1]) for (const gy of [-1, 1]) for (const gz of [-1, 1]) {
+      const g = [gx, gy, gz], p0 = V(g, 0), p1 = V(g, 1), p2 = V(g, 2);
+      if (dot(crs(sub(p1, p0), sub(p2, p0)), N(gx, gy, gz)) >= 0) Bk.tri(p0, p1, p2, z2, z2, z2, col); else Bk.tri(p0, p2, p1, z2, z2, z2, col);
+    }
+  };
   const FOOD = [[0.85, 0.62, 0.28], [0.62, 0.38, 0.18], [0.92, 0.82, 0.45], [0.35, 0.55, 0.22], [0.85, 0.22, 0.15], [0.95, 0.9, 0.8], [0.55, 0.32, 0.16], [0.95, 0.75, 0.2]];
   // a steel hotel pan at (x, z) turned ry, food base and a few glossy mounds of varied height
   const fpan = (x, z, ry, i, w = 0.5, d = 0.32) => {
@@ -309,9 +328,13 @@ function* plan(K) {
     bx('maple', c - 0.4 * k, 0.73, 185.05, c + 0.4 * k, 0.76, 186.55); bx('frame', c - 0.05, F, 185.75, c + 0.05, 0.73, 185.85); bx('frame', c - 0.25, F, 185.7, c + 0.25, F + 0.03, 185.9);
     for (const s of [-1, 1]) {
       const a = c + s * 0.53 * k, b = c + s * 0.98 * k, lo = Math.min(a, b), hi = Math.max(a, b);
-      bx('maple', lo, F, 185.0, hi, 0.4, 186.6); bx(Bu, lo, 0.4, 185.02, hi, 0.5, 186.58, col);
+      // polish: a bevelled seat cushion; the back a bevelled cushion with a tufted seam and a rounded top roll under the maple cap
+      const dk = col.map((v) => v * 0.6);
+      bx('maple', lo, F, 185.0, hi, 0.4, 186.6); rbox(Bu, (lo + hi) / 2, 0.45, 185.8, hi - lo, 0.11, 1.56, 0, 0.035, col);
       const ba = c + s * 0.92 * k, bb = c + s * 1.05 * k, blo = Math.min(ba, bb), bhi = Math.max(ba, bb);
-      bx(Bu, blo, 0.5, 185.0, bhi, 1.1, 186.6, col); bx('maple', Math.min(c + s * 0.9 * k, bb), 1.1, 184.98, Math.max(c + s * 0.9 * k, bb), 1.13, 186.62); bx('maple', blo, F, 185.0, bhi, 0.5, 186.6);
+      rbox(Bu, (blo + bhi) / 2, 0.79, 185.8, bhi - blo, 0.58, 1.6, 0, 0.04, col); bx(Bu, blo - 0.003, 0.775, 185.04, bhi + 0.003, 0.79, 186.56, dk);
+      K.beam(Bu, [(blo + bhi) / 2, 1.08, 185.02], [(blo + bhi) / 2, 1.08, 186.58], 0.062, col);
+      bx('maple', Math.min(c + s * 0.9 * k, bb), 1.13, 184.98, Math.max(c + s * 0.9 * k, bb), 1.16, 186.62); bx('maple', blo, F, 185.0, bhi, 0.5, 186.6);
     }
     pend(c, 185.8, 2.1, CE);
     solid(c - 1.05 * k - 0.01, 184.9, c + 1.05 * k + 0.01, 186.65, F, 1.13, { surface: 'wood' });
@@ -324,10 +347,17 @@ function* plan(K) {
     q = P(0, 0.19); K.box(Bu, q[0], 0.7, q[1], 0.42, 0.42, 0.04, ry, col);
     for (const [ox, oz] of [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]]) { q = P(ox, oz); K.box(B('frame'), q[0], (F + 0.445) / 2, q[1], 0.03, 0.445 - F, 0.03, ry); }
   };
-  const table = (x, z, hs, chairs) => {
-    bx('maple', x - hs, 0.73, z - hs, x + hs, 0.76, z + hs); bx('frame', x - 0.04, F, z - 0.04, x + 0.04, 0.73, z + 0.04); bx('frame', x - 0.26, F, z - 0.26, x + 0.26, F + 0.03, z + 0.26);
-    solid(x - hs - 0.01, z - hs - 0.01, x + hs + 0.01, z + hs + 0.01, F, 0.76, { surface: 'wood' });
-    for (const [ox, oz, ry] of chairs) chair(x + ox, z + oz, ry, UPH[(R() * 3) | 0]);
+  // polish: tables of any length (hx along x, hz along z; long ones on two pedestals); every chair pulled out and turned a
+  // little, about one in four well out, from a stream of its own (rng 211) so the colours and the food stay as they were
+  const RJ = rng(211);
+  const table = (x, z, hx, chairs, hz = hx) => {
+    bx('maple', x - hx, 0.73, z - hz, x + hx, 0.76, z + hz);
+    for (const lx of hx > 1 ? [x - hx + 0.55, x + hx - 0.55] : [x]) { bx('frame', lx - 0.04, F, z - 0.04, lx + 0.04, 0.73, z + 0.04); bx('frame', lx - 0.26, F, z - 0.26, lx + 0.26, F + 0.03, z + 0.26); }
+    solid(x - hx - 0.01, z - hz - 0.01, x + hx + 0.01, z + hz + 0.01, F, 0.76, { surface: 'wood' });
+    for (const [ox, oz, ry] of chairs) {
+      const out = RJ() < 0.25, d = out ? 0.15 + RJ() * 0.15 : RJ() * 0.06, t = ry + (RJ() - 0.5) * (out ? 0.9 : 0.34);
+      chair(x + ox + Math.sin(ry) * d, z + oz + Math.cos(ry) * d, t, UPH[(R() * 3) | 0]);
+    }
   };
   table(-931.2, 185.6, 0.35, [[-0.6, 0, -PI / 2], [0.6, 0, PI / 2]]);
   for (const [x, z] of COLS) { sbx('maple', x - 0.25, F, z - 0.25, x + 0.25, CE, z + 0.25, { surface: 'wood' }); bx('dark', x - 0.265, F, z - 0.265, x + 0.265, F + 0.12, z + 0.265); }
@@ -335,12 +365,24 @@ function* plan(K) {
   pnl('screens', -938.15, 184.862, 0, 1, 0.36, 0.8, 1.025, UV.swipe);
 
   yield;
-  // ================================================================ 4-tops
+  // ================================================================ dining tables
+  // polish: two long tables (row 176.8 mid room, row 182.6 by the front seating) in place of five grid cells, the rest a mix
+  // of 4-tops and 2-tops (about three in ten, on either axis), each nudged off the grid; the aisles the routes use stay clear
+  const LONG = [[176.8, -927.45, -921.15], [182.6, -913.4, -908.3]];
+  for (const [z, a, b] of LONG) {
+    const hx = (b - a) / 2, x = (a + b) / 2, n = Math.floor((b - a) / 0.76), sp = (b - a) / n, C = [];
+    for (let i = 0; i < n; i++) { const ox = -hx + sp * (i + 0.5); C.push([ox, -0.74, PI], [ox, 0.74, 0]); }
+    table(x, z, hx, C, 0.45);
+  }
+  yield;
   const C4 = [[-0.74, 0, -PI / 2], [0.74, 0, PI / 2], [0, -0.74, PI], [0, 0.74, 0]];
+  const C2 = [[[-0.6, 0, -PI / 2], [0.6, 0, PI / 2]], [[0, -0.6, PI], [0, 0.6, 0]]];
   for (let x = -939.6; x <= -908.99; x += 2.55) for (const z of [174.3, 176.8, 180.2, 182.6]) {
-    if (z === 174.3 && Math.abs(x + 924.3) < 0.1) yield; // (half way: the 4-tops were a 10 ms slice)
+    if (z === 174.3 && Math.abs(x + 924.3) < 0.1) yield; // (half way: the tables were a 10 ms slice)
     if (Math.abs(x + 931.95) < 0.1 || (x < -931 && z > 179) || COLS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 1.6)) continue;
-    table(x, z, 0.45, C4);
+    if (LONG.some(([lz, a, b]) => z === lz && x > a - 0.1 && x < b + 0.1)) continue;
+    const jx = x + (RJ() - 0.5) * 0.22, jz = z + (RJ() - 0.5) * 0.2;
+    if (RJ() < 0.3) table(jx, jz, 0.35, C2[RJ() < 0.5 ? 0 : 1]); else table(jx, jz, 0.45, C4);
   }
 
   yield;
@@ -361,7 +403,7 @@ function* plan(K) {
   for (const d of ID) for (const s of [-1, 1]) leaf(d + s * 0.94, IZ, -1, 2.4);
   for (const d of OD) for (const s of [-1, 1]) leaf(d + s * 0.92, OZ, -1, 2.35);
   yield;
-  disc('light', -937, VC - 0.01, 189.6, 0.16, true, 12);
+  disc('light', -937, VC - 0.025, 189.6, 0.16, true, 12); // polish: under the vestibule ceiling, now at 3.105 (kit vest, open)
   for (const d of ID) { bx('white', d - 0.17, 2.52, IZ - 0.09, d + 0.17, 2.72, IZ - 0.05); pnl('screens', d, IZ - 0.092, 0, -1, 0.3, 2.55, 2.69, UV.exit); }
   // east wall: the two 1936 photographs (public domain) in black frames with caption plaques, the quote above
   for (const [z, w, uvs, ci] of [[178.6, 0.76, [[0, 0], [0.3633, 0], [0.3633, 1], [0, 1]], 0], [182.6, 1.41, [[0.3633, 0.0273], [1, 0.0273], [1, 0.9746], [0.3633, 0.9746]], 1]]) {
@@ -380,15 +422,6 @@ function* plan(K) {
   K.interior({ x0: RX0, z0: RZ0, x1: RX1, z1: 187.05 }, -0.2, CE + 0.05);
   K.interior({ x0: VX0, z0: 187.05, x1: VX1, z1: 192.3 }, -0.2, VC + 0.08);
   K.navOpen.push([-938.5, 194, -938.5, 189.5, 1.6], [-935.28, 194, -935.28, 189.5, 1.6], [-940.14, 189.5, -940.14, 184, 1.6], [-936.17, 189.5, -936.17, 184, 1.6]);
-}
-
-/** run a plan generator: all at once (budget 0), or yielding to the next frame whenever a slice passes `budget` ms */
-function runPlan(g, budget = 0) {
-  if (!budget) { for (let r = g.next(); !r.done; r = g.next()); return null; }
-  return (async () => {
-    let t0 = performance.now();
-    for (let r = g.next(); !r.done; r = g.next()) if (performance.now() - t0 > budget) { await new Promise((ok) => requestAnimationFrame(ok)); t0 = performance.now(); }
-  })();
 }
 
 /**

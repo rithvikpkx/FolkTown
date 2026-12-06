@@ -346,8 +346,8 @@ function plan(K, live, ctx) {
   }
   // CMU parapet with a cap, blue mats inside
   const ENC = [[15.75, 0.1], [24.35, 0.1], [24.35, 2.05], [26.9, 2.4], [27.4, 5.6], [23.4, 9.9], [16.5, 9.4], [13.9, 5.6], [14.5, 2.05], [15.75, 2.05]];
-  for (let i = 0; i < ENC.length; i++) { const a = ENC[i], b = ENC[(i + 1) % ENC.length]; if (i === ENC.length - 1) continue; seg('cmu', a, b, 0, 1.3, 0.2); seg('paint', a, b, 1.3, 1.36, 0.26, LGREY); }
-  seg('cmu', ENC[ENC.length - 1], ENC[0], 0, 1.3, 0.2);
+  for (let i = 0; i < ENC.length; i++) { const a = ENC[i], b = ENC[(i + 1) % ENC.length]; if (i === ENC.length - 1) continue; seg('cmug', a, b, 0, 1.3, 0.2); seg('paint', a, b, 1.3, 1.36, 0.26, LGREY); }
+  seg('cmug', ENC[ENC.length - 1], ENC[0], 0, 1.3, 0.2);
   const ENC_A = [[15.75, 0.1], [24.35, 0.1], [24.35, 2.05], [15.75, 2.05]], ENC_B = [[14.5, 2.05], [26.9, 2.4], [27.4, 5.6], [23.4, 9.9], [16.5, 9.4], [13.9, 5.6]];
   fan('paint', ENC_A, 0.22, false, BLUE); fan('paint', ENC_B, 0.22, false, BLUE);
   C(ENC_A, 0, 1.36); C(ENC_B, 0, 1.36);
@@ -496,6 +496,7 @@ export function cordovaInterior({ brick, ctx }) {
     perf: () => S({ color: 0xb4b8bc, metalness: 0.55, roughness: 0.42, alphaMap: perfTex(), transparent: true, depthWrite: false, name: 'corec_int_perf' }),
     rock: () => S({ map: rockTex(), roughness: 0.95, name: 'corec_int_rock' }),
     cmu: () => S({ map: cmuTex(), roughness: 0.9, name: 'corec_int_cmu' }),
+    cmug: () => S({ map: cmuTex(), color: 0x8c8b88, roughness: 0.95, name: 'corec_int_cmu_grey' }), // split-face grey parapet (rw-25070524024)
     court: () => S({ map: mapleTex(), roughness: 0.35, name: 'corec_int_maple' }),
     ceiling: () => S({ color: 0xedede9, roughness: 0.95, name: 'corec_int_ceiling' }),
     led: () => S({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4, name: 'corec_int_led' }),
@@ -514,7 +515,7 @@ export function cordovaInterior({ brick, ctx }) {
   const entrances = [W(4.5, 2, 1.75), W(6.9, 2, 1.75), W(18, 0, 4), W(22, 0, 4), W(9, 0, 8), W(30, 0, 8)];
   const an = W(16, 8, 0);
   out.interior = {
-    anchor: [an[0], an[1]], radius: 120, show: 12, see: 70, entrances,
+    anchor: [an[0], an[1]], radius: 120, show: 12, see: 40, entrances, // see 40: past ~45 m the shell's vertex-coloured stand-in (fk) shows instead (far cost = old)
     build: () => {
       const K = createInterior({ ...o, meshOnly: true });
       plan(K, true, pc);

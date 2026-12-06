@@ -106,7 +106,7 @@ export async function build() {
     const L = f.L, e = f.n[0] > 0.5, s = f.n[1] > 0.5;
     if (f.n[0] < -0.5) continue; // inside the hall
     if (s) { // world: the south face stops at the hall's east wall (the interior's vestibule room is the part outside the hall)
-      const sH = f.at(...TF.toW(TF.HW, TF.zS)), lo = sH < L / 2, a = lo ? sH : 0.6, b = lo ? L - 0.6 : sH;
+      const sH = f.at(...TF.toW(TF.HW, TF.zS)), lo = f.at(...VR[3]) < sH, a = lo ? sH : 0.6, b = lo ? L - 0.6 : sH; // lo: the west (hall) end is at s = 0
       if (lo) K.wall(B.brick, f, L - 0.6, 0, L, VH, [], SB[0], SB[1]); else K.wall(B.brick, f, 0, 0, 0.6, VH, [], SB[0], SB[1]);
       K.curtain(f, a, 0, b, 3.6, CW); K.wall(B.panel, f, a, 3.6, b, VH, [], PS[0], PS[1]); K.blk(B.trim, f, lo ? sH : 0, VH - 0.25, lo ? L : sH, VH, 0, 0.08);
       K.quad(F.glass, f, 0, 0, L, VH); continue;

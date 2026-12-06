@@ -113,15 +113,42 @@ function materials() {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   // carpet: grey-blue with dark meandering "map" lines (512 px = 3 m)
   const carpet = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#6d7587'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5200; i++) { g.fillStyle = R() < 0.5 ? 'rgba(40,50,72,0.16)' : 'rgba(190,198,214,0.16)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
-    g.strokeStyle = 'rgba(36,44,64,0.5)'; g.lineWidth = 1.2; g.lineJoin = 'round';
-    for (let k = 0; k < 44; k++) {
-      let x = R() * w, y = R() * h, a = R() * Math.PI * 2; g.beginPath(); g.moveTo(x, y);
-      for (let s = 0; s < 18; s++) { a += (R() - 0.5) * 1.5; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); }
+    // light-grey field with darker curling swirls (photos 4351 / 4374)
+    g.fillStyle = '#a7acb4'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(70,78,94,0.14)' : 'rgba(225,228,234,0.18)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.lineCap = 'round';
+    for (let k = 0; k < 150; k++) {
+      const cx = R() * w, cy = R() * h, r0 = 6 + R() * 16, turns = 1.2 + R() * 1.3, a0 = R() * Math.PI * 2, dir = R() < 0.5 ? 1 : -1;
+      g.strokeStyle = R() < 0.7 ? 'rgba(62,70,88,0.55)' : 'rgba(92,100,118,0.45)'; g.lineWidth = 1.3 + R() * 1.2;
+      g.beginPath();
+      for (let s = 0; s <= 40; s++) { const t = s / 40, a = a0 + dir * t * turns * Math.PI * 2, r = r0 * (1 - 0.75 * t); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (s) g.lineTo(x, y); else g.moveTo(x, y); }
+      // tail leaving the curl
+      let x = cx + Math.cos(a0) * r0, y = cy + Math.sin(a0) * r0, a = a0 + dir * Math.PI / 2;
+      g.moveTo(x, y); for (let s = 0; s < 6; s++) { a += (R() - 0.5) * 0.8; x += Math.cos(a) * 8; y += Math.sin(a) * 8; g.lineTo(x, y); }
       g.stroke();
     }
   });
+  // printed upholstery (grey, tinted by vertex colour): small diamonds + dots + light flecks, 0.5 m tile
+  const print = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#e2e2e2'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.35)'; g.fillRect(R() * w, R() * h, 2, 2); }
+    for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) {
+      const ox = (y / 32) % 2 ? 16 : 0, px = x + ox + 8, py = y + 8;
+      g.fillStyle = 'rgba(0,0,0,0.42)'; g.beginPath(); g.moveTo(px, py - 7); g.lineTo(px + 7, py); g.lineTo(px, py + 7); g.lineTo(px - 7, py); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(px, py, 2.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(px + 12, py + 12, 4, 4);
+    }
+  });
+  // donor wall: navy panel, gold title, rows of names (512 x 256 = 3.9 m x 1.95 m)
+  const donor = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#16233f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#cfb991'; g.fillRect(24, 22, w - 48, 3); g.fillRect(24, 64, w - 48, 1.5);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 24px Georgia, serif'; g.fillText('THE KRANNERT DRAWING ROOM', w / 2, 44);
+    g.font = '600 10px Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)';
+    const N = ['Krannert', 'Daniels', 'Rawls', 'Jerry S. Rawls', 'Class of 1975', 'Class of 1988', 'Ross', 'Young', 'Mitchell', 'Purdue Research Foundation', 'Mackey', 'Lilly Endowment', 'Hockema', 'Boilermaker Fund', 'Elliott', 'Dauch', 'Stewart', 'Hicks', 'Lambert', 'Mollenkopf'];
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) g.fillText(N[(r * 4 + c * 3 + r) % N.length], 72 + c * 123, 90 + r * 22);
+    g.fillStyle = '#cfb991'; g.fillRect(24, h - 22, w - 48, 2);
+  }, { repeat: false });
   // band: saturated blue runner with light rectangles (512 x 256 = 4 m x 1.8 m)
   const band = canvasTex(512, 256, (g, w, h) => {
     g.fillStyle = '#2f5fae'; g.fillRect(0, 0, w, h);
@@ -205,13 +232,16 @@ function materials() {
   });
   rep(terr, 1 / 2);
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
+  rep(print, 2);
   rep(carpet, 1 / 3); rep(tile, 1 / 1.2); rep(weave, 2); rep(star, 1.6); rep(lattice, 1 / 0.45); rep(pebble, 1 / 0.4);
   const M = {
     terr: std({ map: terr, roughness: 0.22, envMapIntensity: 0.25, emissive: 0x26221d }),
     carpet: std({ map: carpet, roughness: 1 }),
     band: std({ map: band, roughness: 1 }),
-    tile: std({ map: tile, roughness: 0.9, emissive: 0x2a2a28 }),
-    vc: std({ vertexColors: true, roughness: 0.85, emissive: 0x141414 }),
+    tile: std({ map: tile, roughness: 0.9, emissive: 0x38342d }),
+    vc: std({ vertexColors: true, roughness: 0.85, emissive: 0x1c1915 }),
+    print: std({ vertexColors: true, map: print, roughness: 0.95, emissive: 0x0c0a08 }),
+    donor: std({ map: donor, emissiveMap: donor, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
     vcS: std({ vertexColors: true, roughness: 0.35, metalness: 0.6 }),
     fab: std({ vertexColors: true, map: weave, roughness: 0.95, emissive: 0x080808 }),
     star: std({ map: star, roughness: 0.95 }),
@@ -257,7 +287,7 @@ export function krannertInterior() {
 }
 
 function plan(K, dry) {
-  const COLK = new Set(['vc', 'vcS', 'fab']);
+  const COLK = new Set(['vc', 'vcS', 'fab', 'print']);
   const B = (k) => K.buf(k, COLK.has(k));
   const cc = (k, col) => (COLK.has(k) ? col || WH : undefined);
   const Q = (k, axis, c, u0, u1, v0, v1, n, col, uvs) => { if (!dry) aq(B(k), axis, c, u0, u1, v0, v1, n, uvs, cc(k, col)); };
@@ -327,17 +357,17 @@ function plan(K, dry) {
     hit(a, ZI, b, 384.3, 0, 1.07);
     for (const f of [1 / 3, 2 / 3]) { const x = a + (b - a) * f; fx(x - 0.01, 1.07, ZI + 0.02, x + 0.01, 1.55, 384.2, 'frost'); }
     for (const f of [1 / 6, 1 / 2, 5 / 6]) stool(a + (b - a) * f, 384.75, 0);
-    // drum lamp at the west end, linear pendant over the bay
+    // drum lamp at the west end; linear pendant along the windows (photo 4351)
     const lx = a + 0.32; beam('vcS', [lx, 1.07, 384.0], [lx, 1.32, 384.0], 0.03, STEEL); CY('shade', lx, 384.0, 0.21, 1.32, 1.68, 10);
-    const px = (a + b) / 2; fx(px - 0.05, 3.2, 384.3, px + 0.05, 3.26, 386.3, 'vc', WH); Q('light', 'y', 3.199, px - 0.04, px + 0.04, 384.32, 386.28, -1);
-    beam('vcS', [px, 3.26, 384.6], [px, CB, 384.6], 0.012, DST); beam('vcS', [px, 3.26, 386.0], [px, CE, 386.0], 0.012, DST);
+    fx(a + 0.25, 3.2, 385.85, b - 0.25, 3.26, 385.95, 'vc', WH); Q('light', 'y', 3.199, a + 0.28, b - 0.28, 385.86, 385.94, -1);
+    for (const x of [a + 0.6, b - 0.6]) beam('vcS', [x, 3.26, 385.9], [x, CE, 385.9], 0.012, DST);
   });
 
   // ---------------------------------------------------------------- ceilings: black window band, tile, lobby plaster, downlights
   Q('vc', 'y', CB, XA, XE1, ZI, ZB, -1, BLK);
   Q('vc', 'z', ZB, XA, XE1, CE, CB, -1, WH);
   Q('tile', 'y', CE, XA, XLB, ZB, ZLS, -1);
-  const COF = [[275.6, 386.4, 281.0, 390.4], [283.0, 386.4, 288.4, 390.4]];
+  const COF = [[270.6, 386.4, 274.4, 390.4], [275.6, 386.4, 281.0, 390.4], [283.0, 386.4, 288.4, 390.4]];
   if (!dry) wallRect(B('tile'), 'y', CE, XE0, XE1, ZB, ZS1, COF, -1);
   Q('vc', 'y', CE, XLB, XC, ZB, CZ0, -1, WH);
   Q('vc', 'y', CE, XLB, VX0, CZ0, ZS1, -1, WH);
@@ -351,9 +381,11 @@ function plan(K, dry) {
     QN('vc', [x0, CE, z0], [x1, CE, z1], [x1, CE2, z1], [x0, CE2, z0], n, WH); // void fascia to the upper ceiling
   }
   Q('vc', 'x', VX0, zArc(VX0), CZ1, 3.4, CE, 1, NAV); Q('vc', 'y', 3.4, VX0 - 0.08, VX0, zArc(VX0), CZ1, -1, NAV);
-  Q('vc', 'x', VX0, zArc(VX0), ZS1, CE, CE2, 1, WH);
+  Q('wood', 'x', VX0 + 0.01, zArc(VX0), ZS1, CE, CE2, 1); // maple-clad void walls
+  for (let z = zArc(VX0) + 1.2; z < ZS1 - 0.2; z += 1.2) Q('vc', 'x', VX0 + 0.015, z - 0.012, z + 0.012, CE, CE2, 1, BLK);
   Q('vc', 'z', CZ1, VX0, SCX, CE, L2, -1, WH); Q('vc', 'z', CZ1, SCX, CX0, CE, L2 - ST, -1, WH);
-  Q('vc', 'z', ZS1, VX0, CX0, L2, CE2, -1, WH);
+  Q('wood', 'z', ZS1 - 0.01, VX0, CX0, L2, CE2, -1);
+  for (let x = VX0 + 1.2; x < CX0 - 0.2; x += 1.2) Q('vc', 'z', ZS1 - 0.015, x - 0.012, x + 0.012, L2, CE2, -1, BLK);
   Q('vc', 'x', CX0, CZ1, ZS1, L2, CE2, -1, WH);
   Q('tile', 'y', CE2, VX0, CX0, CZ0, ZS1, -1);
   // coffers: black recess, maple slats (running east-west), LED lines
@@ -363,7 +395,19 @@ function plan(K, dry) {
     for (let z = z0 + 0.08; z < z1 - 0.05; z += 0.11) fx(x0, 3.82, z, x1, 3.88, z + 0.07, 'wood');
     for (const z of [z0 + 0.03, z1 - 0.03]) Q('light', 'y', 3.915, x0 + 0.1, x1 - 0.1, z - 0.015, z + 0.015, -1);
   }
-  for (let x = 246.4; x < XLB; x += 2.4) for (const z of [386.4, 388.8, 391.2]) dl(x, z, CE - 0.005);
+  // lounge: suspended maple-slat cloud with LED edges over the deep lounge
+  const CL = [248.0, 391.4, 255.6, 395.6], CLY = 3.42;
+  { const [x0, z0, x1, z1] = CL;
+    Q('vc', 'y', CLY + 0.06, x0, x1, z0, z1, -1, BLK);
+    for (const [ax2, c, a, b, n] of [['z', z0, x0, x1, -1], ['z', z1, x0, x1, 1], ['x', x0, z0, z1, -1], ['x', x1, z0, z1, 1]]) Q('vc', ax2, c, a, b, CLY - 0.04, CLY + 0.06, n, BLK);
+    for (let z = z0 + 0.06; z < z1 - 0.05; z += 0.11) fx(x0 + 0.05, CLY - 0.03, z, x1 - 0.05, CLY + 0.03, z + 0.07, 'wood');
+    for (const z of [z0 + 0.12, z1 - 0.12]) Q('light', 'y', CLY - 0.035, x0 + 0.2, x1 - 0.2, z - 0.015, z + 0.015, -1);
+    for (const [x, z] of [[x0 + 0.3, z0 + 0.3], [x1 - 0.3, z0 + 0.3], [x0 + 0.3, z1 - 0.3], [x1 - 0.3, z1 - 0.3]]) beam('vcS', [x, CLY + 0.06, z], [x, CE, z], 0.01, DST);
+  }
+  for (let x = 246.4; x < XLB; x += 2.4) for (const z of [386.4, 388.8, 391.2, 393.6, 396.0]) {
+    if (x > CL[0] - 0.2 && x < CL[2] + 0.2 && z > CL[1] - 0.2 && z < CL[3] + 0.2) continue;
+    dl(x, z, CE - 0.005);
+  }
   for (let x = 271.0; x < XE1; x += 2.4) for (const z of [386.4, 388.8, 391.2, 393.6]) {
     if (COF.some(([a, b, c, d]) => x > a - 0.2 && x < c + 0.2 && z > b - 0.2 && z < d + 0.2)) continue;
     if (z > 393 && x > TB0 - 0.3 && x < 293.6) continue;
@@ -388,6 +432,10 @@ function plan(K, dry) {
   Q('vc', 'x', XLB, ZLS, ZS1, FL, CE, 1, WH);
   // corridor: south wall with two lifts, east end with the Daniels poster
   Q('vc', 'z', ZS1, XLB, XC, FL, CE, -1, WH);
+  // donor wall west of the lifts: maple backer, navy name panel, gold rail
+  Q('wood', 'z', ZS1 - 0.02, 257.8, 263.3, 0.35, 3.3, -1);
+  Q('donor', 'z', ZS1 - 0.04, 258.6, 262.5, 0.95, 2.9, -1, null, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  fx(258.55, 0.9, ZS1 - 0.05, 262.55, 0.95, ZS1 - 0.02, 'vcS', c3(0xcfb991)); fx(258.55, 2.9, ZS1 - 0.05, 262.55, 2.95, ZS1 - 0.02, 'vcS', c3(0xcfb991));
   for (const x0 of [263.6, 267.4]) {
     fx(x0, FL, ZS1 - 0.05, x0 + 1.4, 2.55, ZS1, 'vcS', STEEL);
     Q('vcS', 'z', ZS1 - 0.055, x0 + 0.1, x0 + 0.69, FL, 2.4, -1, c3(0xa9adb1)); Q('vcS', 'z', ZS1 - 0.055, x0 + 0.71, x0 + 1.3, FL, 2.4, -1, c3(0xa9adb1));
@@ -569,8 +617,8 @@ function plan(K, dry) {
     for (let i = 0; i < n; i++) {
       const a = ((a0 + (i + 0.5) * da) * Math.PI) / 180, ry = Math.PI / 2 - a, w = (r + 0.3) * ((da * Math.PI) / 180) + 0.02;
       const s = L(cx, cz, 0, Math.cos(a) * r, Math.sin(a) * r), bk = L(cx, cz, 0, Math.cos(a) * (r + 0.42), Math.sin(a) * (r + 0.42));
-      rb(s[0], 0.24, s[1], w, 0.44, 0.75, ry, 'fab', FBL);
-      rb(bk[0], 0.45, bk[1], w + 0.05, 0.86, 0.2, ry, 'fab', FBD);
+      rb(s[0], 0.24, s[1], w, 0.44, 0.75, ry, 'print', FBL);
+      rb(bk[0], 0.45, bk[1], w + 0.05, 0.86, 0.2, ry, 'print', FBD);
       hitR((s[0] + bk[0]) / 2, (s[1] + bk[1]) / 2, w, 0.95, ry, 0, 0.8);
     }
   };
@@ -583,9 +631,9 @@ function plan(K, dry) {
     for (const [lx, lz] of [[-0.26, -0.24], [0.26, -0.24], [-0.26, 0.24], [0.26, 0.24]]) { const p = L(x, z, ry, lx, lz); rb(p[0], 0.1, p[1], 0.05, 0.18, 0.05, ry, 'wood'); }
   };
   const club = (x, z, ry) => {
-    rb(x, 0.3, z, 0.6, 0.24, 0.66, ry, 'fab', FBL);
-    const bk = L(x, z, ry, 0, 0.32); rb(bk[0], 0.52, bk[1], 0.8, 0.68, 0.18, ry, 'fab', FBD);
-    for (const s of [-1, 1]) { const p = L(x, z, ry, s * 0.34, 0); rb(p[0], 0.4, p[1], 0.12, 0.44, 0.74, ry, 'fab', FBD); rb(p[0], 0.635, p[1], 0.14, 0.03, 0.76, ry, 'wood'); }
+    rb(x, 0.3, z, 0.6, 0.24, 0.66, ry, 'print', FBL);
+    const bk = L(x, z, ry, 0, 0.32); rb(bk[0], 0.52, bk[1], 0.8, 0.68, 0.18, ry, 'print', FBD);
+    for (const s of [-1, 1]) { const p = L(x, z, ry, s * 0.34, 0); rb(p[0], 0.4, p[1], 0.12, 0.44, 0.74, ry, 'print', FBD); rb(p[0], 0.635, p[1], 0.14, 0.03, 0.76, ry, 'wood'); }
     for (const [lx, lz] of [[-0.33, -0.3], [0.33, -0.3], [-0.33, 0.33], [0.33, 0.33]]) { const p = L(x, z, ry, lx, lz); rb(p[0], 0.1, p[1], 0.05, 0.18, 0.05, ry, 'wood'); }
   };
   const roundTable = (x, z, r, h, k = 'vc', col = WH) => { CY(k, x, z, r, h - 0.03, h, 14, col); beam('vcS', [x, FL, z], [x, h - 0.03, z], 0.05, STEEL); CY('vcS', x, z, 0.22, FL, FL + 0.02, 10, DST); };
@@ -609,6 +657,9 @@ function plan(K, dry) {
   booth(245.6, 248.0, 394.0, 396.9);
   roundTable(252.2, 395.0, 0.32, 0.5, 'wood'); club(251.3, 395.0, face(1, 0)); club(253.1, 395.0, face(-1, 0));
   for (const x of [251.3, 253.1]) hit(x - 0.4, 394.6, x + 0.4, 395.4, 0, 0.8);
+  booth(254.6, 256.8, 393.3, 396.0);
+  roundTable(251.6, 387.6, 0.24, 0.55); roundTable(247.6, 392.6, 0.24, 0.55);
+  tub(250.4, 396.3, face(0.4, -1)); tub(251.6, 393.6, face(0.3, 1));
   { const x = 256.9, z = 396.4; CY('vc', x, z, 0.25, FL, 0.42, 10, c3(0xe8e6e0)); fx(x - 0.18, 0.42, z - 0.18, x + 0.18, 1.4, z + 0.18, 'fab', c3(0x3f6a34)); }
   booth(253.4, 255.8, 385.85, 388.55);
   { const x = 256.4, z = 389.5, ry = face(-1, 0);
@@ -631,6 +682,10 @@ function plan(K, dry) {
   roundTable(287.0, 387.4, 0.36, 0.45);
   for (const [x, z] of [[286.0, 386.35], [287.0, 386.05], [288.0, 386.35]]) tub(x, z, face(287.0 - x, 387.4 - z));
   booth(278.4, 280.6, 390.5, 392.3); booth(270.8, 273.0, 389.9, 391.7);
+  booth(274.6, 276.8, 390.0, 391.8); booth(283.4, 285.6, 390.7, 392.5);
+  roundTable(282.0, 391.5, 0.3, 0.5, 'wood'); tub(282.0, 390.75, face(0, 1)); tub(282.0, 392.25, face(0, -1));
+  roundTable(284.4, 389.4, 0.24, 0.55); roundTable(289.6, 389.4, 0.24, 0.55); roundTable(277.9, 388.2, 0.24, 0.55);
+  club(275.45, 388.95, face(0, -1)); hit(275.05, 388.55, 275.85, 389.35, 0, 0.8);
   for (const [x, z] of [[294.8, 386.6], [296.2, 394.3], [296.2, 396.6]]) {
     roundTable(x, z, 0.38, 0.74);
     for (const s of [-1, 1]) { const cz = z + s * 0.65, ry = face(0, -s); rb(x, 0.45, cz, 0.42, 0.05, 0.4, ry, 'vc', TEAL); const bk = L(x, cz, ry, 0, 0.19); rb(bk[0], 0.72, bk[1], 0.42, 0.45, 0.04, ry, 'vc', TEAL); for (const lx of [-0.17, 0.17]) for (const lz of [-0.16, 0.16]) { const p = L(x, cz, ry, lx, lz); beam('vcS', [p[0], FL, p[1]], [p[0], 0.43, p[1]], 0.025, STEEL); } }
@@ -642,13 +697,13 @@ function plan(K, dry) {
   for (const [x, z] of [[XE1 - 0.6, 392.6], [XE1 - 0.6, 398.1]]) { CY('vc', x, z, 0.25, FL, 0.42, 10, c3(0xe8e6e0)); fx(x - 0.18, 0.42, z - 0.18, x + 0.18, 1.4, z + 0.18, 'fab', c3(0x3f6a34)); }
 
   // ---------------------------------------------------------------- lights (8), pools
-  const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xffefd9, decay: 1.6 });
-  lt(251, 3.3, 391.5, 18, 16); // lounge
-  lt(262.5, 3.3, 389.0, 26, 16); // lobby
-  lt(263, 7.5, 393.5, 24, 17); // stair hall
-  lt(277, 3.3, 389, 15, 14); lt(285, 3.3, 389, 15, 14); lt(293, 3.3, 389.5, 15, 14); // east wing
-  lt(280.5, 2.7, 396.6, 10, 10); // team rooms
-  lt(264.5, 3.2, 397.6, 10, 10); // corridor
+  const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xffe2c0, decay: 1.6 });
+  lt(251, 3.3, 391.5, 24, 17); // lounge
+  lt(262.5, 3.3, 389.0, 28, 16); // lobby
+  lt(263, 7.5, 393.5, 30, 18); // stair hall
+  lt(277, 3.3, 389, 20, 15); lt(285, 3.3, 389, 20, 15); lt(293, 3.3, 389.5, 19, 15); // east wing
+  lt(280.5, 2.7, 396.6, 12, 10); // team rooms
+  lt(261.5, 3.2, 397.2, 14, 10); // corridor + donor wall
   for (const [x, z, r, i] of [[251, 391.0, 3.6, 0.16], [262.5, 388.5, 3.6, 0.18], [263.5, 393.0, 3.0, 0.14], [277, 389, 3.4, 0.14], [285, 389, 3.4, 0.14], [293, 389, 3.4, 0.14], [264.5, 397.6, 2.0, 0.14], [293.6, 391.8, 2.2, 0.18]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
   K.lightPool(264.6, 395.2, 1.8, { y: L2 + 0.012, intensity: 0.12 });
 

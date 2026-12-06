@@ -553,6 +553,21 @@ Spaces, all reachable on foot from the SE glass entrance (double doors in the cu
   rails), the "thyme square" name on a green produce backdrop over the salad/deli station,
   beige stone tile to 2.4 m on the station walls and warm plaster above, and wall
   stations with signs (Grill, Pizza, Desserts).
+* **Upper dining gallery** (scholer-0201-24 stair, -33 upper room). The mezzanine is now a
+  walkable second room. A straight flight of 18 grey terrazzo risers (0.167 m by 0.29 m,
+  1.3 m wide) rises south along the west wall from the north end of the mezzanine, cut into
+  the deck. It has a limestone stair wall, steel handrails on both sides, a glass guard on
+  the deck edge of the slot and cans over it. Up top: an acoustic tile soffit, a navy
+  tufted banquette on the west wall with five square two-tops (maroon and grey-blue
+  tops, dark pedestals), cherry chairs, warm artichoke-style pendants over each table,
+  two murals, and the curved glass rail looking over the hall. One light (moved from the
+  lobby, which now has one) lights the gallery and its stair.
+
+The servery island now has perforated silver front panels in maple frames, and three
+set-back plate cubbies with two shelves of white plate stacks (scholer-0201-65). The
+station counters have the same perforated fronts. Each pan is a heaped mound of pieces in
+two tones of one dish instead of three loose boxes. The hall lights are a bit stronger
+(30 → 36) and the ceiling between the lattice is lifted.
 
 Hero glass: the gable windows, the hall's east slots, the SE curtain wall and its east return
 use their own glass mesh. While the interior is shown it swaps to clear glass
@@ -574,20 +589,35 @@ Polish pass: servery as above; the dining room light, pendant pools and lamp glo
 warmer, the lattice and plaster warmer, and the carpet is the photo's grey-blue small
 diamond tread. Interior meshes do not cast sun shadows.
 
-Numbers: interior 30 meshes, 37,346 triangles, 8 lights (before the polish 28 meshes,
-32,408 triangles). Frames inside are 671 to 1212 calls
-and 2.2 to 3.2 M triangles; at the entrance from outside, 693 calls.
+Numbers: interior 34 meshes, 44,864 triangles, 8 lights (before the gallery 30 meshes,
+37,346 triangles). interior-perf, shipped vs no interior: 400 m 789/789 calls, 200 m
+526/566, 100 m 532/497 (streaming noise: the triangle gap is bigger than the whole
+interior), 50 m 530/493 and 20 m 557/520 (the interior is shown through the glass up to
+70 m, one call per mesh). Inside, 544 calls at 110 fps. Approach: worst frame 15 ms,
+0 frames over 50 ms, 0 new programs.
+
+Gallery colliders (**changed**): the mezzanine slab is split around the stair slot; there
+is one solid per tread from the floor; and there are guards on the slot (x −470.6), the
+north edge and every segment of the curved glass rail (to deck + 1.05 m). The deck
+columns, the upper banquette and the five tables also have colliders. Capsule walk with
+fixes ON: up the flight to deck y +3.0, along the gallery and back down OK. The guards
+stop at x −470.18 (slot), z −520.03 (north) and the curved rail (−466.9 at z −510).
+The old paths (lobby → hall, x −453.45 east aisle, hall → servery around the island) are
+unchanged.
 
 Shots (`docs/alt/shots/context/`): `int-ford-dining-vs-ref.jpg` (scholer-0201-39 left,
 render right), `int-ford-servery-vs-ref.jpg` (scholer-0201-65 left),
 `int-ford-servery-thyme.jpg` (island and the Thyme Square backdrop), `int-ford-dining.jpg`,
 `int-ford-mezzanine.jpg`, `int-ford-servery.jpg`, `int-ford-lobby.jpg`,
 `int-ford-entrance-daynight.jpg` (entrance and east side, day top, night bottom),
-`int-ford-walkin.jpg` (outside, doors, lobby, into the hall).
+`int-ford-walkin.jpg` (outside, doors, lobby, into the hall), `int-ford-stair.jpg` (the
+flight from the hall), `int-ford-stair-up.jpg`, `int-ford-upper.jpg` (the gallery),
+`int-ford-upper-view.jpg` (over the rail into the hall), `int-ford-upper-night.jpg`,
+`int-ford-island.jpg` (perforated fronts and plate cubbies).
 
-Gaps: the mezzanine is a walk-under stub (no stair up); food is coloured boxes; the island
-front has no plate shelves or perforated panels; the dining room is still darker than the
-daylit photo; chairs and tables are kit boxes.
+Gaps: chairs and tables are kit boxes; the stair is a plain straight flight inside a
+slot, where the photo's stair is a wider open flight in a terrazzo concourse; the gallery
+has no windows (the west wall is the servery wing).
 
 | Asset | Source | Author | Licence |
 |---|---|---|---|

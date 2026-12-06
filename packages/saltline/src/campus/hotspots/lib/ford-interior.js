@@ -1,9 +1,12 @@
 // Ford Dining Court interior (Scholer 2004): the SE glass entrance lobby, the dining room under the gabled hall (brick piers with
 // torch sconces between the east slot windows, light maple lattice ceiling on dark girders, drum pendants, slate diamond carpet,
 // maple tables / chairs, the long communal table, banquettes, food murals, the curved mezzanine with stainless columns, a glass
-// rail and a white fascia over a curved navy tufted banquette) and the Thyme Square servery (round island under a blue-lit
-// soffit with blue glass pendants, glossy white terrazzo with a magenta band, the Thyme Square name on a green produce backdrop, grill / pizza / deli / dessert stations on beige tile).
-// References: reference/alt/ford-dining/interior/ (scholer-0201-39 dining room, scholer-0201-65 Thyme Square servery).
+// rail and a white fascia over a curved navy tufted banquette), the upper dining gallery on that mezzanine (a grey terrazzo
+// flight up the west wall, acoustic tile soffit, artichoke pendants, banquette with maroon / grey-blue two-tops and cherry
+// chairs) and the Thyme Square servery (round island with perforated silver fronts and plate cubbies under a blue-lit
+// soffit with blue glass pendants, glossy white terrazzo with a magenta band, the Thyme Square name on a green produce
+// backdrop, grill / pizza / deli / dessert stations on beige tile).
+// References: reference/alt/ford-dining/interior/ (scholer-0201-39 dining room, -24 stair, -33 upper dining, -65 Thyme Square servery).
 // Murals, signs, carpet, terrazzo and upholstery textures are drawn in code (canvas).
 //
 // Lazy (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): plan() runs on a dry interior kit at load (colliders,
@@ -131,6 +134,26 @@ function tuftTex() { // navy diamond-tufted upholstery, 0.5 m tile
   for (const k of [-128, 0, 128]) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 128, 128); g.moveTo(k + 128, 0); g.lineTo(k, 128); g.stroke(); }
   g.fillStyle = '#0d1424'; for (const [x, y] of [[64, 0], [0, 64], [128, 64], [64, 128], [64, 64], [0, 0], [128, 0], [0, 128], [128, 128]]) { g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); }
   return rep(ctex(c), 2);
+}
+function acousticTex() { // 2 x 2 fissured acoustic tiles (0.6 m) in a white grid (scholer-0201-33)
+  const c = cv(256, 256), g = c.getContext('2d'), R = rng(33);
+  g.fillStyle = '#ebe8e1'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1600; i++) { g.fillStyle = R() < 0.55 ? 'rgba(118,110,98,0.32)' : 'rgba(255,255,255,0.55)'; g.fillRect(R() * 256, R() * 256, 1 + R() * 3.2, 1 + R() * 1.3); }
+  g.fillStyle = '#cfccc5'; for (const k of [0, 128]) { g.fillRect(k, 0, 3, 256); g.fillRect(0, k, 256, 3); }
+  g.fillStyle = 'rgba(80,72,60,0.25)'; for (const k of [3, 131]) { g.fillRect(k, 0, 1, 256); g.fillRect(0, k, 256, 1); }
+  return rep(ctex(c), 1 / 1.2);
+}
+function perfTex() { // brushed silver panel with a diamond field of perforations (the island front, scholer-0201-65), 0.3 m tile
+  const c = cv(128, 128), g = c.getContext('2d'), R = rng(21);
+  g.fillStyle = '#bdb9b0'; g.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '70,66,60'},${0.04 + R() * 0.06})`; g.fillRect(0, y, 128, 1); }
+  g.fillStyle = '#3b352e';
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+    if ((i + j) % 2) continue;
+    const x = i * 8 + 4, y = j * 8 + 4, d = 2.6 + 0.9 * Math.cos(((i - 7.5) * (j - 7.5)) / 18); // a soft diamond pattern in the hole sizes
+    g.beginPath(); g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y); g.closePath(); g.fill();
+  }
+  return rep(ctex(c), 1 / 0.3);
 }
 
 // ---------- 2D helpers ----------
@@ -318,6 +341,11 @@ function plan(K, live, ctx) {
     const off = (i, o) => [MC[i][0] + MN[i][0] * o, MC[i][1] + MN[i][1] * o];
     const segN = (i) => { const d = nrm2([MC[i + 1][0] - MC[i][0], MC[i + 1][1] - MC[i][1]]); return [d[1], -d[0]]; };
     const poly = [[FX0, MZ0], ...MC, [FX0, MZ1]];
+    // the stair to the upper dining gallery (scholer-0201-24): a straight grey terrazzo flight cut into the deck along the west
+    // wall, entered from the north end, limestone stair wall with a glass guard above; the deck splits around its slot
+    const STX = -470.6, SZA = MZ0 + 0.1, NR = 18, TR = 0.29, RH = MY / NR, STOP = SZA + (NR - 1) * TR;
+    const clipX = (P, x0, x1) => clipPolyZ(P.map(([x, z]) => [z, x]), x0, x1).map(([z, x]) => [x, z]);
+    const polyS = clipPolyZ(poly, STOP, MZ1), polyN = clipX(clipPolyZ(poly, MZ0, STOP), STX, 0);
     for (let i = 0; i < NS; i++) {
       const n = segN(i);
       vq('wall', off(i, 0), off(i + 1, 0), 1.45, MY, n, AL[i]);
@@ -333,18 +361,59 @@ function plan(K, live, ctx) {
       Q('navy', V(off(i, 0.16), 0.45), V(off(i + 1, 0.16), 0.45), V(off(i + 1, 0.02), 1.15), V(off(i, 0.02), 1.15), [n[0], 0.2, n[1]], [[AL[i], 0.45], [AL[i + 1], 0.45], [AL[i + 1], 1.15], [AL[i], 1.15]]);
       Q('tan', V(off(i, 0.02), 1.15), V(off(i + 1, 0.02), 1.15), V(off(i + 1, 0), 1.15), V(off(i, 0), 1.15), [0, 1, 0]);
       K.collide([off(i, 0), off(i + 1, 0), off(i + 1, 0.6), off(i, 0.6)], 0, 0.45, { noProxy: true, surface: 'wood' });
+      K.collide([off(i, -0.05), off(i + 1, -0.05), off(i + 1, -0.15), off(i, -0.15)], MY, MY + 1.05, { noProxy: true, surface: 'glass' }); // glass rail
     }
     K.beam(buf('steel'), V(off(NS, -0.1), MY), V(off(NS, -0.1), MY + 1.03), 0.04);
     // north return, banquette end
-    vq('wall', [FX0, MZ0], [MX, MZ0], 0, MY, [0, -1]); vq('stoneInt', [FX0, MZ0 - 0.01], [MX, MZ0 - 0.01], 1.15, 1.45, [0, -1]);
+    vq('wall', [STX, MZ0], [MX, MZ0], 0, MY, [0, -1]); vq('stoneInt', [STX, MZ0 - 0.01], [MX, MZ0 - 0.01], 1.15, 1.45, [0, -1]);
     vq('wall', [FX0, MZ0], [MX, MZ0], 6.2, 7.0, [0, -1]);
-    vq('glass', [FX0, MZ0 + 0.1], off(0, -0.1), MY + 0.06, MY + 1.0, [0, -1]);
-    K.beam(buf('steel'), V([FX0, MZ0 + 0.1], MY + 1.03), V(off(0, -0.1), MY + 1.03), 0.05);
+    vq('glass', [STX + 0.05, MZ0 + 0.1], off(0, -0.1), MY + 0.06, MY + 1.0, [0, -1]);
+    K.beam(buf('steel'), V([STX + 0.05, MZ0 + 0.1], MY + 1.03), V(off(0, -0.1), MY + 1.03), 0.05);
+    C(STX, MZ0 + 0.05, off(0, -0.1)[0], MZ0 + 0.15, MY, MY + 1.05, { noProxy: true, surface: 'glass' });
     vq('tan', off(0, 0), off(0, 0.6), 0, 0.45, [0, -1]);
-    fan('carpet', poly, MY, false);
-    fan('ceiling', poly, 6.2, true);
-    K.collide(poly, 0, MY, { noProxy: true });
-    for (const z of [-517, -513, -509, -505]) { const x = mzX(z) - 0.8; lathe('steel', x, z, [[0.36, MY], [0.36, MY + 0.08], [0.28, MY + 0.08], [0.28, 6.12], [0.36, 6.12], [0.36, 6.2]], 16); }
+    for (const p of [polyS, polyN]) { fan('carpet', p, MY, false); K.collide(p, 0, MY, { noProxy: true }); }
+    fan('acoustic', poly, 6.2, true);
+    // the flight: risers + treads with dark nosings (each tread solid from the floor), limestone stair wall, steel handrails both
+    // sides, glass guard on the deck edge of the slot, cans in the soffit over it
+    for (let k = 1; k <= NR; k++) {
+      const z = SZA + (k - 1) * TR, h = k * RH;
+      Q('terrazzoGrey', [FX0, h - RH, z], [STX, h - RH, z], [STX, h, z], [FX0, h, z], [0, 0, -1], [[FX0, h - RH], [STX, h - RH], [STX, h], [FX0, h]]);
+      if (k === NR) break;
+      hq('terrazzoGrey', [[FX0, z], [STX, z], [STX, z + TR], [FX0, z + TR]], h, false);
+      bx('dark', FX0, h - 0.025, z - 0.005, STX, h + 0.004, z + 0.045);
+      C(FX0, z, STX, z + TR, 0, h, { noProxy: true, surface: 'stone' });
+    }
+    vq('stoneInt', [STX, MZ0], [STX, STOP], 0, MY, [-1, 0]);
+    bx('stoneInt', FX0, 0, MZ0 - 0.06, STX, 0.012, SZA); // landing sill
+    for (const x of [FX0 + 0.06, STX - 0.06]) K.beam(buf('steel'), [x, RH + 0.92, SZA], [x, MY + 0.92, STOP + 0.15], 0.022);
+    vq('glass', [STX + 0.05, MZ0 + 0.1], [STX + 0.05, STOP], MY + 0.06, MY + 1.0, [-1, 0]);
+    K.beam(buf('steel'), [STX + 0.05, MY + 1.03, MZ0 + 0.1], [STX + 0.05, MY + 1.03, STOP], 0.05);
+    for (const z of [MZ0 + 0.1, (MZ0 + STOP) / 2, STOP]) K.beam(buf('steel'), [STX + 0.05, MY, z], [STX + 0.05, MY + 1.03, z], 0.035);
+    C(STX, MZ0 + 0.05, STX + 0.1, STOP, MY, MY + 1.05, { noProxy: true, surface: 'glass' });
+    for (const z of [-519.6, -517.4]) hq('lamp', [[-471.37, z - 0.12], [-471.13, z - 0.12], [-471.13, z + 0.12], [-471.37, z + 0.12]], 6.19, true);
+    for (const z of [-517, -513, -509, -505]) {
+      const x = mzX(z) - 0.8;
+      lathe('steel', x, z, [[0.36, MY], [0.36, MY + 0.08], [0.28, MY + 0.08], [0.28, 6.12], [0.36, 6.12], [0.36, 6.2]], 16);
+      C(x - 0.36, z - 0.36, x + 0.36, z + 0.36, MY, 6.2, { noProxy: true, surface: 'metal' });
+    }
+    // the upper dining gallery (scholer-0201-33): navy banquette on the west wall, maroon and grey-blue square two-tops with
+    // cherry chairs, artichoke pendants, two murals over the banquette, acoustic tile soffit
+    {
+      const B0 = STOP + 0.85, B1 = MZ1 - 0.15, TX = -470.85, TOPS = [[0.34, 0.07, 0.09], [0.33, 0.4, 0.5]];
+      bx('maple', FX0, MY, B0, FX0 + 0.6, MY + 0.1, B1); bx('tan', FX0, MY + 0.1, B0, FX0 + 0.58, MY + 0.45, B1); bx('navy', FX0, MY + 0.45, B0, FX0 + 0.2, MY + 1.15, B1);
+      C(FX0, B0, FX0 + 0.6, B1, MY, MY + 0.45, { noProxy: true, surface: 'wood' });
+      for (let i = 0; i < 5; i++) {
+        const z = -513.9 + 2.55 * i;
+        K.box(buf('food'), TX, MY + 0.74, z, 0.8, 0.04, 0.8, 0, TOPS[i % 2]);
+        bx('dark', TX - 0.04, MY, z - 0.04, TX + 0.04, MY + 0.72, z + 0.04); bx('dark', TX - 0.27, MY, z - 0.27, TX + 0.27, MY + 0.03, z + 0.27);
+        C(TX - 0.4, z - 0.4, TX + 0.4, z + 0.4, MY, MY + 0.76, { noProxy: true, surface: 'wood' });
+        K.chair(TX + 0.82, z, { yaw: Math.PI / 2, seatH: MY + 0.45, mat: 'cherry', legMat: 'dark' });
+        K.beam(buf('dark'), [TX, 6.2, z], [TX, 5.32, z], 0.012);
+        lathe('lattice', TX, z, [[0.17, 4.92], [0.23, 4.99], [0.14, 5.06], [0.2, 5.13], [0.1, 5.2], [0.14, 5.26], [0.03, 5.32]], 10);
+        lathe('lamp', TX, z, [[0, 4.93], [0.16, 4.93]], 10);
+      }
+      mural(0, FX0, -511.15, [1, 0], 2.2, MY + 1.55, MY + 2.6); mural(3, FX0, -506.05, [1, 0], 2.2, MY + 1.55, MY + 2.6);
+    }
     for (const z of [-518.5, -514.5, -510.5, -506.5, -503]) { const x = mzX(z) - 1.4; hq('lamp', [[x - 0.12, z - 0.12], [x + 0.12, z - 0.12], [x + 0.12, z + 0.12], [x - 0.12, z + 0.12]], 6.19, true); K.lightPool(x, z, 1.6, { y: MY + 0.012, intensity: 0.15, color: 0xffd09a }); }
     // banquette tables + chairs along the curve
     for (let k = 0; k < 9; k++) {
@@ -375,7 +444,8 @@ function plan(K, live, ctx) {
     lathe('lamp', x, z, [[0, 5.62], [0.28, 5.62]], 12);
     K.lightPool(x, z, 2.4, { intensity: 0.15, color: 0xffd09a });
   }
-  for (const z of [-542, -530, -518, -506]) K.light(-462, 6.5, z, { color: 0xffcf92, intensity: 30, distance: 26 });
+  for (const z of [-542, -530, -518, -506]) K.light(-462, 6.5, z, { color: 0xffcf92, intensity: 36, distance: 26 });
+  K.light(-470.6, 5.7, -513.5, { color: 0xffd7a0, intensity: 12, distance: 14 }); // the upper gallery + its stair, under the soffit
 
   // ======================= THYME SQUARE SERVERY =======================
   const sw = { y1: SH + 0.3, thick: 0.3, caps: false, mat: 'wallWarm' };
@@ -395,15 +465,34 @@ function plan(K, live, ctx) {
   K.ceilingGrid({ x0: SX0, z0: SZ0, x1: SX1, z1: SZ1 }, SH, { lights: false, every: 3.0, tile: 0.6, gridMat: 'steel', mat: 'ceiling', lightMat: 'lamp' });
   // the round island: ten counter segments facing out, granite top, steel pans heaped with salad, an angled sneeze guard
   // (front glass + glass shelf on steel rails) on the posts
-  const pan = (x, z, yaw, w, d) => {
+  const pan = (x, z, yaw, w, d) => { // a steel pan heaped with one dish: a base fill + a mound of pieces in two tones of it
     K.box(buf('steel'), x, 0.925, z, w, 0.05, d, yaw);
-    K.box(buf('food'), x, 0.955, z, w - 0.04, 0.04, d - 0.04, yaw, FOOD[Math.floor(R() * FOOD.length)]);
+    const base = FOOD[Math.floor(R() * FOOD.length)], alt = FOOD[Math.floor(R() * FOOD.length)];
+    K.box(buf('food'), x, 0.955, z, w - 0.04, 0.04, d - 0.04, yaw, base);
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
-    for (let j = 0; j < 3; j++) { const a = (R() - 0.5) * (w - 0.12), b = (R() - 0.5) * (d - 0.1); K.box(buf('food'), x + a * cy + b * sy, 0.985, z - a * sy + b * cy, 0.06 + R() * 0.06, 0.03, 0.05 + R() * 0.05, yaw + R(), FOOD[Math.floor(R() * FOOD.length)]); }
+    for (let j = 0; j < 7; j++) {
+      const a = (R() - 0.5) * (w - 0.14), b = (R() - 0.5) * (d - 0.12), s = 0.04 + R() * 0.05, c = R() < 0.65 ? base : alt, f = 0.78 + R() * 0.4, hh = 0.02 + R() * 0.035;
+      K.box(buf('food'), x + a * cy + b * sy, 0.972 + hh / 2 + (1 - Math.hypot(a / w, b / d)) * 0.012, z - a * sy + b * cy, s, hh, s * (0.7 + R() * 0.6), yaw + R() * 3, [Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)]);
+    }
   };
   for (let k = 0; k < 10; k++) {
-    const t0 = deg(-150 + 30 * k), t1 = deg(-120 + 30 * k);
-    K.counter(ip(IR, t0), ip(IR, t1), { h: 0.9, depth: 0.85, mat: 'maple', topMat: 'granite', kickMat: 'steel' });
+    const t0 = deg(-150 + 30 * k), t1 = deg(-120 + 30 * k), tm0 = (t0 + t1) / 2, plates = k % 3 === 1, rb = plates ? IR - 0.3 : IR;
+    K.counter(ip(rb, t0), ip(rb, t1), { h: 0.9, depth: 0.85, mat: 'maple', topMat: 'granite', kickMat: 'steel' });
+    const on = [Math.cos(tm0), Math.sin(tm0)], cw = 2 * IR * Math.sin(deg(15)), ca = IR * Math.cos(deg(15));
+    if (plates) { // plate cubby (scholer-0201-65): the counter set back, granite top carried over, two shelves of white plate stacks
+      const rm = ca - 0.15, cc = [IC[0] + on[0] * rm, IC[1] + on[1] * rm], ry = Math.atan2(on[0], on[1]);
+      K.box(buf('granite'), cc[0], 0.88, cc[1], cw + 0.02, 0.04, 0.32, ry);
+      K.box(buf('dark'), cc[0] - on[0] * 0.13, 0.48, cc[1] - on[1] * 0.13, cw - 0.3, 0.76, 0.02, ry);
+      K.box(buf('maple'), cc[0], 0.47, cc[1], cw - 0.3, 0.03, 0.28, ry);
+      K.box(buf('maple'), cc[0], 0.05, cc[1], cw - 0.3, 0.1, 0.28, ry);
+      for (const y0 of [0.1, 0.485]) for (const f of [-0.33, -0.11, 0.11, 0.33]) {
+        const px = cc[0] + on[1] * f * (cw - 0.3) * 1.05, pz = cc[1] - on[0] * f * (cw - 0.3) * 1.05;
+        lathe('ceiling', px, pz, [[0.09, y0], [0.105, y0 + 0.012], [0.105, y0 + 0.17], [0.098, y0 + 0.175], [0, y0 + 0.175]], 10);
+      }
+      K.collide([ip(IR, t0), ip(IR, t1), ip(rb, t1), ip(rb, t0)], 0, 0.9, { surface: 'wood' });
+    } else { // perforated silver front in a maple frame
+      panel('perf', IC[0] + on[0] * (ca - 0.024), IC[1] + on[1] * (ca - 0.024), on, cw - 0.2, 0.16, 0.8, null);
+    }
     for (const f of [0.2, 0.5, 0.8]) { const t = t0 + (t1 - t0) * f, p = ip(IR - 0.4, t); pan(p[0], p[1], Math.atan2(-Math.cos(t), -Math.sin(t)), 0.34, 0.5); }
     const A = (r, y, t) => [IC[0] + Math.cos(t) * r * Math.cos((t1 - t0) / 2) / Math.cos(t - (t0 + t1) / 2), y, IC[1] + Math.sin(t) * r * Math.cos((t1 - t0) / 2) / Math.cos(t - (t0 + t1) / 2)];
     const tm = (t0 + t1) / 2, out = [Math.cos(tm), 0.6, Math.sin(tm)];
@@ -443,6 +532,7 @@ function plan(K, live, ctx) {
   for (const s of ST) {
     K.counter(s.a, s.b, { h: 0.9, depth: 0.75, mat: 'maple', topMat: 'granite', kickMat: 'steel' });
     const L = dist2(s.a, s.b), mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], wc = s.n[0] ? [s.c, mid[1]] : [mid[0], s.c];
+    panel('perf', mid[0] - s.n[0] * 0.024, mid[1] - s.n[1] * 0.024, s.n, L - 0.24, 0.16, 0.8, null);
     if (s.thyme) { // the Thyme Square name on its green produce backdrop, framed in dark wood over the salad / deli station
       const h = 0.85, w = h * 8, yc = 3.1;
       bx('dark', mid[0] - w / 2 - 0.06, yc - h / 2 - 0.06, s.c, mid[0] + w / 2 + 0.06, yc + h / 2 + 0.06, s.c + 0.04);
@@ -496,8 +586,7 @@ function plan(K, live, ctx) {
     hq('lamp', [[x - 0.11, z - 0.11], [x + 0.11, z - 0.11], [x + 0.11, z + 0.11], [x - 0.11, z + 0.11]], LH - 0.005, true);
     K.lightPool(x, z, 1.5, { intensity: 0.1, color: 0xfff0d8 });
   }
-  K.light(-464, 3.9, -497, { color: 0xfff0dc, intensity: 10, distance: 12 });
-  K.light(-459.5, 3.9, -499.3, { color: 0xfff0dc, intensity: 10, distance: 12 });
+  K.light(-462, 3.9, -497.8, { color: 0xfff0dc, intensity: 16, distance: 14 });
 
   // ======================= camera boxes, nav =======================
   K.interior({ x0: FX0, z0: FZ0, x1: -451.9, z1: FZ1 }, 0, DH);
@@ -520,7 +609,11 @@ export function fordInterior({ baseY, brick, se, east }) {
     magenta: () => S({ map: terrazzoTex(), color: 0xa23a68, roughness: 0.16, name: 'ford_int_terrazzo_magenta' }),
     wallWarm: () => S({ color: 0xdcc8a6, roughness: 0.88, name: 'ford_int_plaster_warm' }),
     guard: () => S({ color: 0xdff0ee, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false, name: 'ford_int_sneeze_guard' }),
-    ceilDark: () => S({ color: 0x2a2622, roughness: 0.9, name: 'ford_int_ceiling_dark' }),
+    ceilDark: () => S({ color: 0x3a322a, roughness: 0.9, name: 'ford_int_ceiling_dark' }),
+    terrazzoGrey: () => S({ map: terrazzoTex(), color: 0xcfccc6, roughness: 0.22, name: 'ford_int_terrazzo_grey' }),
+    acoustic: () => S({ map: acousticTex(), color: 0xfff8ee, emissive: 0xfff0dc, emissiveIntensity: 0.1, roughness: 0.95, name: 'ford_int_acoustic' }),
+    cherry: () => S({ color: 0x74361f, roughness: 0.55, name: 'ford_int_cherry' }),
+    perf: () => S({ map: perfTex(), roughness: 0.45, metalness: 0.35, name: 'ford_int_perforated' }),
     lattice: () => S({ color: 0xc4925a, roughness: 0.7, name: 'ford_int_lattice' }),
     wall: () => S({ color: 0xebdfca, roughness: 0.9, name: 'ford_int_plaster' }),
     maple: () => S({ color: 0xc89a62, roughness: 0.5, name: 'ford_int_maple' }),

@@ -589,6 +589,17 @@ Local shop names (Harry's Chocolate Shop, Von's, Mad Mushroom Pizza, Greyhouse C
 
 The Muinzer Building and the Speedway canopy were traced from Esri World Imagery aerials. They are reference only, not shipped, needs-clearance. The aerial crops are in `.scratch` and are not committed.
 
+Meredith South lounges (`meredith-south-interior.js`): four new shipped textures, all 512×512 in `public/campus/hifi/dn-interiors/`:
+
+| File | Use | Source | Author | Licence |
+|---|---|---|---|---|
+| `ms-quartz.jpg` | kitchen island and counter tops, study cabinet top | https://ambientcg.com/view?id=Marble012 | ambientCG (Lennart Demes) | CC0 |
+| `ms-greywood.jpg` | island, counter and study cabinets (oak, greyscaled) | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
+| `ms-maple.jpg` | kitchen cafe and bar tables, drum tables (the same oak, lightened) | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
+| `ms-carpet.jpg` | study grey plank carpet (greyscaled, levelled, times a plank pattern drawn with ImageMagick) | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
+
+The reference photos `ms-13-ground-floor-kitchen-view-north-msktd.jpg`, `ms-14-ground-floor-lounge-ur.jpg` and `ms-15-glassbay-lounge-interior-ur.jpg` are reference only, needs-clearance, and already listed in `reference/alt/meredith-south/sources.txt`. Every other Meredith South interior surface is drawn on a canvas in code.
+
 All other textures are already in the repo and recorded in `docs/assets.md`:
 - `hifi/g5-farwest/bricks085`, `concrete034`: ambientCG, CC0.
 - `hifi/cary-quad/roof.jpg` and `roof_n.jpg`: Poly Haven `roof_slates_02`, Rob Tuytel, CC0.

@@ -327,6 +327,8 @@ export async function build(G, zone) {
       for (const zr of [fz0 + 0.04, fz1 - 0.04]) railing(K, 'iron', [fx0 + 0.1, zr], [fx1, zr], RS, { h: 0.95, dy: FL1 - RS, sp: 0.12 });
       railing(K, 'iron', [lx0, lz0 + 0.04], [lx1, lz0 + 0.04], FL1, { h: 0.95, sp: 0.12 });
       railing(K, 'iron', [lx0, lz1 - 0.04], [lx1, lz1 - 0.04], FL1, { h: 0.95, sp: 0.12 });
+      for (const [za, zb] of [[fz0, fz0 + 0.08], [fz1 - 0.08, fz1]]) solids.push({ poly: Wr(rect(fx0 + 0.1, za, fx1, zb)), topY: FL1 + 1.0 }); // flight rails
+      for (const [za, zb] of [[lz0, lz0 + 0.08], [lz1 - 0.08, lz1]]) solids.push({ poly: Wr(rect(lx0, za, lx1, zb)), topY: FL1 + 1.0 }); // landing rails
     }
     // wall lanterns flanking the door
     const px = S.sx * XPV;
@@ -434,6 +436,17 @@ export async function build(G, zone) {
   }
   S(rect(-XPV, -UI.ZN, XPV, UI.ZN), { baseY: UI.CL + 0.1, topY: RTOP, proxyFrom: 0 }); // attic + roof over the Commons ceiling
   S(rect(TX0, TZ0, TX1, TZ1), { baseY: EAVE, topY: TG, proxyFrom: 0 }); // tower
+  // entrance landings + flights get their own colliders (shooter mode climbs solids, not floor()); step i matches floor()
+  for (const St of STAIRS) {
+    const [lx0, lz0, lx1, lz1] = St.land, [fx0, fz0, fx1, fz1] = St.flight;
+    S(rect(lx0, lz0, lx1, lz1), { topY: FL1 });
+    for (let i = 0; i < NR; i++) {
+      const y = (i + 1) * RS;
+      if (St.axis === 'x') S(rect(fx0 + i * TR, fz0, fx0 + (i + 1) * TR, fz1), { topY: y });
+      else if (St.dz < 0) S(rect(fx0, fz0 + i * TR, fx1, fz0 + (i + 1) * TR), { topY: y });
+      else S(rect(fx0, fz1 - (i + 1) * TR, fx1, fz1 - i * TR), { topY: y });
+    }
+  }
   const DK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, dry: true, name: ID + '-interior' });
   univPlan(DK, true);
   const dk = DK.finish();
@@ -468,7 +481,7 @@ export async function build(G, zone) {
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   void G;
   return {
-    id: ID, group, solids, boxes: dk.boxes, interiorBoxes: dk.interiorBoxes, lights: dk.lights, navOpen: dk.navOpen, interior, covers: [ringW],
+    id: ID, group, solids, interiorFog: 0.25, boxes: dk.boxes, interiorBoxes: dk.interiorBoxes, lights: dk.lights, navOpen: dk.navOpen, interior, covers: [ringW],
     clear, replaces: [OSM], footprints: [ringW], floor,
     view: { x: W(34, 2)[0], z: W(34, 2)[1] }, stats,
     noGrass: [...PADS, ...BEDS].map(Wr).concat([ringW]), // paving, beds and the (enterable) footprint: no grass tufts

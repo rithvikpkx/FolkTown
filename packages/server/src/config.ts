@@ -16,7 +16,7 @@ import {
   DEFAULT_MAX_ROOMS_PER_IP,
   DEFAULT_PUBLIC_ROOM_RESERVE,
 } from './rooms.ts';
-import { DEFAULT_STATE_FILE } from './statefile.ts';
+import { DEFAULT_STATE_FILE, DEFAULT_STATE_SAVE_MS } from './statefile.ts';
 
 /**
  * Server settings. Precedence: environment variables, then `.env` in the base folder (see
@@ -37,9 +37,25 @@ export interface Config {
   /** Bearer token for `/metrics`. Empty turns `/metrics` off. */
   metricsToken: string;
   maxConnections: number;
+  /**
+   * Open sockets one address (an IPv4 address or an IPv6 /64) may have; another upgrade is refused
+   * with HTTP 429. Many players can share an address (a campus Wi-Fi NAT, a hall, a phone carrier),
+   * so this sits well above `maxSeatsPerIp`, leaving room for reconnects whose old sockets are
+   * still closing.
+   */
   maxSocketsPerIp: number;
-  /** Joins allowed per address in any 10 s window. */
+  /**
+   * New sockets (WebSocket upgrades) one address may open in any 10 s window, reconnects and
+   * resumes included; more are refused with HTTP 429. As large as `maxSeatsPerIp`, so every seat
+   * one address holds can come back at once after a restart or a network blip.
+   */
   maxJoinsPerIp: number;
+  /**
+   * Seats one address may hold across all rooms, connected or held for a resume; another join,
+   * Quick Play or create is refused with 4008 'seat limit'. Resumes and takeovers of a seat the
+   * address already holds are never refused by it.
+   */
+  maxSeatsPerIp: number;
   maxRooms: number;
   /**
    * Open rooms that one address (an IPv4 address or an IPv6 /64) may have created with a
@@ -75,12 +91,18 @@ export interface Config {
   tlsCertFile: string | null;
   tlsKeyFile: string | null;
   /**
-   * Where a drain saves the rooms for the next process to restore (statefile.ts): `STATE_FILE`,
-   * default `rooms-state.json` in the base folder. Set it empty to turn saving and restoring off
-   * (null). Running from source it is off unless `STATE_FILE` is set, since the base folder is
-   * then the working directory, usually the repository.
+   * Where the rooms are saved for the next process to restore (statefile.ts), on drain and by the
+   * autosave: `STATE_FILE`, default `rooms-state.json` in the base folder. Set it empty to turn
+   * saving and restoring off (null). Running from source it is off unless `STATE_FILE` is set,
+   * since the base folder is then the working directory, usually the repository.
    */
   stateFile: string | null;
+  /**
+   * While anyone is in a room, the state file is saved at least this often, and within a second
+   * of a seat changing, so a crash or a kill loses only the last few seconds: `STATE_SAVE_S`,
+   * default 5. 0 saves on drain only. Does nothing while `stateFile` is null.
+   */
+  stateSaveMs: number;
 }
 
 /** How the server runs, for the defaults that depend on it. */
@@ -220,8 +242,9 @@ export function loadConfig(
     trustedProxies,
     metricsToken: env.METRICS_TOKEN?.trim() ?? '',
     maxConnections: int(env, 'MAX_CONNECTIONS', 200, 1, 10_000),
-    maxSocketsPerIp: int(env, 'MAX_SOCKETS_PER_IP', 32, 1, 10_000),
-    maxJoinsPerIp: int(env, 'MAX_JOINS_PER_IP', 10, 1, 10_000),
+    maxSocketsPerIp: int(env, 'MAX_SOCKETS_PER_IP', 48, 1, 10_000),
+    maxJoinsPerIp: int(env, 'MAX_JOINS_PER_IP', 32, 1, 10_000),
+    maxSeatsPerIp: int(env, 'MAX_SEATS_PER_IP', 32, 1, 10_000),
     maxRooms: int(env, 'MAX_ROOMS', 8, 1, 1000),
     maxRoomsPerIp: int(env, 'MAX_ROOMS_PER_IP', DEFAULT_MAX_ROOMS_PER_IP, 0, 1000),
     maxPrivateRoomsPerIp: int(
@@ -243,6 +266,7 @@ export function loadConfig(
     tlsCertFile,
     tlsKeyFile,
     stateFile: stateFile(env, baseDir, options.fromSource ?? false),
+    stateSaveMs: seconds(env, 'STATE_SAVE_S', DEFAULT_STATE_SAVE_MS, 0, 60),
   };
 }
 

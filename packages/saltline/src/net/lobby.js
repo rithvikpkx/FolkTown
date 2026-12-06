@@ -59,6 +59,14 @@ const CREATE_REFUSED = new Map([
     'No private rooms are free right now. Make a public room, or use Quick Play.',
   ],
 ]);
+/**
+ * What to say when the server refuses any join with SERVER_FULL (4008) 'seat limit': the player's
+ * address already holds as many seats as one address may. Everyone behind one address (a campus
+ * Wi-Fi, a residence hall, a phone carrier) shares that limit, so the text says it is per network.
+ */
+const SEAT_LIMIT_TEXT =
+  'Too many players from your network are already playing. The limit is per network, shared by ' +
+  'everyone on the same Wi-Fi or connection. Try again when one of them leaves.';
 
 /** Shown under an empty or unfinished name; checkName's problems replace it. */
 const NAME_HINT = `${NAME_MIN_LENGTH} to ${NAME_MAX_LENGTH} characters, shown to other players`;
@@ -673,9 +681,12 @@ function failed(err) {
   setBusy(false);
   const code = err && typeof err.code === 'number' ? err.code : -1;
   if (code < 0) console.error('[lobby] startOnline failed', err);
-  const refusedCreate = code === CloseCode.SERVER_FULL && lastJoin?.kind === 'create';
   const reason = err && typeof err.reason === 'string' ? err.reason : '';
+  // Nothing seats a player whose network is at its seat limit, Quick Play included.
+  const seatLimit = code === CloseCode.SERVER_FULL && reason === 'seat limit';
+  const refusedCreate = code === CloseCode.SERVER_FULL && lastJoin?.kind === 'create' && !seatLimit;
   const message =
+    (seatLimit && SEAT_LIMIT_TEXT) ||
     (refusedCreate && CREATE_REFUSED.get(reason)) ||
     (err && typeof err.message === 'string' && err.message
       ? err.message

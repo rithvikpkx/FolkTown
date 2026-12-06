@@ -31,13 +31,14 @@
  *                       "not checked".
  *   --xff               gives each bot its own made-up address (X-Forwarded-For). This works only
  *                       when the server trusts this machine as a proxy (TRUSTED_PROXIES).
- *   --sockets-per-ip N  the server's MAX_SOCKETS_PER_IP, default 32
- *   --joins-per-ip N    its MAX_JOINS_PER_IP (connections per 10 s), default 10
+ *   --sockets-per-ip N  the server's MAX_SOCKETS_PER_IP, default 48
+ *   --joins-per-ip N    its MAX_JOINS_PER_IP (connections per 10 s), default 32
+ *   --seats-per-ip N    its MAX_SEATS_PER_IP, default 32
  *   --rooms-per-ip N    its MAX_ROOMS_PER_IP, default 4
  *                       Without --xff every bot comes from this machine's one address. The tool
  *                       prints what the run needs from the server, paces its connections under
  *                       the join limit, and stops before starting (exit 2) when the run needs more
- *                       sockets or rooms than the limits allow.
+ *                       sockets, seats or rooms than the limits allow.
  *
  * Either server:
  *   --build ID          the hellos' build id, default soak (pass one of the server's CLIENT_BUILDS
@@ -179,7 +180,7 @@ const TAU = 2 * Math.PI;
 const USAGE =
   'usage: node tools/net/soak.mjs [--bundle FILE] [--port N] [--bot-fill N] [load options]\n' +
   '       node tools/net/soak.mjs --server URL [--metrics-token T] [--xff] [--sockets-per-ip N]\n' +
-  '              [--joins-per-ip N] [--rooms-per-ip N] [load options]\n' +
+  '              [--joins-per-ip N] [--seats-per-ip N] [--rooms-per-ip N] [load options]\n' +
   '  load options: [--rooms N] [--clients N] [--minutes M] [--warmup S] [--mode tdm|ffa]\n' +
   '              [--lag MS] [--jitter MS] [--fps N] [--no-fight] [--seed N] [--build ID]\n' +
   '              [--origin O] [--json] [-v]\n' +
@@ -205,6 +206,7 @@ function parseOptions() {
         xff: { type: 'boolean' },
         'sockets-per-ip': { type: 'string' },
         'joins-per-ip': { type: 'string' },
+        'seats-per-ip': { type: 'string' },
         'rooms-per-ip': { type: 'string' },
         build: { type: 'string' },
         origin: { type: 'string' },
@@ -262,7 +264,15 @@ function parseOptions() {
         usageError(`--${k} is for the local server; leave it out with --server`);
     }
   } else {
-    for (const k of ['metrics-token', 'xff', 'sockets-per-ip', 'joins-per-ip', 'rooms-per-ip']) {
+    const remoteOnly = [
+      'metrics-token',
+      'xff',
+      'sockets-per-ip',
+      'joins-per-ip',
+      'seats-per-ip',
+      'rooms-per-ip',
+    ];
+    for (const k of remoteOnly) {
       if (v[k] !== undefined) usageError(`--${k} describes a running server; use it with --server`);
     }
   }
@@ -292,8 +302,9 @@ function parseOptions() {
     metricsToken: token?.trim() ?? null,
     metricsTokenFrom: token === undefined ? null : tokenFrom,
     xff: v.xff === true,
-    socketsPerIp: num('sockets-per-ip', 32, 1, 10_000),
-    joinsPerIp: num('joins-per-ip', 10, 1, 10_000),
+    socketsPerIp: num('sockets-per-ip', 48, 1, 10_000),
+    joinsPerIp: num('joins-per-ip', 32, 1, 10_000),
+    seatsPerIp: num('seats-per-ip', 32, 1, 10_000),
     roomsPerIp: num('rooms-per-ip', 4, 0, 1000),
     build,
     origin: v.origin ?? null,
@@ -905,6 +916,12 @@ function refusalHint(key) {
       '--rooms-per-ip, or wait for rooms from an earlier run to close (a minute after emptying)'
     );
   }
+  if (key === "4008 'seat limit'") {
+    return (
+      'too many seats from one address (MAX_SEATS_PER_IP): raise it and pass --seats-per-ip, ' +
+      'or use --xff if the server trusts this machine as a proxy'
+    );
+  }
   if (key === "4008 'server full'")
     return 'every room slot or connection is taken (MAX_ROOMS, MAX_CONNECTIONS)';
   if (key.startsWith('4008')) return 'the server refused to open the room';
@@ -1324,6 +1341,14 @@ async function main() {
       );
       process.exit(2);
     }
+    if (total > opt.seatsPerIp) {
+      console.error(
+        `soak: the run seats ${total} bots from this address, but the server allows ` +
+          `${opt.seatsPerIp} (MAX_SEATS_PER_IP). Raise it on the server and pass ` +
+          '--seats-per-ip, run fewer bots, or use --xff if the server trusts this machine.',
+      );
+      process.exit(2);
+    }
     if (opt.rooms > opt.roomsPerIp) {
       console.error(
         `soak: the run creates ${opt.rooms} rooms from this address, but the server allows ` +
@@ -1334,8 +1359,9 @@ async function main() {
     }
     const waits = Math.floor((total - 1) / opt.joinsPerIp);
     out(
-      `  every bot comes from this machine's address, so the server needs MAX_SOCKETS_PER_IP ≥ ` +
-        `${total}, MAX_ROOMS_PER_IP ≥ ${opt.rooms} (rooms from an earlier run count until they ` +
+      `  every bot comes from this machine's address, so the server needs MAX_SOCKETS_PER_IP and ` +
+        `MAX_SEATS_PER_IP ≥ ${total} (seats held from an earlier run count until their hold ends), ` +
+        `MAX_ROOMS_PER_IP ≥ ${opt.rooms} (rooms from an earlier run count until they ` +
         `close) and room for ${total} more connections (MAX_CONNECTIONS) and ${opt.rooms} more ` +
         `rooms (MAX_ROOMS); connections are paced to ${opt.joinsPerIp} per 10 s ` +
         `(MAX_JOINS_PER_IP), so seating takes about ${Math.round((waits * JOIN_PACE_MS) / 1000)} s`,

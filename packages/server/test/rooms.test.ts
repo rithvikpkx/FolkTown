@@ -941,6 +941,51 @@ describe('restarts', () => {
     expect(rooms.roomCount()).toBe(6);
   });
 
+  it('leaves a restored room out of the autosave until someone comes back to it or joins', () => {
+    const { rooms, made, seat, join } = setup();
+    rooms.restore(
+      [
+        savedRoom('AAAAAA', ['saved-token-0000000001', 'saved-token-0000000002']),
+        savedRoom('BBBBBB', ['saved-token-0000000003']),
+        savedRoom('CCCCCC', ['saved-token-0000000004']),
+      ],
+      0,
+    );
+    const codes = (periodic: boolean) => rooms.save({ periodic }).map((r) => r.code);
+    // The drain saves every restored room, the autosave none: a room that crashes the server
+    // must not come back on every start.
+    expect(codes(false)).toEqual(['AAAAAA', 'BBBBBB', 'CCCCCC']);
+    expect(codes(true)).toEqual([]);
+
+    // A resume claims its room, and so does a join by code; a refused join doesn't.
+    seat({ kind: 'room', code: 'AAAAAA' }, 'saved-token-0000000001');
+    seat({ kind: 'room', code: 'BBBBBB' });
+    const full = made.find((r) => r.code === 'CCCCCC');
+    if (full === undefined) throw new Error('CCCCCC was not restored');
+    full.capacity = 1;
+    expect(failure(join({ kind: 'room', code: 'CCCCCC' }).result).code).toBe(CloseCode.ROOM_FULL);
+    expect(codes(true)).toEqual(['AAAAAA', 'BBBBBB']);
+    // With every seat, the ones still held for a resume too.
+    expect(rooms.save({ periodic: true })[0]?.seats.map((s) => s.slot)).toEqual([0, 1]);
+    expect(codes(false)).toEqual(['AAAAAA', 'BBBBBB', 'CCCCCC']);
+  });
+
+  it('logs a room the autosave cannot save only the first time, and on every drain', () => {
+    const errors: string[] = [];
+    const { rooms, made, seat } = setup({
+      log: { ...silentLogger, error: (msg) => errors.push(msg) },
+    });
+    const broken = seat(PUBLIC).session.room.code;
+    seat(PUBLIC_FFA);
+    (made[0] as FakeRoom).failSave = true;
+    for (let i = 0; i < 3; i++) expect(rooms.save({ periodic: true })).toHaveLength(1);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(new RegExp(`^room ${broken} wasn't saved: Error: save broke`));
+    rooms.save();
+    rooms.save();
+    expect(errors).toHaveLength(3);
+  });
+
   it('saves nothing from an empty server, and restores nothing from an empty list', () => {
     const { rooms } = setup();
     expect(rooms.save()).toEqual([]);
@@ -1021,6 +1066,95 @@ describe('rooms per address', () => {
     expect(failure(join(PRIVATE).result).metric).toBe('room-limit');
     seat(QUICK);
     seat(QUICK_FFA);
+  });
+});
+
+describe('seats per address', () => {
+  it('refuses a join by code, Quick Play and create past the limit with 4008, opening nothing', () => {
+    const { rooms, join, seat } = setup({ maxSeatsPerIp: 3 });
+    const first = seat(PUBLIC);
+    seat(byCode(first.session));
+    seat(PUBLIC_FFA);
+    const refused = {
+      ok: false,
+      code: CloseCode.SERVER_FULL,
+      reason: 'seat limit',
+      metric: 'seat-limit',
+    };
+    expect(join(byCode(first.session)).result).toEqual(refused);
+    expect(join(QUICK).result).toEqual(refused);
+    expect(join(PUBLIC).result).toEqual(refused);
+    expect(join(PRIVATE).result).toEqual(refused);
+    expect(rooms.roomCount()).toBe(2);
+    expect(rooms.playerCount()).toBe(3);
+    // Other addresses are not limited by it, and a seat that is left frees its place at once.
+    seat(QUICK, null, from('203.0.113.9'));
+    seat(PUBLIC, null, from('203.0.113.9'));
+    first.session.leave();
+    seat(QUICK);
+  });
+
+  it('counts a held seat until its hold ends, even before the seat is freed', () => {
+    let now = 0;
+    const { join, seat } = setup({ maxSeatsPerIp: 2, now: () => now });
+    seat();
+    seat().session.dropped();
+    now = SEAT_HOLD_MS - 1;
+    expect(failure(join().result).metric).toBe('seat-limit');
+    // No step has run, so the seat is still held; past its hold it no longer counts.
+    now = SEAT_HOLD_MS;
+    seat();
+  });
+
+  it('never refuses a resume or a takeover, even at the limit', () => {
+    const { rooms, join, seat } = setup({ maxSeatsPerIp: 2 });
+    const a = seat();
+    const b = seat();
+    b.session.dropped();
+    expect(failure(join().result).metric).toBe('seat-limit');
+    expect(seat(QUICK, b.session.token).session.slot).toBe(b.session.slot);
+    seat(QUICK, a.session.token);
+    expect(a.link.closed?.code).toBe(CloseCode.TAKEOVER);
+    expect(rooms.playerCount()).toBe(2);
+  });
+
+  it('counts a resumed seat for the address it came back from', () => {
+    const { join, seat } = setup({ maxSeatsPerIp: 1 });
+    const wifi = seat(QUICK, null, from('203.0.113.1'));
+    seat(QUICK, null, from('203.0.113.2'));
+    // The player moves to another network: the seat goes with them, past that address's limit.
+    const phone = seat(QUICK, wifi.session.token, from('203.0.113.2'));
+    expect(phone.session.slot).toBe(wifi.session.slot);
+    expect(failure(join(QUICK, null, from('203.0.113.2')).result).metric).toBe('seat-limit');
+    seat(QUICK, null, from('203.0.113.1'));
+  });
+
+  it('counts restored seats for no address until they are resumed', () => {
+    const { rooms, join, seat } = setup({ maxSeatsPerIp: 1 });
+    rooms.restore([savedRoom('AAAAAA', ['saved-token-0000000001', 'saved-token-0000000002'])], 0);
+    const restored: JoinRequest = { kind: 'room', code: 'AAAAAA' };
+    // Addresses aren't saved, so the two held seats count for no one.
+    seat(restored);
+    expect(failure(join(restored).result).metric).toBe('seat-limit');
+    // A resume goes through at the limit, and its seat counts from then on.
+    seat(restored, 'saved-token-0000000001');
+    seat(restored, 'saved-token-0000000002', from('203.0.113.9'));
+    expect(failure(join(restored, null, from('203.0.113.9')).result).metric).toBe('seat-limit');
+    expect(rooms.playerCount()).toBe(3);
+  });
+
+  it('counts IPv6 addresses by /64', () => {
+    const { join, seat } = setup({ maxSeatsPerIp: 2 });
+    seat(QUICK, null, from('2001:db8:1:2::1'));
+    seat(QUICK, null, from('2001:db8:1:2:ffff::2'));
+    expect(failure(join(QUICK, null, from('2001:db8:1:2::3')).result).metric).toBe('seat-limit');
+    seat(QUICK, null, from('2001:db8:1:3::1'));
+  });
+
+  it('has no limit unless one is given', () => {
+    const { rooms, seat } = setup();
+    for (let i = 0; i < 40; i++) seat();
+    expect(rooms.playerCount()).toBe(40);
   });
 });
 

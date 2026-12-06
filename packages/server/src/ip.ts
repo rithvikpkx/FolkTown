@@ -10,10 +10,12 @@ export function normalizeIp(ip: string): string {
 export function parseAddressList(entries: readonly string[]): BlockList {
   const list = new BlockList();
   for (const entry of entries) {
-    const [addr = '', prefix] = entry.split('/');
+    const [addr = '', prefix, extra] = entry.split('/');
     const ip = normalizeIp(addr);
     const family = isIP(ip);
-    if (family === 0) throw new Error(`"${entry}" is not an IP address or CIDR range`);
+    if (family === 0 || extra !== undefined) {
+      throw new Error(`"${entry}" is not an IP address or CIDR range`);
+    }
     const type = family === 4 ? 'ipv4' : 'ipv6';
     if (prefix === undefined) {
       list.addAddress(ip, type);
@@ -38,10 +40,14 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 
 /**
  * The client's address. Forwarding headers are believed only when the socket's peer is a trusted
- * proxy. Then the rightmost `X-Forwarded-For` entry that isn't itself a trusted proxy is the
- * client (each proxy appends the peer it saw, so a client can't prepend a fake one); without a
- * usable `X-Forwarded-For`, Cloudflare's `CF-Connecting-IP` is used. Anyone else gets their
- * socket address, so a client can't pick its own address to dodge per-IP caps.
+ * proxy. Then `X-Forwarded-For` is read from the right, as nginx's `real_ip_recursive` reads it:
+ * each proxy appends the peer it saw, so the first entry that isn't itself a trusted proxy is the
+ * client, and whatever lies to its left may be the client's own invention. An entry that isn't a
+ * bare address (`unknown`, `1.2.3.4:5678`) ends the walk at the nearest trusted proxy, since
+ * nothing past it can be vouched for; when every entry is a trusted proxy, the leftmost is used.
+ * Empty entries are skipped. When `X-Forwarded-For` holds no address at all, Cloudflare's
+ * `CF-Connecting-IP` is used. Anyone else gets their socket address, so a client can't pick its
+ * own address to dodge per-IP caps.
  */
 export function clientIp(
   remote: string | undefined,
@@ -51,16 +57,19 @@ export function clientIp(
 ): string {
   const peer = normalizeIp(remote ?? '');
   if (!matches(trusted, peer)) return peer;
-  if (forwardedFor !== undefined) {
-    const hops = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor)
-      .split(',')
-      .map(normalizeIp)
-      .filter((h) => isIP(h) !== 0);
+  const hops = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : (forwardedFor ?? ''))
+    .split(',')
+    .map(normalizeIp)
+    .filter((h) => h !== '');
+  if (hops.some((h) => isIP(h) !== 0)) {
+    let nearest = peer;
     for (let i = hops.length - 1; i >= 0; i--) {
       const hop = hops[i] as string;
+      if (isIP(hop) === 0) return nearest;
       if (!matches(trusted, hop)) return hop;
+      nearest = hop;
     }
-    if (hops[0] !== undefined) return hops[0];
+    return nearest;
   }
   const cf = normalizeIp(headerValue(cfConnectingIp) ?? '');
   return isIP(cf) !== 0 ? cf : peer;
@@ -85,10 +94,20 @@ function ipv6Groups(ip: string): number[] {
 
 /**
  * The key per-address limits count under: an IPv4 address as it is, an IPv6 address by its /64
- * prefix, because one IPv6 host usually holds a whole /64.
+ * prefix, because one IPv6 host usually holds a whole /64. The address is normalized first, and an
+ * IPv4-mapped address in any spelling (`::ffff:1.2.3.4`, `::FFFF:102:304`) counts as its IPv4
+ * address, so one client can't hold two keys and mapped clients don't all share `0:0:0:0::/64`.
  */
 export function ipKey(ip: string): string {
-  if (isIP(ip) !== 6) return ip;
-  const groups = ipv6Groups(ip).slice(0, 4);
-  return `${groups.map((g) => g.toString(16)).join(':')}::/64`;
+  const normal = normalizeIp(ip);
+  if (isIP(normal) !== 6) return normal;
+  const groups = ipv6Groups(normal);
+  const [g5 = 0, g6 = 0, g7 = 0] = groups.slice(5);
+  if (g5 === 0xffff && groups.slice(0, 5).every((g) => g === 0)) {
+    return `${g6 >> 8}.${g6 & 255}.${g7 >> 8}.${g7 & 255}`;
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.toString(16))
+    .join(':')}::/64`;
 }

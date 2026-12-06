@@ -39,7 +39,7 @@
  *   --bot-fill N        the server's BOT_FILL, default 0
  * Running server:
  *   --server URL        its ws:// or wss:// URL (alias --url)
- *   --joins-per-ip N    its MAX_JOINS_PER_IP (connections per 10 s), default 10. Every tab comes
+ *   --joins-per-ip N    its MAX_JOINS_PER_IP (connections per 10 s), default 32. Every tab comes
  *                       from this machine, so the tool paces the joins under it.
  *
  * Exit 0 when every check passes, 1 when one fails, 2 on a usage error.
@@ -257,7 +257,7 @@ function parseOptions() {
     bundle: v.bundle === undefined ? SERVER_MAIN : resolve(process.cwd(), v.bundle),
     port,
     botFill: num('bot-fill', 0, 0, MAX_PLAYERS),
-    joinsPerIp: num('joins-per-ip', 10, 1, 10_000),
+    joinsPerIp: num('joins-per-ip', 32, 1, 10_000),
     verbose: v.verbose === true,
   };
 }

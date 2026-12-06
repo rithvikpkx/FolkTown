@@ -24,8 +24,8 @@
  *     --build ID          the build in each hello (default the first --client-builds, or abuse-test)
  *     --origin URL        the Origin header (default http://localhost:5173)
  *     --hello-s S, --away-s S, --keepalive-s S, --client-builds A,B
- *     --max-connections N, --sockets-per-ip N, --joins-per-ip N, --max-rooms N
- *     --rooms-per-ip N, --private-rooms-per-ip N, --public-room-reserve N
+ *     --max-connections N, --sockets-per-ip N, --joins-per-ip N, --seats-per-ip N
+ *     --max-rooms N, --rooms-per-ip N, --private-rooms-per-ip N, --public-room-reserve N
  *   Without --xff every probe shares this host's address, which may keep only --rooms-per-ip
  *   (MAX_ROOMS_PER_IP) rooms it created open at once, and an empty room stays open for a minute.
  *   So cases that create rooms first wait for this host's earlier rooms to close (a few minutes
@@ -120,6 +120,7 @@ function parseOptions() {
         'max-connections': { type: 'string' },
         'sockets-per-ip': { type: 'string' },
         'joins-per-ip': { type: 'string' },
+        'seats-per-ip': { type: 'string' },
         'max-rooms': { type: 'string' },
         'rooms-per-ip': { type: 'string' },
         'private-rooms-per-ip': { type: 'string' },
@@ -364,8 +365,9 @@ function makeTarget(name, wsUrl, o = {}) {
     keepaliveMs: null,
     clientBuilds: null,
     maxConnections: 200,
-    socketsPerIp: 32,
-    joinsPerIp: 10,
+    socketsPerIp: 48,
+    joinsPerIp: 32,
+    seatsPerIp: 32,
     maxRooms: 8,
     roomsPerIp: 4,
     privateRoomsPerIp: 3,
@@ -1188,6 +1190,55 @@ async function caseRoomLimit(x) {
   );
 }
 
+async function caseSeatLimit(x) {
+  const t = x.main;
+  const n = t.seatsPerIp;
+  if (n >= t.socketsPerIp) {
+    throw new Skip(`MAX_SEATS_PER_IP (${n}) is not below MAX_SOCKETS_PER_IP (${t.socketsPerIp})`);
+  }
+  if (n >= t.maxRooms * MAX_PLAYERS) {
+    throw new Skip(`MAX_SEATS_PER_IP (${n}) is not below the seats of MAX_ROOMS (${t.maxRooms})`);
+  }
+  const ip = t.xff ? nextIp() : null;
+  // Quick Play: the rooms it opens count for no address's room limit. Past the join limit the
+  // pacer spreads the upgrades over its window.
+  const seated = await allChecks(
+    Array.from({ length: n }, (_, i) =>
+      seat(x, t, { name: `Seat${i + 1}` }, { ip, label: `seat ${i + 1}` }),
+    ),
+  );
+  x.rejected(t, 'seat-limit', 2);
+  x.closed(t, 4008, 2);
+  const more = (p) => p.sendHello({ name: 'OneMore' });
+  await refusal(x, t, `seat ${n + 1}`, more, 4008, 'seat limit', { ip });
+  // A seat dropped without a leave is held for its resume, and counts until the hold ends.
+  const dropped = seated.shift();
+  await dropped.closeAndWait();
+  await refusal(x, t, 'a seat while one is held', more, 4008, 'seat limit', { ip });
+  // The resume is never refused, though the address is at its limit.
+  const back = x.probe(t, { ip, label: 'resume of the held seat' });
+  must(await back.open(), `${back.label}: upgrade failed (${back.describe()})`);
+  back.sendHello({
+    name: 'Seat1',
+    resume: dropped.welcome.resume,
+    join: { kind: 'room', code: dropped.welcome.room },
+  });
+  await back.waitWelcome(5000);
+  back.startKeepAlive(500);
+  seated.push(back);
+  must(
+    back.welcome.id === dropped.welcome.id && back.welcome.room === dropped.welcome.room,
+    `${back.label} got seat ${back.welcome.id} in ${back.welcome.room}, ` +
+      `not ${dropped.welcome.id} in ${dropped.welcome.room}`,
+  );
+  x.closed(t, 1000, seated.length);
+  await allChecks(seated.map((p) => leaveAndWait(p)));
+  return (
+    `${n} seats from one address, the next got 4008 'seat limit', and again with one of them ` +
+    'held; its resume took the seat back'
+  );
+}
+
 async function caseRoomReserve(x) {
   const t = x.main;
   if (!t.xff) throw new Skip('needs --xff (one address may hold only 3 private rooms)');
@@ -1989,6 +2040,11 @@ const CASES = [
     rooms: onMain(Number.POSITIVE_INFINITY),
   },
   {
+    id: 'seat-limit',
+    about: "seats per address: 4008 'seat limit', a held seat counts, its resume still works",
+    run: caseSeatLimit,
+  },
+  {
     id: 'room-reserve',
     about: "private rooms past the public reserve: 4008 'private rooms full'",
     run: caseRoomReserve,
@@ -2297,6 +2353,7 @@ async function setupLocal() {
     maxConnections: config.maxConnections,
     socketsPerIp: config.maxSocketsPerIp,
     joinsPerIp: config.maxJoinsPerIp,
+    seatsPerIp: config.maxSeatsPerIp,
     maxRooms: config.maxRooms,
     roomsPerIp: config.maxRoomsPerIp,
     privateRoomsPerIp: config.maxPrivateRoomsPerIp,
@@ -2438,7 +2495,7 @@ function setupUrl() {
     metricsToken: opt['metrics-token'] ?? null,
     helloMs: numberOption('hello-s', { seconds: true }) ?? 5000,
     maxConnections: numberOption('max-connections') ?? 200,
-    socketsPerIp: numberOption('sockets-per-ip') ?? 32,
+    socketsPerIp: numberOption('sockets-per-ip') ?? 48,
     roomsPerIp: numberOption('rooms-per-ip', { min: 0 }) ?? 4,
   };
   const main = makeTarget('main', urlArg, {
@@ -2447,7 +2504,8 @@ function setupUrl() {
     awayMs: numberOption('away-s', { seconds: true }),
     keepaliveMs: numberOption('keepalive-s', { seconds: true }),
     clientBuilds,
-    joinsPerIp: numberOption('joins-per-ip') ?? 10,
+    joinsPerIp: numberOption('joins-per-ip') ?? 32,
+    seatsPerIp: numberOption('seats-per-ip') ?? 32,
     maxRooms: numberOption('max-rooms') ?? 8,
     privateRoomsPerIp: numberOption('private-rooms-per-ip', { min: 0 }) ?? 3,
     publicRoomReserve: numberOption('public-room-reserve', { min: 0 }) ?? 2,

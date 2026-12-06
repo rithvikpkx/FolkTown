@@ -30,8 +30,9 @@ describe('loadConfig', () => {
     expect(c.tlsCertFile).toBeNull();
     expect(c.tlsKeyFile).toBeNull();
     expect(c.maxConnections).toBe(200);
-    expect(c.maxSocketsPerIp).toBe(32);
-    expect(c.maxJoinsPerIp).toBe(10);
+    expect(c.maxSocketsPerIp).toBe(48);
+    expect(c.maxJoinsPerIp).toBe(32);
+    expect(c.maxSeatsPerIp).toBe(32);
     expect(c.maxRooms).toBe(8);
     expect(c.maxRoomsPerIp).toBe(4);
     expect(c.maxPrivateRoomsPerIp).toBe(3);
@@ -55,6 +56,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ MAX_ROOMS_PER_IP: '1001' })).toThrow(ConfigError);
     expect(() => loadConfig({ MAX_PRIVATE_ROOMS_PER_IP: '-1' })).toThrow(ConfigError);
     expect(() => loadConfig({ PUBLIC_ROOM_RESERVE: '1001' })).toThrow(ConfigError);
+  });
+
+  it('reads the per-address socket, join and seat limits', () => {
+    const c = loadConfig({
+      MAX_SOCKETS_PER_IP: '64',
+      MAX_JOINS_PER_IP: ' 40 ',
+      MAX_SEATS_PER_IP: '1',
+    });
+    expect(c.maxSocketsPerIp).toBe(64);
+    expect(c.maxJoinsPerIp).toBe(40);
+    expect(c.maxSeatsPerIp).toBe(1);
+    expect(loadConfig({ MAX_SEATS_PER_IP: ' ' }).maxSeatsPerIp).toBe(32);
+    expect(loadConfig({ MAX_SEATS_PER_IP: '10000' }).maxSeatsPerIp).toBe(10_000);
+    for (const key of ['MAX_SOCKETS_PER_IP', 'MAX_JOINS_PER_IP', 'MAX_SEATS_PER_IP']) {
+      expect(() => loadConfig({ [key]: '0' }), key).toThrow(ConfigError);
+      expect(() => loadConfig({ [key]: '10001' }), key).toThrow(ConfigError);
+      expect(() => loadConfig({ [key]: '2.5' }), key).toThrow(ConfigError);
+    }
   });
 
   it('resolves TLS files against the base folder and needs both', () => {
@@ -83,6 +102,19 @@ describe('loadConfig', () => {
     expect(loadConfig({ STATE_FILE: '/data/rooms.json' }, '/srv').stateFile).toBe(
       '/data/rooms.json',
     );
+  });
+
+  it('saves the rooms every 5 s between drains unless STATE_SAVE_S says otherwise', () => {
+    expect(loadConfig({}).stateSaveMs).toBe(5000);
+    expect(loadConfig({ STATE_SAVE_S: ' ' }).stateSaveMs).toBe(5000);
+    // 0: on drain only.
+    expect(loadConfig({ STATE_SAVE_S: '0' }).stateSaveMs).toBe(0);
+    expect(loadConfig({ STATE_SAVE_S: ' 12 ' }).stateSaveMs).toBe(12_000);
+    expect(loadConfig({ STATE_SAVE_S: '60' }).stateSaveMs).toBe(60_000);
+    expect(() => loadConfig({ STATE_SAVE_S: '61' })).toThrow(ConfigError);
+    expect(() => loadConfig({ STATE_SAVE_S: '2.5' })).toThrow(ConfigError);
+    expect(() => loadConfig({ STATE_SAVE_S: '-1' })).toThrow(ConfigError);
+    expect(() => loadConfig({ STATE_SAVE_S: 'often' })).toThrow(ConfigError);
   });
 
   it('reads the away timeout and the accepted client builds', () => {

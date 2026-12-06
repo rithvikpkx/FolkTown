@@ -19,15 +19,15 @@
  * Nothing is allocated per tick, except the JSON messages when the match or roster changes.
  * Each step adds its phases' milliseconds to the caller's `StepTimes` (contracts.ts).
  *
- * Restarts: `save` gives the room's part of the state file when the server drains, and
- * `RoomOptions.restore` makes a room in the next process carry on from it. The restored room keeps
- * the phase, its time left, the arena, team scores and the seed. Its tick has moved on by the
- * restart, so resuming clients see time run on. Every person comes back in their slot with their
- * name, team, stats and token, detached (held for a resume) and joining, so they respawn on the
- * first step. A saved name that `checkName` now refuses (a newer cleaner or word filter) becomes
- * `FALLBACK_PERSON_NAME` rather than costing the whole room. Bots aren't saved: the bot fill adds
- * them again at once, before that first spawn, so tdm teams aren't rebalanced around a half-empty
- * room.
+ * Restarts: `save` gives the room's part of the state file when the server drains, and every second
+ * for the autosave, and `RoomOptions.restore` makes a room in the next process carry on from it.
+ * The restored room keeps the phase, its time left, the arena, team scores and the seed. Its tick
+ * has moved on by the time since the save, so resuming clients see time run on. Every person comes
+ * back in their slot with their name, team, stats and token, detached (held for a resume) and
+ * joining, so they respawn on the first step. A saved name that `checkName` now refuses (a newer
+ * cleaner or word filter) becomes `FALLBACK_PERSON_NAME` rather than costing the whole room. Bots
+ * aren't saved: the bot fill adds them again at once, before that first spawn, so tdm teams aren't
+ * rebalanced around a half-empty room.
  */
 
 import {

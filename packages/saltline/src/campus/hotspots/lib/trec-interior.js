@@ -56,7 +56,7 @@ function turfTex() { // the whole carpet, x -FX..FX across (u), z TZ0..TZ1 down 
     const sx = 1024 / (2 * FX), sz = 2048 / FL, R = rng(91);
     g.setTransform(sx, 0, 0, sz, FX * sx, 0);
     for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#3f8a31' : '#46933a'; g.fillRect(-FX, (FL * i) / 12, 2 * FX, FL / 12 + 0.02); } // mowing bands
-    for (let i = 0; i < 4000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(20,60,15,0.35)' : 'rgba(120,180,90,0.25)'; g.fillRect((R() - 0.5) * 2 * FX, R() * FL, 0.08 + R() * 0.1, 0.05 + R() * 0.12); }
+    for (let i = 0; i < 4000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(20,50,15,0.16)' : 'rgba(120,180,90,0.12)'; g.fillRect((R() - 0.5) * 2 * FX, R() * FL, 0.08 + R() * 0.1, 0.05 + R() * 0.12); }
     const W = '#f2f2ee', Y = '#e8c22a', lw = 0.1, m = FL / 2, xa = -FX + BI, xb = FX - BI, za = BI, zb = FL - BI;
     const line = (c, x0, z0, x1, z1) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, z0); g.lineTo(x1, z1); g.stroke(); };
     const rect = (c, x0, z0, x1, z1) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x0, z0, x1 - x0, z1 - z0); };
@@ -101,7 +101,7 @@ function windowTex() { // small two-light daylight window (emissive map)
 }
 function netTex() { // 1 m of black knotted netting (alpha), 10 cm diamonds
   return canvasTex(128, 128, (g) => {
-    g.clearRect(0, 0, 128, 128); g.strokeStyle = 'rgba(20,20,22,0.95)'; g.lineWidth = 2.2;
+    g.clearRect(0, 0, 128, 128); g.strokeStyle = 'rgba(20,20,22,0.95)'; g.lineWidth = 3.6;
     for (let k = -128; k <= 256; k += 12.8) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 128, 128); g.stroke(); g.beginPath(); g.moveTo(k, 128); g.lineTo(k + 128, 0); g.stroke(); }
   });
 }
@@ -126,9 +126,9 @@ function mats() {
     liner: () => S({ map: linerTex(), roughness: 0.85, emissive: 0x2a2822, emissiveIntensity: 1 }),
     paint: () => S({ vertexColors: true, roughness: 0.8 }),
     steel: () => S({ color: 0xeeeeea, roughness: 0.55, metalness: 0.1, emissive: 0x3a3a38, emissiveIntensity: 1 }),
-    deck: () => S({ map: deckTex(), color: 0xdedcd6, roughness: 0.8, emissive: 0x2e2e2c, emissiveIntensity: 1 }),
+    deck: () => S({ map: deckTex(), color: 0xd6d2cb, roughness: 0.8, emissive: 0x3a3833, emissiveIntensity: 1 }),
     day: () => glow(0xdfe9f2, 1.3, windowTex()),
-    light: () => glow(0xffffff, 4),
+    light: () => glow(0xffffff, 6),
     net: () => S({ map: netTex(), color: 0x101012, transparent: true, depthWrite: false, roughness: 1 }),
     dark: () => S({ color: 0x232427, roughness: 0.7 }),
     atlas: () => { const t = atlasTex(); return S({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.6 }); },

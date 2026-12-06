@@ -13,7 +13,11 @@ The plan below was written before any code. This is how the build has differed f
 - **The rules exist twice, which section 6.2 was written to prevent.** Single-player runs Saltline's original code, whose names are minified, and online play runs the TypeScript port. Golden traces recorded from the original keep the port equal to it. Running single-player on the port as well would leave one set of rules, but it touches how the game feels, so it waits for the owner's decision.
 - Sections 3 to 5 still describe the targets. Stages 4 to 7 in section 7 are still the direction. Section 8 listed the first build's work packages and is closed.
 
+- **`docs/final-vision.md` is now the end-state spec** (6 December). It describes the finished game as numbered, testable requirements, and where it differs from this plan, it wins. It reverses three things here: assets come first, not everything generated in code (`AGENTS.md`); destructible buildings, rain and snow, and avatars made from selfies are back in; and ordinary buildings get room-kit interiors. Work towards it runs through the agent swarm (`swarm/README.md` on the `swarm` branch).
+
 Supporting documents:
+
+- `docs/final-vision.md`: what the finished game is. The swarm works from it.
 
 - `docs/decisions.md`: every product and technical decision, stated as fact.
 - `docs/fidelity-findings.md`: what the rendering prototype proved, with measurements and the pitfalls it hit.
@@ -44,11 +48,11 @@ Supporting documents:
 
 ### Cut, permanently unless reopened
 
-- Destructible buildings.
-- Rain, dynamic water, wet-ground reflections. Water exists only as static surfaces at fountains and the pond in front of WALC.
+Destructible buildings, rain and avatars made from selfies were reopened on 6 December; `docs/final-vision.md` (§5, §6, §11) says what they are.
+
 - Strong sun glare and mirror-like reflections.
 - Peer-to-peer and LAN play. More than 16 humans per match.
-- Photoreal scans, faithful interiors for ordinary buildings, AI-generated avatars, paid 3D services.
+- Photoreal scans, faithful interiors for every ordinary building (they get room-kit interiors instead), paid 3D services.
 
 ## 2. Priorities, in order
 

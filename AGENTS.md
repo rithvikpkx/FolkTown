@@ -14,3 +14,9 @@ Boundaries:
 - Generate in code only what no asset can be found for.
 - Use as many real photographs of each building as can be found, for reference and for textures.
 - Any tool needed (Blender, `ktx`, etc.) may be installed.
+
+## Where FolkTown is going
+
+[`docs/final-vision.md`](docs/final-vision.md) describes the finished game as numbered requirements (`V-…` IDs), each with acceptance checks. When another doc disagrees with it, it wins. Only Rithvik, Ojas and Atharv change it.
+
+Agents in the swarm coordinate through the `swarm` branch: read `swarm/README.md` there (or `.swarm/README.md` in your clone after `pnpm swarm init`) and your role file before doing anything. Agents never push `main`, never run `pnpm deploy:server`, never edit `docs/final-vision.md` and never mark a requirement VERIFIED.

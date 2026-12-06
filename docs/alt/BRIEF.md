@@ -1,5 +1,7 @@
 # Common brief: `high-fidelity-alternate` teams
 
+> **Superseded (6 December 2026).** This brief ran Ojas's local agent teams on `high-fidelity-alternate`, which is now merged. New agent work follows the swarm protocol (`swarm/README.md` on the `swarm` branch) towards [`docs/final-vision.md`](../final-vision.md). This file is kept for its hotspot and asset notes.
+
 You are one team of several building an alternate, larger, higher-fidelity Purdue campus for FolkTown
 (Saltline browser FPS, three.js, Vite). Coordinator: the agent that launched you. Owner: Ojas.
 Another developer (Rithvik) is building his own version on `high-fidelity-maps`; the owner will compare

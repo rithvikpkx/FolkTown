@@ -1,5 +1,7 @@
 # FolkTown Cloud Producer & Local GPU Handoff (`cloud/hifi-v2`)
 
+> **Superseded (6 December 2026).** The cloud-producer / local-GPU split described here was replaced by the agent swarm: one shared task queue on the `swarm` branch (`swarm/README.md`), a standing GPU verifier on an M1, and [`docs/final-vision.md`](final-vision.md) as the goal. Kept for history.
+
 **Updated:** 2026-12-01  
 **Base branch:** `origin/cloud/hifi-v2` (seeded from `high-fidelity-maps` after Workstream 0 licensing strip)  
 **Production / GPU-verified branch:** `origin/high-fidelity-maps` (only fast-forwarded after Local M1 Air Metal GPU verification)

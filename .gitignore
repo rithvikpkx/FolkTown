@@ -26,3 +26,6 @@ data/raw/alt-*/
 reference/alt/*/_raw/
 __pycache__/
 packages/saltline/dist-*/
+
+# swarm coordination worktree (the orphan `swarm` branch; see tools/swarm/swarm.mjs)
+.swarm/

@@ -1,6 +1,6 @@
 # FolkTown decisions
 
-Current decisions only. Where a later choice replaced an earlier one, only the later one is listed.
+Current decisions only. Where a later choice replaced an earlier one, only the later one is listed. [`docs/final-vision.md`](final-vision.md) is the end-state spec; where it and this file disagree it wins, and this file is brought into line.
 
 ## Product
 

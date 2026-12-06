@@ -2,6 +2,10 @@
 
 The handoff file. Update it at the end of every work package, so a session that hits a usage limit or loses its transcript loses nothing.
 
+## The final vision and the agent swarm (6 December 2026)
+
+[`docs/final-vision.md`](final-vision.md) is the end-state spec: every requirement has a `V-…` ID and acceptance checks, and it overrides the implementation plan where they disagree. Long-running agy sessions (on data.cs.purdue.edu for Rithvik and Ojas, and on Atharv's Mac as the GPU verifier) work towards it through one shared task queue on the orphan `swarm` branch: `SCOREBOARD.md` shows each requirement's state, `tasks/` holds the queue, `QUESTIONS.md` holds what agents need humans to decide. Read `swarm/README.md` on that branch; the tool is `pnpm swarm` (`tools/swarm/swarm.mjs`). Agents merge to `dev` only after the checks pass; only people release `dev` to `main` and deploy the live server. This file stays the handoff for people; agents hand off on the `swarm` branch.
+
 ## v1.0.0 (2 December 2026): START HERE
 
 **Atharv and Ojas (and your agents):** what each of you needs to do after the release is in [team/v1-handoff.md](team/v1-handoff.md); its branch workflow is superseded by the paragraph below.

@@ -716,6 +716,9 @@ No external assets used so far.
 | Concrete034 (1K colour, normal, roughness) | https://ambientcg.com/view?id=Concrete034 | ambientCG (Lennart Demes) | CC0 |
 | KTX2 copies, `public/ktx2/**` (round 9k, derived) | Encoded from the file at the same path under `public/` | Same as that original's row | Same as that original's row |
 | Basis Universal transcoder, `public/basis/` | three r180 `examples/jsm/libs/basis/` (https://github.com/BinomialLLC/basis_universal) | Binomial LLC | Apache 2.0 |
+| TREC turf hall interior textures (turf, liner, deck, windows, net, scoreboard and EXIT atlas) | `lib/trec-interior.js` | generated in code (canvas), from the 19 PurdueRecWell photos in `data/raw/alt-fields-corec/web/flickr-purdue-turf-recreation-exercise-center/` (fl-000 to fl-018, https://www.flickr.com/photos/75594234@N08/) | PurdueRecWell (photos) | photos all rights reserved, needs-clearance; textures n/a |
+| Bindley textures (silver panels, slate slab, sign lettering) | `hotspots/bindley.js` via `lib/alt-dorms-w-disco.js` | generated in code (canvas), from the photos in `reference/alt/bindley/` (sources.txt) | team world (photos: Purdue Libraries Archives, c.harnish, rexp2) | photos needs-clearance; textures n/a |
+| Bindley measurements: 2023 ortho and LiDAR grid | `data/raw/alt-dorms-w/ortho-bindley.jpg`, `data/raw/alt-dorms-w/lidar-disco.npz` (dorms-w), from IndianaMap 2023 orthophotography and USGS 3DEP | Indiana Geographic Information Office; USGS | ortho CC0 / public domain; LiDAR public domain |
 
 ## high-fidelity-alternate reference photos
 

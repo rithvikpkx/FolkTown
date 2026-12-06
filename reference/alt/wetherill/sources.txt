@@ -8,3 +8,11 @@ fl-2384044263.jpg | https://www.flickr.com/photos/25266116@N07/2384044263 | Chic
 fl-64938757.jpg | https://www.flickr.com/photos/46322885@N00/64938757 | BoilerMap | all rights reserved (needs-clearance) | Wetherill-Brown Connection
 fl-46269178.jpg | https://www.flickr.com/photos/12738795@N00/46269178 | Traci Lawson | all rights reserved (needs-clearance) | The Chemistry Building
 esri-ortho (not stored): Esri World Imagery tiles via data/raw/alt-academic-core/aerial.py | Esri, Maxar, Earthstar Geographics | reference only (needs-clearance)
+# interior (reference/alt/wetherill/interior/, Dec 2026, for the lazy interior): file | source URL | author | licence | title
+interior/i01-claridge-lecture.jpg | https://commons.wikimedia.org/wiki/File:Shelley_Claridge_at_Purdue_University,_lecture_experiment.jpg | Purdue University (YouTube still, 2021) | CC BY 3.0 | chemistry lecture hall, acoustic panels and demonstration bench
+interior/i11-commons-sculpture.jpg | https://www.chem.purdue.edu/commons/images/Leighty%20Commons%20Photos/commons1.jpg (page https://www.chem.purdue.edu/commons/) | Purdue University Department of Chemistry | unknown (needs-clearance) | Leighty Commons, caffeine molecule sculpture
+interior/i12-commons-busts.jpg | https://www.chem.purdue.edu/commons/images/Leighty%20Commons%20Photos/commons2.jpg | Purdue University Department of Chemistry | unknown (needs-clearance) | Leighty Commons, Nobel laureate busts
+interior/i13-commons-study.jpg | https://www.chem.purdue.edu/commons/images/Leighty%20Commons%20Photos/commons3.jpg | Purdue University Department of Chemistry | unknown (needs-clearance) | Leighty Commons, study area
+interior/i14-commons-cafe.jpg | https://www.chem.purdue.edu/commons/images/Leighty%20Commons%20Photos/commons4.jpg | Purdue University Department of Chemistry | unknown (needs-clearance) | Catalyst Cafe
+interior/i15-commons-display.jpg | https://www.chem.purdue.edu/commons/images/Leighty%20Commons%20Photos/commons5.jpg | Purdue University Department of Chemistry | unknown (needs-clearance) | Shaping the Future Through Chemistry display wall
+interior/i16-commons-hallway.jpg | https://www.chem.purdue.edu/commons/images/Leighty%20Commons%20Photos/commons6.jpg | Purdue University Department of Chemistry | unknown (needs-clearance) | hallway outside Lecture Room 200

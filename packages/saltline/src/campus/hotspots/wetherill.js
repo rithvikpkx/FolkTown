@@ -19,6 +19,8 @@ import { liftLeaves } from './lib/alt-academic-core-leaflift.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 
 import { trackPaving } from './lib/alt-academic-core-nograss.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
+import { wetherillPlan, wetherillInteriorMats, WTI } from './lib/alt-academic-core-wetherill-interior.js';
 let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'wetherill', FAR = 250;
 // rectified footprint (OSM way/117146489 squared up and symmetrised about the front steps)
@@ -353,7 +355,9 @@ function pavilion(K, F) {
   const ops = [];
   bays.forEach((u, i) => {
     ops.push(win(u, A0, A1, 1.5), win(u, B0, B1, 1.5), win(u, T0, T1, 1.5));
-    if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.84], recessMat: 'limep' });
+    // the centre door stands open into Leighty Commons (lazy interior): an open portal through the reveal
+    if (i === 2) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: null, frame: null, noSillFace: true, recessMat: 'limep' });
+    else if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.84], recessMat: 'limep' });
     else ops.push({ u0: u - 0.7, u1: u + 0.7, v0: 2.45, v1: 3.55, depth: 0.12, glass: 'grille', frame: 'black', fw: 0.05, mull: [0.2, 0.4, 0.6, 0.8], recessMat: 'limep' });
   });
   sec(K, F, uc - 8.1, uc + 8.1, Y0, COR, 'lime', ops);
@@ -660,8 +664,23 @@ function inst(proto, items) {
   return out;
 }
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+// the lazy interior (Leighty Commons + Room 200) behind the centre door: local frame origin [XC, ZP], yaw pi (local x = world
+// west, local z = world north), y from the landing. IX0..IX1 / IZ0..ZP: the world rectangle the shell solid leaves open.
+const IX0 = XC - 11.3, IX1 = XC + 11.3, IZ0 = ZP - 31.3, IZH = ZP - WTI.NZ1;
 function solids() {
-  const S = [{ poly: FP, baseY: 0, topY: TOP, surface: 'concrete' }];
+  // the shell split round the interior: west and east blocks, the north middle, the basement under the landing-level floor,
+  // the front wall's jambs and lintel at the centre door, the upper floors over the commons and the hall (projectile proxies)
+  const S = [
+    { poly: [[XW, ZN], [XNW, ZN], [XNW, ZR], [IX0, ZR], [IX0, ZP], [XP0, ZP], [XP0, ZS], [XW, ZS]], baseY: 0, topY: TOP, surface: 'concrete' },
+    { poly: [[IX1, ZR], [XNE, ZR], [XNE, ZN], [XE, ZN], [XE, ZS], [XP1, ZS], [XP1, ZP], [IX1, ZP]], baseY: 0, topY: TOP, surface: 'concrete' },
+    { poly: rect(IX0, ZR, IX1, IZ0), baseY: 0, topY: TOP, surface: 'concrete' },
+    { poly: rect(IX0, IZ0, IX1, ZP), baseY: 0, topY: LAND, surface: 'concrete' },
+    { poly: rect(IX0, ZP - 0.35, XC - WTI.DOOR_HW, ZP), baseY: LAND, topY: TOP, surface: 'concrete' },
+    { poly: rect(XC + WTI.DOOR_HW, ZP - 0.35, IX1, ZP), baseY: LAND, topY: TOP, surface: 'concrete' },
+    { poly: rect(XC - WTI.DOOR_HW, ZP - 0.35, XC + WTI.DOOR_HW, ZP), baseY: LAND + WTI.DOOR_TOP, topY: TOP, surface: 'concrete', noNav: true },
+    { poly: rect(IX0, IZH, IX1, ZP - 0.35), baseY: LAND + WTI.CC, topY: TOP, surface: 'concrete', proxyFrom: 0, noNav: true },
+    { poly: rect(IX0, IZ0, IX1, IZH), baseY: LAND + WTI.HC, topY: TOP, surface: 'concrete', proxyFrom: 0, noNav: true },
+  ];
   for (const R of [W_PLANTER, E_PLANTER]) S.push({ poly: R, baseY: 0, topY: PLANTER_TOP, surface: 'concrete' });
   for (const s of [-1, 1]) { const xa = Math.min(XC + s * CHEEK0, XC + s * CHEEK1), xb = Math.max(XC + s * CHEEK0, XC + s * CHEEK1); S.push({ poly: rect(xa, ZP, xb, STEP_Z), baseY: 0, topY: 2.45, surface: 'concrete' }); }
   for (const x of [XC - 15.2, XC + 15.2]) S.push({ poly: rect(x - 0.32, PIL_Z - 0.3, x + 0.32, PIL_Z + 0.3), baseY: 0, topY: 1.65, surface: 'concrete' });
@@ -678,8 +697,41 @@ function floor(x, z) {
   return undefined;
 }
 
+// interior colliders, lights and nav from a dry pass of the plan; the geometry is built lazily near the door
+function interiorParts() {
+  const frame = { origin: [XC, ZP], yaw: Math.PI, baseY: LAND, name: 'wetherill-interior' };
+  const DK = createInterior({ ...frame, dry: true });
+  runPlan(wetherillPlan(DK, true));
+  const dk = DK.finish();
+  const IM = wetherillInteriorMats();
+  let building = null;
+  const buildInterior = () => (building ??= (async () => {
+    const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
+    await runPlan(wetherillPlan(IK, false), 6);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    return { group: IK.group };
+  })());
+  const W = (x, z) => DK.toW(x, z);
+  const interior = { anchor: W(0, 15), radius: 120, show: 25, see: 60, entrances: [[...W(0, 1.0), LAND + 1.2]], warm: IM, build: buildInterior };
+  // camera containment (world-aligned: yaw pi) and haze: the commons and the hall
+  const interiorBoxes = [
+    { min: [XC - WTI.X, LAND - 0.3, ZP - WTI.NZ0], max: [XC + WTI.X, LAND + WTI.CC, ZP - WTI.FZ] },
+    { min: [XC - WTI.X, LAND - 0.3, ZP - WTI.HZ1], max: [XC + WTI.X, LAND + WTI.HC, ZP - WTI.NZ1] },
+    ...dk.interiorBoxes,
+  ];
+  const hazeBoxes = [
+    { c: [XC, LAND + WTI.CC / 2, ZP - (WTI.FZ + WTI.NZ0) / 2], h: [WTI.X, WTI.CC / 2, (WTI.NZ0 - WTI.FZ) / 2], yaw: Math.PI },
+    { c: [XC, LAND + WTI.HC / 2, ZP - (WTI.NZ1 + WTI.HZ1) / 2], h: [WTI.X, WTI.HC / 2, (WTI.HZ1 - WTI.NZ1) / 2], yaw: Math.PI },
+  ];
+  const navOpen = [...dk.navOpen, [XC, ZP + 1.8, XC, ZP - 2.5, 1.4]];
+  return { solids: dk.solids, boxes: dk.boxes, lights: dk.lights, interiorBoxes, hazeBoxes, navOpen, interior };
+}
+
 export async function build(G = {}, zone) {
   void zone; REC = []; ACS.length = 0; seed = 7;
+  const IP = interiorParts();
   const M = mats();
   const nearK = nearKit(M), farK = farKit(farMats(M));
   packPlain(nearK, farK, /lawn|mulch|paver|court|walk|carve/);
@@ -714,9 +766,10 @@ export async function build(G = {}, zone) {
     clear: [[[38, 55.5], [121.6, 55.5], [121.6, 137.0], [38, 137.0]]],
     group,
     noGrass: PAVED,
-    solids: [...solids(), ...walkTreeSolids(walkPts)], // trunk colliders appended
-    boxes: boxes(),
+    solids: [...solids(), ...IP.solids, ...walkTreeSolids(walkPts)], // trunk colliders appended
+    boxes: [...boxes(), ...IP.boxes],
     floor,
+    interiorBoxes: IP.interiorBoxes, hazeBoxes: IP.hazeBoxes, lights: IP.lights, navOpen: IP.navOpen, interior: IP.interior, interiorFog: 0.1,
     view: { x: 81.9, z: 160, yaw: 0 },
     stats,
     update() {},

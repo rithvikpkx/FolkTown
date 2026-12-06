@@ -109,9 +109,10 @@ Numbers (`tools/hifi/interior-perf.mjs cl50`, after the polish)
 - Inside the hall: 1112 calls, 2.83M tris (whole scene), 74 fps.
 - Approach walk: worst frame 65 ms, 1 frame over 50 ms, 0 new shader programs (was 87.6 ms and 2 frames).
 - The remaining hitch is not the interior. It always fires at about (-83.9, 142), 41 m from the hall, with interiors on or
-  off (`?interiors=0`). At that frame the interior's built and shown state and the program count do not change. A
-  static teleport across z 140 to 144 toggles only `stanley-coulter/campus_trees` meshes. It belongs to the Stanley
-  Coulter tree LOD, not to cl50.
+  off (`?interiors=0`). At that frame the interior's built and shown state and the program count do not change, so it
+  is not cl50. Correction (world team profile, 6 Dec): I first put it down to the Stanley Coulter tree LOD, because a
+  teleport there toggles `stanley-coulter/campus_trees`. The real cause was `roads.js` areaFill tile builds for a large
+  plaza polygon. That is fixed on map-refine (the 47 ms frame is now about 31 ms).
 - Calls, shipped against `?interiors=0`: 20 m 1072/877, 50 m 1123/934, 100 m 1105/954, 200 m equal, 400 m 1196/1285.
   The 100 m difference is not cl50: its interior is hidden there (checked in the page). `?interiors=0` changes what
   other modules draw, so treat that baseline as noisy.
@@ -311,8 +312,94 @@ Gaps
 - Team rooms are not enterable; the service block is inferred; the pod was moved to match photo 4383.
 - The lounge depth (to z 397) is inferred.
 
-Not interior: the Stanley Coulter tree-toggle hitch (see the CL50 section) belongs to the stanley-coulter vegetation,
-not to any interior here.
+Not interior: the hitch near Stanley Coulter (see the CL50 section) came from `roads.js` areaFill tile builds, not from
+the trees and not from any interior here. It is fixed on map-refine.
 
 Shots: `docs/alt/shots/academic-eng/int-krannert-*.jpg` (photo pairs 4351, 4374, 4383, 4400; stair, landing, entry day,
 entry night, wide, far).
+
+## ME Gatewood Wing, Dr. Milton B. Hollander Atrium (`me`)
+
+Lib: `lib/alt-academic-eng-int-me.js` (`meInterior()`, `meNotch()`), called from `me.js`. The kit frame is the me module's
+st frame from `alt-academic-eng-phys-kit.js` (origin (0, 0), yaw atan2(V0, U0), U = (-0.6363, -0.7714),
+V = (0.7714, -0.6363)), so local (x, z) = (s, t) and world = s·U + t·V. Anchor local (8, 139.7) = world (102.7, -95.1);
+the SE entrance (the MID block's middle door) is at world (110.9, -81.7). Note: `me.js` belongs to an inactive owner
+team; the edits there are minimal and each one is commented at the top of the file.
+
+Inferred plan and heights (no floor plan exists; inferred from the MID block facade in `me.js` and the six reference
+photos)
+- The atrium sits behind the SE door of the MID block: hall s -6.62 to 23.5, t 129.8 to 149.6. Floor 0.02 (FL),
+  ground ceiling 4.1 (CE), L2 floor 4.6 (0.35 slab), upper ceiling 8.1 (CE2).
+- Two-storey void s 10 to 21, t 135 to 146 with frosted glass guards and a wood rail on all four sides. The galleries
+  (near at s 7.5 to 10, far at s 21 to 23.5, left at t 129.8 to 135, right at t 146 to 149.6) carry carpet, club
+  chairs, office doors and the elevators.
+- Stair: straight along the void's left edge, x 10.1 at t 135.8, 1.6 m wide, 26 risers of 0.176, tread 0.29, ending at
+  s 17.64; landing to s 21 between t 135 and 136.6. Glass guards both sides with a wood rail.
+- Clock balcony: s 17 to 21, t 142.5 to 146, white soffit at 3.85, projecting into the void from the far gallery. Dial
+  centre (17.6, 6.8, 144.25), radius 1.07 (was 0.95 before the polish), facing the door; arch tops at 8.05.
+- Skylight shaft over the void: s 11 to 17, t 136 to 146, from 8.1 to 12.6 with white walls and L3 interior windows;
+  a glazed gable on top (eave 13.6, ridge 16), which is where `me.js` drew its opaque roof gable.
+- Brown round columns on a 4 m rhythm around the void; rooms under the far gallery (the 3D printing lab storefront,
+  offices), the capstone lab glass in the t 129.8 wall, and the toy museum cases on the t 149.6 wall.
+
+What is modelled
+- Hero: the 1895 Heavilon Hall clock. A Roman dial ring with a clear centre and an aluminium bar (alpha canvas), hands at
+  about 11:58, two brown tube arches over it, the green cast-iron movement on curved legs on a wood plinth, and the
+  pendulum rod dropping through the balcony to a glass case hung under the soffit. A bronze "Heavilon Hall Clock 1895"
+  plaque on the balcony front.
+- Terrazzo ground floor (canvas, 2 m tile), cream two-tier wall panels with reveals, oak doors with brass plaques,
+  acoustic tile ceilings with downlights, "Dr. Milton B. Hollander Atrium" lettering on the near gallery fascia.
+- Toy cases (cherry, glass shelves, lit canvas of toys), a blue-draped table, easels with posters, booths, bins.
+- Lab glass with a lit workshop canvas behind, the 3D printing storefront, office glass on the near gallery.
+- 8 point lights (warm), no shadows.
+
+Polish pass (after the first review)
+- Terrazzo: warm cream base (#ede6d8) with a fine warm speckle (16k chips, 0.7 to 2.3 px), roughness 0.16, and the env
+  reflection desaturated with `greyEnv()` (same approach as `krach.js`) so the sky does not tint it blue.
+- Stair: the side cheeks take the cream panel tone, with a dark painted-steel stringer plate (0.35 m deep, 3 cm over the
+  nosings) on both sides and a 4 cm aluminium edge band along its top, so it reads as a stair, not a wedge.
+- Lobby: two maple benches on steel frames (s -2.6, t 145.9 and 133.5), two high tables (s 4.6, t 143.5 and 136.5) and
+  a poster easel by the centre columns (6.4, 134.7). All merge into the existing material meshes (no new draws) and each
+  has an interior-only collider; the me-walk lanes stay clear.
+- Clock dial 12% larger (radius 1.07, centre 6.8).
+
+Exterior changes (`me.js`)
+- A `me-veil` group hides while the interior is shown: the SE door and its ground-floor glass and transom on MID face 5
+  (new `gv` option in `gwFace`), the skylight gable and its ribs, and a roof patch over the shaft.
+- The MID flat roof now has a hole over the shaft (s 11 to 17, t 136 to 146), patched by the veil.
+- Colliders changed: the MID wall solid (index 4) is replaced by `MIDCUT`, the same outline with a keyhole notch
+  (`meNotch()`) cut in from the SE door into the hall. Index 4 and the bbox are kept, so the 9 `me` adds in
+  `collision-fixes.json` are unaffected (none of them is in the hall). The interior's own solids (walls, stair chunks,
+  guards, columns, cases, clock table, gable) are appended after the existing ones. The bake is stale for `me`.
+- Capsule walk (`moveCapsule`, me.js colliders, fixes ON and OFF): all 3 door lanes reach the lobby; the void floor and
+  the far doors block; the stair climbs to 4.60 and back to 0.02; the far, right, near and left galleries, the landing
+  and the clock balcony are reachable, and the guards block at the void; toy cases, booth, lab glass and the clock table
+  block; walking back out works; outside window pushes stop at s ≈ -7.4; the roof holds at 13 and the gable at 16.
+
+Numbers
+- Interior: 18 meshes, 8.6k tris, 8 lights, 149 solids, 47 interiorBoxes, 7 navOpen, lazy, no interior mesh casts
+  shadows.
+- Near module: 36 draws (5 are the veil), 32k tris; far: 9 draws.
+- Inside: 700 to 1070 calls (whole scene), 60 fps in the shot runs.
+- Approach walk (`tools/hifi/interior-perf.mjs me`): worst frame 35.3 ms, 0 frames over 50 ms, 0 new shader programs.
+  Static samples at 400 / 200 / 100 / 20 m and inside: p95 15.5 to 16.5 ms, the same as with no interior; one 52.9 ms
+  frame in the 50 m sample (the lazy build), none on the walk.
+- After the polish (map-refine 215edcc0 merged, uncapped): approach 1906 frames, 74.9 fps (mean 13.4 ms), p95 15.6 ms,
+  worst 47.2 ms, 0 frames over 50 ms, 0 new programs. Static p95 14.9 to 15.6 ms at 200 / 100 / 50 / 20 m and inside,
+  matching the no-interior runs. The 400 m sample (the first after load, interior hidden) had one 177 ms frame, which
+  is load-time streaming, not the interior.
+- Within the 90 m `see` range, looking at the entrance, the interior stays shown by design (like MSEE).
+
+References: `reference/alt/me/interior/` (five Purdue ME tour photos, needs-clearance; the A Hazy toys photo, CC BY-SA
+4.0; list in `sources.txt`).
+
+Textures: wood reuses `maple.jpg`; terrazzo, panels, tile, carpet, dial, toy cases, lab backdrop and signs are canvas
+generated.
+
+Gaps
+- The atrium plan, void size, stair position and shaft are inferred.
+- The rooms are shallow set dressing; gallery office doors are decorative; L3 is not modelled (shaft windows only).
+- The clock movement is simplified (table, wheels and drive rod, no gear train).
+
+Shots: `docs/alt/shots/academic-eng/int-me-*.jpg` (photo pairs: atrium, clock, commons, toys; lobby, stair, L2
+gallery, shaft, entry day).

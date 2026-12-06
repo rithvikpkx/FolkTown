@@ -144,12 +144,21 @@ export function tudor(K) {
   };
   const handrail = (pts, h = 0.9) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = hyp(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / 1.2)); for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t; K.cyl(B.iron, x, z, 0.025, y, y + h, 4); } const d = [b[0] - a[0], b[2] - a[2]], m = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]; const ang = Math.atan2(d[1], d[0]); const ym = (a[1] + b[1]) / 2 + h; K.obox(B.iron, m[0], m[1], ang, L / 2, 0.025, ym - 0.03, ym + 0.03); } };
   // Tudor (four-centred) arch door: hole [d0,y0,d1,y1]; stone surround, spandrels, oak leaves recessed dep (interior-ready opening)
+  // o.open (dorms-north, Windsor dining interior): no pane, leaves or stile; the arch is a stone soffit through the reveal depth
+  //   (spandrels at both faces), so the opening shows the interior built behind it
   const tudorDoor = (f, c, y0, w, h, o = {}) => {
     const d0 = c - w / 2, d1 = c + w / 2, dep = o.dep ?? 0.45, rise = Math.min(0.7, w * 0.4), ys = y0 + h - rise;
-    K.win(f, d0, y0, d1, y0 + h, { dep, reveal: B.stone, fw: 0, blinds: 0, tint: [0.05, 0.05, 0.05] });
-    K.quad(B.doorw, f, d0, y0, d1, ys, -dep + 0.04, 1, 1);
+    K.win(f, d0, y0, d1, y0 + h, { dep, reveal: B.stone, fw: 0, blinds: 0, tint: [0.05, 0.05, 0.05], ...(o.open ? { cols: 0 } : {}) });
+    if (o.open) {
+      const N = 6, cp = (sd, t) => [c + sd * (w / 2) * Math.cos(t * Math.PI / 2), ys + rise * Math.sin(t * Math.PI / 2)];
+      for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
+        const p0 = cp(sd, i / N), p1 = cp(sd, (i + 1) / N);
+        triS(B.stone, f, [c + sd * w / 2, y0 + h], p0, p1, -0.05); triS(B.stone, f, [c + sd * w / 2, y0 + h], p0, p1, -dep);
+        B.stone.q(f.P(p0[0], p0[1], -0.05), f.P(p1[0], p1[1], -0.05), f.P(p1[0], p1[1], -dep), f.P(p0[0], p0[1], -dep), 1, 1); // arch soffit
+      }
+    } else K.quad(B.doorw, f, d0, y0, d1, ys, -dep + 0.04, 1, 1);
     const N = 6, cp = (sd, t) => [c + sd * (w / 2) * Math.cos(t * Math.PI / 2), ys + rise * Math.sin(t * Math.PI / 2)]; // quarter-ellipse each side
-    for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
+    if (!o.open) for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
       const p0 = cp(sd, i / N), p1 = cp(sd, (i + 1) / N);
       triS(B.stone, f, [c + sd * w / 2, y0 + h], p0, p1, -0.05); // spandrel above the curve
       triS(B.doorw, f, [c, ys], p0, p1, -dep + 0.04); // leaf under the curve
@@ -158,7 +167,7 @@ export function tudor(K) {
     K.blk(B.stone, f, d0 - 0.5, y0 + h + 0.3, d1 + 0.5, y0 + h + 0.55, 0, 0.24); // hood mould
     K.blk(B.stone, f, d0 - 0.1, y0 + h, d1 + 0.1, y0 + h + 0.3, -0.05, 0.1);
     if (o.panel) K.blk(B.stone, f, c - 0.75, y0 + h + 0.6, c + 0.75, y0 + h + 1.25, 0, 0.12); // carved crest panel
-    K.quad(B.iron, f, c - 0.03, y0, c + 0.03, ys, -dep + 0.06); // meeting stile
+    if (!o.open) K.quad(B.iron, f, c - 0.03, y0, c + 0.03, ys, -dep + 0.06); // meeting stile
   };
   // steps up to a door: n risers to height H, width w, in front of face f at s=c
   const steps = (f, c, H, w, n = 5, tread = 0.32) => { for (let k = 0; k < n; k++) K.blk(B.stone, f, c - w / 2, -0.4, c + w / 2, (H * (k + 1)) / n, 0, tread * (n - k)); };

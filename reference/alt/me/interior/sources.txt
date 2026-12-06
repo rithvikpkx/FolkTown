@@ -1,0 +1,16 @@
+Mechanical Engineering Building, Gatewood Wing (2011): Dr. Milton B. and Betty Ruth Hollander Atrium, the Heavilon Hall clock,
+the toy museum cases and the second-floor commons. Reference only (layout, colours, finishes).
+
+metour-*.jpg
+  Source page: https://engineering.purdue.edu/ME/tour/ (Mechanical Engineering Building Self-Guided Tour)
+  Files: https://engineering.purdue.edu/ME/tour/{atrium2,clock,commons,toy,historywall}.jpg
+  Author: Purdue University School of Mechanical Engineering. Licence: unknown, needs-clearance.
+  metour-atrium2.jpg      ground floor atrium: terrazzo, brown round columns, cream panel walls, balcony with the clock
+  metour-clock.jpg        the 1895 Heavilon Hall clock on the second-floor balcony, pendulum case below the slab
+  metour-commons.jpg      second-floor commons (brown columns, carpet, wood doors)
+  metour-toy.jpg          ME444 toy event (furniture only)
+  metour-historywall.jpg  "One Brick Higher" history wall, ground-floor corridor (buff brick, terrazzo)
+
+commons-me-toys.jpg
+  Source: https://commons.wikimedia.org/wiki/File:Purdue_Mechanical_Engineering_Toys.jpg
+  Author: A Hazy. Licence: CC BY-SA 4.0. Toy museum cases in the atrium (cherry cabinets, glass shelves, cream panel wall).

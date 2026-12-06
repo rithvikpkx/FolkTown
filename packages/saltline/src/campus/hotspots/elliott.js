@@ -819,5 +819,6 @@ export async function build(G, zone) {
   // team world: the hall as one yawed air box for render.js' interior haze (hotspots.js `hazeBoxes`), so the haze fills the whole
   // house instead of the 2.5 m camera row the camera stands in (the seams in the stage view); foyer boxes stay axis aligned
   const hazeBoxes = [{ c: [...W(29.3, 28.325)].flatMap((v, i) => (i ? [8.25, v] : [v])), h: [28.8, 8.75, 27.825], yaw: TH }];
-  return { id: ID, group, solids, boxes: dk.boxes, interiorBoxes, hazeBoxes, lights: dk.lights, navOpen, interior, covers, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
+  // interiorFog 0.12 (hifi/hotspots.js): the default 7x dusty-interior air greyed the 58 m house, and 0.3 still bloomed at the stage
+  return { id: ID, group, solids, interiorFog: 0.12, boxes: dk.boxes, interiorBoxes, hazeBoxes, lights: dk.lights, navOpen, interior, covers, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
 }

@@ -4,8 +4,14 @@
 // limestone pilaster towers at the entrances, and the fieldhouse hall behind under a big gabled roof (ridge east-west) whose
 // end walls rise into stepped Art Deco gables with tall limestone fins and glass slots between (Tichnor postcard 77515).
 // Footprint: OSM way 128488701 (world metres, data/athletics-bldgs.json). Built in world axes (frame yaw 0 at C).
+// Interior (alt/context, interiors phase): the fieldhouse hall and the west-tower vestibule live in lib/lambert-interior.js
+// (lazy meshes, eager colliders). Edits here for it: the west tower face opens on the storefront (a dark void quad stands in
+// while the interior is hidden), the flat H3 cap only covers the front block (the hall is hollow under the gable roof), and
+// the OSM-ring / hall-rect solids became a shell (north strip, west / east walls around the vestibule, front block, gable
+// tops, stepped roof bands) around the interior's own colliders; the terrain is sunk under the floors.
 import { DoubleSide, Group, MeshStandardMaterial } from 'three';
 import { Buf, std } from './lib/common.js';
+import { lambertInterior, LAMBERT_INT as LI } from './lib/lambert-interior.js';
 import { canvasTex, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { boxL, brickTex, concreteTex, fillRing, frame, hex, panelTex, prismL, qn, ringArea, wall } from './lib/alt-athletics-kit.js';
 import data from './data/athletics-bldgs.json';
@@ -45,6 +51,15 @@ export async function build(G = {}) {
   const T = G.terrain && !G.terrain.flat ? G.terrain : null;
   const Y0 = T ? T.footprintBaseY(RAW) : 2.4;
   const ter = (x, z) => { if (!T) return -0.4; const [X, Z] = F.w(x, z); return T.heightAt(X, Z) - Y0; };
+  const int = lambertInterior(Y0);
+  if (T && T.flattenPoly) { // terrain sunk under the hall / vestibule floors, the west apron levelled to the door sill
+    for (const p of int.pads) {
+      let lo = Infinity; const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]);
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 1) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 1) lo = Math.min(lo, T.heightAt(x, z));
+      T.flattenPoly(p, Math.min(lo, Y0) - 0.6, 0.25);
+    }
+    T.flattenPoly(int.apron, Y0 - 0.02, 4, { paved: true });
+  }
 
   const M = {
     brick: std({ map: brickTex(21, [166, 64, 46]), vertexColors: true, roughness: 0.9 }),
@@ -69,8 +84,21 @@ export async function build(G = {}) {
     if (L < 0.2) continue;
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], tw = inTower(mid[0], mid[1]);
     const top = tw ? H3 + 2.2 : H3;
-    wall(NB.stone, a, b, yLow, BASE, n, 0.5, c.stone);
-    wall(tw ? NB.stone : NB.brick, a, b, BASE, top, n, 0.5, tw ? c.stone : c.brick);
+    // the west tower face opens on the interior's storefront (z SF0..SF1, up to its head TRH)
+    const door = tw === TOWERS[0] && n[0] < -0.9;
+    const tz = (zw) => (zw - C[1] - a[1]) / (b[1] - a[1]);
+    const t0 = door ? Math.min(tz(LI.SF0), tz(LI.SF1)) : 0, t1 = door ? Math.max(tz(LI.SF0), tz(LI.SF1)) : 0;
+    const at = (tt) => [a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt];
+    if (door) {
+      for (const [p, q, u] of [[a, at(t0), 0], [at(t1), b, t1 * L]]) {
+        wall(NB.stone, p, q, yLow, BASE, n, 0.5, c.stone, u);
+        wall(NB.stone, p, q, BASE, top, n, 0.5, c.stone, u);
+      }
+      wall(NB.stone, at(t0), at(t1), LI.TRH, top, n, 0.5, c.stone, t0 * L);
+    } else {
+      wall(NB.stone, a, b, yLow, BASE, n, 0.5, c.stone);
+      wall(tw ? NB.stone : NB.brick, a, b, BASE, top, n, 0.5, tw ? c.stone : c.brick);
+    }
     wall(FB.brick, a, b, yLow, H3, n, 0.5, tw ? c.stone : c.brick);
     // coping (white, protruding) and base course
     const o = (p, d) => [p[0] + n[0] * d, p[1] + n[1] * d];
@@ -78,7 +106,10 @@ export async function build(G = {}) {
     const ea = [a[0] - t[0] * 0.12, a[1] - t[1] * 0.12], eb = [b[0] + t[0] * 0.12, b[1] + t[1] * 0.12];
     wall(NB.stone, o(ea, 0.14), o(eb, 0.14), top - 0.55, top, n, 0.5, c.cope);
     qn(NB.stone, [o(ea, 0.14)[0], top, o(ea, 0.14)[1]], [o(eb, 0.14)[0], top, o(eb, 0.14)[1]], [eb[0], top, eb[1]], [ea[0], top, ea[1]], [0, 1, 0], undefined, c.cope);
-    wall(NB.stone, o(ea, 0.1), o(eb, 0.1), BASE - 0.25, BASE + 0.05, n, 0.5, c.stoneD);
+    if (door) {
+      wall(NB.stone, o(ea, 0.1), o(at(t0), 0.1), BASE - 0.25, BASE + 0.05, n, 0.5, c.stoneD);
+      wall(NB.stone, o(at(t1), 0.1), o(eb, 0.1), BASE - 0.25, BASE + 0.05, n, 0.5, c.stoneD);
+    } else wall(NB.stone, o(ea, 0.1), o(eb, 0.1), BASE - 0.25, BASE + 0.05, n, 0.5, c.stoneD);
     if (tw) continue;
     // windows: groups of five wide steel sashes (2.75 m bays, slim mullions) between 3.3 m brick piers, as the postcard;
     // continuous white sill and head bands per floor
@@ -116,9 +147,11 @@ export async function build(G = {}) {
       }
     }
   }
-  fillRing(NB.brick, RING, H3 - 0.05, c.flat);
+  // flat cap over the front block only (the hall under the gable roof is hollow now), and the slit east of the east gable
+  const SZ = LI.SZ, FRONT = [[-204.666, SZ], ...RAW.slice(5, 19), [-112.548, SZ]];
+  fillRing(NB.brick, FRONT.map(([x, z]) => F.l(x, z)), H3 - 0.05, c.flat);
+  fillRing(NB.brick, [[-112.3, -590.8], [-111.95, -590.8], [-111.95, -578.6], [-112.3, -578.6]].map(([x, z]) => F.l(x, z)), H3 - 0.05, c.flat);
   fillRing(FB.roof, RING, H3, c.flat);
-  solids.push({ poly: RAW.map((p) => p.slice()), topY: Y0 + H3 });
 
   // ---- pilaster towers: vertical limestone fins with dark glass slots, stepped tops
   for (const tw of TOWERS) {
@@ -136,9 +169,9 @@ export async function build(G = {}) {
         qn(NB.glass, [ga[0], BASE + 1.2, ga[1]], [gb[0], BASE + 1.2, gb[1]], [gb[0], H3 - 0.8, gb[1]], [ga[0], H3 - 0.8, ga[1]], [tw.n[0], 0, tw.n[1]]);
       }
     }
-    // entrance doors at the base (south tower) / stone steps
+    // entrance doors at the base (south tower) / stone steps; the west tower's are the interior's storefront
     const da = P(s0 + Ls * 0.3, 0.05), db = P(s0 + Ls * 0.7, 0.05);
-    qn(NB.glass, [da[0], 0, da[1]], [db[0], 0, db[1]], [db[0], BASE + 0.4, db[1]], [da[0], BASE + 0.4, da[1]], [tw.n[0], 0, tw.n[1]]);
+    if (tw !== TOWERS[0]) qn(NB.glass, [da[0], 0, da[1]], [db[0], 0, db[1]], [db[0], BASE + 0.4, db[1]], [da[0], BASE + 0.4, da[1]], [tw.n[0], 0, tw.n[1]]);
     fillRing(NB.stone, [[tw.x0, tw.z0], [tw.x1, tw.z0], [tw.x1, tw.z1], [tw.x0, tw.z1]], H3 + 2.2, c.cope);
   }
 
@@ -172,23 +205,51 @@ export async function build(G = {}) {
       }
     }
   }
-  solids.push({ poly: [[HX0, HZ0], [HX1, HZ0], [HX1, HZ1], [HX0, HZ1]].map(W), topY: Y0 + RIDGE - 3 });
+  // ---- shell colliders around the interior (world): its own colliders carry the floors, balconies, storefront and vestibule
+  {
+    const { WX, EX, NZ, VX1, VZ0, VZ1, VH, OZ0, OZ1, OH, roofY: rY, DECK } = LI, TT = Y0 + H3 + 2.2, GT = Y0 + RIDGE + 1.1;
+    const fx0 = LI.faceX(VZ0), fx1 = LI.faceX(VZ1);
+    const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    solids.push(
+      { poly: [[-204.0, -591.55], [-111.97, -590.74], [-111.975, NZ], [-204.012, NZ]], topY: Y0 + H3 },
+      { poly: [[-204.012, NZ], [WX, NZ], [WX, OZ0], [VX1, OZ0], [VX1, VZ0], [fx0, VZ0], [-208.09, -579.56], [-204.1, -579.53]], topY: TT },
+      { poly: [[VX1, OZ1], [WX, OZ1], [WX, SZ], [-204.666, SZ], [-204.56, -551.53], [-208.33, -551.57], [fx1, VZ1], [VX1, VZ1]], topY: TT },
+      { poly: FRONT.map((p) => p.slice()), topY: Y0 + H3 },
+      { poly: [[EX, NZ], [-111.975, NZ], [-112.07, -578.66], [-108.33, -578.63], [-108.54, -554.03], [-112.43, -554.07], [-112.548, SZ], [EX, SZ]], topY: TT },
+      { poly: rect(-204.6, NZ, WX, SZ), baseY: Y0 + VH, topY: GT, proxyFrom: Y0 },
+      { poly: rect(VX1, OZ0, WX, OZ1), baseY: Y0 + OH, topY: Y0 + VH, noProxy: true },
+      { poly: [[fx0, VZ0], [VX1, VZ0], [VX1, VZ1], [fx1, VZ1]], baseY: Y0 + VH, topY: TT, proxyFrom: Y0 },
+      { poly: rect(EX, NZ, -112.2, SZ), baseY: Y0 + H3, topY: GT, proxyFrom: Y0 },
+    );
+    // the gable roof as 12 stepped bands per slope (top at the band's mid roof height, base above the deck)
+    const NBND = 12;
+    for (const [zo, zr] of [[NZ, HZM + C[1]], [SZ, HZM + C[1]]]) for (let k = 0; k < NBND; k++) {
+      const za = zo + ((zr - zo) * k) / NBND, zb = zo + ((zr - zo) * (k + 1)) / NBND;
+      solids.push({ poly: rect(-204.6, Math.min(za, zb), -112.2, Math.max(za, zb)), baseY: Y0 + DECK(zb) + 0.05, topY: Y0 + rY((za + zb) / 2) + 0.1, proxyFrom: Y0 });
+    }
+    solids.push(...int.solids);
+  }
 
   // ---- assemble
   const near = new Group(), far = new Group();
   for (const b of Object.values(NB)) if (b.tris) near.add(b.mesh());
+  // dark void over the storefront while the interior is not shown (the loader owns its visibility)
+  const VB = new Buf(M.glass), vx = LI.SFX - 0.03 - C[0], vz0 = LI.SF0 - C[1], vz1 = LI.SF1 - C[1];
+  qn(VB, [vx, 0, vz0], [vx, 0, vz1], [vx, LI.TRH, vz1], [vx, LI.TRH, vz0], [-1, 0, 0]);
+  const voidMesh = VB.mesh(); near.add(voidMesh);
   for (const b of Object.values(FB)) if (b.tris) { const m = b.mesh(); m.castShadow = false; far.add(m); }
   far.visible = false;
   const group = new Group(); group.name = ID;
   const inner = new Group(); inner.position.set(C[0], Y0, C[1]);
   inner.add(near, far); group.add(inner);
   group.add(lodPump(near, far, C, 300));
-  const vx = -236, vz = -466, tx = -160, tz = -548;
+  const vwx = -236, vwz = -466, tx = -160, tz = -548;
   return {
     id: ID, group, terrainAware: true, solids,
+    boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass,
     clear: [RAW], footprints: [RAW], replaces: ['way/128488701'],
-    view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
-    update() {},
+    view: { x: vwx, z: vwz, yaw: Math.atan2(-(tx - vwx), -(tz - vwz)) },
+    update() { int.update(); voidMesh.visible = !int.isShown(); },
     stats: { tris: sumTris(NB), trisFar: sumTris(FB), draws: near.children.length, drawsFar: far.children.length, solids: solids.length, Y0, centre: C },
   };
 }

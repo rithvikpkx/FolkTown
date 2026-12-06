@@ -1056,8 +1056,8 @@ the brick wall and its windows, and the atrium north and east walls. In the hang
 west, south and east walls, both aircraft and their wings, the sofa and the door leaves. Tops:
 lobby roof -0.3, atrium 5.72, hangar 2.47, lintel 7.1.
 
-Numbers: the interior is 22 meshes and 21.0k triangles (the aircraft are 8.6k of that) with 6
-lights, within the 30 / 90k / 6 budget. The sliced build takes 395 ms of wall time. Perf (machine
+Numbers: the interior is 22 meshes and 25.0k triangles after the polish (21.0k before; the
+aircraft are 8.6k) with 6 lights, within the 30 / 90k / 6 budget. The sliced build takes 395 ms of wall time. Perf (machine
 load about 8), calls with the interior vs without:
 
 | distance | calls | fps |
@@ -1076,14 +1076,38 @@ Shots (`docs/alt/shots/context/`, ref on the left): `int-niswonger-atrium.jpg` (
 wall, event view), `int-niswonger-display.jpg` (donor display, plaza entrance),
 `int-niswonger-hangar.jpg` (twin, maintenance). `int-niswonger-views.jpg` shows the lobby, the
 hangar doorway, the ceiling, the wing by day, and the plaza, wing and atrium at night.
+`int-niswonger-polish.jpg` shows the tug and roll cabs, the east benches and Cirrus chocks, the
+sash windows, and the bay at night.
 
 **Lobby night fill** (coordinator note: no seventh light). The lobby ceiling is one quad with a
 baked canvas: the 0.6 m tile grid plus radial pools under each downlight, as an emissive map at
 0.38. The east and south walls are wash quads with one baked scallop per bay, emissive at 0.14.
 By day it barely shows, and at night the lobby reads lit from the plaza. This adds two meshes.
 
+**Hangar polish** (coordinator notes: empty and pale vs the refs). The floor is a glossy white
+epoxy (roughness 0.32, the interior probe at full weight with its colour dropped) with a 2 m
+grey line grid and a saw cut every 4 m. The glass-block strips are now tall steel sash windows:
+a sky-gradient pane texture plus real frame, mullion, glazing-bar and transom bars 5 cm proud.
+They glow by day and go dark at night (an `update()` pump on the time of day). The deck carries
+an emissive copy of its texture, the brick a faint warm self-light, and the three hangar lights
+are warmer (0xfff2e0, 40). Clutter: two red roll cabs, a yellow tug with tow bar, a second
+(yellow) engine stand, an A-frame ladder, two drums, two blue east workbenches with pegboards
+and parts bins, blue legs on the west bench, a south-wall hose reel and yellow wheel chocks at
+both aircraft. Interior meshes no longer receive sun shadows: the roof shell is collider-only,
+so the sun map reached in and drew grainy streaks (trusses, tails) by day. The bay's haze is
+0.3 (was the outdoor 1).
+
+Polish colliders (new, `metal`): roll cabs at x -1316.15 to -1315.6, z 1217.2 to 1218.4 and
+x -1294 to -1292.6, z 1244.85 to 1245.45 (1.45 m); the tug at x -1309 to -1306.6, z 1230.2 to
+1231.4 (1.1 m); engine stand 2 at x -1305.2 to -1303.8, z 1238.6 to 1240.6 (1.15 m); the ladder
+at x -1294.8 to -1294.2, z 1219.1 to 1219.9 (1.86 m); drums (r 0.29, 0.88 m) at (-1315.3,
+1244.6) and (-1314.5, 1244.7); east benches at x -1288.1 to -1287.35, z 1231.2 to 1234.6 and
+1239.6 to 1242 (0.92 m). Chocks, tow bar and hose reel have none. All clear of the navOpen
+lanes and doors, and of collision-fixes #24 to #26.
+
 Gaps: there are no people, offices or classrooms. The lobby floor still goes dark at night
-away from the door. The module's sash bars are front-faced only,
+away from the door. The module's exterior still shows glass block where the interior has steel
+sash. The old rolling stair keeps its plain yellow rails. The module's sash bars are front-faced only,
 so from inside the lobby the mullions show just their sides. The hangar's big apron door stays
 closed and solid.
 
@@ -1137,7 +1161,7 @@ the sidelights and the wing's W, N and S walls (in and out), both partitions, th
 the 737 wall, the Hawker rail, a Frasca partition and a console. Head clearance in the jump test:
 wing 1.25 m, opening 0.80 m, entrance 0.40 m, shed 1.79 m. No invisible tops.
 
-Numbers: 16 meshes and 11.7k triangles with 8 lights, within the 40 / 150k / 8 budget. The
+Numbers: 16 meshes and 13.4k triangles (11.7k before the polish) with 8 lights, within the 40 / 150k / 8 budget. The
 sliced build takes 108 ms of wall time. Every trace slice is under 1 ms, and the worst frame
 during the build is 11.6 ms. Perf, calls with the interior vs without:
 
@@ -1157,9 +1181,15 @@ Shots (`docs/alt/shots/context/`, ref on the left): `int-simcenter-ops-lab.jpg` 
 Redbirds) and `int-simcenter-sims.jpg` (Frasca, 737, Hawker). `int-simcenter-views.jpg` shows the
 lobby, the briefing room, the bay by day and at night, and the exterior by day and at night.
 
+**Polish.** Each RTD console has a PFD and MFD, gauge faces and a switch row from the canvas
+atlas, a ram's-horn yoke and a throttle quadrant. The Frasca cubicles have real seats (pan, back,
+headrest, base) instead of boxes. The dark grainy smudges on the lobby and ops walls were sun
+shadows, not probe noise: the shell is collider-only, so the sun map reached in. Interior meshes
+no longer receive shadows. The haze boxes now set `fog` (bay 0.5, wing 0); unset, they got the
+7x dusty-shed air. Colliders unchanged.
+
 Gaps: there are no people and no instructor stations. The shed's east side abuts the link to 6W,
-so its outside face can't be reached. There are faint dark smudges on the lobby and ops walls
-(probe noise). The wing exterior and entrance are assumed, since there is no photo.
+so its outside face can't be reached. The wing exterior and entrance are assumed, since there is no photo.
 
 ## Look rounds
 

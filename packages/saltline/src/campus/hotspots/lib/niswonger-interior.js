@@ -6,10 +6,12 @@
 //   "In Honor" screen, office doors, and along the south side the ORIGINAL HANGAR WALL: red brick with five tall
 //   windows behind steel bars, "PURDUE UNIVERSITY AIRPORT" laid in cream brick, tan base and sills, soldier courses,
 //   a silver ledge, slim columns with a standpipe, black benches, and the open doorway into the hangar. HANGAR BAY
-//   (the old 1930s hangar, now the maintenance lab): white-painted brick, glass-block strips, a white deck on light
+//   (the old 1930s hangar, now the maintenance lab): white-painted brick, tall steel windows, a white deck on light
 //   trusses, LED strips, a red sprinkler run, epoxy floor with yellow lines, workbenches with a pegboard, yellow
 //   cabinets, carts, an engine stand, a rolling stair, and two training aircraft (Piper Seminole in Purdue livery and
-//   a Cirrus SR20).
+//   a Cirrus SR20). Polish: steel multi-pane sash (day by time of day) in place of the glass block, a glossy white
+//   epoxy floor with a 2 m line grid mirroring the room, a lit deck, warmer fill, and clutter: red roll cabs, a yellow
+//   tug, a second engine stand with a flat-four, an A-frame ladder, blue drums, blue benches, wheel chocks, a hose reel.
 //   References: reference/alt/airport-niswonger/ (atrium.jpg, atrium-display.jpg, atrium-event.jpg,
 //   original-hangar-wall-1/2/3.jpg) and reference/alt/airport-hangars/ (hangar-interior-twin.jpg,
 //   hangar-interior-maintenance.jpg), sources in sources.txt (needs-clearance, docs/assets.md). Everything here is
@@ -23,11 +25,26 @@
 // baseY = tb + FY (airport-niswonger.js is terrainAware; tb is its slab datum, Y(v) = tb + v there, E(v) = v - FY here).
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
+import { currentTod } from '../../env/sky.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { BASE, rng } from './common.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
+// polish: the glossy epoxy mirrors the interior probe; keep its brightness, drop its colour (krach.js greyEnv), and keep
+// the env weight (render.js overwrites envMapIntensity unless keepEnvIntensity); one keyed program
+const greyEnv = (m, key) => {
+  m.userData.keepEnvIntensity = true;
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef USE_ENVMAP
+      radiance = vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722)));
+      iblIrradiance = vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722)));
+      #endif`);
+  };
+  m.customProgramCacheKey = () => key + 'NisEnvGrey';
+  return m;
+};
 function lazyMats(defs) {
   const o = {}, c = {};
   for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k].call(o)) });
@@ -100,16 +117,36 @@ function tilePaint(g, w, h) { // 512 px = 1.2 m: 2 x 2 cream tiles of 0.6 m, fin
   g.fillRect(0, 0, w, 1.5); g.fillRect(0, h - 1.5, w, 1.5); g.fillRect(0, 254.5, w, 3);
   g.fillRect(0, 0, 1.5, h); g.fillRect(w - 1.5, 0, 1.5, h); g.fillRect(254.5, 0, 3, h);
 }
-function epoxyPaint(g, w, h) { // 512 px = 4 m: light grey epoxy, soft mottle, speckle, saw cuts on a 4 m grid
+function epoxyPaint(g, w, h) { // 512 px = 4 m: white epoxy (polish: was mid grey), a faint mottle, fine speckle, a
+  // painted 2 m line grid and a saw cut on the 4 m grid
   const R = rng(13);
-  g.fillStyle = '#b6b9b8'; g.fillRect(0, 0, w, h);
-  for (let k = 0; k < 36; k++) {
-    const x = 60 + R() * (w - 120), y = 60 + R() * (h - 120), r = 30 + R() * 55, c = R() < 0.5 ? '150,153,151' : '206,208,206';
-    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},0.16)`); gr.addColorStop(1, `rgba(${c},0)`);
+  g.fillStyle = '#dcdedd'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 30; k++) {
+    const x = 60 + R() * (w - 120), y = 60 + R() * (h - 120), r = 30 + R() * 55, c = R() < 0.5 ? '186,189,188' : '238,239,238';
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},0.07)`); gr.addColorStop(1, `rgba(${c},0)`);
     g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
-  speckle(g, w, h, R, 6000, '80,82,82', '240,240,240', 0.22, 1.2);
-  g.fillStyle = 'rgba(70,72,72,0.55)'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h);
+  speckle(g, w, h, R, 7000, '120,122,122', '250,250,250', 0.14, 1.0);
+  g.fillStyle = 'rgba(160,163,163,0.45)'; g.fillRect(255, 0, 2, h); g.fillRect(0, 255, w, 2);
+  g.fillStyle = 'rgba(110,112,112,0.5)'; g.fillRect(0, 0, w, 1.5); g.fillRect(0, 0, 1.5, h);
+}
+/** polish: the hangar's steel sash (replaces the glass-block strips): 256 x 832 px over one 1.6 x 5.2 m opening, 4 x 10
+ *  panes (the bars are geometry over the painted joints), sky light at the top fading to a hazier blue-grey low down,
+ *  per-pane tints, a few panes catching a brighter streak */
+function sashPaint(g, w, h) {
+  const R = rng(37), cols = 4, rows = 10, pw = w / cols, ph = h / rows;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const t = j / (rows - 1), v = (R() - 0.5) * 14, x = i * pw, y = j * ph;
+    const gr = g.createLinearGradient(x, y, x, y + ph);
+    const c = (a, b, s) => Math.round(a + (b - a) * s + v);
+    gr.addColorStop(0, `rgb(${c(226, 166, t)},${c(236, 190, t)},${c(242, 214, t)})`);
+    gr.addColorStop(1, `rgb(${c(214, 156, t)},${c(228, 182, t)},${c(238, 208, t)})`);
+    g.fillStyle = gr; g.fillRect(x, y, pw, ph);
+    if (R() < 0.22) { g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.moveTo(x + pw * 0.2, y + ph); g.lineTo(x + pw * 0.55, y + ph); g.lineTo(x + pw * 0.95, y); g.lineTo(x + pw * 0.6, y); g.closePath(); g.fill(); }
+  }
+  g.fillStyle = '#56606a';
+  for (let i = 0; i <= cols; i++) g.fillRect(i * pw - 3, 0, 6, h);
+  for (let j = 0; j <= rows; j++) g.fillRect(0, j * ph - (j === 4 ? 6 : 3), w, j === 4 ? 12 : 6);
 }
 function woodPaint(g, w, h) { // 512 px = 1 m: vertical cherry grain
   const R = rng(5);
@@ -129,20 +166,6 @@ function woodPaint(g, w, h) { // 512 px = 1 m: vertical cherry grain
 function deckPaint(g, w, h) { // 128 px = 0.6 m: ribbed deck, rib every 0.15 m (varies along u)
   for (let x = 0; x < w; x++) { const p = (x % 32) / 32, v = p < 0.12 ? 236 : p < 0.26 ? 198 : p < 0.56 ? 246 : p < 0.66 ? 214 : 240; g.fillStyle = `rgb(${v},${v},${v - 3})`; g.fillRect(x, 0, 1, h); }
 }
-function gblockPaint(cx, w, h) { // glass block, 256 px = 1.6 m, 8 x 8 blocks of 0.2 m (as airport-niswonger.js glassBlockTex)
-  cx.fillStyle = '#c9cac4'; cx.fillRect(0, 0, w, h);
-  const R = rng(31);
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
-    const x = i * 32 + 2, y = j * 32 + 2, s = 28, v = 150 + R() * 40;
-    const g = cx.createRadialGradient(x + s / 2, y + s / 2, 2, x + s / 2, y + s / 2, s * 0.75);
-    g.addColorStop(0, `rgb(${v + 40},${v + 52},${v + 60})`); g.addColorStop(0.7, `rgb(${v - 30},${v - 14},${v})`); g.addColorStop(1, `rgb(${v - 60},${v - 50},${v - 40})`);
-    cx.fillStyle = g; cx.fillRect(x, y, s, s);
-    cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1; cx.beginPath();
-    for (let k = 0; k < 3; k++) { const yy = y + 6 + k * 8 + R() * 2; cx.moveTo(x + 3, yy); cx.bezierCurveTo(x + 10, yy - 3, x + 18, yy + 3, x + s - 3, yy); }
-    cx.stroke();
-  }
-}
-
 /** one flag in 192 x 128 local pixels (hoist left, top up) */
 function flag(g, code) {
   const W = 192, H = 128;
@@ -379,7 +402,7 @@ const TEXF = {
   epoxy: () => rep(canvasTex(512, 512, epoxyPaint), 4),
   wood: () => rep(canvasTex(512, 512, woodPaint), 1),
   deck: () => rep(canvasTex(128, 128, deckPaint), 0.6),
-  gblock: () => rep(canvasTex(256, 256, gblockPaint), 1.6),
+  sash: () => canvasTex(256, 832, sashPaint, { repeat: false }), // polish: was the glass-block strip
   atlas: () => canvasTex(AW, AH, atlasPaint, { repeat: false }),
   lobceil: () => canvasTex(256, 512, lobCeilPaint, { repeat: false }),
   wash: () => canvasTex(128, 256, washPaint),
@@ -392,14 +415,16 @@ const GLASS_BLUE = clearArchGlassMaterial({ tint: 0x9fc8ea, edge: new Vector3(0.
 function mats() {
   return lazyMats({
     floor: () => S({ name: 'niswonger_floor', map: tx('tile'), roughness: 0.3 }),
-    epoxy: () => S({ name: 'niswonger_epoxy', map: tx('epoxy'), roughness: 0.42, envMapIntensity: 0.6 }),
+    // polish: glossy white epoxy that mirrors the room (interior probe, colour dropped, full weight kept)
+    epoxy: () => greyEnv(S({ name: 'niswonger_epoxy', map: tx('epoxy'), roughness: 0.32, envMapIntensity: 1.0 }), 'nisEpoxy'), // polish: 0.32, at 0.2 the lamps left hot specular blobs
     brick: () => S({ name: 'niswonger_brick', map: tx('brick'), roughness: 0.88 }),
     brickD: () => S({ name: 'niswonger_brick_soldier', map: tx('brick'), color: 0x8f7a74, roughness: 0.88 }),
-    wbrick: () => S({ name: 'niswonger_white_brick', map: tx('wbrick'), roughness: 0.8 }),
+    wbrick: () => S({ name: 'niswonger_white_brick', map: tx('wbrick'), roughness: 0.8, emissive: 0xfff0dc, emissiveIntensity: 0.05 }), // polish: faint warm self-light
     cream: () => S({ name: 'niswonger_cream', color: 0xe7e0cf, roughness: 0.9 }),
     lobceil: () => { const t = tx('lobceil'); return S({ name: 'niswonger_lobby_ceiling', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.92 }); },
     lobwall: () => { const t = tx('wash'); return S({ name: 'niswonger_lobby_wash', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.9 }); },
-    ceil: () => S({ name: 'niswonger_deck', map: tx('deck'), color: 0xf1f0ec, roughness: 0.8 }),
+    // polish: the deck read dark grey (it only sees the lights from below at a grazing angle); a warm self-light on the ribs
+    ceil: () => { const t = tx('deck'); return S({ name: 'niswonger_deck', map: t, color: 0xf1f0ec, emissiveMap: t, emissive: 0xfff4e6, emissiveIntensity: 0.3, roughness: 0.8 }); },
     wood: () => S({ name: 'niswonger_cherry', map: tx('wood'), roughness: 0.45 }),
     fabric: () => S({ name: 'niswonger_fabric', color: 0x8d9094, roughness: 0.95 }),
     paint: () => S({ name: 'niswonger_paint', vertexColors: true, roughness: 0.62 }),
@@ -407,7 +432,8 @@ function mats() {
     light: () => S({ name: 'niswonger_light', color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 3 }),
     atlas: () => S({ name: 'niswonger_atlas', map: tx('atlas'), alphaTest: 0.5, roughness: 0.7 }),
     screen: function () { const a = this.atlas.map; return S({ name: 'niswonger_screen', map: a, emissiveMap: a, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }); },
-    gblock: () => { const t = tx('gblock'); return S({ name: 'niswonger_glass_block', map: t, emissiveMap: t, emissive: 0x9aa4ad, emissiveIntensity: 0.3, roughness: 0.2 }); },
+    // polish: the sash glazing; daylight by time of day (todPump), 'light' in the name keeps it off the interior probe
+    sash: () => { const t = tx('sash'); return S({ name: 'niswonger_sash_light', map: t, emissiveMap: t, emissive: 0xdfe9f2, emissiveIntensity: 0.9, roughness: 0.25, envMapIntensity: 0.3 }); },
     glass: () => GLASS,
     glassBlue: () => GLASS_BLUE,
   });
@@ -676,8 +702,17 @@ function* plan(K, live) {
     const SH = [[-1291.8, -1290.2], [-1296.2, -1294.6], [-1309.6, -1308], [-1313.8, -1312.2]].map(([a, b]) => ({ u0: a, u1: b, y0: GY0, y1: GY1 }));
     face('wbrick', 'z', HX0, 1, HZ0, HZ1, 0, HD, WH); face('wbrick', 'x', HZ1, -1, HX0, HX1, 0, HD, SH); vq('wbrick', 'z', HX1, -1, HZ0, HZ1, 0, HD);
     vq('paint', 'z', HX0 + 0.006, 1, HZ0, HZ1, 0, 0.3, 1, C.base); vq('paint', 'x', HZ1 - 0.006, -1, HX0, HX1, 0, 0.3, 1, C.base); vq('paint', 'z', HX1 - 0.006, -1, HZ0, HZ1, 0, 0.3, 1, C.base);
-    for (const h of WH) { jambs('wbrick', 'z', HX0, HX0 - 0.16, h); vq('gblock', 'z', HX0 - 0.16, 1, h.u0, h.u1, h.y0, h.y1); box('paint', HX0 - 0.16, h.y0 - 0.06, h.u0 - 0.04, HX0 + 0.05, h.y0, h.u1 + 0.04, C.tan); }
-    for (const h of SH) { jambs('wbrick', 'x', HZ1, HZ1 + 0.16, h); vq('gblock', 'x', HZ1 + 0.16, -1, h.u0, h.u1, h.y0, h.y1); box('paint', h.u0 - 0.04, h.y0 - 0.06, HZ1 - 0.05, h.u1 + 0.04, h.y0, HZ1 + 0.16, C.tan); }
+    // polish: steel sash in place of the glass block (the refs' tall multi-pane windows): painted panes, and geometric bars
+    // 0.05 m proud of the glass (a frame, 3 mullions, 9 glazing bars, the transom 4 panes down heavier)
+    const SC = lin(0x5d6670);
+    const sash = (ax, cg, cr, h) => {
+      const s = cr > cg ? 1 : -1, ph = (h.y1 - h.y0) / 10, pw = (h.u1 - h.u0) / 4;
+      img('sash', ax, cg, s, h.u0, h.u1, h.y0, h.y1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      for (let i = 0; i <= 4; i++) { const u = h.u0 + i * pw, d = i % 4 ? 0.016 : 0.04; wb('paint', ax, cg, cr, Math.max(h.u0, u - d), Math.min(h.u1, u + d), h.y0, h.y1, SC); }
+      for (let j = 0; j <= 10; j++) { const y = h.y1 - j * ph, d = j % 10 ? (j === 4 ? 0.035 : 0.014) : 0.04; wb('paint', ax, cg, cr, h.u0, h.u1, Math.max(h.y0, y - d), Math.min(h.y1, y + d), SC); }
+    };
+    for (const h of WH) { jambs('wbrick', 'z', HX0, HX0 - 0.16, h); sash('z', HX0 - 0.16, HX0 - 0.11, h); box('paint', HX0 - 0.16, h.y0 - 0.06, h.u0 - 0.04, HX0 + 0.05, h.y0, h.u1 + 0.04, C.tan); }
+    for (const h of SH) { jambs('wbrick', 'x', HZ1, HZ1 + 0.16, h); sash('x', HZ1 + 0.16, HZ1 + 0.11, h); box('paint', h.u0 - 0.04, h.y0 - 0.06, HZ1 - 0.05, h.u1 + 0.04, h.y0, HZ1 + 0.16, C.tan); }
     // white deck, light trusses along x, purlins along z
     hq('ceil', HX0, HZ0, HX1, HZ1, HD, true);
     const Bt = B('paint', true);
@@ -712,11 +747,11 @@ function* plan(K, live) {
     Y(i0, j0, DX0, j0 + 0.1); Y(i0, j1 - 0.1, i1, j1); Y(i0, j0, i0 + 0.1, j1); Y(i1 - 0.1, j0, i1, j1);
     Y(DX0 - 0.1, BH, DX0, j1); Y(DX1, BH, DX1 + 0.1, j1); // walkway from the doorway
     for (const [x, z] of [[-1304, 1218.0], [-1297, 1232.0]]) { Y(x - 0.6, z - 0.05, x + 0.6, z + 0.05); Y(x - 0.05, z - 1.0, x + 0.05, z - 0.05); } // nose T-marks
-    // workbenches with a pegboard over them (west wall)
+    // workbenches with a pegboard over them (west wall); polish: blue frames as in the refs
     for (const [z0, z1] of [[1227.4, 1230.8], [1232.9, 1236.2]]) {
       box('wood', HX0, 0.86, z0, HX0 + 0.75, 0.92, z1);
-      for (const z of [z0 + 0.08, z1 - 0.08]) for (const x of [HX0 + 0.06, HX0 + 0.69]) box('metal', x - 0.03, 0, z - 0.03, x + 0.03, 0.86, z + 0.03, C.grey);
-      box('metal', HX0 + 0.05, 0.25, z0 + 0.05, HX0 + 0.7, 0.28, z1 - 0.05, C.grey);
+      for (const z of [z0 + 0.08, z1 - 0.08]) for (const x of [HX0 + 0.06, HX0 + 0.69]) box('metal', x - 0.03, 0, z - 0.03, x + 0.03, 0.86, z + 0.03, C.blue);
+      box('metal', HX0 + 0.05, 0.25, z0 + 0.05, HX0 + 0.7, 0.28, z1 - 0.05, C.blue); box('paint', HX0 + 0.72, 0.74, z0, HX0 + 0.75, 0.86, z1, C.blue);
       panel('z', HX0 + 0.012, 1, z0, z1, 1.05, 2.1, A.peg);
       solid(HX0, z0, HX0 + 0.75, z1, 0, 0.92, 'metal');
     }
@@ -766,6 +801,94 @@ function* plan(K, live) {
   }
   yield;
 
+  // ================================================================ polish: hangar clutter (tool chests, tug, stand, ladder,
+  // drums, east benches, chocks, hose reel); colliders on everything a player can bump, clear of the navOpen lanes and doors
+  {
+    const capZ = (k, x, y, z, r, n, s, col) => { const Bk = B(k, !!col); for (let i = 0; i < n; i++) { const a0 = (i / n) * 2 * PI, a1 = ((i + 1) / n) * 2 * PI; tn(Bk, [x, y, z], [x + r * Math.cos(a0), y + r * Math.sin(a0), z], [x + r * Math.cos(a1), y + r * Math.sin(a1), z], [0, 0, s], col); } };
+    const wheelZ = (x, y, z0, z1, r, col = C.black) => { cylZ('metal', x, y, z0, z1, r, 10, col); capZ('metal', x, y, z0, r, 10, -1, col); capZ('metal', x, y, z1, r, 10, 1, col); };
+    // red roll cabs with a top chest: (ax: the wall the back is on, c0/c1 the depth planes front last, u0..u1 along it)
+    const rollCab = (ax, cb, cf, u0, u1) => {
+      const s = cf > cb ? 1 : -1, H = 1.45, f = (a, b, y0, y1, col, d0 = 0, d1 = 0) => wb('paint', ax, cb + s * d0, cf + s * d1, a, b, y0, y1, col);
+      f(u0, u1, 0.12, 0.98, C.red); f(u0 + 0.05, u1 - 0.05, 0.98, H - 0.03, C.red, 0.08, -0.06); f(u0, u1, H - 0.03, H, C.black, 0.06, -0.04);
+      for (const [y, n] of [[0.2, 3], [0.62, 4], [1.04, 4]]) for (let r = 0; r < n; r++) {
+        const yy = y + r * (y < 0.6 ? 0.13 : 0.095), fc = y > 1 ? cf - s * 0.06 : cf;
+        wb('paint', ax, fc, fc + s * 0.006, u0 + 0.04, u1 - 0.04, yy, yy + 0.008, C.black);
+        wb('metal', ax, fc, fc + s * 0.03, u0 + 0.12, u1 - 0.12, yy + 0.03, yy + 0.045, C.chrome);
+      }
+      for (const u of [u0 + 0.06, u1 - 0.06]) for (const d of [0.08, Math.abs(cf - cb) - 0.08]) { const c = cb + s * d; ax === 'x' ? cylY('metal', u, c, 0, 0.12, 0.05, 6, C.black) : cylY('metal', c, u, 0, 0.12, 0.05, 6, C.black); }
+      ax === 'x' ? solid(u0, Math.min(cb, cf), u1, Math.max(cb, cf), 0, H, 'metal') : solid(Math.min(cb, cf), u0, Math.max(cb, cf), u1, 0, H, 'metal');
+    };
+    rollCab('z', HX0, HX0 + 0.55, 1217.2, 1218.4);
+    rollCab('x', HZ1, HZ1 - 0.6, -1294.0, -1292.6);
+    // yellow aircraft tug (tow bar to the east, past its collider)
+    {
+      const x0 = -1309, x1 = -1306.6, z0 = 1230.2, z1 = 1231.4;
+      box('paint', x0, 0.2, z0 + 0.21, x1, 0.62, z1 - 0.21, C.yellow); box('paint', x0, 0.62, z0 + 0.21, x0 + 0.9, 0.95, z1 - 0.21, C.yellow);
+      for (const z of [z0 + 0.02, z1 - 0.2]) box('paint', x0, 0.5, z, x1, 0.56, z + 0.18, C.yellow); // fenders
+      box('paint', x0 + 0.05, 0.12, z0 + 0.21, x1 - 0.05, 0.2, z1 - 0.21, C.black);
+      box('paint', x0 + 1.05, 0.62, z0 + 0.3, x0 + 1.5, 0.72, z1 - 0.3, C.black); box('paint', x0 + 0.95, 0.72, z0 + 0.3, x0 + 1.05, 1.1, z1 - 0.3, C.black); // seat
+      K.beam(B('metal', true), [x0 + 1.95, 0.62, (z0 + z1) / 2], [x0 + 1.7, 1.05, (z0 + z1) / 2], 0.04, C.black); cylY('metal', x0 + 1.7, (z0 + z1) / 2, 1.04, 1.08, 0.16, 10, C.black);
+      for (const x of [x0 + 0.45, x1 - 0.45]) { wheelZ(x, 0.24, z0, z0 + 0.2, 0.24); wheelZ(x, 0.24, z1 - 0.2, z1, 0.24); }
+      box('paint', x0 + 0.1, 0.3, z0 + 0.2, x0 + 0.8, 0.45, z0 + 0.21, C.black); box('paint', x0 + 0.1, 0.3, z1 - 0.21, x0 + 0.8, 0.45, z1 - 0.2, C.black); // vents
+      K.beam(B('metal', true), [x1, 0.32, (z0 + z1) / 2], [x1 + 0.85, 0.22, (z0 + z1) / 2], 0.05, C.steelD);
+      solid(x0, z0, x1, z1, 0, 1.1, 'metal');
+    }
+    // second engine stand (yellow) with a flat-four on it
+    {
+      const x0 = -1305.2, x1 = -1303.8, z0 = 1238.6, z1 = 1240.6, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+      for (const x of [x0 + 0.05, x1 - 0.05]) { box('paint', x - 0.04, 0.08, z0, x + 0.04, 0.16, z1, C.yellow); box('paint', x - 0.03, 0.16, zm - 0.03, x + 0.03, 0.62, zm + 0.03, C.yellow); }
+      box('paint', x0, 0.08, z0, x1, 0.14, z0 + 0.08, C.yellow); box('paint', x0, 0.08, z1 - 0.08, x1, 0.14, z1, C.yellow);
+      for (const x of [x0 + 0.05, x1 - 0.05]) for (const z of [z0 + 0.04, z1 - 0.04]) cylY('metal', x, z, 0, 0.08, 0.04, 6, C.black);
+      box('metal', xm - 0.25, 0.62, zm - 0.45, xm + 0.25, 0.98, zm + 0.4, C.grey); // crankcase
+      for (const dz of [-0.28, 0.12]) for (const s of [-1, 1]) {
+        cylX('metal', 0.82, zm + dz, s > 0 ? xm + 0.25 : xm - 0.6, s > 0 ? xm + 0.6 : xm - 0.25, 0.1, 8, C.steelD); // cylinders
+        box('metal', s > 0 ? xm + 0.6 : xm - 0.66, 0.74, zm + dz - 0.1, s > 0 ? xm + 0.66 : xm - 0.6, 0.92, zm + dz + 0.1, C.silver); // heads
+      }
+      cylZ('metal', xm, 0.84, zm - 0.6, zm - 0.45, 0.13, 10, C.silver); capZ('metal', xm, 0.84, zm - 0.6, 0.13, 10, -1, C.silver); // prop flange
+      box('metal', xm - 0.12, 0.98, zm - 0.2, xm + 0.12, 1.15, zm + 0.25, C.black); // sump / induction on top
+      solid(x0, z0, x1, z1, 0, 1.15, 'metal');
+    }
+    // aluminium A-frame ladder (open along z)
+    {
+      const x0 = -1294.8, x1 = -1294.2, z0 = 1219.1, z1 = 1219.9, zt = (z0 + z1) / 2, H = 1.86, Bm = B('metal', true);
+      for (const x of [x0 + 0.03, x1 - 0.03]) { K.beam(Bm, [x, 0, z0], [x, H - 0.05, zt - 0.06], 0.045, C.silver); K.beam(Bm, [x, 0, z1], [x, H - 0.05, zt + 0.06], 0.045, C.silver); }
+      for (let k = 1; k <= 5; k++) { const y = k * 0.3, f = y / H, z = z0 + (zt - 0.06 - z0) * f; box('metal', x0 + 0.03, y - 0.02, z - 0.05, x1 - 0.03, y, z + 0.05, C.silver); }
+      box('paint', x0, H - 0.06, zt - 0.14, x1, H, zt + 0.14, C.yellow);
+      solid(x0, z0, x1, z1, 0, H, 'metal');
+    }
+    // blue drums in the south-west corner
+    for (const [x, z] of [[-1315.3, 1244.6], [-1314.5, 1244.7]]) {
+      cylY('metal', x, z, 0, 0.88, 0.29, 14, C.blue); disc('metal', x, z, 0.88, 0.29, 14, C.blue, true);
+      for (const y of [0.29, 0.58]) cylY('metal', x, z, y - 0.015, y + 0.015, 0.297, 14, C.navy);
+      cylY('metal', x + 0.12, z, 0.88, 0.9, 0.04, 6, C.navy);
+      solid(x - 0.29, z - 0.29, x + 0.29, z + 0.29, 0, 0.88, 'metal');
+    }
+    // blue workbenches on the east wall with pegboards
+    for (const [z0, z1] of [[1231.2, 1234.6], [1239.6, 1242.0]]) {
+      const xa = -1288.1;
+      box('paint', xa, 0.86, z0, HX1, 0.92, z1, C.grey);
+      for (const z of [z0 + 0.08, z1 - 0.08]) for (const x of [xa + 0.06, HX1 - 0.06]) box('metal', x - 0.03, 0, z - 0.03, x + 0.03, 0.86, z + 0.03, C.blue);
+      box('metal', xa + 0.05, 0.25, z0 + 0.05, HX1 - 0.05, 0.28, z1 - 0.05, C.blue); box('paint', xa, 0.74, z0, xa + 0.03, 0.86, z1, C.blue);
+      box('paint', xa + 0.1, 0.92, z0 + 0.3, xa + 0.4, 1.04, z0 + 0.75, C.red); // a parts bin
+      panel('z', HX1 - 0.012, -1, z0, z1, 1.05, 1.05 + (z1 - z0) / 3.2, A.peg);
+      solid(xa, z0, HX1, z1, 0, 0.92, 'metal');
+    }
+    // yellow wheel chocks at the mains (no collider: ankle height, under the wings)
+    const chock = (x, z) => { box('paint', x - 0.09, 0, z - 0.07, x + 0.09, 0.07, z + 0.07, C.yellow); box('paint', x - 0.09, 0.07, z - 0.04, x + 0.09, 0.11, z + 0.04, C.yellow); };
+    for (const [x, z] of [[-1306.4, 1221.2], [-1301.6, 1221.2]]) { chock(x, z - 0.24); chock(x, z + 0.24); }
+    for (const [x, z] of [[-1298.6, 1236.05], [-1295.4, 1236.05]]) { chock(x, z - 0.4); chock(x, z + 0.4); }
+    // hose reel on the south wall
+    {
+      const x = -1306.4, y = 1.25, zw = HZ1;
+      box('paint', x - 0.2, y - 0.38, zw - 0.04, x + 0.2, y - 0.3, zw, C.steelD);
+      for (const d of [0.06, 0.3]) { const z = zw - d; capZ('metal', x, y, z, 0.32, 14, 1, C.red); capZ('metal', x, y, z, 0.32, 14, -1, C.red); }
+      cylZ('metal', x, y, zw - 0.29, zw - 0.07, 0.22, 12, C.black);
+      K.beam(B('metal', true), [x + 0.2, y - 0.1, zw - 0.18], [x + 0.32, 0.4, zw - 0.3], 0.025, C.black);
+      K.beam(B('metal', true), [x + 0.32, 0.4, zw - 0.3], [x + 0.2, 0.02, zw - 0.5], 0.025, C.black);
+    }
+  }
+  yield;
+
   // ================================================================ aircraft colliders, lights (6), interior boxes, nav
   {
     const m = 'metal';
@@ -777,10 +900,11 @@ function* plan(K, live) {
     solid(-1302.79, 1235.0, -1291.21, 1236.3, 0, 1.3, m); solid(-1298.96, 1239.5, -1295.04, 1240.46, 0, 1.5, m);
   }
   for (const x of [-1321, -1307, -1293]) K.light(x, 8, 1206, { color: 0xfff4e6, intensity: 45, distance: 22 });
-  for (const [x, z] of [[-1309, 1220], [-1295, 1228], [-1305, 1239]]) K.light(x, 6, z, { color: 0xf2f6ff, intensity: 35, distance: 18 });
+  for (const [x, z] of [[-1309, 1220], [-1295, 1228], [-1305, 1239]]) K.light(x, 6, z, { color: 0xfff2e0, intensity: 40, distance: 18 }); // polish: warmer, a little brighter (was 0xf2f6ff, 35)
   K.interior({ x0: -1331, z0: 1189, x1: -1326, z1: 1200 }, -0.3, 4.7, { fog: 1 });
   K.interior({ x0: -1329.5, z0: 1200, x1: -1287, z1: 1212.2 }, -0.3, 12.6, { fog: 1 });
-  K.interior({ x0: -1316.5, z0: 1212.2, x1: -1287, z1: 1245.8 }, -0.3, 7.85, { fog: 1 });
+  // polish: the bay's air at 0.3 (was 1, the outdoor haze), so the far end of the bright bay stays crisp by day
+  K.interior({ x0: -1316.5, z0: 1212.2, x1: -1287, z1: 1245.8 }, -0.3, 7.85, { fog: 0.3 });
   if (!live) {
     K.navOpen.push([-1333.5, 1194.5, -1328.5, 1194.5, 1.4], [-1328, 1194.5, -1328, 1202.5, 2], [-1327.5, 1202.5, -1290, 1202.5, 2.5], [-1318, 1209.6, -1290, 1209.6, 2]);
     K.navOpen.push([-1289.6, 1209, -1289.6, 1216, 1.6], [-1289.6, 1213, -1289.6, 1244, 1.6], [-1315, 1215.6, -1289, 1215.6, 1.2], [-1315, 1228, -1289, 1228, 1.2], [-1315, 1243, -1289, 1243, 1.6]);
@@ -891,7 +1015,9 @@ export function niswongerInterior(tb = 0) {
   const NOPROBE = new Set([GLASS, GLASS_BLUE]);
   const mark = (m) => {
     if (!m.isMesh) return;
-    m.castShadow = false;
+    // polish: no sun shadows either: the roof shell is collider-only, so the sun map let the outside reach in and drew
+    // grainy dark streaks (trusses, tails) over the floor and walls by day (gone at night; not haze, not AO)
+    m.castShadow = false; m.receiveShadow = false;
     const mm = m.material;
     if (mm && !NOPROBE.has(mm) && !/light|screen|pool/.test(mm.name || '')) mm.userData.interior = true;
   };
@@ -912,7 +1038,7 @@ export function niswongerInterior(tb = 0) {
       const addPlanes = (ms) => {
         if (!ms || !ms.length) return;
         let t = 0;
-        for (const m of ms) { mark(m); m.receiveShadow = true; K.group.add(m); t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }
+        for (const m of ms) { mark(m); K.group.add(m); t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }
         out.tris = tris + Math.round(t); out.draws = K.group.children.length; K.group.userData.tris = out.tris;
       };
       try {
@@ -922,7 +1048,14 @@ export function niswongerInterior(tb = 0) {
       return { group: K.group };
     })()),
   };
-  out.update = () => {};
+  // polish: the sash glazing follows the time of day (as aquatic-interior.js todPump): sky light by day, a warm glow at
+  // sunset, dark blue-grey glass at night (albedo down too, so the room's lights don't paint the panes pale)
+  let lastTod = '';
+  out.update = () => {
+    const t = currentTod(); if (t === lastTod || !out.group) return; lastTod = t;
+    const m = M.sash, day = t === 'night' ? 0.03 : t === 'sunset' ? 0.6 : t === 'overcast' ? 0.75 : t === 'morning' ? 0.85 : 0.95;
+    m.emissive.set(t === 'sunset' ? 0xffc890 : t === 'night' ? 0x203048 : 0xdfe9f2); m.emissiveIntensity = day; m.color.set(t === 'night' ? 0x3a4450 : 0xffffff);
+  };
   out.isShown = () => !!(out.group && out.group.visible && out.group.parent);
   out.noGrass = [r(-1331.1, 1189, -1326, 1200), r(-1329.5, 1200, -1287, 1212), r(-1316.5, 1212.2, -1287, 1245.8)];
   return out;

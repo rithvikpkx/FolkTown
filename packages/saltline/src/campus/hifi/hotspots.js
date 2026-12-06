@@ -31,6 +31,10 @@
 //  - `interiorBoxes`: [{ min, max }] -> hifi/index.js puts the one containing the camera into level.interiorBoxes[0].
 //  - `interiorFog` (number, optional; or per box `fog`): the air density inside the module's interiorBoxes relative to outdoors
 //    for render.js' volumetric haze while that box is level.interiorBoxes[0] (camera inside, or the nearest box). 0 = clear
+//  - `hazeBoxes` (optional, up to 4): [{ c: [x, y, z], h: [hx, hy, hz], yaw, fog? }] yawed boxes (yaw as Object3D.rotation.y,
+//    y in the interiorBoxes' frame) the haze fills instead of the axis-aligned interiorBoxes, for rotated halls cut into many
+//    camera boxes (Elliott). While the camera's box is one of the module's, render.js fills these plus the module's nearest boxes
+//    that none of them covers (hifi/index.js level.hazeBoxes, 4 slots). Without them: the camera's box + its module's nearest ones.
 //    air, 1 = the outdoor air, unset = the default dusty-interior air (1 + tune.volInteriorDust = 7x, the Saltline shed),
 //    which veils a 30 m hall by day. Opt-in; one uniform per frame either way, so it costs nothing outside.
 //  - `lights`: PointLight[] (added to the group when parentless). They describe the lights and are never shown themselves:
@@ -103,7 +107,7 @@
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, ExtrudeGeometry, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, Shape, Sphere, Vector2, Vector3 } from 'three';
 import { createLightPool, describeOnly } from './lights.js';
-import { compileForWorld } from './prewarm.js';
+import { compileForWorld, compileShadowDepth } from './prewarm.js';
 import { fixModule } from './collision-fixes.js';
 import { lampLitTree } from './night.js';
 import { nightGlassTree } from '../hotspots/lib/glass.js';
@@ -250,10 +254,38 @@ async function uploadTextures(gl, group, budget = 4) {
     }
   });
   let n = 0, t0 = performance.now();
+  const isUp = (t) => { try { return !!gl.properties.get(t).__webglInit; } catch { return true; } };
+  // An <img> texture decodes again inside texImage2D (WebGL wants it un-premultiplied / unconverted, so the browser's decoded
+  // cache is no use): a 2048² map was a 45-50 ms upload. As prewarm.js does at load: decode the file to an ImageBitmap on
+  // Chrome's worker threads (fetched Blob, HTTP cache), swap it into the Source just for the upload, then swap the <img> back.
+  const bySrc = new Map();
+  if (typeof createImageBitmap === 'function' && typeof HTMLImageElement !== 'undefined' && param('bitmap') !== '0') {
+    for (const t of todo) {
+      const sr = t.source, img = sr && sr.data;
+      if (!(img instanceof HTMLImageElement) || !img.complete || !img.naturalWidth || img.naturalWidth * img.naturalHeight < 512 * 512 || !/^https?:/.test(img.currentSrc || img.src) || !texReady(t) || isUp(t)) continue;
+      let ts = bySrc.get(sr); if (!ts) bySrc.set(sr, (ts = [])); ts.push(t);
+    }
+  }
+  const bmps = new Map();
+  await Promise.all([...bySrc].map(([sr, ts]) => {
+    const raw = (t) => !t.colorSpace || t.colorSpace === 'NoColorSpace', f = ts[0];
+    if (ts.some((t) => t.flipY !== f.flipY || t.premultiplyAlpha !== f.premultiplyAlpha || raw(t) !== raw(f))) return null;
+    const img = sr.data, opts = { imageOrientation: f.flipY ? 'flipY' : 'from-image', premultiplyAlpha: f.premultiplyAlpha ? 'premultiply' : 'none', colorSpaceConversion: raw(f) ? 'none' : 'default' };
+    return fetch(img.currentSrc || img.src, { cache: 'force-cache' }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status))))
+      .then((b) => createImageBitmap(b, opts)).then((bm) => { bmps.set(sr, { bm, img, ts }); }, () => {});
+  }));
+  for (const [sr, { bm, img, ts }] of bmps) {
+    if (n && performance.now() - t0 > budget) { await nextFrame(); t0 = performance.now(); }
+    if (sr.data !== img || ts.every(isUp)) { bm.close(); continue; }
+    const keep = ts.map((t) => [t.flipY, t.premultiplyAlpha]);
+    sr.data = bm;
+    for (const t of ts) { t.flipY = false; t.premultiplyAlpha = false; } // applied in the bitmap (ignored for bitmaps anyway)
+    try { for (const t of ts) if (!isUp(t)) { gl.initTexture(t); n++; } } catch { /* not fatal */ }
+    ts.forEach((t, i) => { t.flipY = keep[i][0]; t.premultiplyAlpha = keep[i][1]; });
+    sr.data = img; bm.close(); // a later needsUpdate re-uploads from the <img>
+  }
   for (const t of todo) {
-    if (!texReady(t)) continue;
-    let up = false; try { up = !!gl.properties.get(t).__webglInit; } catch { up = true; }
-    if (up) continue;
+    if (!texReady(t) || isUp(t)) continue;
     if (n && performance.now() - t0 > budget) { await nextFrame(); t0 = performance.now(); }
     try { gl.initTexture(t); n++; } catch { /* not fatal */ }
   }
@@ -319,6 +351,16 @@ function postProcess(G, name, h) {
     const fog = q.fog != null ? +q.fog : h.interiorFog != null ? +h.interiorFog : null; // render.js volumetric air in the box (header)
     return { min, max, key: name, ...(fog != null && isFinite(fog) ? { fog: Math.max(0, fog) } : {}) }; // key: the module (hifi/index.js re-captures the interior env probe when it changes)
   });
+  // yawed air boxes for render.js' interior haze (header: `hazeBoxes`): lifted like the interiorBoxes; each interior box
+  // shares the module's list, and is `covered` when its centre is inside one of them (index.js then skips it)
+  const hazeBoxes = (h.hazeBoxes || []).filter((q) => q && q.c && q.h).slice(0, 4).map((q) => {
+    const fog = q.fog != null ? +q.fog : h.interiorFog != null ? +h.interiorFog : null;
+    return { c: [+q.c[0], +q.c[1] + lift.baseAt(+q.c[0], +q.c[2]), +q.c[2]], h: [+q.h[0], +q.h[1], +q.h[2]], yaw: +q.yaw || 0, key: name, ...(fog != null && isFinite(fog) ? { fog: Math.max(0, fog) } : {}) };
+  });
+  if (hazeBoxes.length) {
+    const inHz = (x, y, z) => hazeBoxes.some((o) => { const dx = x - o.c[0], dz = z - o.c[2], c = Math.cos(o.yaw), s = Math.sin(o.yaw); return Math.abs(dx * c - dz * s) <= o.h[0] && Math.abs(y - o.c[1]) <= o.h[1] && Math.abs(dx * s + dz * c) <= o.h[2]; });
+    for (const b of interiorBoxes) { b.haze = hazeBoxes; b.covered = inHz((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); }
+  }
   const lights = (h.lights || []).filter((q) => q && q.isLight);
   for (const lt of lights) if (!lt.parent) { if (lift.sprawl) lt.position.y += lift.baseAt(lt.position.x, lt.position.z); h.group.add(lt); } // (sprawling: added after the per-child lift)
   describeOnly(lights);
@@ -629,7 +671,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       const gl = G.renderer;
       if (gl && gl.compileAsync && G.camera && G.scene) {
         group.visible = false; l.group.add(group);
-        try { group.updateMatrixWorld(true); await compileForWorld(gl, group, G.camera, G.scene); } catch { /* not fatal */ }
+        try { group.updateMatrixWorld(true); await Promise.all([compileForWorld(gl, group, G.camera, G.scene), compileShadowDepth(gl, group, G.camera, G.scene)]); } catch { /* not fatal */ }
         try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
       }
       adoptInterior(l, group, r.floors);
@@ -711,7 +753,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       st('compile');
       // compile its materials in parallel instead of on first sight (textures: prewarm.js re-scans the level root)
       const gl = G.renderer;
-      if (gl && gl.compileAsync && G.camera && G.scene) { try { await compileForWorld(gl, l.group, G.camera, G.scene); } catch { /* not fatal */ } }
+      if (gl && gl.compileAsync && G.camera && G.scene) { try { await Promise.all([compileForWorld(gl, l.group, G.camera, G.scene), compileShadowDepth(gl, l.group, G.camera, G.scene)]); } catch { /* not fatal */ } }
       st('textures');
       try { await uploadTextures(gl, l.group); } catch { /* not fatal */ }
       l.warming = false;

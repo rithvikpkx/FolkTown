@@ -56,6 +56,8 @@ const BAY = 28.2, PIL = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5], NICHE = [-3, 0, 3], P
 const BAR = { P: 0.3, A: 0.085, seg: 6 };
 const TERR = { x1: 62.4, z0: 18.2, z1: 38.2, y: 2.3 }, ST = { z0: 14.0, n: 14, t: 0.3, x0: 59.6, x1: 62.0 };
 const ENT = { y: 0.76, x0: 26.4, x1: 31.8, z0: 87.0, z1: 89.2, n: 4, h: 0.19, t: 0.32, w: 3.6 };
+// low curb step in front of the bottom tread [x0, z0, x1, z1] and its top (local; the sidewalk is ~0.1-0.2 below 0)
+const PLINTH = [DC[0] - ENT.w / 2 - 0.2, ENT.z1 + ENT.n * ENT.t, DC[0] + ENT.w / 2 + 0.2, ENT.z1 + ENT.n * ENT.t + 0.4], PLINTH_Y = 0.04;
 const ANNEX = [[55.9, 0], [55.8, -5.1], [55.4, -6.1], [54.7, -6.9], [53.6, -7.3], [46, -7.4], [45.9, -8.3], [45.3, -9], [44.5, -9.5], [32.9, -9.7], [25.6, -9.7], [14, -9.7], [13.1, -9.2], [12.7, -8.3], [12.5, -7.6], [5.1, -7.8], [4.2, -7.6], [3.3, -6.7], [2.9, -5.9], [2.8, 0]];
 const AN_H = 4.5, CONN = { x0: 25.4, x1: 33.0, z0: -9.7, z1: 0, y1: 12.85 };
 
@@ -508,6 +510,7 @@ export async function build(G, zone) {
     const zf = 87.8, y0 = ENT.y;
     K.box('step', ENT.x0, -0.3, ENT.z0, ENT.x1, y0, ENT.z1);
     K.steps('step', [DC[0], ENT.z1 + ENT.n * ENT.t], [0, -1], ENT.w, ENT.n, ENT.h, ENT.t);
+    K.box('step', PLINTH[0], -0.5, PLINTH[1], PLINTH[2], PLINTH_Y, PLINTH[3]); // curb step from the sidewalk
     for (const [x0, x1] of [[27.4, 28.15], [30.05, 30.8]]) { // outer piers with grooved, stepped tops (entrance-deco-door)
       K.box('lime', x0, y0, 86.9, x1, 5.3, 87.95);
       K.box('limeP', x0 - 0.06, y0, 86.9, x1 + 0.06, y0 + 0.3, 88.0);
@@ -752,6 +755,9 @@ export async function build(G, zone) {
   // entrance landing + steps (K.steps: step i covers i*t..(i+1)*t out from the bottom edge at height (i+1)*h)
   S(rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1), { topY: ENT.y });
   for (let i = 0, zb = ENT.z1 + ENT.n * ENT.t; i < ENT.n; i++) S(rect(DC[0] - ENT.w / 2, zb - (i + 1) * ENT.t, DC[0] + ENT.w / 2, zb - i * ENT.t), { topY: (i + 1) * ENT.h });
+  // curb step: the sidewalk sits 0.1-0.2 m below the module base, so without it the first rise from the ground to step 2
+  // (within walk mode's 0.4 m radius of the bottom tread) is more than a step and ?walk=1 stalls at the foot of the stair
+  S(rect(...PLINTH), { topY: PLINTH_Y });
   S(ANNEX, { topY: AN_H }); S(rect(CONN.x0, CONN.z0, CONN.x1, CONN.z1), { topY: CONN.y1 });
   S(HR, { baseY: 16.4, topY: 22.5, proxyFrom: 0 }); // hall roof over the house ceiling
   S(rect(DC[0] - R1, HZ, DC[0] + R1, 62.4), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 }); // ring roof over the foyer ceiling

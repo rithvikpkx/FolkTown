@@ -12,7 +12,7 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 **Online play:** works on the site. The game server was last deployed on 4 December with the bench fix (`pnpm deploy:server`, see `docs/multiplayer.md`), and `/healthz` reports world `dfca46d7…`, the same as the site. When the colliders change, re-bake, then deploy the server right before the site, or the server refuses clients with 4003.
 
-**Testing a branch online (since 5 December, on `dev`):** nobody deploys a server for testing any more. The `dev` preview and every other branch preview play on servers that take their builds from the previews themselves (`docs/multiplayer.md`, "The dev server" and "Test servers"). **Agents:** when the person you work with wants to try a branch online, or you have pushed a branch that changes the colliders or the server, ask them whether to start a test server; on a yes run `pnpm test-server up` (push the branch first), and `pnpm test-server down` when they are done or the branch is merged. `pnpm test-server status` shows who holds what. A branch whose server and world are the same as `dev`'s needs none. The live server is still deployed by hand, right before a release to `main`.
+**Testing a branch online (5 December; it works for branches that hold this paragraph):** nobody deploys a server for testing any more. The `dev` preview and every other branch preview play on servers that take their builds from the previews themselves (`docs/multiplayer.md`, "The dev server" and "Test servers"). **Agents:** when the person you work with wants to try a branch online, or you have pushed a branch that changes the colliders or the server, ask them whether to start a test server; on a yes run `pnpm test-server up` (push the branch first), and `pnpm test-server down` when they are done or the branch is merged. `pnpm test-server status` shows who holds what. A branch whose server and world are the same as `dev`'s needs none. The live server is still deployed by hand, right before a release to `main`.
 
 **Checks on v1 (2 December, on an M1 MacBook with 16 GB):**
 - `pnpm test` (78 files, 1500 passed, 3 skipped) and `pnpm -r typecheck` pass. The Collision bake's 22,500 probes agree with the game, and the golden traces are current.
@@ -21,7 +21,7 @@ The handoff file. Update it at the end of every work package, so a session that 
 - The two-window check passes 18 of 21 on each of two runs; the pre-merge build passes 21 of 21 on the same machine. The two checks that fail both times time the second tab's frames. v1 draws 31–34 frames a second in each of the two tabs, against 41–44 for the pre-merge build, and less evenly (known gap 111).
 - A 1-minute soak of 4 Rooms of 16 Bots kept the Tick at 0.94 ms on average, with no late Ticks. Memory peaked at 275 MB (known gap 108).
 
-## Servers that deploy themselves: the dev server and test servers (5 December 2026): ON DEV, NOT ON MAIN
+## Servers that deploy themselves: the dev server and test servers (5 December 2026): ON BRANCH `claude/purdue-shooter-simplify-7d3aa1`, NOT ON DEV YET
 
 Until now only the holder of the panel key could put a world on a game server, so a branch that re-baked the collision could not be played online until he deployed. Now a server takes its build from the site's preview:
 
@@ -39,7 +39,8 @@ Checked on 5 December:
 
 Not finished:
 
-- **The dev server has no certificate**, so browsers can't reach it: it is on another node than the live server and needs its own DuckDNS name, `folktown-dev.duckdns.org` → 82.38.134.68 (the owner's DuckDNS account), then a certificate and one deploy (the commands are in `docs/multiplayer.md`). Until then `t4` holds `dev` through a claim made by hand (`refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`), which a sweep never removes; give it back with `pnpm test-server down --slot t4` once the dev server answers.
+- **It is not on `dev` yet.** The servers are running (the dev server and `t1` to `t4`), but a branch can only use them once it holds this work, because the preview has to serve `/server/manifest.json` and its page has to look for a server. Merge this branch into `dev` (a fast-forward when this was written); the `dev` preview then serves the list.
+- **The dev server has no certificate**, so browsers can't reach it: it is on another node than the live server and needs its own DuckDNS name, `folktown-dev.duckdns.org` → 82.38.134.68 (the owner's DuckDNS account), then a certificate and one deploy (the commands are in `docs/multiplayer.md`). Until then, once this is on `dev`, give `dev` a test server by hand: `git push origin origin/dev:refs/test-servers/t4/folktown-git-dev-rithvikpkx-7614s-projects.vercel.app`. A sweep never removes that claim; give it back with `pnpm test-server down --slot t4` once the dev server answers.
 - `AGENTS.md` (and `CLAUDE.md`, a link to it) does not mention test servers, because the team's rule is not to edit it until Ojas and Rithvik agree. The instruction for agents is in the START HERE section above and in `docs/multiplayer.md`.
 - Known gaps 123 to 125.
 

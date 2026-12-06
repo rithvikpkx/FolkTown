@@ -13,7 +13,9 @@
  * 1. With a state file. The drain must save the room to STATE_FILE, and the next server must take
  *    the file (moving it to <file>.used, deleted once every room in it is open again) and restore
  *    the room before it serves anyone. The tab must reconnect to the same room and seat (a resumed
- *    welcome, no 4005), and the lobby must still show that room.
+ *    welcome, no 4005), and the lobby must still show that room. The autosave has kept the file
+ *    since the join, so finding it after the drain doesn't show the drain wrote it; the server's
+ *    tests do (http.test.ts for the drain, crash.test.ts for a kill without one).
  * 2. Without one (STATE_FILE empty). The room is gone, so the tab's resume gets 4005 and Quick Play
  *    runs again: a welcome to a new room, not resumed. The lobby must show the new room wherever it
  *    shows one: ?room=, the code box, the state line, the invite link and the pause screen's Copy

@@ -16,9 +16,10 @@
 //
 // The AIO stop quirk: on DBH's AIO image bash is PID 1 and never passes on the SIGTERM a docker
 // stop sends, so the panel's Stop and Restart buttons wait up to 10 minutes and then kill the
-// server (no drain, rooms not saved). Update the server by deploying instead; typing `stop` in the
-// console saves the rooms and exits, and Wings starts it again. This tool never sends "restart"
-// to an AIO server.
+// server without a drain. Play goes on meanwhile and the autosave keeps the state file a few
+// seconds old, so after a Restart the rooms come back as they do after a crash. Update the server
+// by deploying instead; typing `stop` in the console saves the rooms and exits, and Wings starts
+// it again. This tool never sends "restart" to an AIO server.
 //
 // A server that follows a site: the deploy also uploads tools/net/follow-site.mjs as follow.mjs and
 // makes it what the server starts. With FOLLOW_SITE in the settings file (the dev server) it runs

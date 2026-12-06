@@ -16,6 +16,8 @@
  * Restarts: with a state file (`ServerOptions.stateFile`), a drain saves every room with people in
  * it before the first 1012, and the next start restores them before it handles any connection,
  * so the clients' automatic resumes land in the same rooms and seats (statefile.ts, rooms.ts).
+ * Between drains main.ts's autosave writes the same file every few seconds, so the rooms come back
+ * after a crash or a kill that skips the drain too.
  */
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -86,7 +88,8 @@ export interface ServerOptions {
   restoreHoldMs?: number;
   /**
    * The state file (statefile.ts): a drain saves the rooms to it and the start restores them
-   * from it. Default null: neither. main.ts passes `config.stateFile` (env `STATE_FILE`).
+   * from it. Default null: neither. main.ts passes `config.stateFile` (env `STATE_FILE`), and its
+   * autosave writes the file between drains too (`STATE_SAVE_S`).
    */
   stateFile?: string | null;
   /**

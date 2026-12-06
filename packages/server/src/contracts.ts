@@ -16,8 +16,9 @@
  * Every call happens on the one Node thread. Joins, commands and controls arrive between steps.
  *
  * Restarts: on drain the server saves every room with people in it to the state file
- * (`SavedRooms`, statefile.ts) before closing the sockets with 1012; the next process opens those
- * rooms again (`RoomOptions.restore`) and holds their seats for the resuming clients.
+ * (`SavedRooms`, statefile.ts) before closing the sockets with 1012, and the autosave saves them
+ * every few seconds between drains, for a crash or a kill; the next process opens those rooms
+ * again (`RoomOptions.restore`) and holds their seats for the resuming clients.
  *
  * The bottom of the file holds a stub room for tests and for running the server without the sim.
  */
@@ -196,9 +197,10 @@ export interface RoomHandle {
   dispose(): void;
   describe(): RoomInfo;
   /**
-   * The room's part of the state file, taken on drain after the last step and before any link
-   * closes: the tick, the match, and every person's seat with its current token. `dispose`
-   * follows. Throwing leaves this room out of the file.
+   * The room's part of the state file: the tick, the match, and every person's seat with its
+   * current token. Taken on drain after the last step and before any link closes, with `dispose`
+   * following, and every second between steps for the autosave, so it must change nothing.
+   * Throwing leaves this room out of the file.
    */
   save(): SavedRoomState;
 }
@@ -301,7 +303,8 @@ export const SAVED_ROOMS_FORMAT = 1;
 
 /**
  * The state file (env `STATE_FILE`): every room with people in it, written on drain before the
- * sockets close with 1012, and read once by the next process (statefile.ts).
+ * sockets close with 1012 and by the autosave every few seconds between drains, and read once by
+ * the next process (statefile.ts).
  */
 export interface SavedRooms {
   /** `SAVED_ROOMS_FORMAT`. */

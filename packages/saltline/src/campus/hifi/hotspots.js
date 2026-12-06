@@ -332,7 +332,20 @@ function interiorOf(h, lift, interiorBoxes, centre) {
     sh, lift: i.lift === false ? 0 : lift.sprawl ? sh : 0, state: 'pending', floors: [], shown: null,
     // auto (eager kit contents, no entrances known): beyond `show`, shown while the interiorBoxes are in view within `see`
     auto: i.auto ? interiorBoxes.reduce((bx, b) => bx.expandByPoint(b.min).expandByPoint(b.max), new Box3()) : null,
+    warm: warmList(i.warm),
   };
+}
+// interior.warm: work the build would do in one frame that can run ahead in slices while the interior is pending and the camera
+// comes within radius + WARM_PAD (tickInteriors, ~4 ms a frame): a function, an object of lazy getters (lazyMats: each property
+// read makes one material and its canvas textures), or an array of either
+const WARM_PAD = 80, WARM_MS = 4;
+function warmList(w) {
+  const out = [];
+  for (const x of Array.isArray(w) ? w : w ? [w] : []) {
+    if (typeof x === 'function') out.push(x);
+    else if (x && typeof x === 'object') for (const k of Object.getOwnPropertyNames(x)) out.push(() => x[k]);
+  }
+  return out;
 }
 
 /** one built module -> loader record (solids with world base/top, boxes, interiors, lights, nav carve, floor) */
@@ -747,14 +760,20 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   intStatus();
   const ibox = (p, b, pad) => p.x >= b.min.x - pad && p.x <= b.max.x + pad && p.z >= b.min.z - pad && p.z <= b.max.z + pad && p.y >= b.min.y - pad && p.y <= b.max.y + pad;
   const tickInteriors = (p, fr) => {
-    let changed = false;
+    let changed = false, warmed = false;
     if (hot.list.length !== iN) { iN = hot.list.length; iL = intList(); } // (late modules may bring interiors)
     for (const l of iL) {
       const it = l.interior;
       if (it.state === 'pending') {
         if (intOff || ibusy) continue;
         const ready = typeof window === 'undefined' || window.__ready;
-        const near = Math.hypot(p.x - it.anchor[0], p.z - it.anchor[1]) < it.radius;
+        const d = Math.hypot(p.x - it.anchor[0], p.z - it.anchor[1]), near = d < it.radius;
+        if (!near && ready && !warmed && it.warm.length && d < it.radius + WARM_PAD) { // (see warmList)
+          warmed = true;
+          const t0 = performance.now();
+          while (it.warm.length && performance.now() - t0 < WARM_MS) { const f = it.warm.shift(); try { f(); } catch { /* the build will say */ } }
+          continue;
+        }
         // before __ready only for a page opened (?cam=) within the radius: shot tools see the interior
         if (near && (ready || (eye0 && Math.hypot(eye0.x - it.anchor[0], eye0.z - it.anchor[1]) < it.radius))) { ibusy = true; buildInterior(l).finally(() => { ibusy = false; }); }
         continue;

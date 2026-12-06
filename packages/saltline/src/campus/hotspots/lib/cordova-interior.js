@@ -604,7 +604,7 @@ export function cordovaInterior({ brick, ctx }) {
   const entrances = [W(4.5, 2, 1.75), W(6.9, 2, 1.75), W(18, 0, 4), W(22, 0, 4), W(9, 0, 8), W(30, 0, 8)];
   const an = W(16, 8, 0);
   out.interior = {
-    anchor: [an[0], an[1]], radius: 120, show: 12, see: 40, entrances, // see 40: past ~45 m the shell's vertex-coloured stand-in (fk) shows instead (far cost = old)
+    warm: materials, anchor: [an[0], an[1]], radius: 120, show: 12, see: 40, entrances, // see 40: past ~45 m the shell's vertex-coloured stand-in (fk) shows instead (far cost = old)
     build: () => {
       const K = createInterior({ ...o, meshOnly: true });
       plan(K, true, pc);

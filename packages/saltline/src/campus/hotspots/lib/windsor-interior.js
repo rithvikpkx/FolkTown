@@ -785,7 +785,7 @@ export function windsorInterior(wins = []) {
         warmM = null; await runPlan(plan(K, W), 6);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
-        K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+        K.group.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = false; }); // interior: no sun-shadow streaks (the shells cast none onto the rooms)
         return { group: K.group };
       })()),
     },

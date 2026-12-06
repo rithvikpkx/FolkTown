@@ -4,6 +4,7 @@
 // 1957-58 design). The hall generator builds the hall; this module adds the site: the north court and its walks, the parking
 // court shared with Wiley to the south, the Tarkington Drive side, bike parking on the Jischke side, lamps and signs.
 import data from './data/alt-dorms-north.json';
+import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
 import { hall, rectRing, TW_PAD } from './lib/alt-dorms-north-hall.js';
 
 export const ID = 'tarkington';
@@ -22,6 +23,10 @@ export async function build(G = {}) {
     roofUnits: [[-575, -394.6, -550, -391.4, 1.6], [-566, -375, -560, -370, 1.2], [-552, -362, -548, -357.5, 1.4], [-574, -366, -571, -363, 0.9, 'stone']],
   });
   const { K, B, SITE } = H;
+  // loader `noGrass`: every walk and pad this module lays, so the near-camera grass tufts stay off the paving
+  const noGrass = [], walk0 = H.walk, plaza0 = H.plaza;
+  H.walk = (pts, w = 2.0, buf) => { noGrass.push(...walkNoGrass([[w, pts]], 0.15)); return walk0(pts, w, buf); };
+  H.plaza = (r, buf, y) => { noGrass.push(r.map((p) => [p[0], p[1]])); return plaza0(r, buf, y); };
 
   // ---------- parking court to the south (shared with Wiley; this half runs to the Tarkington Drive exit) ----------
   const LOT = rectRing(-580.2, -343.0, -549.0, JOINT + 0.4);
@@ -73,5 +78,5 @@ export async function build(G = {}) {
   }
   for (const L of SITE.lobbyFeet) for (const sd of [-5.6, 5.6]) { const p = L.f.P(L.c + sd, 0, L.out - 0.6); trees.push([p[0], p[2], 'spruce', 0.62]); }
 
-  return H.finish({ trees, view: VIEW, clear: [LOT] });
+  return { ...H.finish({ trees, view: VIEW, clear: [LOT] }), noGrass };
 }

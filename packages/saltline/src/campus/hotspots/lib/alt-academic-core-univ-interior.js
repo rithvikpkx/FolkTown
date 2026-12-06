@@ -43,7 +43,7 @@ function exitTexture() {
   g.fillText('EXIT', 64, 29);
   return ctex(c);
 }
-// grey-green patterned carpet (one 2.4 m repeat): mottled ground, medallions and lattice
+// grey-green patterned carpet (one 1.2 m repeat): mottled ground, medallions and lattice
 function carpetTexture() {
   const c = cv(256, 256), g = c.getContext('2d');
   g.fillStyle = '#7f857b'; g.fillRect(0, 0, 256, 256);
@@ -106,17 +106,17 @@ export function univInteriorMats() {
   };
   const oakT = T('hifi/univ/oak.jpg');
   const filT = hasDOM ? filigreeTexture() : null;
-  const fil = m(0x8e9194, 0.42, { metalness: 0.55 });
+  const fil = m(0x3a3d40, 0.5, { metalness: 0.5 }); // dark painted cast iron (the Overlook rendering)
   if (filT) { fil.map = filT; fil.alphaTest = 0.5; }
   return {
     marble: mapped(m(0xffffff, 0.28), T('hifi/univ/marble.jpg'), 1 / 1.8),
     oak: mapped(m(0xf2d2b0, 0.55), oakT, 1 / 1.2),
     oakD: mapped(m(0xd2a47c, 0.6), oakT, 1 / 1.2),
-    carpet: mapped(m(hasDOM ? 0xffffff : 0x7f857b, 0.97, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), hasDOM ? carpetTexture() : null, 1 / 2.4),
+    carpet: mapped(m(hasDOM ? 0xffffff : 0x7f857b, 0.97, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), hasDOM ? carpetTexture() : null, 1 / 1.2),
     plaster: m(0xf2eee6, 0.9), ceil: m(0xf7f6f2, 0.95), panel: m(0x3b3d3f, 0.85),
     iron: m(0x8a8d90, 0.42, { metalness: 0.55 }), filigree: fil, brass: m(0xb8924f, 0.35, { metalness: 0.75 }),
     light: emi(0xfff3e2, 2.0), shade: emi(0xffe4bc, 1.3),
-    fabric: m(0x6c1f2e, 0.92), top: m(0xf0efea, 0.35), chairT: m(0x8e8376, 0.8), dark: m(0x2c2c2e, 0.6),
+    fabric: m(0x6c1f2e, 0.92), top: m(0xf0efea, 0.35), chairT: mapped(m(0x8a5e3e, 0.62), oakT, 1 / 0.6), chairT2: mapped(m(0x6a4630, 0.62), oakT, 1 / 0.6), dark: m(0x2c2c2e, 0.6),
     exit: canvasEmi(exitTexture, 0x5a0806, 0.9, 1 / 0.6, 1 / 0.25),
     screen: canvasEmi(screenTexture, 0x303a46, 1.1, 1, 1),
   };
@@ -226,7 +226,7 @@ export function univPlan(K, dry = false) {
       const ax = Math.abs(b[0] - a[0]) < 1e-6, h = 0.045;
       if (ax) bx(BR, a[0] - h, RT, Math.min(a[1], b[1]), a[0] + h, RT + 0.06, Math.max(a[1], b[1])); else bx(BR, Math.min(a[0], b[0]), RT, a[1] - h, Math.max(a[0], b[0]), RT + 0.06, a[1] + h);
       const np = Math.max(1, Math.round(L / 1.8));
-      for (let i = 0; i <= np; i++) { const t = i / np, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; bx(IR, x - 0.03, FB1, z - 0.03, x + 0.03, RT, z + 0.03); }
+      for (let i = 0; i <= np; i++) { const t = i / np, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; bx(B('dark'), x - 0.03, FB1, z - 0.03, x + 0.03, RT, z + 0.03); }
       const c = ax ? rect(a[0] - 0.06, Math.min(a[1], b[1]), a[0] + 0.06, Math.max(a[1], b[1])) : rect(Math.min(a[0], b[0]), a[1] - 0.06, Math.max(a[0], b[0]), a[1] + 0.06);
       K.collide(c, F2, RT + 0.06, { noNav: true, noProxy: true, surface: 'metal' });
     };
@@ -343,8 +343,10 @@ export function univPlan(K, dry = false) {
   }
 
   // ======================= furniture =======================
-  const CH = B('chairT'), DKm = B('dark'), TP = B('top'), FB = B('fabric');
-  const chairAt = (x, z, y, yaw, o = {}) => {
+  const CHS = [B('chairT'), B('chairT2')], DKm = B('dark'), TP = B('top'), FB = B('fabric');
+  let ci = 0; // two walnut tones, a little yaw scatter (deterministic)
+  const chairAt = (x, z, y, yaw0, o = {}) => {
+    const CH = CHS[(ci * 7 + (ci >> 2)) % 2], yaw = yaw0 + (((ci++ * 37) % 11) - 5) * 0.035;
     const sh = y + (o.sh ?? 0.45), w = o.w ?? 0.44, cs = Math.cos(yaw), sn = Math.sin(yaw), P = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs];
     let p = P(0, 0); K.box(CH, p[0], sh, p[1], w, 0.05, 0.42, yaw);
     p = P(0, 0.2); K.box(CH, p[0], sh + 0.26, p[1], w, 0.34, 0.04, yaw);
@@ -383,8 +385,8 @@ export function univPlan(K, dry = false) {
     if (!dry) lathe(FB, x, z, [[0.25, y], [0.25, y + 0.4], [0.23, y + 0.42], [0.001, y + 0.42]], 12, { crease: 0.5 });
     K.collide(rect(x - 0.25, z - 0.25, x + 0.25, z + 0.25), y, y + 0.42, { surface: 'wood' });
   };
-  // F1 cafe in the void (3 x 5 round tables)
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) roundTable(-2.3 + i * 2.3, -0.9 + j * 2.5, FL, (i + j) % 2 ? Math.PI / 4 : 0);
+  // F1 cafe in the void: 8 round tables, staggered, 3 or 4 chairs (the Commons rendering is sparse)
+  for (let j = 0; j < 4; j++) for (const i of [-1, 1]) roundTable(i * 2.0 + (j % 2 ? 0.5 : -0.5), -0.6 + j * 2.9, FL, (j + (i > 0 ? 1 : 0)) * 0.7, 0.45, ((i > 0 ? 1 : 0) + j) % 2 ? 3 : 4);
   roundTable(-1.6, -9.6, FL, Math.PI / 4); roundTable(1.6, -9.6, FL, 0); roundTable(7.0, -11.0, FL, Math.PI / 4); roundTable(7.0, -6.8, FL, 0);
   roundTable(6.6, 6.7, FL, Math.PI / 4); roundTable(6.6, 10.9, FL, 0); roundTable(-9.2, 7.1, FL, 0); roundTable(-6.4, 10.8, FL, Math.PI / 4);
   { // F1 east: high oak counter with stools both sides

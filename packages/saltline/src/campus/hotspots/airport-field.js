@@ -44,7 +44,10 @@ export async function build(G, zone) {
   // world's draped roads / parking are drawn (the terminal module draws its own Earhart curb and new car park)
   // team world (perf): this module is built late, during play, so the per-pixel loops yield every ~8 ms (no 1.4 s hitch)
   let tY = performance.now();
-  const yieldS = async () => { if (performance.now() - tY > 8) { await new Promise((r) => setTimeout(r, 0)); tY = performance.now(); } };
+  // frame-aware: a bare setTimeout(0) does not let a frame render, so the chunks still landed in one 500 ms frame;
+  // wait for the next animation frame (100 ms timeout fallback for hidden tabs), then a macrotask after it
+  const nextF = () => new Promise((r) => { let d = 0; const go = () => { if (!d) { d = 1; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 100); });
+  const yieldS = async () => { if (performance.now() - tY > 6) { await nextF(); tY = performance.now(); } };
   for (let j = 0; j < FH; j++) { await yieldS(); for (let i = 0; i < FW; i++) { const x = FIELD.X0 + i, z = FIELD.Z0 + j; if (z < 1215 && x > -1899 && x < -1040 && inPoly(x, z, LANDSIDE)) px[(j * FW + i) * 4] = 0; } }
   const R8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4] / 255; };
   const G8 = (x, z) => { const i = Math.round(x - FIELD.X0), j = Math.round(z - FIELD.Z0); return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : px[(j * FW + i) * 4 + 1] / 255; };
@@ -57,6 +60,7 @@ export async function build(G, zone) {
     maskGrass(zone, (c) => c.drawImage(mc, FIELD.X0 - 0.5, FIELD.Z0 - 0.5, FW, FH));
   }
 
+  await nextF(); tY = performance.now();
   // ---------- runway frames ----------
   const RW = D.rw.map((r) => {
     const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), d = [(r.b[0] - r.a[0]) / L, (r.b[1] - r.a[1]) / L], rt = [-d[1], d[0]];
@@ -71,6 +75,7 @@ export async function build(G, zone) {
   const inRunway = (x, z, pad = 0) => RW.some((r) => { const [s, o] = r.so(x, z); return Math.abs(o) < r.w / 2 + pad && s > r.endA - pad && s < r.L - r.endB + pad; });
   const taxiW = (t) => (t.pts.every(([x, z]) => x > LANES[0] && x < LANES[2] && z > LANES[1] && z < LANES[3]) ? D.laneW : D.taxiW);
 
+  await nextF(); tY = performance.now();
   // ---------- pavement colour bake (runtime canvas) ----------
   const CAN = [186, 183, 174], ASP = [96, 96, 93];
   const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
@@ -103,8 +108,8 @@ export async function build(G, zone) {
   { const A0 = new Float32Array(FW * FH), A1 = new Float32Array(FW * FH);
     for (let k = 0; k < FW * FH; k++) A0[k] = px[k * 4];
     for (let pass = 0; pass < 2; pass++) {
-      for (let j = 0; j < FH; j++) for (let i = 1; i < FW - 1; i++) { const k = j * FW + i; A1[k] = (A0[k - 1] + A0[k] * 2 + A0[k + 1]) / 4; }
-      for (let j = 1; j < FH - 1; j++) for (let i = 0; i < FW; i++) { const k = j * FW + i; A0[k] = (A1[k - FW] + A1[k] * 2 + A1[k + FW]) / 4; }
+      for (let j = 0; j < FH; j++) { if (!(j & 63)) await yieldS(); for (let i = 1; i < FW - 1; i++) { const k = j * FW + i; A1[k] = (A0[k - 1] + A0[k] * 2 + A0[k + 1]) / 4; } }
+      for (let j = 1; j < FH - 1; j++) { if (!(j & 63)) await yieldS(); for (let i = 0; i < FW; i++) { const k = j * FW + i; A0[k] = (A1[k - FW] + A1[k] * 2 + A1[k + FW]) / 4; } }
     }
     for (let k = 0; k < FW * FH; k++) o8[k * 4 + 3] = A0[k];
   }
@@ -124,7 +129,7 @@ export async function build(G, zone) {
   };
   const C = 6, NX = Math.ceil(FIELD.W / C), NZ = Math.ceil(FIELD.H / C);
   const pos = [], uv = [], frm = [], slab = [];
-  for (let cj = 0; cj < NZ; cj++) for (let ci = 0; ci < NX; ci++) {
+  for (let cj = 0; cj < NZ; cj++) { await yieldS(); for (let ci = 0; ci < NX; ci++) {
     let any = false;
     for (let j = cj * C - 1; j <= cj * C + C + 1 && !any; j++) for (let i = ci * C - 1; i <= ci * C + C + 1; i++) { if (i >= 0 && j >= 0 && i < FW && j < FH && px[(j * FW + i) * 4] > 0) { any = true; break; } }
     if (!any) continue;
@@ -145,7 +150,8 @@ export async function build(G, zone) {
     for (const k of [0, 2, 1, 0, 3, 2]) { // a-c-b, a-d-c (counter-clockwise from above in x-east/z-south)
       const [x, z] = P[k]; pos.push(x, py(x, z), z); uv.push((x - FIELD.X0) / FIELD.W, 1 - (z - FIELD.Z0) / FIELD.H); frm.push(...F); slab.push(...Sl);
     }
-  }
+  } }
+  await yieldS();
   const pgeo = new BufferGeometry(); pgeo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   pgeo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); pgeo.setAttribute('aFrame', new BufferAttribute(new Float32Array(frm), 4)); pgeo.setAttribute('aSlab', new BufferAttribute(new Float32Array(slab), 2));
   pgeo.computeVertexNormals(); pgeo.computeBoundingSphere();
@@ -180,6 +186,7 @@ export async function build(G, zone) {
   };
   const pave = new Mesh(pgeo, paveMat); pave.receiveShadow = true; pave.name = 'pavement'; group.add(pave);
 
+  await nextF(); tY = performance.now();
   // ---------- markings ----------
   const LIFT = 0.025;
   const bold = new GB(), fine = new GB();
@@ -305,6 +312,7 @@ export async function build(G, zone) {
     flush();
   }
 
+  await nextF(); tY = performance.now();
   // ---------- sign atlas (elevated signs + surface-painted hold signs) ----------
   const AW = 2048, AH = 1024, atl = document.createElement('canvas'); atl.width = AW; atl.height = AH;
   const ax = atl.getContext('2d'); ax.fillStyle = '#1a1a1a'; ax.fillRect(0, 0, AW, AH);
@@ -348,6 +356,7 @@ export async function build(G, zone) {
     for (const lu of [-tot / 2 + 0.25, tot / 2 - 0.25]) for (const sgn of [-1, 1]) { const q = P(lu, 0, 0); const g0 = h(q[0], q[2]) - 0.1; signs.quad(P(lu - 0.04, sgn * 0.04, g0), P(lu + 0.04, sgn * 0.04, g0), P(lu + 0.04, sgn * 0.04, y0), P(lu - 0.04, sgn * 0.04, y0), null, sd, sd, sd, sd); }
   };
 
+  await nextF(); tY = performance.now();
   // ---------- holding positions: bars, painted signs, elevated signs ----------
   const rwDist = (x, z) => Math.min(...RW.map((r) => { const [s, o] = r.so(x, z); return Math.max(Math.abs(o) - r.w / 2, r.endA - s, s - (r.L - r.endB), 0); }));
   for (const H of data.holds) {
@@ -394,6 +403,7 @@ export async function build(G, zone) {
   const signMat = new MeshStandardMaterial({ map: atlasTex, emissiveMap: atlasTex, emissive: 0x404040, roughness: 0.55, side: DoubleSide });
   const paintMat = new MeshStandardMaterial({ map: atlasTex, roughness: 0.75, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10 });
 
+  await nextF(); tY = performance.now();
   // ---------- lights (instanced stalk + lens) ----------
   const L = []; // {p, c}
   const LC = { w: [1, 0.97, 0.86], y: [1, 0.78, 0.22], g: [0.25, 1, 0.42], r: [1, 0.16, 0.12], b: [0.22, 0.42, 1] };
@@ -436,6 +446,7 @@ export async function build(G, zone) {
   const lensMat = new MeshBasicMaterial({ color: 0xffffff });
   group.add(instances(lensG, lensMat, L.map((l) => ({ p: [l.x, l.flush ? py(l.x, l.z) - 0.04 : h(l.x, l.z) + 0.38, l.z], s: l.flush ? [1.4, 0.5, 1.4] : [1, 1, 1], c: LC[l.c] })), { colors: true }));
 
+  await nextF(); tY = performance.now();
   // ---------- props (one lit mesh): PAPI, MALSR, ILS, windsock, beacon, fuel farm ----------
   const props = new GB(), dyn = []; // dyn: animated lens instances {p, kind, ...}
   const GREY = col(0x8d8f8c), DARK = col(0x2b2c2e), ORANGE = col(0xe8642a), WH = col(0xeeeeea), FRANG = col(0xdd7a1c);
@@ -506,6 +517,7 @@ export async function build(G, zone) {
     sock.add(sm); sock.position.set(x, y + 6.0, z); group.add(sock);
   }
 
+  await nextF(); tY = performance.now();
   // ---------- perimeter fence (chain link + 3-strand barbed wire) and gates ----------
   const fenceTex = cTex(256, 512, (c, w, hh) => {
     c.clearRect(0, 0, w, hh); c.strokeStyle = 'rgba(150,154,152,1)'; c.lineWidth = 2.2;
@@ -533,6 +545,7 @@ export async function build(G, zone) {
   group.add(fence.mesh(fenceMat, { cast: false }));
   group.add(instances(new BoxGeometry(0.06, 3.2, 0.06).translate(0, 1.6, 0), new MeshStandardMaterial({ color: 0x9a9e9c, roughness: 0.5, metalness: 0.6 }), posts));
 
+  await nextF(); tY = performance.now();
   // ---------- assemble ----------
   const markMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -7 });
   const boldM = bold.mesh(markMat, { cast: false }), fineM = fine.mesh(markMat, { cast: false });

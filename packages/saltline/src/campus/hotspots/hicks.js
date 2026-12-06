@@ -479,16 +479,45 @@ function boothTex() { // booth-back upholstery: mid grey with a gold / slate-blu
   }
   return ctex(c);
 }
+function veneerTex() { // light rotary-cut oak veneer for the leaning posts: grain along u (the post's height), one tile = 2 x 0.5 m
+  const c = cv(512, 128), g = c.getContext('2d'), r = rnd(23);
+  g.fillStyle = '#d9b77f'; g.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 260; i++) { g.fillStyle = ['#cfa96d', '#e2c28c', '#c79f62', '#e8cb98'][(r() * 4) | 0]; g.globalAlpha = 0.55; g.fillRect(r() * 512, r() * 128, 40 + r() * 200, 1 + r() * 3); }
+  g.globalAlpha = 1; g.fillStyle = '#b48a52'; for (const y of [0, 127]) g.fillRect(0, y, 512, 1); // veneer leaf joints
+  return ctex(c);
+}
+function carpet2Tex() { // dark booth-zone carpet (ref: under the pods): charcoal-brown loop pile with a small rust / slate / ochre fleck grid (one tile = 1 m)
+  const c = cv(256, 256), g = c.getContext('2d'), r = rnd(77);
+  g.fillStyle = '#3a302c'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 700; i++) { g.fillStyle = ['#463a34', '#2e2623', '#40352f'][(r() * 3) | 0]; g.fillRect(r() * 256, r() * 256, 3 + r() * 14, 1 + r() * 2); }
+  for (let y = 8; y < 256; y += 32) for (let x = 8; x < 256; x += 32) { g.fillStyle = ['#8a3b2a', '#4f6378', '#a07a36', '#6b2f2a'][((x + y * 3) >> 5) % 4]; g.fillRect(x + (r() * 6 | 0), y + (r() * 6 | 0), 6, 3); }
+  return ctex(c);
+}
+function concTex() { // board-formed concrete (one tile = 1 m): warm mid grey, vertical board seams, tie holes, mottling
+  const c = cv(256, 256), g = c.getContext('2d'), r = rnd(91);
+  g.fillStyle = '#a9a59d'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 500; i++) { g.fillStyle = ['#b4b0a8', '#9d9990', '#a39f97', '#b9b5ac'][(r() * 4) | 0]; g.globalAlpha = 0.5; g.fillRect(r() * 256, r() * 256, 4 + r() * 30, 4 + r() * 30); }
+  g.globalAlpha = 1;
+  for (let x = 0; x < 256; x += 32) { g.fillStyle = '#8d8981'; g.fillRect(x, 0, 2, 256); }
+  for (const y of [40, 168]) for (let x = 16; x < 256; x += 64) { g.fillStyle = '#6f6b64'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  return ctex(c);
+}
 function imats(Mt) {
   const m = (color, roughness, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
   const mapped = (s, tex, rep) => { if (tex) { s.map = tex; s.map.repeat.set(rep, rep); } return s; };
   return {
     carpet: mapped(m(hasDOM ? 0xffffff : 0x6a4039, 0.97), hasDOM ? carpetTex() : null, 0.5),
     floor: mapped(m(0xfff4e6, 0.55), T('hifi/hicks/oak-floor.jpg'), 0.5),
-    ceiling: m(0xece5d6, 0.95), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
-    conc: m(0xa4a19a, 0.85), part: m(0xcfcdc8, 0.8), part2: m(0x8f9196, 0.85), pattern: mapped(m(hasDOM ? 0xffffff : 0x76787b, 0.95), hasDOM ? boothTex() : null, 2.5),
+    // polish 2 (6 Dec): bright white acoustic tile with a faint self-glow, so the far end of the 64 m court does not fall off
+    // to grey (the ref is evenly lit by its continuous fluorescent rows), light grid tees, board-formed concrete columns
+    ceiling: m(0xf7f5f0, 0.95, { emissive: 0xfff8ee, emissiveIntensity: 0.16 }), grid: m(0xe4e1da, 0.8), wood: m(0xc29f72, 0.6), fabric: m(0xc29a3e, 0.9),
+    conc: mapped(m(hasDOM ? 0xffffff : 0xb3afa7, 0.9), hasDOM ? concTex() : null, 1), part: m(0xcfcdc8, 0.8), part2: m(0x8f9196, 0.85), pattern: mapped(m(hasDOM ? 0xffffff : 0x76787b, 0.95), hasDOM ? boothTex() : null, 2.5),
     chrome: m(0xc9ccd0, 0.3, { metalness: 0.85 }), terrazzo: m(0xcfc8bb, 0.45), wall: m(0xe8e2d6, 0.92),
     light: m(0xffffff, 0.4, { emissive: 0xffe6c2, emissiveIntensity: 2.0 }),
+    // polish 3: light oak veneer posts, dark patterned carpet under the pods, laptops / monitors on a share of the desks
+    oak: (() => { const s = m(hasDOM ? 0xffffff : 0xd9b77f, 0.55); if (hasDOM) { s.map = veneerTex(); s.map.repeat.set(0.5, 2); } return s; })(),
+    carpet2: mapped(m(hasDOM ? 0xffffff : 0x3a302c, 0.97), hasDOM ? carpet2Tex() : null, 1),
+    device: m(0x2b2d31, 0.45, { metalness: 0.4 }), screen: m(0x18202c, 0.3, { emissive: 0xa9c8ff, emissiveIntensity: 0.6 }),
     trim: m(0xc4bcae, 0.8), brick: Mt.brick, glass: Mt.clear,
   };
 }
@@ -497,10 +526,11 @@ function imats(Mt) {
 function shellPlan(K) {
   // reading court: carpet slab, lay-in ceiling with linear LED strips, fascia round the stair void
   K.slab(R4(76, 302, 140, 331.4), 0, { thick: 0.25, mat: 'floor' });
-  for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false });
-  for (let z = 303.2; z < 331; z += 2.4) for (let x = 77; x + 3.6 <= 139.5; x += 4.8) {
-    if (z < 309.8 && x + 3.6 > 111.8 && x < 127) continue;
-    K.fixtureStrip([x, z], [x + 3.6, z], CEIL, { housing: false, w: 0.12 });
+  for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false, gridMat: 'grid' });
+  // continuous fluorescent rows the length of the court (the ref's 1.2 m troffers butt end to end), 2.4 m apart
+  for (let z = 303.2; z < 331; z += 2.4) {
+    const runs = z < 309.8 ? [[76.6, 111.6], [127.2, 139.4]] : [[76.6, 139.4]];
+    for (const [x0, x1] of runs) K.fixtureStrip([x0, z], [x1, z], CEIL, { housing: false, w: 0.2 });
   }
   bx(K, 'wall', 111.9, CEIL, 302, 112, 3.9, 309.5); bx(K, 'wall', 126.8, CEIL, 302, 126.9, 3.9, 309.5); bx(K, 'wall', 112, CEIL, 309.5, 126.8, 3.9, 309.6);
   // perimeter: N / W / E walls, S wall (brick behind the terrace, the east well window), brick piers at the curtain wall
@@ -558,20 +588,35 @@ function pod(K, x, z, L) { // booth pod: grey divider, patterned panels, an armc
   for (const s of [-1, 1]) for (const dz of [-L * 0.228, L * 0.228]) {
     armchair(K, x + s * 0.5, z + dz, s > 0 ? -Math.PI / 2 : Math.PI / 2);
     K.table(x + s * 1.3, z + dz, { r: 0.4, chairs: 0, seg: 10 });
+    if (DEV() < 0.5) laptop(K, x + s * 1.3, z + dz, -s, true); // the user sits inboard (towards the divider)
   }
 }
-function column(K, x, z) { // round concrete column flanked by two leaning oak-clad posts (a V opening upwards)
-  K.column(x, z, { r: 0.3, y1: CEIL, mat: 'conc', seg: 10 });
-  const W = K.buf('floor'); // oak planks, grain up the post (u along the height)
+function column(K, x, z) { // square board-formed concrete column flanked by two wide leaning oak-veneer panels (a V opening upwards)
+  K.column(x, z, { size: 0.62, y1: CEIL, mat: 'conc', cr: 0.3 });
+  const W = K.buf('oak'); // light veneer, grain up the post (u along the height); panels 0.3 thick, 0.6 wide (ref: ~0.5 m deep)
   for (const s of [-1, 1]) {
-    const c = (e, top, dz) => [x + s * (top ? 0.72 : 0.4) + e, top ? CEIL : 0, z + dz], H = Math.hypot(CEIL, 0.32);
-    for (const e of [-0.1, 0.1]) qn(W, c(e, 0, -0.2), c(e, 0, 0.2), c(e, 1, 0.2), c(e, 1, -0.2), [Math.sign(e), 0, 0], [[0, 0], [0, 0.4], [H, 0.4], [H, 0]]);
-    for (const dz of [-0.2, 0.2]) qn(W, c(-0.1, 0, dz), c(0.1, 0, dz), c(0.1, 1, dz), c(-0.1, 1, dz), [0, 0, Math.sign(dz)], [[0, 0.5], [0, 0.7], [H, 0.7], [H, 0.5]]);
+    const c = (e, top, dz) => [x + s * (top ? 0.92 : 0.49) + e, top ? CEIL : 0, z + dz], H = Math.hypot(CEIL, 0.43);
+    for (const e of [-0.15, 0.15]) qn(W, c(e, 0, -0.3), c(e, 0, 0.3), c(e, 1, 0.3), c(e, 1, -0.3), [Math.sign(e), 0, 0], [[0, 0], [0, 0.6], [H, 0.6], [H, 0]]);
+    for (const dz of [-0.3, 0.3]) qn(W, c(-0.15, 0, dz), c(0.15, 0, dz), c(0.15, 1, dz), c(-0.15, 1, dz), [0, 0, Math.sign(dz)], [[0, 0.1], [0, 0.4], [H, 0.4], [H, 0.1]]);
   }
-  K.collide(rect(x - 0.55, z - 0.2, x + 0.55, z + 0.2), 0, CEIL, { surface: 'wood' });
+  K.collide(rect(x - 0.66, z - 0.3, x + 0.66, z + 0.3), 0, CEIL, { surface: 'wood' });
+}
+// laptop (base + lid shell + lit screen) at local seat offset; sv: the side the user sits on (+1 / -1 along the axis a)
+function laptop(K, x, z, sv, alongX, h = 0.74) {
+  const D = K.buf('device'), S = K.buf('screen'), at = (v) => (alongX ? [x + v * sv, z] : [x, z + v * sv]), yaw = alongX ? Math.PI / 2 : 0;
+  let p = at(0); K.box(D, p[0], h + 0.01, p[1], 0.33, 0.02, 0.23, yaw);
+  p = at(-0.12); K.box(D, p[0], h + 0.13, p[1], 0.33, 0.22, 0.012, yaw);
+  p = at(-0.112); K.box(S, p[0], h + 0.135, p[1], 0.3, 0.19, 0.004, yaw);
+}
+function monitor(K, x, z, sv, h = 0.74) { // desktop monitor on a foot, facing the user on side sv (along z)
+  const D = K.buf('device'), S = K.buf('screen');
+  K.box(D, x, h + 0.008, z - sv * 0.18, 0.24, 0.016, 0.18); K.box(D, x, h + 0.2, z - sv * 0.22, 0.05, 0.36, 0.03);
+  K.box(D, x, h + 0.46, z - sv * 0.2, 0.56, 0.34, 0.03); K.box(S, x, h + 0.465, z - sv * 0.183, 0.53, 0.31, 0.004);
+  K.box(D, x, h + 0.012, z + sv * 0.02, 0.44, 0.015, 0.14); // keyboard
 }
 
 // contents: built lazily on approach (meshes), colliders eager through the dry kit
+let DEV = rnd(311);
 function contentPlan(K) {
   // twin grand stairs, back to back from the court floor up to the lobby (22 risers of 0.193 m)
   for (const [x, dir] of [[119.04, -Math.PI / 2], [119.76, Math.PI / 2]]) K.stairs({ x, z: 305.5, dir, width: 2.8, rise: LOB, tread: 0.32, mat: 'floor', railMat: 'steel' });
@@ -584,14 +629,21 @@ function contentPlan(K) {
   // carpet islands (mesh only, 8 mm) under the stacks, the study tables, the pod rows and the group rooms; oak aisles between
   const rug = (x0, z0, x1, z1) => bx(K, 'carpet', x0, 0, z0, x1, 0.008, z1);
   rug(76.15, 302.15, 89.6, 310.2); rug(76.15, 311.3, 91.6, 329.8); rug(128.08, 302.15, 139.85, 321.9);
-  for (const [z, L] of [[314.3, 4.6], [321.85, 4.6], [328.3, 4.6]]) { rug(96.8, z - L / 2 - 0.6, 116.3, z + L / 2 + 0.6); rug(120.9 + 0.35, z - 2.4, 125.2, z + 2.4); }
-  rug(129.2, 325.6, 139.7, 331.0);
+  const rug2 = (x0, z0, x1, z1) => bx(K, 'carpet2', x0, 0, z0, x1, 0.008, z1); // dark patterned carpet under the booth pods
+  for (const [z, L] of [[314.3, 4.6], [321.85, 4.6], [328.3, 4.6]]) { rug2(96.8, z - L / 2 - 0.6, 116.3, z + L / 2 + 0.6); rug2(120.9 + 0.35, z - 2.4, 125.2, z + 2.4); }
+  rug2(129.2, 325.6, 139.7, 331.0);
+  DEV = rnd(311); // deterministic share of desks with a laptop / monitor (same plan in the dry and mesh passes)
   // stacks (north-west), study tables (west), booth pods (centre, along the curtain wall)
   for (const [a, b] of [[77, 82], [83.5, 88.5]]) {
     const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
     sh([a, 303.0], [b, 303.0]); sh([b, 305.98], [a, 305.98]); sh([a, 306.0], [b, 306.0]); sh([b, 309.0], [a, 309.0]);
   }
-  for (const x of [77.8, 83.8, 89.9]) for (const z of [312.6, 315.2, 320.6, 323.2, 328.2]) K.table(x, z, { w: 1.6, d: 0.8, chairs: 2, chairMat: 'pattern' });
+  for (const x of [77.8, 83.8, 89.9]) for (const z of [312.6, 315.2, 320.6, 323.2, 328.2]) {
+    K.table(x, z, { w: 1.6, d: 0.8, chairs: 2, chairMat: 'pattern' });
+    for (const u of [-0.4, 0.4]) for (const sv of [-1, 1]) { // 4 seats; the front row are computer desks (monitors), the rest laptops
+      if (z === 312.6) monitor(K, x + u, z + sv * 0.2, sv); else if (DEV() < 0.55) laptop(K, x + u, z + sv * 0.2, sv, false);
+    }
+  }
   for (const x of [99, 106.6, 114]) for (const z of [314.3, 321.85, 328.3]) pod(K, x, z, 4.6);
   for (const z of [314.3, 321.85, 328.3]) pod(K, 123, z, 3.6);
   pod(K, 131.5, 328.3, 3.6); pod(K, 137.2, 328.3, 3.6);
@@ -602,7 +654,10 @@ function contentPlan(K) {
     windows: [0, 1, 2, 3].map((r) => ({ u0: r * 5 + 2.2, u1: r * 5 + 4.6, y0: 0.9, y1: 2.9, glass: 'glass' })),
   });
   for (const z of [307, 312, 317, 322]) K.wallWithOpenings([128.08, z], [139.85, z], { y1: CEIL, thick: 0.12, mat: 'part' });
-  for (const z of [304.5, 309.5, 314.5, 319.5]) { K.table(134.5, z, { w: 2.4, d: 1.0, chairs: 3, chairMat: 'pattern' }); bx(K, 'paint', 139.8, 0.9, z - 1.5, 139.84, 2.1, z + 1.5); }
+  for (const z of [304.5, 309.5, 314.5, 319.5]) {
+    K.table(134.5, z, { w: 2.4, d: 1.0, chairs: 3, chairMat: 'pattern' }); bx(K, 'paint', 139.8, 0.9, z - 1.5, 139.84, 2.1, z + 1.5);
+    for (const u of [-0.8, 0, 0.8]) for (const sv of [-1, 1]) if (DEV() < 0.45) laptop(K, 134.5 + u, z + sv * 0.25, sv, false);
+  }
   // lobby: info desk, two lounge groups
   bx(K, 'wood', 107.6, LOB, 300.4, 110.4, LOB + 1.0, 301.1, true, { surface: 'wood' }); bx(K, 'trim', 107.55, LOB + 1.0, 300.35, 110.45, LOB + 1.05, 301.15);
   for (const [z, yaw, tz] of [[301.0, Math.PI, 302.2], [310.6, 0, 309.8]]) {
@@ -725,9 +780,10 @@ export async function build(G = {}, zone) {
     solids: [...solids(B), ...walkTreeSolids(walkPts.map(wy)), ...coniferSolids(firPts.map(wy)), ...dk.solids], // trunk colliders appended
     boxes: [...boxes(B), ...dk.boxes],
     interiorBoxes: dk.interiorBoxes,
+    interiorFog: 0.12, // hifi/hotspots.js: thin air, so the 64 m court and its curtain wall stay crisp (the ref is clear and bright)
     lights: dk.lights,
     navOpen: [...dk.navOpen, [119.3, 309.8, 119.3, 315, 2.3], [130, 306.45, 134, 306.45, 2.1]],
-    interior: { anchor: [119, 316], radius: 120, show: 60, entrances: [[119.3, 311.4, B + 1.5], [131.7, 306.45, B + 1.5], [115, 331.4, B - 2.5]], build: ibuild },
+    interior: { anchor: [119, 316], radius: 120, show: 25, see: 60, entrances: [[119.3, 311.4, B + 1.5], [131.7, 306.45, B + 1.5], [115, 331.4, B - 2.5]], build: ibuild },
     // paving: no grass tufts; R7 adds the sunken garden and east well outlines (+ parapets): grade-level tufts floated over the hole
     noGrass: [PAV, ...PAVED, ...walkNoGrass(WALKS.flatMap(([w, pts]) => clipPath(pts, [69.5, 293.2, 147.5, 344.3]).map((p) => [w, p]))), offsetRing(GP, 0.45), offsetRing(SWL, 0.45), rect(73, 328.4, 129.5, 330.7), rect(70.5, 342.45, 109.5, 344.05), rect(121.3, 342.45, 141.0, 344.05)],
     view: { x: 119.3, z: 323.2, yaw: 0 },

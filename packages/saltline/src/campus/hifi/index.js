@@ -29,7 +29,7 @@ import { massingOpts, addHips } from '../region.js';
 import { addRoofs } from '../env/roofs.js';
 import { buildFarLayer } from './farlayer.js';
 import { fixWorld, fixNavFootprints, loadFixes } from './collision-fixes.js';
-import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor } from './hotspots.js';
+import { loadAllHotspots, installHotspots, navFootprints, hotspotCovers, hotspotNoGrass, bbox2, carveNav, makeWalkFloor, makeWalkBoxes } from './hotspots.js';
 import { buildStreet } from './street.js';
 import { buildRoads } from './roads.js';
 import { installViewpoints } from './viewpoints.js';
@@ -244,6 +244,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     if (walk && G.walkSolids) {
       G.walkSolids.push(...l.solids.map((s) => withBB(ySolid(s))));
       G.walkFloor = makeWalkFloor(hot, terrain);
+      G.walkBoxes = makeWalkBoxes(hot);
     }
     if (G.campusProbes) assignProbes([l.group], G.campusProbes.map((p) => p.texture));
   };
@@ -306,6 +307,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     // floors: hotspot floor(x, z) hooks (e.g. G1's walc.js terraces), hotspot boxes (stairs, slabs) within a step of the feet,
     // else the terrain — walkPlayer calls G.walkFloor(x, z, feetY)
     G.walkFloor = makeWalkFloor(hot, terrain);
+    G.walkBoxes = makeWalkBoxes(hot); // box walls (counters, posts, partitions), pushed out of in walk.js
     G.walkRegion = { minX: PB.minX, maxX: PB.maxX, minZ: PB.minZ, maxZ: PB.maxZ };
   }
 
@@ -368,6 +370,15 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
     const ib = level.interiorBoxes;
     ib.length = 0;
     for (let i = 0; i < 4; i++) if (pickB[i]) ib.push(pickB[i]);
+    // render.js' interior haze (4 slots): the module's yawed hazeBoxes (hotspots.js), then the camera's box and its module's
+    // nearest boxes that those do not cover; so a hall cut into several boxes hazes as a whole, without seams at the box edges
+    const hz = level.hazeBoxes; // (null: render.js' single-box fallback, interiorBoxes[0]; A/B shots)
+    if (hz) hz.length = 0;
+    if (hz && pickB[0]) {
+      const k0 = pickB[0].key, own = pickB[0].haze;
+      if (own) for (const o of own) if (hz.length < 4) hz.push(o);
+      for (let i = 0; i < 4 && hz.length < 4; i++) { const q = pickB[i]; if (q && q.key === k0 && !q.covered) hz.push(q); }
+    }
     // interior env probe (render.js): re-captured, amortised over ~7 frames, when the camera is inside a box of another
     // module than the last capture (render.js interiorProbe.key/at: the load-time capture counts), or of the same module but
     // 20 m or more from it (big buildings); at most every 1.5 s, and never while one is running
@@ -389,7 +400,7 @@ export async function buildHifi(G, zone, { walk = false } = {}) {
   const level = {
     root, campus: data, terrain, hifi: { hot, nav, arena, viewpoints: vp, street, roads, far: farL, massing: massRoot, ms, warm, probes, terrain, collisionFixes: cfix, night: { lamps: lampStats, glass: ngStats } },
     playerStart: { pos: new Vector3(start.x, terrain.heightAt(start.x, start.z), start.z), yaw: start.yaw },
-    spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4),
+    spawns: zone.spawns, objectives: [], extraction: null, enemySpawns, zones: [], interiorBoxes: interiors.slice(0, 4), hazeBoxes: [],
     cinematicPath: TOUR, coverPoints: [], skylights: [], shedLights: [], placed: [], explosives: [],
     stats: { ...stats, buildings: data.footprints.length, props: trees.length, hotspots: hot.names.length, failed: hot.failed.length, farTris: farL ? farL.tris : 0, street: street ? street.tris : 0 },
     groundSurfaceAt: () => 'concrete',

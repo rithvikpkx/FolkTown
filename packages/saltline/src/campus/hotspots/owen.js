@@ -4,6 +4,7 @@
 // (lib/alt-dorms-north-hall.js) builds the wings, stair bays, lobbies, commons block and dock; this module adds Owen's site:
 // the north parking court and dock yard, the south lawn with its walks, bike parking on the west walk, lamps, signs.
 import data from './data/alt-dorms-north.json';
+import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
 import { hall, rectRing } from './lib/alt-dorms-north-hall.js';
 
 export const ID = 'owen';
@@ -22,6 +23,10 @@ export async function build(G = {}) {
     roofUnits: [[-577, -534.6, -547, -531.2, 1.6], [-569, -549, -563, -545, 1.2], [-552, -571, -548.5, -567.5, 1.4], [-575, -562, -572, -559, 0.9, 'stone']],
   });
   const { K, B, yAt, SITE } = H;
+  // loader `noGrass`: every walk and pad this module lays, so the near-camera grass tufts stay off the paving
+  const noGrass = [], walk0 = H.walk, plaza0 = H.plaza;
+  H.walk = (pts, w = 2.0, buf) => { noGrass.push(...walkNoGrass([[w, pts]], 0.15)); return walk0(pts, w, buf); };
+  H.plaza = (r, buf, y) => { noGrass.push(r.map((p) => [p[0], p[1]])); return plaza0(r, buf, y); };
 
   // ---------- north parking court (between the wings, off the drive on the north edge) ----------
   H.plaza(rectRing(-588.5, -612, -537.5, -583.6), B.asph, 0.04);
@@ -82,5 +87,5 @@ export async function build(G = {}) {
     for (const off of [5.6, 4.8, 4.0]) { const p = L.f.P(L.c + sd * off, 0, L.out - 0.6); if (!H.inVol(p[0], p[2], 2.0)) { trees.push([p[0], p[2], 'spruce', 0.62]); break; } }
   }
 
-  return H.finish({ trees, view: VIEW, replaces: [], clear: [rectRing(-588.5, -612, -537.5, -583.6)] });
+  return { ...H.finish({ trees, view: VIEW, replaces: [], clear: [rectRing(-588.5, -612, -537.5, -583.6)] }), noGrass };
 }

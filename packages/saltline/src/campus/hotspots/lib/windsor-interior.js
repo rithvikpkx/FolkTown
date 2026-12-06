@@ -390,7 +390,7 @@ function plan(K, W) {
   // ================================================================ servery (west, open to the nave under the bulkhead)
   hplane('tile', SX0, SZ0, SX1, SZ1, F); hplane('acoustic', SX0, SZ0, SX1, SZ1, CA, true);
   // 2 x 4 recessed troffers in the tile grid (two runs between the line and the nave), cans in the strip behind the line
-  for (const x of [-599.9, -597.3]) for (let z = 46.4; z < 65; z += 2.4) { bx('steel', x - 0.33, CA - 0.025, z - 0.63, x + 0.33, CA - 0.005, z + 0.63); hplane('light', x - 0.29, z - 0.59, x + 0.29, z + 0.59, CA - 0.027, true); }
+  for (const x of [-599.9, -597.3]) for (let z = 46.4; z < 65; z += 2.4) { bx('ceil', x - 0.33, CA - 0.025, z - 0.63, x + 0.33, CA - 0.005, z + 0.63); hplane('light', x - 0.29, z - 0.59, x + 0.29, z + 0.59, CA - 0.027, true); }
   for (let z = 46.4; z < 65; z += 2.4) { cyl('steel', [-604.5, CA - 0.03, z], [-604.5, CA - 0.005, z], 0.1, 10); disc('light', -604.5, CA - 0.032, z, 0.08, true, 10); }
   solid(SX0, SZ0, SX1, SZ1, -2, F, { surface: 'stone' });
   const fB = frame([SX0, SZ0], [SX0, SZ1], [1, 0]), fN = frame([SX0, SZ0], [SX1, SZ0], [0, 1]), fS = frame([SX0, SZ1], [SX1, SZ1], [0, -1]);

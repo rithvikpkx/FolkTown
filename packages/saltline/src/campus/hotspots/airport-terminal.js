@@ -6,11 +6,12 @@
 // black picket fences on the airside line, lot lights and parked cars.
 // References: reference/alt/airport-terminal/* (photos, sources.txt), IGIO 2023 ortho (roof plan), notes in
 // reference/alt/airport-notes.md; the TERM south elevation is measured off historic-terminal-airside-south-facade.jpg.
-import { Group, MeshStandardMaterial } from 'three';
+import { Group, Mesh, MeshStandardMaterial } from 'three';
 import { rng } from './lib/common.js';
 import { GB, Surf, col, cTex, footing, instances, maskPaved, motionPWide, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { CAR_COLOURS, bollard, brickBlock, brickWall, carGeometry, curb, drapeRect, fenceRun, lotLight, materials, shrub, sides, stallRow, stripe, yielder } from './lib/alt-airport-site.js';
+import { AIRPORT_TERMINAL_INT, airportTerminalInterior } from './lib/airport-terminal-interior.js'; // context: Earhart interior
 
 const ID = 'airport-terminal';
 const TM = { x0: -1463, x1: -1400, z0: 1194, z1: 1253 }; // TERM footprint (OSM way/301915050, ortho-checked)
@@ -355,6 +356,10 @@ export async function build(G, zone) {
   const ab = S.at(-1480, AE.z0 - 0.5) + 0.17, YA = (v) => ab + v; // floor = plaza level at the entrance
   const A = sides(AE.x0, AE.z0, AE.x1, AE.z1), AW = AE.x1 - AE.x0, AD = AE.z1 - AE.z0;
   const PH = 5.0, TOP = 6.3;
+  // context: the enterable lobby + gate lounge (lib/airport-terminal-interior.js; team alt/context). GE holds the glazing
+  // that looks into it (portal side lites + transom, apron windows and door, lounge window): parallax glass while the
+  // interior is hidden, the same geometry with clear glass while it shows. GD is the door-bay glass, drawn only while hidden.
+  const int = airportTerminalInterior(ab), GE = new GB({ color: false }), GD = new GB({ color: false });
   const panelWall = (Fr, holes, u0 = 0, u1 = Fr.L) => {
     wallHoles(PN, Fr, u0, u1, YA(-1.4), YA(PH), holes, { color: col(0xffffff), su: 1 / 4.8, sv: 1 / 4.8, reveal: 0.18 });
     wallHoles(RB, Fr, u0, u1, YA(PH), YA(TOP), [], { color: col(0xffffff), su: 1 / 2.4, sv: 1 / 1.3, d: 0.04 });
@@ -373,8 +378,17 @@ export async function build(G, zone) {
   for (let k = 1; k < 8; k++) { const yy = YA(0.6 * k); for (const [a, b] of [[portal.u0 - 0.9, portal.u0], [portal.u1, portal.u1 + 0.9]]) wbox(V, A.N, a, b, yy - 0.006, yy + 0.006, 0.32, 0.325, TJ, { sides: false, top: false }); }
   for (const u of [portal.u0 - 0.45, portal.u1 + 0.45]) wbox(V, A.N, u - 0.006, u + 0.006, YA(0), YA(4.3), 0.32, 0.325, TJ, { sides: false, top: false });
   for (let u = portal.u0 + 0.6; u < portal.u1 - 0.1; u += 0.6) wbox(V, A.N, u - 0.006, u + 0.006, YA(3.7), YA(4.3), 0.32, 0.325, TJ, { sides: false, top: false });
-  sash(V, GL, A.N, { u0: portal.u0, u1: portal.u1, v0: YA(0), v1: YA(3.7) }, { dep: 0.5, bar: 0.06, fc: BLK, cols: 4, tr: [YA(2.5)] });
-  wbox(V, A.N, portal.u0 + 1.0, portal.u0 + 1.05, YA(0.9), YA(1.8), -0.45, -0.38, col(0xb0b0b0), {}); wbox(V, A.N, portal.u1 - 1.05, portal.u1 - 1.0, YA(0.9), YA(1.8), -0.45, -0.38, col(0xb0b0b0), {});
+  // context: the portal's middle two bays are the automatic sliding doors (open into the interior): frame + transom from
+  // sash(), its single glass quad dropped; side lites and transom glass in GE, door-bay glass in GD; the meeting post only
+  // above the door header; the door pulls are gone (sliding leaves)
+  {
+    const h = { u0: portal.u0, u1: portal.u1, v0: YA(0), v1: YA(3.7) }, dh = YA(2.5), dg = -0.5, P = A.N.P, d0 = portal.u0 + 1, d1 = portal.u1 - 1;
+    sash(V, new GB({ color: false }), A.N, h, { dep: 0.5, bar: 0.06, fc: BLK, cols: 1, tr: [dh] });
+    for (const u of [d0, d1]) wbox(V, A.N, u - 0.03, u + 0.03, h.v0, h.v1, dg - 0.01, dg + 0.05, BLK, { top: false });
+    wbox(V, A.N, (d0 + d1) / 2 - 0.03, (d0 + d1) / 2 + 0.03, dh, h.v1, dg - 0.01, dg + 0.05, BLK, { top: false });
+    const gq = (gb, a, b, y0, y1) => qn(gb, P(a, y0, dg), P(b, y0, dg), P(b, y1, dg), P(a, y1, dg), A.N.N, null);
+    gq(GE, h.u0, d0, h.v0, h.v1); gq(GE, d1, h.u1, h.v0, h.v1); gq(GE, d0, d1, dh, h.v1); gq(GD, d0, d1, h.v0, dh);
+  }
   // sign wall letters
   qn(LT, A.N.P(10.6, YA(1.95), 0.05), A.N.P(4.6, YA(1.95), 0.05), A.N.P(4.6, YA(4.45), 0.05), A.N.P(10.6, YA(4.45), 0.05), A.N.N, null, atlasUV(0, 160, 1024, 427));
   // vertical-ribbed dark metal cladding on the lower volume west of the sign wall (viewer's right in the entrance photo)
@@ -460,11 +474,11 @@ export async function build(G, zone) {
   // south (airside): gate-lounge glazing + door; west / east: service doors, a few windows
   const sA = [{ u0: 3.5, u1: 10.6, v0: YA(0.25), v1: YA(3.4) }, { u0: 11.0, u1: 12.8, v0: YA(0), v1: YA(2.6) }, { u0: 13.2, u1: 19.5, v0: YA(0.25), v1: YA(3.4) }];
   panelWall(A.S, sA);
-  sash(V, GL, A.S, sA[0], { dep: 0.15, bar: 0.06, fc: BLK, cols: 5, tr: [YA(2.6)] }); sash(V, GL, A.S, sA[2], { dep: 0.15, bar: 0.06, fc: BLK, cols: 4, tr: [YA(2.6)] });
-  sash(V, GL, A.S, sA[1], { dep: 0.15, bar: 0.07, fc: BLK, cols: 2, tr: [YA(2.1)] });
+  sash(V, GE, A.S, sA[0], { dep: 0.15, bar: 0.06, fc: BLK, cols: 5, tr: [YA(2.6)] }); sash(V, GE, A.S, sA[2], { dep: 0.15, bar: 0.06, fc: BLK, cols: 4, tr: [YA(2.6)] }); // context: GE
+  sash(V, GE, A.S, sA[1], { dep: 0.15, bar: 0.07, fc: BLK, cols: 2, tr: [YA(2.1)] });
   wbox(V, A.S, 2.5, 20.5, YA(3.7), YA(3.95), 0, 2.2, BLK, { bottom: true });
   const wA = [{ u0: 6.0, u1: 7.1, v0: YA(0), v1: YA(2.3) }, { u0: 14, u1: 16.5, v0: YA(1.0), v1: YA(2.6) }, { u0: 24, u1: 26.5, v0: YA(1.0), v1: YA(2.6) }];
-  panelWall(A.W, wA); for (const o of wA.slice(1)) sash(V, GL, A.W, o, { dep: 0.15, bar: 0.05, fc: BLK, cols: 2 });
+  panelWall(A.W, wA); wA.slice(1).forEach((o, i) => sash(V, i ? GL : GE, A.W, o, { dep: 0.15, bar: 0.05, fc: BLK, cols: 2 })); // context: lounge window in GE
   wbox(V, A.W, 6.0, 7.1, YA(0), YA(2.25), -0.2, -0.16, CHAR, { sides: false, top: false });
   const eA = [{ u0: 5.5, u1: 6.6, v0: YA(0), v1: YA(2.3) }, { u0: 20, u1: 21.1, v0: YA(0), v1: YA(2.3) }];
   panelWall(A.E, eA); for (const o of eA) wbox(V, A.E, o.u0, o.u1, YA(0), YA(2.25), -0.2, -0.16, CHAR, { sides: false, top: false });
@@ -539,6 +553,9 @@ export async function build(G, zone) {
   const near = new Group(); near.name = ID + '-near';
   const add = (gb, mat, o) => { if (gb.n) { const m = gb.mesh(mat, o); near.add(m); return m; } };
   add(B, M.brick); add(V, M.vc); add(MT, M.met); add(RF, M.roof); add(GL, M.glass, { cast: false });
+  // context: Earhart glazing into the interior (see GE / GD above): parallax while hidden, clear while the interior shows
+  const geHid = add(GE, M.glass, { cast: false }), geShow = new Mesh(geHid.geometry, int.glass), doorGlass = add(GD, M.glass, { cast: false });
+  geShow.name = ID + '-earhart-clear-glass'; geShow.visible = false; near.add(geShow);
   add(PN, panelMat); add(RB, ribMat); add(SG, signMat, { cast: false });
   // brushed-gold letters on the shaded north wall: a little self-light so they read like the photos (metal catching skylight)
   const letterMat = signMat.clone(); letterMat.emissive.set(0xffffff); letterMat.emissiveMap = signMat.map; letterMat.emissiveIntensity = 0.42; letterMat.metalness = 0.35; letterMat.roughness = 0.4;
@@ -552,6 +569,27 @@ export async function build(G, zone) {
 
   const sum = (o) => { let t = 0; o.traverse((m) => { if (m.isMesh && m.geometry.attributes.position) t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); }); return Math.round(t); };
   const stats = { tris: sum(near), trisFar: sum(far), draws: near.children.length, cars: cars.length };
-  const solids = [rect(TM), [[-1450, 1190.4], [-1439, 1190.4], [-1439, 1194], [-1450, 1194]], rect(AE)];
-  return { id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, view: { x: -1440, z: 1300, yaw: 0 } };
+  const solids = [rect(TM), [[-1450, 1190.4], [-1439, 1190.4], [-1439, 1194], [-1450, 1194]]];
+  // context: the Earhart footprint prism is now a shell (world y; the interior's own colliders carry the floor, the
+  // lobby flank blocks, partition, counters and seating): perimeter walls from below the falling terrain to the parapet
+  // with the 2 m door gap in the portal, a lintel over it from the door header, and the roof slab from the deck to the
+  // roof (both elevated pieces go into the far proxy)
+  {
+    const { WX, EX, NZ, SZ, DX0, DX1, DH, DK } = AIRPORT_TERMINAL_INT, wb = YA(-2.2), wt = YA(TOP + 0.14), pf = { proxyFrom: wb };
+    const r = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    solids.push(
+      { poly: r(AE.x0, AE.z0, DX0, NZ), baseY: wb, topY: wt }, { poly: r(DX1, AE.z0, AE.x1, NZ), baseY: wb, topY: wt },
+      { poly: r(DX0, AE.z0, DX1, NZ), baseY: YA(DH), topY: wt, noNav: true, ...pf },
+      { poly: r(AE.x0, SZ, AE.x1, AE.z1), baseY: wb, topY: wt },
+      { poly: r(AE.x0, NZ, WX, SZ), baseY: wb, topY: wt }, { poly: r(EX, NZ, AE.x1, SZ), baseY: wb, topY: wt },
+      { poly: r(WX, NZ, EX, SZ), baseY: YA(DK), topY: YA(TOP - 0.25), ...pf },
+      ...int.solids,
+    );
+  }
+  const update = () => { int.update(); const s = int.isShown(); if (geShow.visible !== s) { geShow.visible = s; geHid.visible = !s; doorGlass.visible = !s; } };
+  return {
+    id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, view: { x: -1440, z: 1300, yaw: 0 },
+    covers: [rect(TM), solids[1], rect(AE)], // context: the split Earhart shell still covers its footprint for street furniture
+    boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass, update,
+  };
 }

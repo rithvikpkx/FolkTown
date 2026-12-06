@@ -440,6 +440,15 @@ The coordinator asked for 0 frames over 50 ms on approach anywhere, after a camp
 - **Campus fly-through** (same route, before / after): p50 11.1 → 10.4 ms, p99 23.5 → 17.9 ms, worst 525 → 194 ms, new programs on the route 21 → 12, Honors worst 525 → 137 ms. The slow frames left show no program, texture or geometry change (HUD, minimap, GC). Routed to their owners: the minimap HUD (UI), a 50 cm label fillText (academic), the probe capture (render.js), airport maskGrass (ground.js).
 - No new assets.
 
+### Round 9j (6 December 2026): minimap rebuild on late modules
+
+The "no counter change" slow frames were the HUD minimap, which renders with its own WebGLRenderer, so the main renderer counters never see it. Its world signature includes the hotspot count, so every deferred module (e.g. airport-field) triggered a full synchronous rebuild (91 ms), and the next radar render re-uploaded the 4096 px ground texture (41 ms). That made a 102 ms frame and then a 52 ms frame.
+
+- When only the hotspot count changed, `buildWorld(G, renderer, prev)` keeps the ground texture, terrain mesh, skirt and trees, and skips the ground bake and AO. A late module's own contact shadow is left out until the next full rebuild.
+- Per-footprint caches carried across rebuilds: terrain base, colours and centre per collider; the hero solid's source collider (keyed by the replaced count); triangles and edges as typed arrays (keyed by base, top, colours, hero, holes). The building buffers are assembled with `set` instead of `push`.
+- Airport line (x −400 → −632): rebuild 91 → 23 ms, the next render 41 → 11 ms, the frame 102 → under 40 ms (no frame over 40 ms at the swap). The reused world matches a forced full rebuild exactly: same position, colour, edge and owner sums.
+- No new assets.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

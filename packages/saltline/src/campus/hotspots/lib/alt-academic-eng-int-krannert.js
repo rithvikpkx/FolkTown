@@ -23,7 +23,7 @@ const ZW = 383.4, ZG = 383.55, ZD = 383.65, ZI = 383.75, ZB = 385.0;
 // heights: floor, tile ceiling, window band, landing level, slab, upper ceiling
 const FL = 0.02, CE = 3.7, CB = 3.95, L2 = 5.4, ST = 0.35, CE2 = 8.9;
 // zones: lounge x XA..XLB (z ZI..ZLS), lobby XLB..XC, east wing XE0..XE1, all to ZS1; lift core CX0..XC x CZ0..CZ1
-const XA = 245.2, XLB = 257.5, XC = 269.5, XE0 = 269.7, XE1 = 297.5, ZLS = 393.6, ZS1 = 398.6;
+const XA = 245.2, XLB = 257.5, XC = 269.5, XE0 = 269.7, XE1 = 297.5, ZLS = 397.0, ZS1 = 398.6;
 const CX0 = 266.6, CZ0 = 389.8, CZ1 = 396.6;
 // stair void (x VX0..CX0, north edge an arc) and the helical stair
 const VX0 = 259.6;
@@ -42,7 +42,7 @@ const PX0 = 290.4, PX1 = 293.0, PZb = 387.9, PZt = 387.25, PSb = 392.6, PSt = 39
 
 const c3 = (h) => new Color(h).toArray();
 const WH = c3(0xeeeeea), BLU = c3(0x2a5bb3), NAV = c3(0x1c2a4c), GRY = c3(0x8e9194), PIER = c3(0xd9d9d5), BLK = c3(0x121315);
-const QZ = c3(0xf3f1ec), TEAL = c3(0x3a8dc6), ORG = c3(0xd2602a), LIME = c3(0xa8c834), FBL = c3(0x4079c8), FBD = c3(0x3064b2);
+const QZ = c3(0xf3f1ec), TEAL = c3(0x63b7d6), ORG = c3(0xd2602a), LIME = c3(0xa8c834), FBL = c3(0x4079c8), FBD = c3(0x3064b2);
 const GRN = c3(0x5f9a4a), STEEL = c3(0xbfc3c7), DST = c3(0x3a3d41), RIM = c3(0xdcd9d2), MAT = c3(0x3a3c40), CHAIR = c3(0x55606e);
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -216,7 +216,7 @@ function materials() {
     fab: std({ vertexColors: true, map: weave, roughness: 0.95, emissive: 0x080808 }),
     star: std({ map: star, roughness: 0.95 }),
     mural: std({ map: mural, emissiveMap: mural, emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.55 }),
-    wood: std({ map: maple, color: 0xd9b48a, roughness: 0.55 }),
+    wood: std({ map: maple, color: 0xffd6a0, roughness: 0.5, emissive: 0x1a0d04 }),
     light: new MeshStandardMaterial({ name: 'kran_int_light', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
     shade: std({ color: 0xf4f2ee, emissive: 0xfff1dc, emissiveIntensity: 0.55, roughness: 0.8 }),
     led: new MeshStandardMaterial({ name: 'kran_int_led', color: 0x2a5cff, emissive: 0x3a6cff, emissiveIntensity: 1.6, roughness: 0.5 }),

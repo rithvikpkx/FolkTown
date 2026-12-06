@@ -473,7 +473,7 @@ function solids() {
 function slabSolids() {
   const s = (poly, baseY = 0, noNav = false) => ({ poly, baseY, topY: YT, surface: 'concrete', ...(noNav ? { noNav: true } : {}) });
   return [
-    s(rect(245.2, 398.6, XE, ZS)), s(rect(245.2, 393.6, 257.5, 398.6)), s(rect(245.2, ZS, XL, ZL)), s(rect(XE, TZ0, TX1, TZ1)),
+    s(rect(245.2, 398.6, XE, ZS)), s(rect(245.2, 397.0, 257.5, 398.6)), s(rect(245.2, ZS, XL, ZL)), s(rect(XE, TZ0, TX1, TZ1)),
     s(rect(297.5, ZN, XE, 398.6)), s(rect(245.2, ZN, 263.8, 383.75)), s(rect(268.0, ZN, 297.5, 383.75)),
     s(rect(263.8, ZN, 268.0, 383.75), 2.4, true), // door lintel
     s(rect(266.6, 389.8, 269.5, 396.6)), // lift core

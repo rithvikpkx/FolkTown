@@ -962,6 +962,32 @@ left), `int-airport-lobby-daynight.jpg`, `int-airport-exterior-daynight.jpg`.
 Gaps: there are no people, no baggage claim room or restroom interiors, the bag room and the
 service corridor stay solid, and the airside door is closed.
 
+Polish (after merge, no collider change):
+* **Screens fixed.** The screen material read `this.atlas` with `this` bound to the definitions,
+  so it had no map. Every screen (TV, FIDS, kiosks, gate sign, exit signs) drew plain white. The
+  lazy material getter now binds the material set.
+* **Floor.** A lighter, even terrazzo field with fine aggregate (22k flecks per tile, repeated
+  1.6 times per 2 m). The large dark blotches are gone. Colour 0xdcdad6. Roughness goes from 0.22
+  to 0.34 and env from 1.2 to 1.0, so the point lights give a soft sheen instead of two hot spots.
+* **Ceiling.** The ducts get lighter seam bands every 1.2 m (spiral duct). The drops are longer
+  (to 3.9 m), with large round diffusers in two greys. A grey sprinkler main runs along z, with
+  branch lines every 3.2 m and pendant heads. A four-conduit bundle runs along the east side.
+  These merge into existing buffers, so the mesh count doesn't change.
+* **Mural.** The portrait panel is warmer sepia charcoal and meets the welcome panel on a slanted
+  seam. "A LEGEND. / A BOILERMAKER." is set large (84 px, about 0.55 m) over the portrait's
+  shoulder. A tan hanging "TSA →" sign over the mural's north end follows the ref, with the
+  arrow turned to this layout's checkpoint (west).
+* **Walls and seats.** Wall albedo is lowered (0xdedcd7). The dark base strip is now 0.16 m on
+  every wall run. White wheelchair markers sit on the west end seats of the first two
+  north-facing rows.
+
+The interior is now 12 meshes, 23.0k triangles and 5 lights. The capsule walk re-run is
+unchanged. Shot: `int-airport-polish.jpg` (mural, TSA sign, ceiling, accessible seat, TV, FIDS).
+The other `int-airport-*` composites are refreshed. Perf (machine load about 12): calls with the
+interior vs without are 370/402 at 400 m, 403/403 at 200 m, 416/416 at 100 m, 414/400 at 50 m
+and 378/396 at 20 m, and 383 inside. The approach run's worst frame is 35.3 ms, with 0 frames
+over 50 ms and 0 new programs.
+
 ## Look rounds
 
 * Round 1: grey boxes replaced; palette too uniform. Round 2: NE houses read well, hip

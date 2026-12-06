@@ -543,6 +543,18 @@ The canvas audit found 66.8 MB of byte-identical canvas textures: the same paint
 - **Suggestion for frame-rate (Atharv):** `roads_signfaces` in `hifi/signs.js:91` is the largest single sign canvas. Painting it at half size the same way (half-size canvas plus `scale(0.5)`) would save about 75 % of its memory, as long as the street-blade names stay legible at 5 to 10 m. It was not changed here because `hifi/` belongs to frame-rate.
 - No new assets.
 
+### Round 9o (6 December 2026): TREC turf hall interior
+
+- **What it is.** `lib/trec-interior.js` builds the TREC indoor turf hall from the 19 PurdueRecWell photos: a full-length turf field with painted lines, centre circle and end zones, a cream liner band on the walls with pilasters and louvres, the steel frames and purlins under a white roof deck, a perimeter safety net, pendant lamps, the roll-up door, the scoreboard and EXIT signs. Man doors on the east wall line up with the exterior doors at 0.5 L and 0.83 L.
+- **Way in.** The east vestibule (local x 21.5 to 23.2, z -0.57 to 5.73) now has an open door with two glazed leaves swung out, a transom and frame jambs. A 2 x 2.4 m hall door in the east wall leads from the vestibule into the hall. The south face of the vestibule only glazes the part outside the hall. A black void quad covers the hall door from far away and hides once the interior is built.
+- **Build.** A sliced `function*` plan through `runPlan`, plus `warm`, with lazy materials. All textures are painted on canvas (turf, liner, deck, windows, net, and one atlas for the scoreboard and EXIT signs). castShadow is false on everything.
+- **Budget.** 11 draws, 5.3k tris, 11 materials, 0 new shader programs (214 before and after), 7 point lights through `K.light` (6 in the hall, 1 in the vestibule). Renderer: 460 calls and 1.456M tris outside before the build, 486 and 1.504M outside after it, 673 and 1.643M from mid hall.
+- **Build frames** (`ibuild`, ONLY=trec): sync 1.8 ms, the plan finishes in the first slice, total 13 ms, worst frame 17.2 ms.
+- **Colliders** changed, so the bake needs a re-bake: hall walls, the vestibule door and leaves, the hall door jambs, and `interiorBoxes`. The terrain diff is 0.000 m everywhere, so the flatten level and lift are unchanged. The floor sits at y -1.84, on the terrain.
+- **Capsule walk** with fixes on and with `&colfix=0` gives the same result: the east approach, vestibule, hall door and laps of the hall all pass, both ways. The expected stalls hold (west wall, north end wall, vestibule north glass, hall east wall from outside, the north goal post against the wall).
+- **Shots** against fl-009, fl-010 and fl-011: the cream band, pilasters, louvres, frames, pendants, centre circle, roll-up door and scoreboard match. The roof deck reads a little green next to the refs' grey white, and the refs show more and brighter ceiling lights.
+- **Files of other teams:** `hotspots/trec.js` (fields-corec), each edit marked `world:`.
+
 ## Known gaps and next steps
 
 1. **Junctions:** curb returns, corner fillets, roundabout island edges and turn arrows are in (round 3). No driveway aprons; service-road junctions get asphalt fans but no curb returns. Medians aren't needed so far (OSM maps dual carriageways as separate ways). Bridge decks are visual only, with no walk floor.

@@ -635,7 +635,7 @@ export function aquaticInterior() {
       const { tris } = K.finish();
       K.group.traverse((m) => {
         if (!m.isMesh) return;
-        m.castShadow = false;
+        m.castShadow = false; m.receiveShadow = false; // world: no sun-shadow streaks inside
         const mm = m.material; if (mm && mm !== materials.glass && mm !== materials.light && mm !== materials.day && mm !== materials.water) mm.userData.interior = true;
       });
       K.group.userData.tris = tris;

@@ -459,7 +459,7 @@ export function wileyLobby(baseY = 0, o = {}) {
         plan(K, o);
         const { tris } = K.finish();
         K.group.userData.tris = tris; pump = todPump(M); pump();
-        K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+        K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // world: no sun-shadow streaks inside
         return { group: K.group };
       },
     },

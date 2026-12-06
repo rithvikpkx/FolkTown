@@ -69,6 +69,7 @@ const A = {
   lobby: [0, 0, 2048, 320], rb: [0, 320, 704, 640], slide: [704, 320, 1216, 608], board: [1216, 320, 1600, 512],
   poster: [1600, 320, 1856, 704], rbLabel: [1856, 320, 2048, 416], rtd: [1856, 416, 2048, 488], exit: [1856, 488, 1984, 552],
   ops: [0, 640, 256, 704], brief: [256, 640, 512, 704], b737: [512, 640, 960, 704], caution: [960, 640, 1408, 704], frasca: [1408, 640, 1600, 704],
+  gauges: [1856, 552, 2048, 616], sw: [1856, 616, 2048, 664], // polish: sim console standby gauges and switch row
 };
 const MON = [0, 1, 2, 3].map((k) => [k * 512, 704, k * 512 + 512, 992]); // radar, track map, schedule, weather
 // photo regions (1024 x 1024): simcenter-inst.jpg and simcenter-vis.jpg
@@ -172,6 +173,30 @@ function atlasPaint(g, w, h) {
     for (let x = r[0] - 64; x < r[2]; x += 28) { g.beginPath(); g.moveTo(x, r[1]); g.lineTo(x + 14, r[1]); g.lineTo(x + 14 + 10, r[1] + 10); g.lineTo(x + 10, r[1] + 10); g.fill(); g.beginPath(); g.moveTo(x, r[3] - 10); g.lineTo(x + 14, r[3] - 10); g.lineTo(x + 24, r[3]); g.lineTo(x + 10, r[3]); g.fill(); }
     txt(g, 'CAUTION  -  MOTION SIMULATOR  -  KEEP CLEAR', (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 1, FONT('900', 26), '#151515', 'center', 430); }
   { const r = A.frasca; box(r, '#141414'); txt(g, 'FRASCA', (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 2, FONT('italic 900', 44), '#f2f2ee', 'center', 180); }
+  // polish: standby gauges for the RTD / Frasca consoles (airspeed with its arcs, attitude, altimeter) and a switch row
+  { const [x0, y0] = A.gauges, P2 = Math.PI * 2; box(A.gauges, '#1b1c1e');
+    for (let k = 0; k < 3; k++) {
+      const cx = x0 + 32 + k * 64, cy = y0 + 32, r = 26;
+      g.fillStyle = '#4a4d52'; g.beginPath(); g.arc(cx, cy, r + 4, 0, P2); g.fill();
+      g.fillStyle = '#0c0c0d'; g.beginPath(); g.arc(cx, cy, r, 0, P2); g.fill();
+      if (k === 1) { // attitude: sky over ground, horizon, pitch ladder, the yellow aircraft symbol
+        g.save(); g.beginPath(); g.arc(cx, cy, r - 1, 0, P2); g.clip(); g.translate(cx, cy); g.rotate(-0.12);
+        g.fillStyle = '#2f78c8'; g.fillRect(-r, -r, 2 * r, r + 2); g.fillStyle = '#7b4f2c'; g.fillRect(-r, 2, 2 * r, r);
+        g.fillStyle = '#f4f4f4'; g.fillRect(-r, 1, 2 * r, 2); for (const y of [-12, -6, 8]) g.fillRect(-6, y, 12, 1.4); g.restore();
+        g.fillStyle = '#f2c414'; g.fillRect(cx - 15, cy, 10, 3); g.fillRect(cx + 5, cy, 10, 3); g.fillRect(cx - 2, cy - 1, 4, 4);
+      } else {
+        if (k === 0) for (const [a0, a1, c] of [[-2.2, -0.2, '#2fa84a'], [-0.2, 0.5, '#e8c21a'], [-2.6, -1.4, '#f4f4f4']]) { g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r - (c === '#f4f4f4' ? 6 : 2), a0, a1); g.stroke(); }
+        g.strokeStyle = '#e8e8e8'; g.lineWidth = 1.2;
+        for (let t = 0; t < 20; t++) { const a = (t / 20) * P2, l = t % 2 ? 3 : 6; g.beginPath(); g.moveTo(cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1)); g.lineTo(cx + Math.cos(a) * (r - 1 - l), cy + Math.sin(a) * (r - 1 - l)); g.stroke(); }
+        const nd = (a, l, w) => { g.strokeStyle = '#f6f6f6'; g.lineWidth = w; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); g.stroke(); };
+        if (k === 0) nd(-0.9, r - 5, 2.2); else { nd(-2.3, r - 12, 3); nd(0.6, r - 4, 1.6); }
+        g.fillStyle = '#888'; g.beginPath(); g.arc(cx, cy, 2.5, 0, P2); g.fill();
+      }
+    } }
+  { const [x0, y0, x1, y1] = A.sw; box(A.sw, '#26282b'); g.fillStyle = '#d8d8d4'; g.fillRect(x0 + 6, y0 + 4, x1 - x0 - 12, 2);
+    for (let k = 0; k < 9; k++) { const x = x0 + 14 + k * 20.5, red = k === 0 || k === 8;
+      g.fillStyle = '#121314'; g.fillRect(x - 6, y0 + 14, 12, 22); g.fillStyle = red ? '#c4262a' : '#d9dadc'; g.fillRect(x - 3, y0 + 12 + (k % 3 === 1 ? 14 : 4), 6, 10);
+      g.fillStyle = '#bfbfba'; g.fillRect(x - 6, y0 + 40, 12, 2); } }
   // monitors: weather radar, track map, sim schedule, METAR
   { const [x0, y0] = MON[0]; box(MON[0], '#050807'); const cx = x0 + 256, cy = y0 + 270;
     for (let k = 0; k < 18; k++) { const x = cx + (R() - 0.5) * 360, y = cy - 60 - R() * 180, r = 14 + R() * 40; for (const [f, c] of [[1, '#1bbf3a'], [0.6, '#e8d21a'], [0.3, '#e0331c']]) { g.fillStyle = c; g.globalAlpha = 0.7; g.beginPath(); g.ellipse(x, y, r * f, r * f * 0.7, R(), 0, Math.PI * 2); g.fill(); } }
@@ -339,6 +364,43 @@ function* plan(K, live, G) {
     K.beam(Bp, P(0, 0.06), P(1, 0.06), 0.1, C.yellow);
     for (let i = 0; i <= n; i++) K.beam(Bp, P(i / n, 0), P(i / n, 1.1), 0.06, C.yellow);
   };
+  /** polish: box in a local frame P (centre o, half-axis vectors ex / ey / ez, all local; P maps local [x, y, z] to the plan frame) */
+  const ob = (k, P, o, ex, ey, ez, col) => {
+    const Bk = B(k, !!col), V = (t) => P(o[0] + t[0] * ex[0] + t[1] * ey[0] + t[2] * ez[0], o[1] + t[0] * ex[1] + t[1] * ey[1] + t[2] * ez[1], o[2] + t[0] * ex[2] + t[1] * ey[2] + t[2] * ez[2]), O = P(...o);
+    for (let a = 0; a < 3; a++) for (const sg of [-1, 1]) {
+      const [i, j] = [0, 1, 2].filter((q) => q !== a), f = (u, v) => { const t = [0, 0, 0]; t[a] = sg; t[i] = u; t[j] = v; return V(t); };
+      qn(Bk, f(-1, -1), f(1, -1), f(1, 1), f(-1, 1), sub(f(0, 0), O), null, col);
+    }
+  };
+  /** panel-local frame for a console face (ax / c / s as vq, centre u m): x to the pilot's right (+u for both console sets),
+   *  y up, z out of the panel towards the pilot */
+  const LP = (ax, c, s, m) => (ax === 'x' ? (lx, y, lz) => [m + s * lx, y, c + s * lz] : (lx, y, lz) => [c + s * lz, y, m - s * lx]);
+  /** seat-local frame at x, z, yaw ry (as chair: 0 faces -z, back on +z) */
+  const SP = (x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return (lx, y, lz) => [x + lx * c + lz * s, y, z - lx * s + lz * c]; };
+  /** polish: G1000-style console face: narrower PFD and MFD photos, standby gauges and a switch row between them, a ram's-horn
+   *  yoke at the left seat (u m - 0.33, shaft under the PFD) and a three-lever throttle quadrant under the MFD */
+  const avionics = (ax, c, s, m) => {
+    const P = LP(ax, c, s, m), Bp = B('paint', true), Bm = B('metal', true), Q = (x, y, z) => P(x - 0.33, y, z);
+    img('inst', ax, c, s, m - 0.74, m - 0.22, 0.875, 1.28, UP(I.pfd)); img('inst', ax, c, s, m + 0.22, m + 0.74, 0.875, 1.28, UP(I.mfd));
+    panel(ax, c, s, m - 0.2, m + 0.2, 1.14, 1.273, A.gauges, 'screen'); panel(ax, c, s, m - 0.2, m + 0.2, 0.99, 1.09, A.sw);
+    K.beam(Bp, Q(0, 0.8, -0.005), Q(0, 0.8, 0.04), 0.07, C.black); K.beam(Bm, Q(0, 0.8, 0.04), Q(0, 0.8, 0.2), 0.03, C.chrome);
+    ob('paint', Q, [0, 0.8, 0.22], [0.045, 0, 0], [0, 0.04, 0], [0, 0, 0.03], C.dGrey); ob('paint', Q, [0, 0.8, 0.252], [0.025, 0, 0], [0, 0.022, 0], [0, 0, 0.003], C.lgrey);
+    for (const sx of [-1, 1]) { K.beam(Bp, Q(sx * 0.04, 0.79, 0.23), Q(sx * 0.125, 0.805, 0.235), 0.035, C.black); K.beam(Bp, Q(sx * 0.125, 0.79, 0.235), Q(sx * 0.15, 0.935, 0.245), 0.042, C.black); }
+    ob('paint', Q, [-0.15, 0.94, 0.25], [0.011, 0, 0], [0, 0.008, 0], [0, 0, 0.011], C.red); ob('paint', Q, [0.15, 0.94, 0.25], [0.008, 0, 0], [0, 0.008, 0], [0, 0, 0.008], C.dGrey);
+    ob('paint', P, [0.12, 0.81, 0.07], [0.1, 0, 0], [0, 0.05, 0], [0, 0, 0.07], C.black);
+    [[0.06, C.black], [0.12, C.blue], [0.18, C.red]].forEach(([x, col]) => { K.beam(Bm, P(x, 0.86, 0.06), P(x, 0.94, 0.11), 0.012, C.chrome); ob('paint', P, [x, 0.95, 0.115], [0.016, 0, 0], [0, 0.016, 0], [0, 0, 0.016], col); });
+  };
+  /** polish: Frasca sim seat (replaces the office chair): pedestal on a rail base, cushion with bolsters, a backrest reclined
+   *  12 degrees with side wings, headrest, the FRASCA badge on the back */
+  const simSeat = (x, z, ry) => {
+    const P = SP(x, z, ry), cb = Math.cos(0.21), sb = Math.sin(0.21), up = (h) => [0, cb * h, sb * h], th = (t) => [0, -sb * t, cb * t], bc = (h, lx = 0) => [lx, 0.52 + h * cb, 0.25 + h * sb];
+    ob('metal', P, [0, 0.03, 0.02], [0.22, 0, 0], [0, 0.03, 0], [0, 0, 0.3], C.dGrey); ob('metal', P, [0, 0.24, 0.02], [0.05, 0, 0], [0, 0.19, 0], [0, 0, 0.05], C.dGrey);
+    ob('paint', P, [0, 0.47, 0], [0.25, 0, 0], [0, 0.05, 0], [0, 0, 0.25], C.seat);
+    for (const sx of [-1, 1]) { ob('paint', P, [sx * 0.22, 0.545, 0], [0.04, 0, 0], [0, 0.035, 0], [0, 0, 0.24], C.black); ob('paint', P, bc(0.3, sx * 0.22), [0.04, 0, 0], up(0.28), th(0.08), C.black); }
+    ob('paint', P, bc(0.36), [0.24, 0, 0], up(0.36), th(0.06), C.seat); ob('paint', P, bc(0.84), [0.14, 0, 0], up(0.1), th(0.06), C.seat);
+    const rq = (h, lx) => { const c = bc(h, lx); return P(c[0], c[1] - sb * 0.062, c[2] + cb * 0.062); };
+    qn(B('atlas'), rq(0.42, -0.2), rq(0.42, 0.2), rq(0.56, 0.2), rq(0.56, -0.2), sub(P(0, -sb, cb), P(0, 0, 0)), UV(A.frasca));
+  };
   const nav = (ax, az, bx, bz, w) => { if (live) return; const p = K.toW(ax, az), q = K.toW(bx, bz); K.navOpen.push([p[0], p[1], q[0], q[1], w]); };
 
   // ================================================================ floors (shed, wing, opening), floor colliders
@@ -486,15 +548,11 @@ function* plan(K, live, G) {
   for (const zr of LABZ) for (const cx of LABX) {
     box('paint', cx - 0.8, 0, zr - 0.6, cx + 0.8, 0.74, zr + 0.2, C.cGrey);
     box('paint', cx - 0.8, 0.74, zr - 0.6, cx + 0.8, 1.32, zr + 0.18, C.cGrey);
-    img('inst', 'x', zr + 0.182, 1, cx - 0.72, cx - 0.08, 0.79, 1.29, UP(I.pfd));
-    img('inst', 'x', zr + 0.182, 1, cx + 0.08, cx + 0.72, 0.79, 1.29, UP(I.mfd));
+    avionics('x', zr + 0.182, 1, cx); // polish: screens, gauges, switches, yoke, throttle quadrant
     box('paint', cx - 0.82, 1.32, zr - 0.62, cx + 0.82, 1.4, zr + 0.3, C.white);
     box('paint', cx - 0.8, 1.4, zr - 0.6, cx + 0.8, 2.08, zr - 0.45, C.white);
     img('vis', 'x', zr - 0.448, 1, cx - 0.75, cx + 0.75, 1.44, 2.04, UP(V.wide));
     panel('x', zr - 0.602, -1, cx - 0.3, cx + 0.3, 1.63, 1.85, A.rtd);
-    box('paint', cx - 0.36, 0.86, zr + 0.18, cx - 0.3, 0.92, zr + 0.42, C.black); box('paint', cx - 0.52, 0.82, zr + 0.4, cx - 0.14, 0.97, zr + 0.45, C.black);
-    box('paint', cx + 0.1, 0.74, zr + 0.18, cx + 0.3, 0.86, zr + 0.36, C.black);
-    for (const x of [cx + 0.15, cx + 0.25]) box('paint', x - 0.012, 0.86, zr + 0.25, x + 0.012, 0.95, zr + 0.28, x < cx + 0.2 ? C.black : C.red);
     chair(cx - 0.33, zr + 0.85, 0, C.red);
     solid(cx - 0.8, zr - 0.6, cx + 0.8, zr + 0.35, 0, 2.1, 'metal');
   }
@@ -547,11 +605,10 @@ function* plan(K, live, G) {
     const zc = (FZ[i] + FZ[i + 1]) / 2;
     box('paint', 17.4, 0, zc - 0.85, SX1, 0.75, zc + 0.85, C.cGrey);
     box('paint', 17.55, 0.75, zc - 0.72, 17.95, 1.3, zc + 0.72, C.cGrey);
-    img('inst', 'z', 17.548, -1, zc - 0.66, zc - 0.02, 0.79, 1.28, UP(I.pfd)); img('inst', 'z', 17.548, -1, zc + 0.02, zc + 0.66, 0.79, 1.28, UP(I.mfd));
+    avionics('z', 17.548, -1, zc); // polish: as the RTD consoles
     box('paint', 17.55, 1.3, zc - 0.3, 17.6, 1.46, zc + 0.3, C.black); panel('z', 17.548, -1, zc - 0.24, zc + 0.24, 1.3, 1.46, A.frasca);
-    box('paint', 17.3, 0.86, zc - 0.36, 17.55, 0.92, zc - 0.3, C.black); box('paint', 17.26, 0.82, zc - 0.5, 17.3, 0.97, zc - 0.16, C.black);
     tv('z', SX1, -1, zc - 0.8, zc + 0.8, 1.5, 2.4, 'vis', UP(V.tv));
-    chair(16.6, zc - 0.3, -PI / 2, C.seat);
+    simSeat(16.62, zc - 0.33, -PI / 2); // polish: a sim seat, not an office chair
     solid(17.4, zc - 0.85, SX1, zc + 0.85, 0, 1.5, 'metal');
   }
   yield;
@@ -637,9 +694,9 @@ function* plan(K, live, G) {
   K.light(HX, 0.8, HZ, { color: 0x3d6bff, intensity: 22, distance: 12 });
   K.light(5.0, 2.7, 31.2, { color: 0xfff1dc, intensity: 7, distance: 6 });
   K.light(5.0, 6.0, 36.0, { color: 0xf4f7ff, intensity: 28, distance: 16 });
-  const tile = (x0, z0, x1, z1, nx, nz, y0, y1) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.interior({ x0: x0 + (x1 - x0) * i / nx, z0: z0 + (z1 - z0) * j / nz, x1: x0 + (x1 - x0) * (i + 1) / nx, z1: z0 + (z1 - z0) * (j + 1) / nz }, y0, y1, { fog: 0.5 }); };
+  const tile = (x0, z0, x1, z1, nx, nz, y0, y1, fog = 0.5) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.interior({ x0: x0 + (x1 - x0) * i / nx, z0: z0 + (z1 - z0) * j / nz, x1: x0 + (x1 - x0) * (i + 1) / nx, z1: z0 + (z1 - z0) * (j + 1) / nz }, y0, y1, { fog }); };
   tile(0, 0, SL, SLZ, 5, 10, -0.3, SC + 1.5);
-  tile(WLX, 0, 0, WLZ, 2, 5, -0.3, WC + 0.1);
+  tile(WLX, 0, 0, WLZ, 2, 5, -0.3, WC + 0.1, 0); // polish: the wing's small rooms clear (the camera box sets the haze density)
   nav(-7.6, 8.79, -3.1, 8.79, 1.1); nav(-3.1, 5.7, -3.1, 11.9, 2); nav(-3.1, 9.2, 1.5, 9.2, 2);
   nav(-1.6, 3.9, -1.6, 6.0, 0.9); nav(-1.6, 11.8, -1.6, 13.4, 0.9);
   nav(0.6, 9.2, 19, 9.2, 3); nav(0.6, 4.4, 19, 4.4, 1.2); nav(9.75, 7.6, 9.75, 34.5, 2);
@@ -691,14 +748,17 @@ export function simInterior({ h, Pn, P3, b0, bw }) {
     sh(WLX - 0.12, -0.12, -0.2, WLZ + 0.12, F + WC + 0.05, bw + 5.04, 'concrete', pf),
   ];
   // the yawed air volumes for render.js' haze (hotspots.js hazeBoxes)
-  const hz = (x, z, hx, hzz, y, hy) => { const c = toW(x, z); return { c: [c[0], y, c[1]], h: [hx, hy, hzz], yaw }; };
-  const hazeBoxes = [hz(SL / 2, SLZ / 2, 9.66, 19.22, F + (G.SC + RISE) / 2, (G.SC + RISE) / 2 + 0.1), hz((WX0 + WX1) / 2, (WZ0 + WZ1) / 2, 2.92, 8.61, F + WC / 2, WC / 2 + 0.05)];
+  // polish: fog set (bay 0.5 like its interior boxes, the wing's small rooms clear); unset, both got the default dusty-shed
+  // air (7x), which veiled the small wing rooms by day
+  const hz = (x, z, hx, hzz, y, hy, fog) => { const c = toW(x, z); return { c: [c[0], y, c[1]], h: [hx, hy, hzz], yaw, fog }; };
+  const hazeBoxes = [hz(SL / 2, SLZ / 2, 9.66, 19.22, F + (G.SC + RISE) / 2, (G.SC + RISE) / 2 + 0.1, 0.5), hz((WX0 + WX1) / 2, (WZ0 + WZ1) / 2, 2.92, 8.61, F + WC / 2, WC / 2 + 0.05, 0)];
 
   const out = { F, solids, boxes, interiorBoxes, hazeBoxes, lights, navOpen, shell, glass: GLASS, group: null, tris: 0, draws: 0 };
   let building = null;
   const mark = (m) => {
     if (!m.isMesh) return;
-    m.castShadow = false;
+    // polish: no sun shadows either (they, not the haze, drew the grainy streaks on the lobby / ops walls by day)
+    m.castShadow = false; m.receiveShadow = false;
     const mm = m.material;
     if (mm && mm !== GLASS && !/light|screen|pool/.test(mm.name || '')) mm.userData.interior = true;
   };

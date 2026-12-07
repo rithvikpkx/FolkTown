@@ -128,6 +128,35 @@ for (const l of A.hot.list) {
     });
 }
 PH.resetGrid();
+// FT_RK_PROBE="x,z;x,z" (world): ground height and every collider over each point, to debug a blocked walk or flood
+for (const q of (process.env.FT_RK_PROBE || '').split(';').filter(Boolean)) {
+  const [x, z] = q.split(',').map(Number);
+  const inP = (pl) => {
+    let c = false;
+    for (let i = 0, j = pl.length - 1; i < pl.length; j = i++)
+      if (
+        pl[i][1] > z !== pl[j][1] > z &&
+        x < ((pl[j][0] - pl[i][0]) * (z - pl[i][1])) / (pl[j][1] - pl[i][1]) + pl[i][0]
+      )
+        c = !c;
+    return c;
+  };
+  console.log(
+    `probe ${x},${z}: terrain ${T.heightAt(x, z).toFixed(2)}, ground ${PH.groundHeight(x, z, 100).toFixed(2)}`,
+  );
+  for (const l of A.hot.list) {
+    for (const s of l.solids)
+      if (inP(s.poly))
+        console.log(
+          `  ${l.id} solid ${s.base.toFixed(2)}..${s.top.toFixed(2)} ${JSON.stringify(s.poly)}`,
+        );
+    for (const b of l.boxes)
+      if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z)
+        console.log(
+          `  ${l.id} box y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`,
+        );
+  }
+}
 // a pose: world x/z, absolute y (or null + o.eye / o.ty above the terrain) for the camera and its target
 function pose(name, c, cy, t, ty, o = {}) {
   const h = (p) => T.heightAt(p[0], p[1]);

@@ -29,6 +29,7 @@ export function exitsFromLayout(L, toW, FY, CY, minW = 1.0) {
       o: 0,
       ...(e.g != null ? { g: e.g } : {}),
       ...(e.cut != null ? { cut: e.cut } : {}),
+      ...(e.stoop != null ? { stoop: e.stoop } : {}),
     };
   });
 }
@@ -373,7 +374,9 @@ let stoopMat = null;
  * Outside steps up to a raised ground floor at each exit (auto mode: the module drew none where the plan's doors are):
  * a 1.2 m landing at the floor, then risers <= 0.18 m down to the grade, door width + 0.8 m wide.
  * exits: prep exits; P: prep (P.P local frame); toW: local -> world; FY: floor (module y above the base); baseY: the
- * module's base y; grade: ground at the exits above the base (an exit's own g wins). Returns { solids, mesh|null }.
+ * module's base y; grade: ground at the exits above the base (an exit's own g wins). An exit's own stoop
+ * { land, run, rise, pad, mesh } matches steps the module already draws (mesh: false = colliders only; pad = half-width
+ * beyond the door; false = none). Returns { solids, mesh|null }.
  */
 export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, run = 0.3 } = {}) {
   const solids = [],
@@ -385,12 +388,13 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
   };
   for (const d of exits) {
     const H = FY - (d.g ?? grade);
-    if (H <= 0.2) continue;
-    const nR = Math.ceil(H / 0.18),
+    if (H <= 0.2 || d.stoop === false) continue;
+    const S = { land, run, rise: 0.18, pad: 0.4, mesh: true, ...d.stoop },
+      nR = Math.ceil(H / S.rise - 1e-6),
       rise = H / nR,
       gr = d.g ?? grade;
-    const u0 = d.u0 - 0.4,
-      u1 = d.u1 + 0.4,
+    const u0 = d.u0 - S.pad,
+      u1 = d.u1 + S.pad,
       w = (u, o, y) => {
         const p = toW(...P.P(d.s, u, o));
         return [p[0], y, p[1]];
@@ -416,6 +420,7 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
         surface: 'concrete',
         noProxy: true,
       });
+      if (!S.mesh) return;
       const a = w(u0, o0, y1),
         b = w(u1, o0, y1),
         c = w(u1, o1, y1),
@@ -427,10 +432,11 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
       quad(w(u0, o0, yb), w(u0, o1, yb), w(u0, o1, y1), w(u0, o0, y1), [-uW[0], 0, -uW[1]]);
       quad(w(u1, o1, yb), w(u1, o0, yb), w(u1, o0, y1), w(u1, o1, y1), [uW[0], 0, uW[1]]);
     };
-    tread(0.05, -land, H + gr);
-    for (let i = 1; i < nR; i++) tread(-land - (i - 1) * run, -land - i * run, H + gr - i * rise);
+    tread(0.05, -S.land, H + gr);
+    for (let i = 1; i < nR; i++)
+      tread(-S.land - (i - 1) * S.run, -S.land - i * S.run, H + gr - i * rise);
   }
-  if (!solids.length) return { solids, mesh: null };
+  if (!pos.length) return { solids, mesh: null };
   // winding: make every face's triangles face its normal
   for (let i = 0; i < pos.length; i += 9) {
     const ax = pos[i + 3] - pos[i],

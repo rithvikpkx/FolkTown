@@ -51,6 +51,12 @@ search (off by default: Matthews registered mirrored by mistake).
 | peirce     | 1158 | 359.5° | .850 | .981 / .971 | 177   | 54    | 357       |
 | stone-hall | STON | −1.5°  | .872 | .980 / .982 | 605   | 96    | 878       |
 | matthews   | MTHW | 269.5° | .766 | .964 / .856 | 295   | 63    | 570       |
+| young-hall | YONG | 269.9° | .828 | .991 / 1.08 | 472   | 90    | 784       |
+| grissom    | GRIS | 270°   | .793 | .976 / .966 | 322   | 48    | 513       |
+| pao-hall   | PAO  | 1.5°   | .803 | .993 / .962 | 937   | 80    | 1525      |
+| shreve     | SHRV | −0.3°  | .831 | .991 / .983 | 1043  | 129   | 1433      |
+| harrison   | HARR | 269.5° | .826 | .987 / .981 | 967   | 138   | 1374      |
+| mccutcheon | MCUT | 90.4°  | .840 | .987 / .983 | 915   | 143   | 1417      |
 | potr       | POTR | −1°    | .792 | .929 / .982 | 540   | 70    | 956       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
@@ -94,6 +100,9 @@ FMS sheets often miss entrance leaves, so list the module's real doors in `build
 `"exits": [{ "a": [x, z], "b": [x, z], "g": 0.45, "cut": 4.3 }]`: world door endpoints, optional grade above the module base
 (stoop bottom), optional aperture depth (a deep glazed lobby). The list replaces the detected exits and is carved 1.5 m
 each way through the plan's walls.
+Where the module already draws entrance steps, give the exit `"stoop": { "land", "run", "rise", "pad", "mesh": false }`
+(landing depth, tread run, riser, half-width beyond the door): colliders matching the drawn steps, no mesh (players
+could not climb drawn steps before: they had no colliders). `"stoop": false` builds none.
 
 `veil`/`hide` are unavailable, so facade glass stays as drawn. `stats.roomkit.auto` reports what was dropped, cut and added.
 

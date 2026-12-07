@@ -10,6 +10,8 @@ import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { SU, SV } from './lib/alt-dorms-w-modern.js';
 import { hipRoof, railing, leafMat, leafyShrubs, fernMat, ferns } from './lib/alt-dorms-w-fh.js';
 import { frame, seamMat, carvedLines, arcPts, slab, archWin, recess, blocks, slopes, gableRoof, lobby } from './lib/alt-dorms-w-ag-east.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/agad.json';
 
 // GIS footprint (world), used as the collision solid
 const RING = [[-60.59, 440.95], [-59.37, 440.98], [-59.45, 444.87], [-44.95, 445.18], [-44.86, 441.34], [-43.39, 441.38], [-43.24, 435.18], [-31.52, 435.47], [-31.56, 437.05], [-27.8, 437.15], [-27.75, 435.56], [-15.18, 435.92], [-15.77, 456.84], [1.57, 457.34], [2.73, 416.98], [-14.75, 416.39], [-14.77, 417.94], [-22.66, 417.86], [-22.66, 417.12], [-34.25, 417.0], [-34.26, 417.36], [-42.58, 417.21], [-42.55, 415.48], [-60.09, 415.14]];
@@ -236,5 +238,6 @@ export async function build() {
   const h = K.finish({ solids: [RING], centre: [-29, 436], trees: [] });
   const vx = -28.4, vz = 385, tx = -28.4, tz = 425;
   const CLEAR = L.ring([[-2.5, -2.5], [29, -2.5], [29, -13], [34.4, -13], [34.4, -2.5], [65.3, -2.5], [65.3, 43.3], [16, 43.3], [16, 32.2], [-2.5, 32.2]]);
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/117396610'] };
+  // room-kit interior from the FMS plan (auto mode: collider-only stoop under the drawn steps up to the 1.5 m floor)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/117396610'] }, { auto: true });
 }

@@ -6,6 +6,8 @@
 import { makeKit } from './lib/alt-dorms-sw-kit.js';
 import { buildHM, hmSite, SHARED_HM, HM } from './lib/alt-dorms-sw-hm.js';
 import SITE from './lib/alt-dorms-sw-site-hm.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/harrison.json';
 
 const ID = 'harrison';
 const C = [-1075, 248];
@@ -17,7 +19,8 @@ export async function build(G = {}, zone = {}) {
   K.M.brick.color.setRGB(0.66, 0.41, 0.38); // mid red (#8C4A3C in sun) on the red brick texture
   K.M.spandrel.color.set('#7fa8d0');
   const baseY = K.base(G, SHARED_HM);
-  const b = buildHM(K, { id: ID, mirror: false, sign: 'HARRISON HALL', farBrick: '#8c4a3c' });
+  const RK = roomkit(K, LAYOUT, { baseY }); // room-kit ground floor from the plan (veiled ground-storey glass, wing side doors open)
+  const b = buildHM(K, { id: ID, mirror: false, sign: 'HARRISON HALL', farBrick: '#8c4a3c', RK });
   const { trees, lamps } = hmSite(K, SITE, b, {
     PAD, outline: SITE.misc.find((m) => m.id === 'way/508846928').pts,
     stalls: [[[-1124, 228.9], [-1108.5, 228.9], 5.4, 0.75], [[-1115, 265.6], [-1130.3, 265.6], 5.4, 0.7], [[-1123.4, 196], [-1123.4, 217.8], 5.4, 0.8]],
@@ -33,9 +36,12 @@ export async function build(G = {}, zone = {}) {
     notchTrees: [[-1100.2, 226.3, 'pear', 0.55], [-1095.2, 226.4, 'pear', 0.55], [-1090.1, 226.6, 'pear', 0.55]],
   });
   const view = { x: -1012, z: 248, yaw: Math.PI / 2 };
-  return K.finish({
+  const h = K.finish({
     id: ID, G, baseY, pad: PAD, C, FAR: 300, trees, solids: b.solids, clear: [PAD], view,
     replaces: ['relation/12652929', 'way/508846928'],
     extra: { lamps: lamps.length },
   });
+  // the raised box sits on the commons roof: a lifted solid over the room-kit's interior
+  h.solids.push({ poly: b.BOX, baseY: baseY + HM.COMM, topY: baseY + HM.BOX, surface: 'concrete' });
+  return RK.finish(h, { covers: b.covers });
 }

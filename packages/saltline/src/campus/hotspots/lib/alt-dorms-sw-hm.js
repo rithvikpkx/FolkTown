@@ -49,9 +49,17 @@ const PLAN = {
   SCREEN: [[-1048.3, 228.6], [-1048, 267.4]],
 };
 
-// cfg: { id, mirror, wingW: [xN, xS] (Harrison frame), ndoors, sign, farBrick }
+// cfg: { id, mirror, wingW: [xN, xS] (Harrison frame), ndoors, sign, farBrick, RK }
+// cfg.RK (room-kit, roomkit/index.js): the ground-storey glass is veiled into openings of the generated interior (the
+// see-through glassT is drawn as glass, no fake lobbies), the wing side doors open, and solids keep only the raised box
+// (`covers`: the rings the room-kit's skin, floor and upper-storey colliders stand in for).
 export function buildHM(K, cfg) {
-  const { B, R } = K, { GF, FL, TOP, LINK, COMM, COMMW } = HM;
+  const { B, R } = K, { GF, FL, TOP, LINK, COMM, COMMW } = HM, RK = cfg.RK || null;
+  const veil = (fn) => {
+    if (!RK) return fn();
+    return RK.veil(() => { const g = B.glassT; B.glassT = B.glass; try { return fn(); } finally { B.glassT = g; } });
+  };
+  const LOBBY = RK ? null : B.lobby;
   const X = cfg.mirror ? (p) => [-2260.5 - p[0], p[1] + 0.6] : (p) => [p[0], p[1]];
   const Xi = cfg.mirror ? (p) => [-2260.5 - p[0], p[1] - 0.6] : (p) => [p[0], p[1]];
   const RG = (r) => orient(r.map(X));
@@ -91,11 +99,17 @@ export function buildHM(K, cfg) {
   const sideDoor = (f, s, yb = 0.02) => {
     const a = s - 0.95, b = s + 0.95, y1 = yb + 2.35;
     K.reveals(B.lime, f, a, yb, b, y1, 0.22);
-    fq(B.glassT, f, a, yb + 0.1, b, y1, -0.22); fq(B.alum, f, a, yb, b, yb + 0.1, -0.2);
-    for (const q of [a, s, b]) fBox(B.alum, f, q - 0.05, q + 0.05, -0.24, -0.16, yb, y1, 1);
+    const leaves = () => { fq(B.glassT, f, a, yb + 0.1, b, y1, -0.22); fq(B.alum, f, a, yb, b, yb + 0.1, -0.2); fBox(B.alum, f, s - 0.05, s + 0.05, -0.24, -0.16, yb, y1, 1); };
+    for (const q of [a, b]) fBox(B.alum, f, q - 0.05, q + 0.05, -0.24, -0.16, yb, y1, 1);
     fBox(B.alum, f, a, b, -0.24, -0.16, y1 - 0.08, y1, 1);
-    B.ifloor.q(f.P(a, yb, -0.22), f.P(b, yb, -0.22), f.P(b, yb, -3), f.P(a, yb, -3), 0.5, 0.5);
-    fq(B.lobby, f, a, yb, b, yb + 2.7, -3, 1 / 12, 1 / 4.2, yb);
+    if (RK) { // the pair opens into the generated interior: leaves only while it is hidden
+      RK.hide(leaves, ['glass', 'glassT', 'alum']);
+      RK.door(f, a + 0.05, b - 0.05, { y0: yb, y1: y1 - 0.08, o: 0.22 });
+    } else {
+      leaves();
+      B.ifloor.q(f.P(a, yb, -0.22), f.P(b, yb, -0.22), f.P(b, yb, -3), f.P(a, yb, -3), 0.5, 0.5);
+      fq(B.lobby, f, a, yb, b, yb + 2.7, -3, 1 / 12, 1 / 4.2, yb);
+    }
     fBox(B.alum, f, s - 1.4, s + 1.4, 0, 1.1, y1 + 0.25, y1 + 0.4, 1);
     fBox(B.lamp, f, s - 0.2, s + 0.2, 0.4, 0.7, y1 + 0.23, y1 + 0.25, 1);
   };
@@ -104,7 +118,7 @@ export function buildHM(K, cfg) {
   const courtGlaze = (f, r, y0, y1, buf = B.lime) => {
     const a = r.s0 + 0.35, b = r.s1 - 0.35;
     K.wall(buf, f, r.s0, r.s1, y0, y1, b - a > 1 ? [[a, 0, b, 3.0]] : []);
-    if (b - a > 1) K.store(f, a, b, 3.0, { dep: 0.25, dI: 5, inter: B.lobby, fr: B.frame, mw: 1.6, tr: 2.4, soffit: B.dark, jamb: B.dark });
+    if (b - a > 1) K.store(f, a, b, 3.0, { dep: 0.25, dI: 5, inter: LOBBY, fr: B.frame, mw: 1.6, tr: 2.4, soffit: B.dark, jamb: B.dark });
     K.farFace(key('court'), { wall: '#cfc6b5', wins: [[0.05, 0.9, 0.0, 0.55, '#38414a']] }, f, r.s0, r.s1, y0, y1, 4, y1 - y0, 0.02);
   };
 
@@ -145,7 +159,7 @@ export function buildHM(K, cfg) {
     }
   };
   for (const ring of W) {
-    for (const { f, runs } of K.edgeRuns(ring, others)) for (const r of runs) if (r.h < TOP) wingFace(f, r);
+    veil(() => { for (const { f, runs } of K.edgeRuns(ring, others)) for (const r of runs) if (r.h < TOP) wingFace(f, r); });
     K.roof(ring, TOP - 0.4, { ph: 0.4, pw: 0.25, cope: B.alum, wallBuf: B.brick });
     K.farRoof(ring, TOP);
   }
@@ -186,7 +200,9 @@ export function buildHM(K, cfg) {
     const eT = cfg.mirror ? [0.9, 0.83, 0.74] : limeT, fasT = cfg.mirror ? [0.62, 0.63, 0.65] : [1, 1, 1];
     if (cfg.mirror) canopy = false;
     tint(B.lime, eT, () => K.wall(B.lime, f, r.s0, r.s1, 0, LINK, [[a, 0, b, 3.9]], { bands: [[0, 0.3, [0.9, 0.88, 0.84]]] }));
-    glazed(K, f, a, b, yb, 3.9, { doors: [sd], dep: 0.3, dI: 6, inter: B.lobby, mw: 1.3 });
+    // room-kit: the raised entrance (yb above the generated floor) stays shut, its glass a veiled opening, no lobby box
+    if (RK) RK.hide(() => glazed(K, f, a, b, yb, 3.9, { doors: [sd], dep: 0.3, dI: 6, inter: B.lobby, mw: 1.3 }), ['ifloor', 'ceil', 'lobby']);
+    else glazed(K, f, a, b, yb, 3.9, { doors: [sd], dep: 0.3, dI: 6, inter: B.lobby, mw: 1.3 });
     fBox(B.lime, f, a, b, -0.32, 0.02, 0, yb, 1 / 2.5);
     stairs(K, f, a, b, 2.6, nR, { rise, run: 0.45, rails: [a + 0.35, sd - 1.3, sd + 1.3, b - 0.35] });
     // raised limestone planters either side of the stair, each with a young tree (photo 05)
@@ -215,13 +231,13 @@ export function buildHM(K, cfg) {
     K.farFace(key(buf === B.brick ? 'brick' : 'limew'), { wall: buf === B.brick ? FAR_BR : '#d6cdbd', wins: wins.length ? [[0.25, 0.5, 0.2, 0.52, '#38414a']] : [] }, f, r.s0, r.s1, y0, top, 3.6, top - y0, 0.02);
   };
   for (const ring of LK) {
-    for (const { f, runs } of K.edgeRuns(ring, others)) for (const r of runs) {
+    veil(() => { for (const { f, runs } of K.edgeRuns(ring, others)) for (const r of runs) {
       if (r.h >= LINK) continue;
       const m = MAIN.find((d) => onFace(f, d, 1.2) !== null);
       if (m && r.h === 0) entrance(f, r, onFace(f, m, 1.2), m[2]);
       else if (probeCourt(f, r)) courtGlaze(f, r, r.h > 0 ? r.h - 0.2 : 0, LINK);
       else tint(B.lime, limeT, () => genFace(f, r, LINK, { buf: B.lime, win: true, fascia: true }));
-    }
+    } });
     K.roof(ring, LINK - 0.3, { ph: 0.3, pw: 0.2, cope: B.wfr, wallBuf: B.lime });
     K.farRoof(ring, LINK);
   }
@@ -244,7 +260,7 @@ export function buildHM(K, cfg) {
       } else fBox(B.brick, f, s, s + pw, -0.1, 0.3, 0, 5.55, 1 / 1.02);
       if (i === np) break;
       const a = s + pw, b = a + cw;
-      K.store(f, a, b, y1, { dep: 0.8, dI: 5, inter: B.lobby, fr: B.frame, mw: 1.0, tr: 2.7, soffit: B.dark, jamb: GSTRIP ? B.dark : B.brick });
+      K.store(f, a, b, y1, { dep: 0.8, dI: 5, inter: LOBBY, fr: B.frame, mw: 1.0, tr: 2.7, soffit: B.dark, jamb: GSTRIP ? B.dark : B.brick });
       fBox(B.pre, f, a, b, -0.1, 0.28, 0, y0, 1 / 3);
       if (GSTRIP) tint(B.pre, SCR, () => fBox(B.pre, f, a, b, -0.1, 0.3, y1, 5.55, 1 / 3)); else if (y1 < 5.5) K.wall(B.brick, f, a, b, y1, 5.55, [], { o: -0.05 });
       tint(B.pre, SCR, () => {
@@ -296,7 +312,7 @@ export function buildHM(K, cfg) {
   const isScreen = (f) => { const A = X(PLAN.SCREEN[0]), Bp = X(PLAN.SCREEN[1]); return Math.hypot(f.A[0] - A[0], f.A[1] - A[1]) + Math.hypot(f.B[0] - Bp[0], f.B[1] - Bp[1]) < 1.2 || Math.hypot(f.A[0] - Bp[0], f.A[1] - Bp[1]) + Math.hypot(f.B[0] - A[0], f.B[1] - A[1]) < 1.2; };
   const isDock = (f) => { const A = X(PLAN.DOCK[0]), Bp = X(PLAN.DOCK[1]); return Math.hypot(f.A[0] - A[0], f.A[1] - A[1]) + Math.hypot(f.B[0] - Bp[0], f.B[1] - Bp[1]) < 1.2 || Math.hypot(f.A[0] - Bp[0], f.A[1] - Bp[1]) + Math.hypot(f.B[0] - A[0], f.B[1] - A[1]) < 1.2; };
   for (const [ring, top] of [[CE, COMM], [CW, COMMW]]) {
-    for (const { f, runs } of K.edgeRuns(ring, others)) for (const r of runs) {
+    veil(() => { for (const { f, runs } of K.edgeRuns(ring, others)) for (const r of runs) {
       if (r.h >= top) continue;
       const mid = Xi(((p) => [p[0], p[2]])(f.P((r.s0 + r.s1) / 2, 0, 0)));
       if (ring === CE && isScreen(f)) screen(f, r);
@@ -304,7 +320,7 @@ export function buildHM(K, cfg) {
       else if (ring === CE && mid[0] > -1054.5 && r.h === 0) beige(f, r, top);
       else if (ring === CW && isDock(f)) dockFace(f, r, top);
       else genFace(f, r, top, { win: mid[0] > -1104 || Math.abs(mid[1] - 236) < 9 });
-    }
+    } });
     tint(B.roof, ring === CE ? [0.55, 0.55, 0.57] : [0.62, 0.62, 0.63], () => K.roof(ring, top - 0.3, { ph: 0.3, pw: 0.25, cope: B.wfr, wallBuf: B.brick }));
     K.farRoof(ring, top);
   }
@@ -345,11 +361,13 @@ export function buildHM(K, cfg) {
   }
 
   const parts = [...W, ...LK, CE, CW];
-  const solids = [
+  // with RK the footprint rings are the room-kit's (covers) and the raised box, which sits on the commons roof, is a
+  // lifted solid the module adds after K.finish ({ poly: BOX, baseY: baseY + COMM, topY: baseY + HM.BOX })
+  const solids = RK ? [] : [
     ...W.map((r) => ({ poly: r, top: TOP })), ...LK.map((r) => ({ poly: r, top: LINK })),
     { poly: CE, top: COMM }, { poly: CW, top: COMMW }, { poly: BOX, top: HM.BOX },
   ];
-  return { parts, solids, extraTrees, X, COURTS, MAIN, onFace };
+  return { parts, solids, covers: RK ? parts : [], BOX, extraTrees, X, COURTS, MAIN, onFace };
 }
 
 // ---------------------------------------------------------------- site (shared world data, each module takes its half)

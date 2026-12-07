@@ -19,6 +19,8 @@ import { vent } from './lib/alt-dorms-sw-central-a.js';
 import { addMat, curtainTex, curtainWall, doorSet, sconce } from './lib/alt-dorms-sw-central-b.js';
 import SITE from './lib/alt-dorms-sw-central-b-site-pa.js';
 import { addBuff, addCorrH, addPaoPave, seatWall, roundPlanter, reedGrass, reedBed, brickhead, rock, driftHorse, trunkSolids, rect } from './lib/alt-dorms-sw-central-c.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/pao-hall.json';
 
 const ID = 'pao-hall';
 const C = [91, 527];
@@ -46,6 +48,10 @@ export async function build(G = {}, zone = {}) {
   const K = makeKit(2005), { B, M, R } = K;
   M.wfr.color.setRGB(0.92, 0.92, 0.9);
   const baseY = K.base(G, PAD);
+  // room-kit ground floor from the plan (tools/plans): ground glass veiled, the entrances open; doors are recorded in
+  // priority order (the plaza towers first) once the facade loop is done
+  const RK = roomkit(K, LAYOUT, { baseY }), RKD = [];
+  const rkDoor = (pri, f, s0, s1, d) => RKD.push([pri, f, s0, s1, d]);
   const BUFF = addBuff(K), CORR = addCorrH(K), PAVE = addPaoPave(K);
   // Pao's stair-box glass reads darker and bluer than Young's (c01): same atlas, a cooler tint, less glow
   const GL = addMat(K, 'curtain', std({ map: curtainTex(), roughness: 0.4, metalness: 0.1, emissive: 0xffffff, emissiveMap: curtainTex(), emissiveIntensity: 0.35 }));
@@ -92,14 +98,17 @@ export async function build(G = {}, zone = {}) {
     fq(B.dark, f, a, y1 - 0.55, b, y1, -0.18);
     for (let y = y1 - 0.5; y < y1 - 0.05; y += 0.1) fBox(B.alum, f, a, b, -0.17, -0.12, y, y + 0.03, 1);
   };
-  const glassWall = (f, s0, s1, y0, y1, { door = null } = {}) => {
+  const glassWall = (f, s0, s1, y0, y1, { door = null, pri = 9 } = {}) => {
     const yf = y1 - 0.55, ys = [y0 + 0.12]; for (let y = 3.9; y < yf - 1.2; y += 3.9) if (y > y0 + 1) ys.push(y); ys.push(yf);
     if (door) {
       const [d0, d1] = door;
       if (d0 - s0 > 0.6) curtainWall(K, GLW, f, s0, d0, ys, { mull: B.alum, dark: 0.25, mw: 0.07, mod: 1.5 });
       if (s1 - d1 > 0.6) curtainWall(K, GLW, f, d1, s1, ys, { mull: B.alum, dark: 0.25, mw: 0.07, mod: 1.5 });
       curtainWall(K, GLW, f, d0, d1, [3.1, ...ys.filter((y) => y > 3.4)], { mull: B.alum, dark: 0.2, mw: 0.07, mod: 1.5 });
-      doorSet(K, f, d0 + 0.1, d1 - 0.1, 3.0, { n: 2, transom: 0.55, door: B.alum, rev: B.alum, lite: 5, dep: 0.2 });
+      // leaves, lites and pulls show only while the interior is hidden (the reveals keep the real aluminium)
+      const AL = B.alum;
+      RK.hide(() => doorSet(K, f, d0 + 0.1, d1 - 0.1, 3.0, { n: 2, transom: 0.55, door: B.alum, rev: AL, lite: 5, dep: 0.2 }), ['alum', 'glass', 'steel']);
+      rkDoor(pri, f, d0 + 0.1, d1 - 0.1, { y0: 0.02, y1: 2.45, o: 0.2 });
       fBox(B.alum, f, d0, d0 + 0.1, 0, 0.09, 0, 3.1, 1); fBox(B.alum, f, d1 - 0.1, d1, 0, 0.09, 0, 3.1, 1);
       sconce(K, f, d1 + 0.35, 2.6);
     } else curtainWall(K, GLW, f, s0, s1, ys, { mull: B.alum, dark: 0.25, mw: 0.07, mod: 1.5 });
@@ -118,11 +127,16 @@ export async function build(G = {}, zone = {}) {
     if (p.m === 'glass') {
       if (y0 > 0.5) return fq(B.alum, f, s0, y0, s1, y1, 0); // strip above a lower roof
       if (p.k === 'V') {
-        if (i === 1) { K.store(f, s0 + 0.15, s1 - 0.15, 3.2, { doors: [(s0 + s1) / 2], dep: 0.25, dI: 1.15, inter: B.lobby, fr: B.dark, mw: 1.4 }); fBox(B.alum, f, s0, s1, -0.02, 0.1, 3.2, y1, 1); return; }
+        if (i === 1) {
+          const c = (s0 + s1) / 2, gT = B.glassT; B.glassT = B.glass;
+          K.store(f, s0 + 0.15, s1 - 0.15, 3.2, { doors: [c], open: [c], dep: 0.25, inter: null, fr: B.dark, mw: 1.4 });
+          B.glassT = gT; rkDoor(4, f, c - 1.0, c + 1.0, { y0: 0.02, y1: 2.25, o: 0.25 });
+          fBox(B.alum, f, s0, s1, -0.02, 0.1, 3.2, y1, 1); return;
+        }
         K.window(f, s0 + 0.1, 0.15, s1 - 0.1, 3.15, { dep: 0.05, rev: B.dark, fr: B.dark, sill: null }); fBox(B.alum, f, s0, s1, -0.02, 0.1, 3.15, y1, 1); return;
       }
       const door = (p.k === 'VW' || p.k === 'VE') && i === 2 ? [s0 + 0.35, s1 - 0.35] : key === 'GB1' ? [s0 + 0.5, s0 + 3.5] : null;
-      return glassWall(f, s0, s1, y0, y1, { door });
+      return glassWall(f, s0, s1, y0, y1, { door, pri: p.k === 'VE' ? 1 : p.k === 'VW' ? 2 : 3 });
     }
     switch (key) {
       case 'N10': case 'N14': case 'N30': case 'N34': case 'M10': return punched(f, s0, s1, y0, y1, ROWS2, { per: 3.4 });
@@ -162,8 +176,10 @@ export async function build(G = {}, zone = {}) {
         return;
       }
       case 'M9': { // west entrance (footway from Marsteller St)
-        const a = s1 - 6.0, b = s1 - 0.6;
-        K.store(f, a, b, 3.4, { doors: [s1 - 3.0], dep: 0.4, dI: 5, inter: B.lobby, fr: B.dark, mw: 1.35, tr: 2.5 });
+        const a = s1 - 6.0, b = s1 - 0.6, c = s1 - 3.0, gT = B.glassT;
+        B.glassT = B.glass;
+        K.store(f, a, b, 3.4, { doors: [c], open: [c], dep: 0.4, inter: null, fr: B.dark, mw: 1.35, tr: 2.5 });
+        B.glassT = gT; rkDoor(5, f, c - 1.0, c + 1.0, { y0: 0.02, y1: 2.25, o: 0.4 });
         brick(f, s0, s1, y0, y1, [[a, 0, b, 3.4]]);
         fBox(B.lime, f, a - 0.2, b + 0.2, -0.01, 0.35, 3.4, 3.8, 1 / 2.5);
         return;
@@ -173,15 +189,18 @@ export async function build(G = {}, zone = {}) {
   };
 
   const others = PIECES.map((p) => ({ ring: p.ring, top: p.top }));
-  for (const p of PIECES) {
-    for (const { f, i, runs } of K.edgeRuns(p.ring, others)) {
-      for (const r of runs) {
-        const y0 = Math.max(r.h, p.base || 0);
-        if (y0 >= p.top - 0.05) continue;
-        facade(p, i, f, r.s0, r.s1, y0, p.top);
+  RK.veil(() => {
+    for (const p of PIECES) {
+      for (const { f, i, runs } of K.edgeRuns(p.ring, others)) {
+        for (const r of runs) {
+          const y0 = Math.max(r.h, p.base || 0);
+          if (y0 >= p.top - 0.05) continue;
+          facade(p, i, f, r.s0, r.s1, y0, p.top);
+        }
       }
     }
-  }
+  });
+  for (const [, f, s0, s1, d] of RKD.sort((a, b) => a[0] - b[0])) RK.door(f, s0, s1, d);
   // roofs: brick pieces get a limestone coping, glass and metal ones aluminium
   const memb = {};
   for (const p of PIECES) {
@@ -278,7 +297,7 @@ export async function build(G = {}, zone = {}) {
   for (const [x, z] of [[85.5, 565.6], [102.8, 565.6]]) lamps.push([x, z]); // plaza lamps at the seat-wall row (x01)
   for (const [x, z] of lamps) { K.lamp(x, z); box(rect(x - 0.15, z - 0.15, x + 0.15, z + 0.15), 4.6, 'metal'); }
 
-  solids.unshift(...PIECES.filter((p) => !p.base).map((p) => ({ poly: p.ring, top: p.top, surface: p.m === 'glass' ? 'glass' : 'concrete' })));
+  // the ground pieces' footprint solids give way to the room-kit interior (they are its covers)
   solids.push(...trunkSolids(keepT));
   const view = { x: 128, z: 580, yaw: Math.atan2(128 - 95, 580 - 550) };
   const out = K.finish({ id: ID, G, baseY, pad: PAD, C, FAR: 330, trees, solids, clear: [PAD], view, replaces: ['way/117396586'], extra: { lamps: lamps.length } });
@@ -287,5 +306,5 @@ export async function build(G = {}, zone = {}) {
   // raised volumes on the middle band: studio box and fly tower
   for (const p of PIECES.filter((q) => q.base)) out.solids.push({ poly: p.ring, baseY: baseY + p.base, topY: baseY + p.top, surface: 'metal' });
   void fillPoly; void fBox;
-  return out;
+  return RK.finish(out, { covers: PIECES.filter((p) => !p.base).map((p) => p.ring) });
 }

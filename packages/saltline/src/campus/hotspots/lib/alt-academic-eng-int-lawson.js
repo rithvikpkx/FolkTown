@@ -133,7 +133,7 @@ export function lawsonInterior(ctx) {
       plan(K, false, ctx);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
-      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
+      K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // no sun shadow inside (collider-only shell) // the shell shades it; interior meshes in the sun cascades only cost draws outside
       interior.built = K.group;
       return { group: K.group };
     },

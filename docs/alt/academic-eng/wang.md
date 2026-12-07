@@ -31,7 +31,7 @@ OSM way/301932787, 516 Northwestern Ave. CSO Architects, 2014. DSM max 23.9 m (t
 - All of the above. Far LOD (beyond 250 m): farTex walls, tower boxes, radome (178 tris, 8 draws). `view` from the Northwestern Ave sidewalk NW of the entrance, facing the tower.
 
 ## Stats
-Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (buff brick, windows, curtain wall, metal panels, standing seam, screens, signs), plus the shared walc limestone.
+Near about 20.4k tris, 31 draws (30 plus the `wang-veil` group: the tower storefront of bays 0 to 2 and the bay-0 door, hidden while the interior shows). Far 178 tris, 8 draws. Interior (lazy, `lib/alt-academic-eng-int-wang.js`): 29 meshes, 11.0k tris, 8 lights; see `interiors.md`. Canvas textures only (buff brick, windows, curtain wall, metal panels, standing seam, screens, signs), plus the shared walc limestone.
 
 ## Rounds
 1. First build vs cso-01, cso-02 and ded-s. Massing, tower, slot, silver tower and radome matched. Brick too orange, pier heads should be brick, frames too dark, silver panels too white, canopy too dark.
@@ -45,7 +45,14 @@ Near about 20.4k tris, 30 draws. Far 178 tris, 8 draws. Canvas textures only (bu
 ## Gaps
 - The fence uses chains; the photos might show rigid rails between some posts.
 - The SW face corner glazing on the silver tower is a guess (no photo of that face).
-- Exterior only; no lobby.
+- The ground lobby (layout inferred) and the floor-2 ProEd suite are walk-in: `docs/alt/academic-eng/interiors.md`, section `wang`. Floors 3 and 4 and the rest of the ground floor stay solid.
+
+## Assets
+All in `reference/alt/wang/` (reference only, not shipped), all needs-clearance (listed in `docs/assets.md`):
+- cso-01, cso-02 (exterior) and cso-03 to cso-08 (interior: huddle, corridor, open floor, cafe, maker lab, classroom): CSO Architects project photos, photographer not credited, licence unknown.
+- ded-s: Purdue news dedication photo, licence unknown.
+- rib-s: Purdue news ribbon-cutting photo, licence unknown.
+- Textures shipped: canvas generated, plus the shared `maple.jpg` (interior wood) and the walc limestone, already in the ledger.
 
 ## References
 `reference/alt/wang/` (cso-01, cso-02, ded-s, rib-s, with `sources.txt`); the rest in `data/raw/alt-academic-eng/wang/` (not committed). Not shipped, all needs-clearance:

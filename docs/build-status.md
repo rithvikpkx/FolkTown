@@ -6,6 +6,10 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 [`docs/final-vision.md`](final-vision.md) is the end-state spec: every requirement has a `V-…` ID and acceptance checks, and it overrides the implementation plan where they disagree. Long-running agy sessions (on data.cs.purdue.edu under Rithvik's and Ojas's accounts, plus a GPU verifier on each of Atharv's and Ojas's M5 Pro MacBooks whenever they are awake) work towards it; the `[perf]` budgets are measured weekly, by hand, on Rithvik's M1 Air. They coordinate through one shared task queue on the orphan `swarm` branch: `SCOREBOARD.md` shows each requirement's state, `tasks/` holds the queue, `QUESTIONS.md` holds what agents need humans to decide. Read `swarm/README.md` on that branch; the tool is `pnpm swarm` (`tools/swarm/swarm.mjs`). Agents merge to `dev` only after the checks pass; only people release `dev` to `main` and deploy the live server. This file stays the handoff for people; agents hand off on the `swarm` branch.
 
+## Swarm batch 1 (7 December 2026, 00:39 EST): ON DEV, NOT ON MAIN
+
+- **T-0001** (`V-DONE-005`, `V-DONE-006`, `V-DONE-008`, merge `9f9aba55`): added `tools/vision-check.mjs` and `tools/vision-check.test.ts` (11 tests) to lint `docs/final-vision.md`, enforce 1-to-1 parity with `SCOREBOARD.md` (880 requirements, 0 open decisions), and verify six-field RC evidence rows. Colliders unchanged (world `d0b4afb2…`).
+
 ## v1.0.0 (2 December 2026): START HERE
 
 **Atharv and Ojas (and your agents):** what each of you needs to do after the release is in [team/v1-handoff.md](team/v1-handoff.md); its branch workflow is superseded by the paragraph below.
@@ -94,6 +98,17 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 - `pnpm test` passes (69 files, 1,519 tests, 3 skipped).
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
+
+## Interiors of 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+`ojas/land` is `dev` (`a3431505`) plus the walk-in **Seng-Liang Wang Hall** interior and an academic-eng shadow fix, from `ojas/academic-eng` (`7c072f97`, `0b1de111`; both were also in `ojas/map-refine`). It went to `dev` on 7 December, ahead of the fleet's vex 2.0 flip (DECISIONS.md on `swarm`, 7 Dec: our re-bake first, the flip rebased on top). The Lilly, airport (Niswonger, H6 propulsion lab), Birck and exterior-polish work follows in a second combined re-bake. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Wang** (`?at=wang`): the ground lobby behind the entrance tower's west door (layout inferred: no photo of it was found), a straight stair, and the ProEd suite on floor 2 from five CSO photos (open workspace, café bay, the navy corridor with the word panels, the huddle room, the maker lab and the glass offices behind glass). Built lazily in slices; 29 meshes, 11k triangles, 8 lights. Outside, Wang's solid 0 is now a keyhole `CUT` and the tower storefront hides while the interior shows. Notes: `docs/alt/academic-eng/interiors.md`.
+- BHEE, Krannert, Rawls, Lawson and CL50: interior meshes no longer receive the sun's shadow (clears the BHEE parapet smear).
+
+**It changes the colliders: the Collision bake has world id `a8e9df6b…`** (sha256 `a8e9df6bb2e61e701a72147c3a5532292d0f5f1856c958816a61d88d94b448a7`; was `d0b4afb2…`). The `wang` module of `collision-fixes.json` comes from a raw rect audit (x 64..192, z -448..-256): 109 adds replace the 142 that filled Wang's old ground floor and blocked the new door lane. On the bake, a capsule walk (corrections on) goes from Northwestern Ave through the door, round the lobby, up the stair to the suite corridor and back out; on the old fixes it stopped at the door. The bake will change again when Lilly and the airport interiors are absorbed.
+
+- Checks: `pnpm test` (71 files, 1,537 passed, 3 skipped), `pnpm -r typecheck`, `cpu-check --hot=wang,bhee,krannert,rawls,lawson,cl50` and the full `cpu-check` (28 checks OK, every module built), the Collision bake check (22,500 probes exact), the golden traces (campus re-recorded), both smoke checks (shooter and `?walk=1&tod=night`: no console errors), and `interior-perf wang` (approach 300 m → inside: worst frame 43.8 ms, none over 50 ms, no new shader programs). Biome reports the same format/organizeImports findings on these hotspot files as on `dev`; none were added.
 
 ## Interiors of 6 December 2026 (Ojas's teams, branch `ojas/map-refine`): ON DEV, NOT ON MAIN
 

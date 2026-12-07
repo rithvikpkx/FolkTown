@@ -1,6 +1,8 @@
 # Handoff: `high-fidelity-alternate` coordinator
 
 > [!IMPORTANT]
+> **7 Dec 2026: `dev` = `a3431505` + the Wang interior and the academic-eng shadow fix (from `ojas/academic-eng` `7c072f97`, `0b1de111`), re-baked to world id `a8e9df6b…` (was `d0b4afb2…`; `wang` fixes module from a raw rect audit, campus golden re-recorded).** Landed from Ojas's local swarm (branch `ojas/land`) ahead of the fleet's vex 2.0 flip, which rebases on top (DECISIONS.md on `swarm`). Next: the Lilly, airport (Niswonger, H6 lab), Birck and exterior-polish work, in one combined re-bake. When `dev` goes to `main`, deploy the release server with it. KTX2 stays opt-in; inferred layouts are allowed where no photos exist, marked in `layout-spec.md`; no Blender. See `docs/build-status.md` ("Interiors of 7 December").
+>
 > **6 Dec 2026, 01:00 ET: `dev` = `9a0b3c97` (map-refine merged with dev `7656f734`), world id `7d5bf004…`.** Interiors of 6 December are on dev (see `docs/build-status.md`). The owner gave standing permission to push map-refine to dev when logical (fast-forward, fully verified). 5 interior teams running: world, dorms-north, academic-core, academic-eng, context. Awaiting the owner: full re-audit + `?gbox=new` flip, `?ktx2=1` default, facade KTX2 pre-bake, low preset.
 >
 > **Current state (2 Dec 2026, 22:10 ET). Read this first; everything below "History" is older.**

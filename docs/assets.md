@@ -490,7 +490,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | me | 19 | Commons: Alh225 CC BY-SA 4.0, Diego Delso CC BY-SA 3.0, Chris Light CC BY-SA 3.0, Jasari and Tichnor Brothers public domain, Amerique, Geek404 | 0 |
 | frny | 10 | Commons: Okla201919 CC BY-SA 4.0; Flickr all rights reserved (BoilerMap, Schmidt Associates, bellanox, Aim's Knitting) | 9 |
 | hamp | 11 | Flickr: artistmac BY-SA 2.0; the rest all rights reserved (BoilerMap, bellanox, JFeister, janedsh) | 10 |
-| wang | 4 | CSO Architects project photos and Purdue News Service photos (credit unknown) | 4 |
+| wang | 10 (4 exterior + 6 interior) | CSO Architects project photos and Purdue News Service photos (credit unknown) | 10 |
 | arms statue | 2 | Flickr David441491 BY-NC-ND 2.0 (see `academic-eng/arms-statue.md`) | both |
 | armory | 6 (+1 excluded: 06 is UW-Madison's Red Gym) | vaxomatic CC BY 2.0, artistmac CC BY-SA 2.0; Purdue newsroom/collections, courthouselover and BoilerMap all rights reserved (list in `reference/hifi/armory/SOURCES.md`) | 4 |
 | hagle | 9 | Browning Day project photos, Purdue Bands, Google Street View stills 2026, Purdue tour (list in `reference/alt/hagle/sources.txt`) | 9 |
@@ -2358,13 +2358,19 @@ boathouse-backside.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/F
 skyline-from-west-lafayette.jpg | Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Lafayette_skyline_from_West_Lafayette.png, Huw Williams (Huwmanbeing)) | Public domain | reference only, converted to JPG; Hilton Garden Inn (right foreground) storey count and colours
 ```
 
-### wang (4 files, 4 needs-clearance)
+### wang (10 files, 10 needs-clearance)
 
 ```text
 cso-01.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/01_Wang.jpg (project page https://www.csoinc.net/projects/seng-liang-wang-hall/) | CSO Architects (photographer not credited) | unknown (needs-clearance) | Seng-Liang Wang Hall from Northwestern Ave, NW corner | 1920x1080
 cso-02.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/02_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | aerial from the SE, silver tower and radome | 1920x1080
 ded-s.jpg | https://www.purdue.edu/uns/images/2014/wang-dedication.jpg (downscaled) | Purdue University News Service | unknown (needs-clearance) | street front with the entrance tower and canopy | 1000x681
 rib-s.jpg | Purdue University News Service ribbon-cutting photo, 2014 (downscaled) | Purdue University News Service | unknown (needs-clearance) | entrance canopy | small
+cso-03.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/03_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | the huddle room open to the corridor: white oval high table, drafting stools with orange seats, monitor cart, orange-backed shelf | 1280x720 (downscaled from 1920x1080)
+cso-04.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/04_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | the ProEd corridor: navy wall with acrylic word panels, circle-relief panel, wood ProEd plaque, carpet tile, 2x2 ceiling | 1280x720 (downscaled from 1920x1080)
+cso-05.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/05_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | the open workspace: white benching desks with frosted screens, blue task chairs, lime armchairs, glass offices | 1280x720 (downscaled from 1920x1080)
+cso-06.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/06_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | the cafe: red box soffit with linear LEDs and pendants, orange end wall, glass-tile backsplash, granite waterfall bar | 1280x720 (downscaled from 1920x1080)
+cso-07.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/07_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | the ProEd maker lab: green walls, butcher-block benches on black tool chests, white cabinets, orange cord reels | 1280x720 (downscaled from 1920x1080)
+cso-08.jpg | https://www.csoinc.net/wp-content/uploads/2026/02/08_Wang.jpg | CSO Architects (photographer not credited) | unknown (needs-clearance) | a ProEd classroom: grey training tables, mesh chairs, patterned carpet tile (reference only, not built) | 1280x720 (downscaled from 1920x1080)
 ```
 
 ### wetherill (18 files, 14 needs-clearance)

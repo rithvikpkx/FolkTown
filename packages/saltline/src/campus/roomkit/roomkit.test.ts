@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rmerge, rsub } from './geom.js';
+import { terrainOver } from './index.js';
 import { frameOf, prep } from './prep.js';
 
 const DIR = join(__dirname, 'layouts');
@@ -75,5 +76,25 @@ describe('room-kit rect geometry', () => {
         [1, 0, 2, 1],
       ]),
     ).toEqual([[0, 0, 2, 1]]);
+  });
+});
+
+describe('room-kit terrain guard', () => {
+  it('finds the highest terrain inside the shell rings only', () => {
+    // a ridge at x = 10 (outside the first ring), a bump at (2, 2) inside it
+    const T = {
+      heightAt: (x: number, z: number) =>
+        Math.abs(x - 10) < 0.5 ? 5 : Math.hypot(x - 2, z - 2) < 1 ? 0.3 : 0,
+    };
+    const o = terrainOver(T, [
+      [
+        [0, 0],
+        [6, 0],
+        [6, 6],
+        [0, 6],
+      ],
+    ]);
+    expect(o.max).toBeCloseTo(0.3, 9);
+    expect(Math.hypot(o.at[0] - 2, o.at[1] - 2)).toBeLessThan(1);
   });
 });

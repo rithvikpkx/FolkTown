@@ -88,7 +88,15 @@ room/stair/landing`).
   merge was the longest frame of a large building).
 - Materials are shared by every room-kit building (`materials.js`): code-generated textures only (floor speckle 128 px,
   ceiling tiles 256 px), `userData.keepEnvIntensity` with a low env weight, because the interior env probe is often
-  captured through the empty shell (lawn) and a glossy dark floor mirrored it green.
+  captured through the empty shell (lawn) and a glossy dark floor mirrored it green. Walls and ceiling carry a small
+  emissive fill (≤2 lights per building leave most rooms lit only by the windows).
+- Terrain guard: the loader flattens module pads one after another, so a neighbour's pad can leave the terrain above a
+  ground floor (math's pad blend over Peirce's west wing, +0.30 m; check.mjs, which loads one module, cannot see it).
+  `finish()` chains an `afterLift` that queues a microtask (it runs once the loader's synchronous post-processing loop
+  has lifted every module, before grading and the ground mesh) to level the shell back to the module base when the
+  terrain over it comes within 6 cm of the floor; the first `build()` measures again
+  (`group.userData.roomkit.terrainPoke`, m relative to the floor) and warns `[roomkit] <id>: terrain … above the ground
+  floor` if something lifted later (a deferred module) raised it.
 
 ## Known gaps
 

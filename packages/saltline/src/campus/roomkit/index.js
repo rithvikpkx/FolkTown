@@ -190,6 +190,45 @@ export function roomkit(K, L, o = {}) {
         },
       };
       h.interior = interior;
+
+      // Ground under the ground floor. The loader lifts module after module, flattening each one's pad, so a neighbour's pad
+      // (or its 5 m blend) can leave the terrain above this floor (math's pad over Peirce's west wing): the ground mesh and
+      // walk height then poke through it. afterLift queues a microtask, which runs once the loader's synchronous
+      // post-processing loop has lifted every module (before grading and the ground mesh): it levels the shell back to the
+      // module base if the terrain over it comes within 6 cm of the floor. build() measures again and warns if anything
+      // later (a deferred module's lift) raised it.
+      const rings = L.shell.map((r) => r.map((p) => D.toW(p[0], p[1])));
+      let T = null,
+        groundW = 0;
+      const prevLift = h.afterLift;
+      h.afterLift = (a) => {
+        if (typeof prevLift === 'function') prevLift(a);
+        T = a.terrain;
+        groundW = (a.baseY || 0) + baseY;
+        queueMicrotask(() => {
+          if (T?.flattenPoly && terrainOver(T, rings).max > groundW + FY - 0.06)
+            for (const r of rings) T.flattenPoly(r, groundW, 1.5);
+        });
+      };
+      const build0 = interior.build;
+      interior.build = () => {
+        const first = !building,
+          p = build0();
+        if (first && T)
+          p.then(
+            () => {
+              const o = terrainOver(T, rings),
+                poke = o.max - (groundW + FY);
+              built.userData.roomkit.terrainPoke = Math.round(poke * 100) / 100;
+              if (poke > -0.02)
+                console.warn(
+                  `[roomkit] ${L.id}: terrain ${poke.toFixed(2)} m above the ground floor at ${o.at.map((v) => v.toFixed(1))}`,
+                );
+            },
+            () => {},
+          );
+        return p;
+      };
       const up = h.update;
       h.update = function (...a) {
         veil.visible = !built?.visible;
@@ -215,4 +254,43 @@ export function roomkit(K, L, o = {}) {
     },
   };
   return RK;
+}
+
+/** highest terrain over the union of world rings ([[x, z]...]), on a 1.5 m grid (cell centres) plus every vertex */
+export function terrainOver(T, rings, step = 1.5) {
+  let max = -Infinity,
+    at = [0, 0];
+  const take = (x, z) => {
+    const y = T.heightAt(x, z);
+    if (y > max) {
+      max = y;
+      at = [x, z];
+    }
+  };
+  const inside = (r, x, z) => {
+    let c = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      if (
+        r[i][1] > z !== r[j][1] > z &&
+        x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]
+      )
+        c = !c;
+    return c;
+  };
+  for (const r of rings) {
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of r) {
+      x0 = Math.min(x0, x);
+      z0 = Math.min(z0, z);
+      x1 = Math.max(x1, x);
+      z1 = Math.max(z1, z);
+      take(x, z);
+    }
+    for (let x = x0 + step / 2; x < x1; x += step)
+      for (let z = z0 + step / 2; z < z1; z += step) if (inside(r, x, z)) take(x, z);
+  }
+  return { max, at };
 }

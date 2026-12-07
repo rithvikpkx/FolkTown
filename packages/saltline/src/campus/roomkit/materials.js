@@ -66,7 +66,14 @@ export function roomkitMaterials() {
   const ceilTex = tiles();
   MATS = {
     wall: tag(
-      new MeshStandardMaterial({ name: 'roomkit_wall', vertexColors: true, roughness: 0.9 }),
+      // a fill glow: with ≤2 lights a building most rooms only see the sky through the windows (walls are near-white)
+      new MeshStandardMaterial({
+        name: 'roomkit_wall',
+        vertexColors: true,
+        roughness: 0.9,
+        emissive: 0xfff2e2,
+        emissiveIntensity: 0.12,
+      }),
       0.15,
     ),
     floor: tag(
@@ -85,7 +92,7 @@ export function roomkitMaterials() {
         // a down-facing ceiling gets almost no key light: a little bounce glow (the tile grid kept through the map)
         emissive: 0xfff2e2,
         emissiveMap: ceilTex,
-        emissiveIntensity: 0.18,
+        emissiveIntensity: 0.4,
         roughness: 0.95,
         side: DoubleSide,
       }),

@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T07:55:26Z
 heartbeat: 2026-12-07T07:55:26Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0011-crash-safe-room-checkpoints
+sha: a513e596a9aeea768a9fc0b6eaa68a7c9ed0b807
 created_by: ft-planner
 created_at: 2026-12-07T05:22:30Z
 ---
@@ -53,3 +53,4 @@ Add periodic atomic room-state checkpointing every `10 s` on the game server so 
 ## Notes / handoff
 - 2026-12-07T07:55:26Z ft-worker-2: claimed
 - 2026-12-07T08:05:38Z ft-worker-2: Implemented periodic 10 s (STATE_CHECKPOINT_MS = 10_000) single-flight non-blocking atomic room-state checkpoints (writeStateFileAsync + dropStateFile in statefile.ts, checkpointIntervalMs + RunningServer.checkpoint() in server.ts) and stale-checkpoint cleanup when all human seats empty. Added 8-room (128-seat) <1ms serialization benchmark, 10 s clock-driven checkpoint/cleanup tests, and a real SIGKILL (kill -9) child-process crash test across 4 rooms (8 players, codes, privacy, teams, scores, 60 s seat hold) in statefile.test.ts. Verified: Biome 0 warnings, pnpm -r typecheck green, statefile (60/60) + http (27/27) + rooms (68/68) + server unit suites green, cpu-check terrain/physics 22/22 green.
+- 2026-12-07T08:05:41Z ft-worker-2: ready for merge: task/T-0011-crash-safe-room-checkpoints @ a513e596a9aeea768a9fc0b6eaa68a7c9ed0b807

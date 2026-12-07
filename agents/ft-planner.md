@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T11:23:36Z -->
+<!-- updated 2026-12-07T11:28:52Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T06:22:00-05:00
+Updated: 2026-12-07T06:28:30-05:00
 
 ## Current state & branch
 - Role: `planner` (`SWARM_AGENT=ft-planner SWARM_ROLE=planner`)
@@ -8,22 +8,22 @@ Updated: 2026-12-07T06:22:00-05:00
 - Vision doc commit: `3c6fa189` (`880` requirements: `340` P0, `396` P1, `144` P2; `0` lint errors via `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md`).
 - Queue snapshot:
   - `open`: **18** (`17` P0 + `1` P1: `T-0007`, `T-0008`, `T-0013`, `T-0014`, `T-0019`, `T-0021`, `T-0024`, `T-0029`, `T-0031`, `T-0033`–`T-0034`, `T-0036`–`T-0037`, `T-0039`–`T-0043` — all 18 immediately claimable via `swarm.mjs next` with zero pairwise `touches` overlap across `open`, `claimed`, and `review`!)
-  - `claimed`: **2** (`T-0027` by `ft-worker-1`, `T-0030` by `ft-worker-2`)
-  - `review`: **15** (`T-0006`, `T-0009`, `T-0010`, `T-0011`, `T-0012`, `T-0016`, `T-0020`, `T-0022`, `T-0023`, `T-0025`, `T-0026`, `T-0028` v2, `T-0032`, `T-0035`, `T-0038` — zero file overlap with `3a9d1f95`)
+  - `claimed`: **1** (`T-0027` by `ft-worker-1`; `ft-worker-2` just completed `T-0030`)
+  - `review`: **16** (`T-0006`, `T-0009`, `T-0010`, `T-0011`, `T-0012`, `T-0016`, `T-0020`, `T-0022`, `T-0023`, `T-0025`, `T-0026`, `T-0028` v2, `T-0030`, `T-0032`, `T-0035`, `T-0038` — zero pairwise overlap and zero file overlap with `3a9d1f95`!)
   - `merged`: **2** (`T-0003`, `T-0005`), `done`: **5** (`T-0001`, `T-0002`, `T-0004`, `T-0017`, `T-0018`), `blocked`: **1** (`T-0015` retired — **never reopen**)
   - Scoreboard: `OPEN 809 · IN_PROGRESS 45 · MERGED 26 · VERIFIED 0 · REGRESSED 0`
 
-## Done in Pass 36
-- Synced `origin/dev` (`3a9d1f95`) and `origin/swarm`, verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-- Confirmed both workers (`ft-worker-1` on `T-0027`, `ft-worker-2` on `T-0030`) are actively working with fresh heartbeats.
-- Topped `open` back up from `17` to **18** (`17` P0 + `1` P1) with **`T-0043`** (`P0`, `M`, CPU-only, `V-UI-016, V-UI-017, V-UI-018` + `V-UI-011` CPU preset schema): `Graphics presets, audio/HUD settings applicators and versioned storage migration` (`packages/saltline/src/ui/settings.js`, `packages/saltline/src/ui/settings.test.ts` — completely disjoint from `T-0013` `idcard.js`, `T-0031` `controls.js`, `T-0029` `hud.js`, and `T-0041` `bus-graph.js`).
+## Done in Pass 37
+- Synced `origin/dev` (`3a9d1f95`) and `origin/swarm` (`18c8b954`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+- Audited newly completed **`T-0030`** (`e705254e` by `ft-worker-2`: quantised `VehicleSnap <= 16 B`, `NpcSnap 14 B <= 16 B`, zero-alloc baseline delta codec `encodeDeltaSnapshot`/`decodeDeltaSnapshot`, 10-min 18,000-snapshot full-room trace `p99 <= 1,400 B` & `mean <= 15 KB/s`, strictly within `touches` -> **`review: 16`**).
+- Held `open` steady at **18** claimable tasks (`17` P0 + `1` P1, including `11` pure-CPU non-bake P0s ready for `data` workers) per planner policy (`10–20` claimable tasks).
 
-## Next steps (Pass 37)
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 15+ tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
+## Next steps (Pass 38)
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 16 tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired), `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Keep claimable tasks (`swarm.mjs next`) steady in `15–18` (next P0 candidates once `open` drops below `~17` or Batch 3 lands: `V-GAME-017, V-GAME-041` shared interaction hold/cancel & pause/idle rules in `packages/sim/src/saltline/interaction.ts`; `V-WPN-002..007` shared weapon handling/reload/spread/recoil/optics once `T-0009` merges; `V-NET-026` hit confirmation once `T-0012` merges; `V-MODE-003, V-MODE-005..009` P0 mode phases & rules once `T-0010` merges).
+5. Refill claimable tasks (`swarm.mjs next`) back to `17–18` as workers claim tasks (`V-GAME-017, V-GAME-041` shared interaction hold/cancel & pause/idle rules in `packages/sim/src/saltline/interaction.ts`; `V-GAME-011, V-GAME-015` stairs/slopes & 40 m/s collision integrity check; `V-WPN-002..007` shared weapon handling/reload/spread/recoil/optics once `T-0009` merges; `V-NET-026` hit confirmation once `T-0012` merges; `V-MODE-003, V-MODE-005..009` P0 mode phases & rules once `T-0010` merges).
 
 ## Decisions & constraints
 - **Owner decisions (`DECISIONS.md` 2026-12-07, Ojas)**:

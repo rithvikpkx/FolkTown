@@ -9,7 +9,7 @@ touches: [packages/saltline/src/net/status-ui.js, packages/saltline/src/net/stat
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T09:39:21Z
-heartbeat: 2026-12-07T09:39:21Z
+heartbeat: 2026-12-07T09:46:46Z
 attempts: 0
 branch: 
 sha: 

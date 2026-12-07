@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T08:11:05Z -->
+<!-- updated 2026-12-07T08:16:28Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T03:10:30-05:00
+Updated: 2026-12-07T03:15:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
@@ -12,14 +12,11 @@ Updated: 2026-12-07T03:10:30-05:00
   1. `T-0006` (`origin/task/T-0006-quality-auto-detect-pixel-caps-light-pool` @ `b9688584`, merge `a630fa6492371bb1b55a6eb895c6b962f5b931d9`, `V-PERF-001`, `V-PERF-021`, `V-PERF-023`, `needs_gpu: true`, colliders unchanged).
   2. `T-0011` (`origin/task/T-0011-crash-safe-room-checkpoints` @ `a513e596`, merge `a63a7ae86e8392ee2eb7a2a07d1bdd03c281a890`, `V-NET-039`, `V-OPS-009`, `needs_gpu: false`, colliders unchanged).
   *(Both kept in `review` until `integrate` is pushed to `origin/dev` at `>= 04:58:00 EST`.)*
+- Review queue: `2` tasks (`T-0006`, `T-0011` — both already staged); active claims: `T-0009` (`ft-worker-2`), `T-0028` (`ft-worker-1`); `16` open; `2` merged; `5` done; `1` blocked.
 
 ## Done
-- Reviewed, merged (`--no-ff`), and verified **T-0006** (`a630fa64`) and **T-0011** (`a63a7ae8`) onto local `integrate`:
-  - `biome check` & `pnpm -r typecheck`: PASS.
-  - `render-quality.test.ts`, `lights.test.ts`, and all `packages/server` suites (`15/15` files incl. `statefile.test.ts` `SIGKILL` 4-room crash recovery): PASS.
-  - `@folktown/saltline build`, `node tools/compliance-scan.mjs`, and `node tools/cpu-check.mjs` (`28/28`): PASS.
-- Noted verification & Batch 3 staging on `T-0006` and `T-0011`.
-- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`) and Batch 2 (`T-0003`, `T-0017`, `T-0002`, `T-0018`, `T-0005`, `T-0004` @ `6c38afdd`) — 7 tasks merged (`26` V-IDs `MERGED`).
+- Synced `origin` (`origin/dev` unchanged at `6c38afdd`) and checked `.swarm` status (no new `review` tasks beyond staged `T-0006` and `T-0011`).
+- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`) and Batch 2 (`T-0003`, `T-0017`, `T-0002`, `T-0018`, `T-0005`, `T-0004` @ `6c38afdd`) — 7 tasks merged (`26` V-IDs `MERGED`); verified & staged `T-0006` (`a630fa64`) and `T-0011` (`a63a7ae8`) for Batch 3.
 
 ## Next steps (on next loop wakeup)
 1. Sync: `git fetch origin` and `SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status`.

@@ -42,4 +42,22 @@ How loop mode works:
 - It pauses for 60 minutes when a quota or rate-limit message shows on screen.
 - It stops while the session's `.agyfleet/PROGRESS.md` says `DONE`, `WAITING_FOR_USER` or `BLOCKED`.
 
-On data, keep each account at 4 active sessions or fewer.
+## Shared-server hygiene (data)
+
+The data admins ban users who overload the server or leave junk running, so agyfleet cleans up after its sessions:
+
+- **Every process a session starts is tagged.** It carries `AGYFLEET_NAME=<session>` in its environment.
+- **The whole set is killed** by `stop`, `restart`, `rm` and every fresh loop restart.
+- **The watchdog runs every 3 minutes and reaps leftovers:**
+  - processes of stopped or removed sessions;
+  - processes left over from an earlier run of a session;
+  - processes a session detached (with `nohup`, `setsid` or `&`) that have run for more than 60 minutes;
+  - stray tmux sessions.
+- **Loop nudges pause under pressure:**
+  - the account is above 380 threads (the cap is 512);
+  - the 1-minute load is above 0.8 per CPU;
+  - less than 8 GB is free on the work disk.
+- **Caches stay off the small home quota.** The pnpm store, npm, XDG and Playwright caches go to `/var/tmp/$USER/agyfleet-work/.cache`.
+- **`agyfleet cleanup [--dry-run]`** reaps leftovers on demand. `agyfleet doctor` shows threads, load and any leftovers.
+
+Keep each data account at 4 active sessions or fewer (`max_sessions` in `~/agyfleet/config.json`).

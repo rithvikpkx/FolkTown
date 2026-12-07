@@ -1,20 +1,20 @@
-<!-- updated 2026-12-07T07:25:09Z -->
+<!-- updated 2026-12-07T07:31:37Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T02:24:30-05:00
+Updated: 2026-12-07T02:30:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
 - Workspace branch: `integrate` (`3f4936df`), 4 merge commits ahead of `origin/dev` (`614e0f68`).
 - **Current world id on `dev`**: `a8e9df6b…` (Ojas's Wang interior + re-bake at `614e0f68`).
 - **Last `dev` push by integrator**: `2026-12-07T00:39:30-05:00` (`a3431505`, Swarm batch 1: `T-0001`).
-- **Next `dev` push eligible at**: `>= 2026-12-07T02:39:30-05:00` (2-hour Vercel deploy budget cooldown — ~15 minutes away!).
+- **Next `dev` push eligible at**: `>= 2026-12-07T02:39:30-05:00` (2-hour Vercel deploy budget cooldown — ~9 minutes away!).
 - **Unpushed tasks verified & staged on `integrate` for Batch 2** (in merge order):
   1. `T-0003` (`origin/task/T-0003-one-command-pnpm-verify-perf-runner` @ `ca43b4e0`, merge `1c54d069111a4557e235ac03375dbb7c45a20b50`, `V-PERF-005..007`, `needs_gpu: true`, colliders unchanged).
   2. `T-0017` (`origin/task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64` @ `b921ade5`, merge `dc63b16baecab89745296928ccc3415f8552d5e0`, `V-DONE-007`, `V-NET-017`, `needs_gpu: false`, colliders unchanged).
   3. `T-0002` (`origin/task/T-0002-compliance-scanners-v2` @ `a33627ea`, merge `4a9d7eee4eff57e9cc17faea5304a57dffc6b88f`, `V-DONE-001`, `V-DONE-002`, `V-OPS-012`, `V-EXP-016`, `needs_gpu: false`, colliders unchanged).
   4. `T-0018` (`origin/task/T-0018-pure-node-collision-bake-runner` @ `1da75190`, merge `3f4936dfbaf9156634482dae8bb0d635a84b5cdd`, `V-NET-018`, `needs_gpu: false`, colliders unchanged).
   *(All 4 kept in `review` until `integrate` is pushed to `origin/dev` at `>= 02:39:30 EST`.)*
-- Review queue: `4` tasks (all 4 already staged); active claims: `T-0004` (`ft-worker-2`), `T-0005` (`ft-worker-1`); `16` open; `1` done; `1` blocked.
+- Review queue: `4` tasks (all 4 already staged); active claims: `T-0004` (`ft-worker-2`), `T-0005` (`ft-worker-1`); `18` open; `1` done; `1` blocked.
 
 ## Done
 - Synced `origin` (`origin/dev` unchanged at `614e0f68`) and checked `.swarm` status (no new `review` tasks beyond the 4 staged tasks).

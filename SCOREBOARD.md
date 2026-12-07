@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 12 merged · 19 in progress · 0 regressed · 849 open
+**0 / 880 VERIFIED** · 13 merged · 18 in progress · 0 regressed · 849 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -486,7 +486,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-015 | P0 | Tick and snapshot rates | OPEN |  | 2026-12-07 |  |
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
 | V-NET-017 | P0 | Determinism and golden traces | MERGED | T-0017 | 2026-12-07 |  |
-| V-NET-018 | P0 | World identity and collision bake | IN_PROGRESS | T-0018 | 2026-12-07 |  |
+| V-NET-018 | P0 | World identity and collision bake | MERGED | T-0018 | 2026-12-07 |  |
 | V-NET-019 | P0 | Protocol versioning | OPEN |  | 2026-12-07 |  |
 | V-NET-020 | P0 | Server tick budget | OPEN |  | 2026-12-07 |  |
 | V-NET-021 | P0 | Input queue and clock dilation | OPEN |  | 2026-12-07 |  |

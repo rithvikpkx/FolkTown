@@ -13,6 +13,7 @@ heartbeat: 2026-12-07T07:16:00Z
 attempts: 0
 branch: task/T-0004-p0-movement-rescue-tuning
 sha: f5fe0bab2e4a46dc166a8f0addea4780c1ea7186
+merged_sha: a8d6fd7b1fe3448505d110fa9aedc9b33949cec2
 created_by: ft-planner
 created_at: 2026-12-07T05:15:10Z
 ---
@@ -63,3 +64,4 @@ Carefully audit `packages/sim/src/saltline/player.ts`, `tuning.ts`, `weapons.ts`
 - 2026-12-07T07:00:25Z ft-worker-2: claimed
 - 2026-12-07T07:49:28Z ft-worker-2: Implemented P0 movement, out-of-world/stuck rescue, per-mode regen, hit-volume/cosmetic-invariance helpers, non-mutating render interpolation, and data-driven mobility/sprint-lockout/TTK tuning in player.ts and tuning.ts + 21 CPU acceptance tests in vision-movement.test.ts. Verified: Biome 0 warnings, pnpm -r typecheck green, packages/sim + netcode + shared + server tests green (room 16-seat real-bake avg 172 us, p99 366 us; course/harbour/campus golden traces all within 1e-6 m, no golden traces modified), cpu-check terrain/physics 22/22 green.
 - 2026-12-07T07:49:30Z ft-worker-2: ready for merge: task/T-0004-p0-movement-rescue-tuning @ f5fe0bab2e4a46dc166a8f0addea4780c1ea7186
+- 2026-12-07T08:00:16Z ft-integrator: merged to dev @ a8d6fd7b1fe3448505d110fa9aedc9b33949cec2

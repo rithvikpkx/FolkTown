@@ -17,6 +17,7 @@ import {
   distanceTo,
   Grid,
   greedyRects,
+  maxRect,
   polyArea,
   r2,
   round,
@@ -271,7 +272,7 @@ function skinSegments(G, rings, TOP) {
 }
 
 /** the stair room that holds the switchback core: { rect, axis ('x' | 'z' long side), near (-1 | 1: arrival end), floors } */
-function pickCore(G, rooms, floors, TOP, R, exits = []) {
+function pickCore(G, rooms, floors, TOP, R, exits = [], loose = false) {
   let best = null;
   rooms.forEach((room, ri) => {
     if (room.t !== 'stair') return;
@@ -280,13 +281,33 @@ function pickCore(G, rooms, floors, TOP, R, exits = []) {
     cells.sort(
       (p, q) => (q.i1 - q.i0 + 1) * (q.j1 - q.j0 + 1) - (p.i1 - p.i0 + 1) * (p.j1 - p.j0 + 1),
     );
-    const c = cells[0],
-      rect = R(c),
-      w = rect[2] - rect[0],
-      h = rect[3] - rect[1],
-      W = Math.min(w, h),
-      L = Math.max(w, h);
-    if (W < 2.0 || L < 4.6) return;
+    let c = cells[0];
+    const dims = (q) => {
+      const r = R(q),
+        a = r[2] - r[0],
+        b = r[3] - r[1];
+      return [r, a, b, Math.min(a, b), Math.max(a, b)];
+    };
+    let [rect, w, h, W, L] = dims(c);
+    if (W < 2.0 || L < 4.6) {
+      // greedy strips can split a nearly rectangular room at a notch: when no stair room passes, retry with each room's
+      // largest inscribed rect (second pass only, so layouts whose core passed on the greedy rects keep it)
+      if (!loose) return;
+      const bb = cells.reduce(
+        (o, q) => ({
+          i0: Math.min(o.i0, q.i0),
+          j0: Math.min(o.j0, q.j0),
+          i1: Math.max(o.i1, q.i1),
+          j1: Math.max(o.j1, q.j1),
+        }),
+        { i0: Infinity, j0: Infinity, i1: -Infinity, j1: -Infinity },
+      );
+      const m = maxRect(G, (i, j) => G.get(i, j) === ri, bb);
+      if (!m) return;
+      c = m;
+      [rect, w, h, W, L] = dims(c);
+      if (W < 2.0 || L < 4.6) return;
+    }
     let top = Infinity;
     for (let j = c.j0; j <= c.j1; j++)
       for (let i = c.i0; i <= c.i1; i++) top = Math.min(top, TOP[j * G.nx + i] || 0);
@@ -336,6 +357,7 @@ function pickCore(G, rooms, floors, TOP, R, exits = []) {
     const score = W * L * (W >= 2.4 ? 1.2 : 1) * (lo && hi ? 0.05 : 1);
     if (!best || score > best.score) best = { score, core: { rect, axis, near, floors: n } };
   });
+  if (!best && !loose) return pickCore(G, rooms, floors, TOP, R, exits, true);
   return best ? best.core : null;
 }
 

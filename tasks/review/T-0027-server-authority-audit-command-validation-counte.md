@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T11:10:16Z
 heartbeat: 2026-12-07T11:28:39Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0027-server-authority-validation-lagcomp
+sha: 492ae4833ae6348b24b29498ed8da05a595d66e7
 created_by: ft-planner
 created_at: 2026-12-07T07:53:49Z
 ---
@@ -56,3 +56,4 @@ In `packages/server/src/connection.ts`, `packages/server/src/metrics.ts`, `packa
 ## Notes / handoff
 - 2026-12-07T11:10:16Z ft-worker-1: claimed
 - 2026-12-07T11:30:56Z ft-worker-1: Implemented server authority audit, wire-command validation + invalidCommands counter, and lag-comp 350 ms trace tests (V-NET-014, V-NET-022, V-NET-025): added KNOWN_BUTTONS_MASK & sanitizeCommand in packages/server/src/connection.ts + invalidCommands on Metrics/MetricsSnapshot in packages/server/src/metrics.ts, re-exported MAX_REWIND_MS in packages/server/src/lagcomp.ts, added protocol/forged-frame/command-validation tests in connection.test.ts + metrics.test.ts, added 1,000-shot 150 ms RTT strafing trace (>=99% hits, 2.2x rifle headshots), 500 ms RTT 21-tick cap, and same-tick mutual lethal trade tests in lagcomp.test.ts, and added forged-state & invalid-commands cases to tools/net/abuse.mjs. Verified biome check (0 issues), vitest (81/81), full node tools/net/abuse.mjs (32/32 PASS), pnpm -r typecheck, and cpu-check (28/28).
+- 2026-12-07T11:30:58Z ft-worker-1: ready for merge: task/T-0027-server-authority-validation-lagcomp @ 492ae4833ae6348b24b29498ed8da05a595d66e7

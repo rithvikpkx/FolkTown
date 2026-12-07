@@ -721,104 +721,132 @@ before / after set is in `tools/shots/bhee-plan/{before,after}/` (gitignored; po
 
 Lib: `lib/alt-academic-eng-int-rawls.js` (`rawlsInterior()`, `RAWLS_INT`), called from `rawls.js` (alt/academic-core's
 module; a small hook by the krannert.js precedent, commented in its header). Frame: world metres, x east, z south, y above
-grade (rawls.js is not terrain aware; its base is -5.11). The build is a sliced `function*` plan (yields between parts,
-`runPlan`, about 6 ms a frame), the two canvases (cream plaster panels and the sign atlas) are painted in `warm`; colliders come from a
-dry run of the same plan at load (4.9 ms in node). Lazy: meshes are built the first time the camera comes near.
+grade (rawls.js is not terrain aware; the loader lifts the module, -3.79 m in cpu-check). The build is a sliced `function*`
+plan (yields between parts, `runPlan(…, 2.5)`, about 2.5 ms a frame); the three canvases (cream plaster panels, carpet, sign
+atlas; the specks batched one path per colour) are painted one per item in `warm`. Colliders come from a dry run of the same plan at load. Lazy: meshes are built the
+first time the camera comes near.
 
-Inferred plan and heights (no floor plan found; inferred from rawls.js's shell and the 7 reference photos)
-- Lobby x 332.2 to 340.6, z 378.9 to 385.8, behind the Grant St double door (z 381 to 383): dark granite with a darker
-  border and the Krannert seal inlaid at the door, a walk-off mat, cream ceiling at 4.4 with downlights, the two State St
-  storefronts seen from inside (cream reveals, clear glass, the dark green mullion and transom), sidelights and the door
-  leaves swung in against the jambs, the cherry east wall with the school's name band, the building plaque and the
-  directory, a cherry bench.
-- Atrium x 332.2 to 376.6, z 385.8 to 399 under the wave roof, navy-charcoal carpet. Balconies along the north side at
-  the four upper floors (4.9, 8.82, 12.74, 16.66), each with its own wave-shaped edge (the curves of r3d835368 and
-  rbed4cc58), plus the roof slab's straight edge at 20.58.
-- Stair: 28 risers (0.172 m, 0.28 m treads) rising east from x 338.6 to the landing at 4.9 that joins the first balcony;
-  dark carpet treads with steel nosings, a sloped glass guard with steel rail on the north, the stepped cherry cheek
-  block (2.6 / 4.3 / 6.0 m, slat grooves) on the south (rf02479ad, r98c63a73).
-- Two bridges from the balconies to the south wall: level 1 (8.82) at x 361.6 to 364.6, level 2 (12.74) at x 343.2 to
-  346.2 (r3d835368, r15748b62).
-- A colonnade of six columns (r 0.36, x 336 to 373 every 7.4 m, z 389.75) from the floor to the roof slab.
-- Floor: two navy lounge clusters with low tables, the café (cherry counter on the west wall, round white tables, wood
-  chairs), planters by the columns, black and old gold KRANNERT / PURDUE banners under the top balcony.
+Plan source (7 Dec, replaces the inferred layout)
+- Purdue FMS floor plans RAWL, floors 1 to 4 (`reference/floorplans/RAWL/`, internal, never committed). Floor 5 repeats
+  floor 4 (no sheet).
+- Registered to the world at scale 1.00, no rotation or mirror, about ±0.5 m: world (x, z) = (plan_x + tx, tz - plan_y).
 
-What is modelled
-- Balconies: carpet floors, cream fascias following each wave, warm soffits with a cove LED line, frameless glass guards
-  with cherry rails; back walls with cream panels, blue-grey pilasters every 3.7 m and cherry office doors (rbed4cc58).
-- South wall: cherry panels and four doors on the ground storey, a cream band, then punched windows (12 a floor, dark panes,
-  cream reveals) and doors where the bridges land. End walls cream to the springing (23.6) with a tympanum under the vault;
-  the east wall's tall cherry feature panel (r15748b62).
-- The barrel vault: white panels on the roof's curve, grey transverse ribs every 2.22 m and three purlins, under the
-  exterior's clerestory glass.
-- 8 point lights (warm), light pools, no shadows.
+  | Floor | tx | tz |
+  |---|---|---|
+  | 1 | 300.11 | 426.64 |
+  | 2 | 320.54 | 423.42 |
+  | 3 | 320.55 | 423.58 |
+  | 4 | 298.73 | 423.44 |
+
+- Levels as before: floor 0.04, floors 2 to 5 at 4.9 / 8.82 / 12.74 / 16.66, roof slab 20.58, under the wave-roof vault.
+
+Layout (plan rooms; room-number plates only, no occupant names)
+- Floor 1 is a loop. The Grant St vestibule (x 332.2 to 337) has the glass screen at x 337 with four leaves. The State St
+  corridor ("strip", x 337 to 374.6, z 378.9 to 385.8, ceiling 4.4) runs behind the six big storefronts. The east corridor
+  goes down to the ring corridor round the closed classroom block (1057 / 1071 / 1055, plan polygon CB, curved walls LA / SA).
+  The ring corridor runs along the diagonal south wall and the south corridor back to the lobby (x 337.6 to 348.5). The
+  lobby has the elevator (EL), the lobby's south doors, and stair 1S04 / 2S04.
+- Stair 1S04 / 2S04: flight 1 runs north to south along the west wall (16 risers to the landing at 2.43; door 1011 under
+  it, 2.18 m clear), then flight 2 runs west to east along the south wall (16 risers to 4.9). Glass guards, steel rails,
+  cherry stringers.
+- Floor 2 (4.9) is the commons deck R2 over the lobby round the stair void V2, with reception, the offices Q1 / Q3 north
+  of the stair, and the cherry counter. Stair 2S05 rises east from (348.7, 396.36) beside Q1's slatted cherry wall: 14
+  risers, a landing at 6.86, 14 more risers to floor 3 at 8.82 (30 × 0.131 m, 0.33 m treads).
+- Floor 3 (8.82) is the balcony D3 round the atrium void O3. Its south edge is the plan's curve FA. It has an east deck
+  with a lounge, a south band, a west end with a lounge, and glass guards with cherry rails. The north wall (z 388.92) has
+  interior windows, the glazed office front, and door 3029.
+- Floors 4 and 5 and the roof slab (D4) are the south band, the north-south bridge (x 346 to 349) and the east block, with
+  warm soffits. They are seen from below; colliders are noNav and the guards are visual only (no stair above floor 3).
+- The north wall above floor 2 has blue-grey pilasters (x 336.7 to 373.7), cove bands, windows and doors per floor
+  (where the bridge lands, a double door). The south wall follows the floor-1 line: diagonal A to B, the jog, the run
+  west. It has windows and office doors per floor. The white barrel vault spans z 388.92 to 401.9, clipped by the
+  diagonal.
+- Columns from the plan: three in the lobby to 8.32, one at the east corridor to the roof slab, six on the south band
+  from floor 2 to the roof slab.
+- Signs (atlas 1024×512, drawn at half scale from the old 2048×1024 layout): the name band, plaque, directory (floor 1 is
+  "Lobby · Auditoria · Classrooms"), TV slide, EXIT, room plates from the plan, clock, medallion, donor wall, a RAWL 1011
+  poster, and banners. The café menu and café strip are gone; the plan has no café on floor 1.
 
 Exterior changes (`rawls.js`, commented in its header)
-- The two lobby storefronts on State St and the Grant St door glass are `veil_` buckets in a `rawls-veil` group, hidden
-  while the interior is shown (`update()`); the door frame loses its centre post (fractions 0 / .25 / .75 / 1).
-- The main roof cap is three caps round a hole over the atrium (x 332.2 to 376.6, z 385.8 to 399).
-- Colliders: solids [0] (the main block) now starts at x 378 and [1] (the west block) ends at the wall line x 331.7, both
-  replaced in place; `slabSolids()` (11 solids: the State St block and barrel hall west of x 378 carved round the lobby,
-  door and atrium; door head, lobby ceiling and the slabs over the vault are noNav with `proxyFrom: 0` so the far proxy
-  stays closed) and the interior's solids and boxes are appended. The bake is stale for `rawls`.
-- `world-book-store.js` sets `treeBounds: 'real'` (trec.js precedent). Its loader lift box took the default tree bounds of
-  its two Grant St maples, so its flatten reached z 380.5 and its 5 m blend, run after Rawls's own (module-id order), raised
-  the Rawls lobby, the door apron and the State St sidewalk by up to 0.84 m (grass showed through the lobby floor; the walk
-  floor would have stood on it). With real bounds the terrain is -5.11 across the lobby and apron, and the Rawls sidewalk and
-  planter on State St show again.
+- The two lobby storefronts and the door glass are `veil_` buckets, as before. New: the strip's six State St storefronts
+  (PN k = 0..5, the pairs with c + 1.95 < `RAWLS_INT.LX1`) are veiled too (`stores:` entries `[c, 3.9, 'veil_sglass']`), so
+  the strip behind them shows. PN k = 6, 7 (east of the carve) are unchanged.
+- `RAWLS_INT` changes, which `slabSolids()` and the roof caps follow automatically:
+  - `LX1` goes from 340.6 to 374.6. The strip carve now runs to x 374.6; LX1..378 × LZ0..AZ0 stays solid.
+  - `AZ1` goes from 399 to 401.9. The atrium carve and the roof-cap hole now reach the plan's south wall run. The wave
+    roof (to z 406.4) still covers the hole. XD..AX1 × AZ1..404.1 stays solid.
+  - AZ1 goes beyond the brief (#55 approved only the veil and LX1). It is needed because the plan's south corridor and
+    south band sit at z 399 to 401.9.
 
-Capsule walk (`moveCapsule`, rawls.js colliders, fixes ON; no `rawls` entry in `collision-fixes.json`)
-- Door lanes at z 381.6, 382.0 and 382.4 reach the lobby; the stair reaches 4.90 at the landing and the first balcony is
-  walkable; walking back down (0.04) and out to Grant St (0) works.
-- Blocks: lobby north wall (z 379.22), east wall (x 340.28), sidelight (x 332.56); a column (z 389.05); on the first balcony
-  the guard (z 390.54 where the edge is 390.97), the back wall (386.12), the east end (x 376.28), the west end (x 332.52), a
-  column at x 336 (z 389.09); on the floor the cheek block (z 392.97), café counter (x 333.34), south wall (398.68), east wall
-  (x 376.28), a sofa (394.08), the north wall (386.12); mid-stair the guard (z 390.83) and the cheek (391.93); outside the
-  State St face (z 378.08), the west wall (x 331.38) and the glass tower (x 322.88).
+Colliders (interior; all new or moved, so the bake is stale for `rawls` and needs a lander re-bake)
+- The floor: outline O1 (vestibule, strip, lobby and ring corridor) and the door apron.
+- Solid blocks:
+  - the classroom block CB from 0 to 4.9 and the elevator EL to 4.4
+  - the west commons strip (x 332.2 to 337.6, outside the carve) to 4.4
+  - south of the diagonal (SBB, SBA, AX1/AZ1, SBJ) from 0 to 24
+  - behind the floor-2 north wall (z 385.8 to 387.04) from 4.4 to 24
+  - the north block (z 387.04 to 388.92) from 8.32 to 24
+- Walls and partitions:
+  - the strip's north wall
+  - the vestibule screen with its leaves' head
+  - the lobby's north walls W1a / W1b (door heads 2.62)
+  - the east wall pieces
+  - the south corridor wall
+- Floor 2:
+  - the deck pieces (R2 round V2 and the stair well)
+  - reception and the Q1 / Q3 blocks to 8.32
+  - the counter
+- Stairs:
+  - 1S04 / 2S04: solid treads to each step's top, the landing (2.18 m clear under it), guard strips on the open sides
+  - 2S05: rotated tread boxes from 4.4 and side prisms to 9.9, which double as the floor-3 guard beside the stair head
+- Upper floors:
+  - floor 3: the deck D3 (8.32 to 8.82) and the guards round O3 (to 9.9)
+  - floors 4 and 5 and the roof slab: D4 ×3, noNav
+- Furniture, column rings, planters and door leaves.
+- Counts:
+  - before: 42 solids, 104 boxes, 7 navOpen
+  - now: 73 solids (35 noNav), 123 boxes, 5 interiorBoxes, 16 navOpen
+  - the module total in the loader is 102 solids and 124 boxes
+
+Capsule walk (`moveCapsule` on the loader's rawls colliders, raw, no fixes; scratch script)
+- Every leg reaches its waypoints:
+  - Grant St to the vestibule, through the screen, down the strip, the east corridor, the ring corridor, the lobby's south
+    doors, the foot of 1S04
+  - flight 1 (2.43), the landing, flight 2 to floor 2 (4.90)
+  - 2S05 to floor 3 (8.82)
+  - the floor-3 east deck loop, the south band and the west end (round the lounges)
+  - back out through the ring corridor and the strip to Grant St (0.00)
+- The guards hold:
+  - floor 2 into the V2 void stops at flight 2's guard
+  - floor 3 into O3 stops at the east guard (x 353.6), the south band's curve (z 398.2) and the west end (x 336.8), with
+    no drop
+- Under the landing: 2.18 m clear above the floor.
 
 Numbers
-- Interior: 12 meshes, 13.3k tris, 8 lights, 42 solids and 104 boxes (plus the 11 shell slabs), 3 interiorBoxes, 7 navOpen,
-  lazy, no interior mesh casts shadows. Dry plan (colliders, at load) 4.9 ms in node; lazy build 190 ms wall time over
-  slices.
-- `tools/hifi/interior-perf.mjs rawls` (with and without interiors): 400 / 200 / 100 / 50 / 20 m p95 22.0 / 11.8 / 12.2 /
-  11.0 / 10.6 ms against 29.7 / 11.3 / 11.7 / 11.2 / 11.2 ms with no interior (worst 34.2 / 15 / 16.1 / 12.9 / 12.2 against
-  34.6 / 12.7 / 14.4 / 12.3 / 78.4); inside 111 fps, p95 10.4 ms, worst 12.6 ms, 512 calls. Approach walk: 2979 frames in
-  28.7 s, 104 fps, p95 11.6 ms, worst 25 ms, 0 frames over 50 ms, 0 new shader programs.
+- Interior: 14 meshes, 13.4k tris, 8 lights (warm), lazy, no interior shadows.
+- Textures: 5 own, all ≤1024 px: cream 512², carpet 512², sign atlas 1024×512 (was 2048×1024), plus `granite-tile.jpg`
+  1024² and `maple.jpg` 1024² (each loaded by `tex()`).
+- Budget gate (`interior-budget.mjs rawls`, STRICT, 2 runs): ok, no breaches; 14 draws, 0 shadow, 13,398 tris, 8 lights,
+  5 own textures (all <= 1024 px, ~16 MB); slices [sync, lamp, later, tail, warm] 3.1/0.2/3.0/1.6/3.4 and
+  3.6/0.2/2.9/1.6/3.7 ms; build 119-125 ms; first-show worst frame 33-41 ms
+- `tools/hifi/interior-perf.mjs rawls` (M5, other jobs on the machine), p95 shipped / no interior:
+  - 400 m: 14.5 / 14.9 ms; 200 m: 12.8 / 13.0 ms; 100 m: 13.6 / 13.7 ms; 50 m: 12.9 / 15.7 ms; 20 m: 14.9 / 30.7 ms
+  - inside: 75 fps, p95 16 ms, 516 calls
+  - approach: 1887 frames in 28.7 s, p95 31.8 ms, 1 frame over 50 ms (86.5), 0 new shader programs
 
-References: `reference/alt/rawls/interior/` (7 photos: Purdue News Service, FRP Inc. / Scholer renderings, Krannert
-School pages; author unknown, needs-clearance; list in `sources.txt`).
-
-Textures: wood reuses `maple.jpg` (cherry by vertex colour) and the granite `granite-tile`
-(CC0, see `docs/assets.md`); the cream plaster panels, the carpet and the sign atlas (name band, plaque, directory, TV slide, café menu,
-EXIT, room plates, clock, the floor medallion, donor wall, posters, banners) are canvas generated.
+References: the plans above, and `reference/alt/rawls/interior/` (7 photos: Purdue News Service, FRP Inc. / Scholer
+renderings, Krannert School pages; author unknown, needs-clearance; list in `sources.txt`).
 
 Gaps
-- The layout is inferred; offices, classrooms and the upper floors' rooms are doors only. Only the first balcony can be
-  reached (the stair stops there; the upper balconies and bridges are walk-solid but have no stair).
-- The clerestory is the exterior's glass; the tympanum glass is opaque. The real fascias are thicker than ours
-  (int-rawls-sbs.jpg).
-
-Polish (coordinator notes after the first review: too dark, near-black floor, green guards, orange-red cherry)
-- Plaster (`cream`) self-lit warm (emissive 0x7a7262 through the plaster canvas, envMap 0.3) so the walls and fascias read
-  daylit, not lit only by the point lights. The balcony soffits and the back walls' top 1.3 m band use a new `glow`
-  plaster (amber emissive 0xd08a42), and the strip at each fascia's lip is a warm `cove` emissive rather than the white
-  light strip (r3d835368). The two balcony lights are now warm cove washes in the void just off the wave edges (346,
-  7.2, 391.6 and 366, 11.5, 391.8). The vault light is neutral white at 60 (was 40, blue). Still 8 lights.
-- The vault and the end tympana: white self-lit (`vault`, envMap 0) that follows the time of day (white by day, warm at
-  sunset, dark blue at night) via `interior.tod()`, which rawls.js `update()` calls.
-- Carpet: a canvas mid charcoal (#737880 after the second note, which lifted it about 15%; was #64686f) with light, dark and blue flecks replaces the dark `carpet-blue` tint. Treads and
-  balcony floors are a shade darker.
-- Glass guards: tint 0xf0f4f3, alpha 0.04 to 0.4, neutral edge, so you see through them (rbed4cc58).
-- Cherry 0xdab896 (honey, refs rf02479ad and r15748b62), doors 0xbc9068, grooves 0x80603e. The colonnade columns above
-  the cherry sleeves are smooth pale tan plaster (0xf2dcb4), not wood. The pilasters are a lighter blue-grey (0xa4b8cc).
-- Two draws added (`glow`, `cove`): 14 meshes, 13.3k tris. Colliders unchanged. Perf after the polish: inside p95 10.3 ms,
-  worst 11.6; approach 2917 frames, p95 11.5 ms, worst 29.4, 0 over 50 ms, 0 new programs.
-- Touch-up (with the BHEE polish): carpet lifted about 15% (#737880, emissive 0x2a2c31), and two camera boxes (atrium,
-  lobby; air `fog` 1.0) so the interior env probe is captured in the atrium instead of in whatever module came last (see
-  BHEE). The look barely changed on this base. Colliders unchanged.
-
-Shots: `docs/alt/shots/academic-eng/int-rawls-*.jpg` (entry, entry-night, lobby, lobby2, ref3d, atrium-night, stair, floor,
-upper, down, l0, out) and `int-rawls-sbs.jpg` (r3d835368 / ref3d, rf02479ad / stair, r15748b62 / floor, rbed4cc58 / down).
+- The west commons (x 323.6 to 332.2 on the plan) stays outside the carve, behind the vestibule.
+- The strip's ramp is modelled level.
+- The plan's floors 2 to 5 continue east of x 376.6 and south of z 401.9; here they end at end walls with doors.
+- Floor 5 is inferred (it repeats floor 4).
+- Stairs 3S05 / 3S06 above floor 3 are not modelled, so floors 4 and 5 cannot be reached.
+- The window pitch on State St is 5.75 m (rawls.js) against the plan's 6.17 m.
+- The south wall above floor 1 follows the floor-1 line, not each upper floor's own.
+- The 1H04.1 niche and the tiered seating in 1057 are not modelled; the classroom block is closed behind doors.
+- The collision bake is stale for `rawls` (colliders changed); it needs a lander re-bake.
 
 ## Seng-Liang Wang Hall, floors 1 and 2 (`wang`)
 

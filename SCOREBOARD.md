@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 100 in progress · 0 regressed · 754 open
+**0 / 880 VERIFIED** · 26 merged · 107 in progress · 0 regressed · 747 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -546,9 +546,9 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-006 | P0 | Simulation in a worker | OPEN |  | 2026-12-07 |  |
 | V-NPC-007 | P0 | Deterministic, headless NPCs | IN_PROGRESS | T-0039 | 2026-12-07 |  |
 | V-NPC-008 | P0 | Simulation tiers by distance | OPEN |  | 2026-12-07 |  |
-| V-NPC-009 | P0 | Senses: sight, hearing, darkness and weather | OPEN |  | 2026-12-07 |  |
-| V-NPC-010 | P0 | Who can be hurt | OPEN |  | 2026-12-07 |  |
-| V-NPC-011 | P0 | Stand-in names, no real people | OPEN |  | 2026-12-07 |  |
+| V-NPC-009 | P0 | Senses: sight, hearing, darkness and weather | IN_PROGRESS | T-0057 | 2026-12-07 |  |
+| V-NPC-010 | P0 | Who can be hurt | IN_PROGRESS | T-0057 | 2026-12-07 |  |
+| V-NPC-011 | P0 | Stand-in names, no real people | IN_PROGRESS | T-0057 | 2026-12-07 |  |
 | V-NPC-012 | P0 | Characters, animation and drawing cost | OPEN |  | 2026-12-07 |  |
 | V-NPC-013 | P0 | Bots play by player rules | OPEN |  | 2026-12-07 |  |
 | V-NPC-014 | P0 | Three difficulties | OPEN |  | 2026-12-07 |  |
@@ -565,7 +565,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-025 | P1 | Bot names and looks | OPEN |  | 2026-12-07 |  |
 | V-NPC-026 | P0 | Server Bots | OPEN |  | 2026-12-07 |  |
 | V-NPC-027 | P0 | 128 Bots in single-player | OPEN |  | 2026-12-07 |  |
-| V-NPC-028 | P0 | A population that follows the day | OPEN |  | 2026-12-07 |  |
+| V-NPC-028 | P0 | A population that follows the day | IN_PROGRESS | T-0057 | 2026-12-07 |  |
 | V-NPC-029 | P1 | Class schedules in real buildings | OPEN |  | 2026-12-07 |  |
 | V-NPC-030 | P1 | Homes, meals, study and the gym | OPEN |  | 2026-12-07 |  |
 | V-NPC-031 | P2 | The academic calendar | OPEN |  | 2026-12-07 |  |
@@ -575,8 +575,8 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-035 | P2 | Dressed for the weather | OPEN |  | 2026-12-07 |  |
 | V-NPC-036 | P1 | Looking like Folk University students | OPEN |  | 2026-12-07 |  |
 | V-NPC-037 | P2 | Staff at work | OPEN |  | 2026-12-07 |  |
-| V-NPC-038 | P0 | Civilians only in Free Roam | OPEN |  | 2026-12-07 |  |
-| V-NPC-039 | P0 | Civilians are never hurt | OPEN |  | 2026-12-07 |  |
+| V-NPC-038 | P0 | Civilians only in Free Roam | IN_PROGRESS | T-0057 | 2026-12-07 |  |
+| V-NPC-039 | P0 | Civilians are never hurt | IN_PROGRESS | T-0057 | 2026-12-07 |  |
 | V-NPC-040 | P1 | Campus life per mode | OPEN |  | 2026-12-07 |  |
 | V-NPC-041 | P1 | Sharing space with players | OPEN |  | 2026-12-07 |  |
 | V-NPC-042 | P2 | Crowds at scale | OPEN |  | 2026-12-07 |  |
@@ -593,7 +593,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-053 | P1 | Fighting players and Bots | OPEN |  | 2026-12-07 |  |
 | V-NPC-054 | P1 | Battle intensity | OPEN |  | 2026-12-07 |  |
 | V-NPC-055 | P1 | Quest givers | OPEN |  | 2026-12-07 |  |
-| V-NPC-056 | P0 | Quest givers cannot be harmed | OPEN |  | 2026-12-07 |  |
+| V-NPC-056 | P0 | Quest givers cannot be harmed | IN_PROGRESS | T-0057 | 2026-12-07 |  |
 | V-NPC-057 | P1 | Quest catalogue | OPEN |  | 2026-12-07 |  |
 | V-NPC-058 | P1 | How a quest runs | OPEN |  | 2026-12-07 |  |
 | V-NPC-059 | P1 | Ironvale Security targets | OPEN |  | 2026-12-07 |  |

@@ -7,9 +7,9 @@ vision: [V-NPC-009, V-NPC-010, V-NPC-011, V-NPC-028, V-NPC-038, V-NPC-039, V-NPC
 needs_gpu: false
 touches: [packages/sim/src/saltline/npc-rules.ts, packages/sim/test/saltline/npc-rules.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T14:11:21Z
+heartbeat: 2026-12-07T14:11:21Z
 attempts: 0
 branch: 
 sha: 
@@ -71,3 +71,6 @@ Implement the shared NPC perception model (`V-NPC-009`), NPC damageability & mod
 ## Out of scope
 
 - Distance-tier GPU fly-through (`V-NPC-008`), 3D character mesh/impostor rendering (`V-NPC-012`), and combat bot tactics (`T-0058`).
+
+## Notes / handoff
+- 2026-12-07T14:11:21Z ft-worker-1: claimed

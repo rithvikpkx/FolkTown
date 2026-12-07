@@ -10,11 +10,13 @@
 //    Street View: x 72.5..129.5, z 331.4..342): a glazed lit curtain wall on its north side, a planted terrace at -1.5 m on the west,
 //    a -4.2 m court with brick planters, trees, benches and ivy-covered walls, a semicircular overlook notch on State St, a small east
 //    well; brick parapets with light caps and brown 3-rail pipe railings all round; a shrub bed on the lawn just north of it.
-// Interior (H8, reference/hifi-v2/interiors/stewart-hicks/layout-spec.md, Hicks part; reference/alt/hicks/interior): the pavilion is
-// the entrance lobby (S storefront and E double door open, terrazzo floor round a stair void), twin grand stairs drop 4.25 m to the
-// underground reading court G950 (x 76..140, z 302..331.4, floor B-4.2): charcoal carpet, oak walkway, concrete columns with leaning
-// oak V-fins, linear LED strips, grey high-backed booth pods with mustard armchairs, stacks on the west, glass group rooms on the
-// east, the lit curtain wall onto the sunken garden (the south lightwell) on the south. No tunnel to Stewart.
+// Interior (H8, reference/hifi-v2/interiors/stewart-hicks/layout-spec.md, Hicks part; reference/alt/hicks/interior; re-laid 7 Dec
+// from the official floor 1 and G plans, which stay out of the repo): the pavilion is the entrance lobby (S storefront into a glass
+// vestibule, E double door into a side vestibule, a corridor round two stair wells and two side voids over light wells), twin
+// U-stairs drop 4.25 m through a landing to the stair hall, whose door row opens onto the underground reading court
+// (x 76..140, z 308.1..331.4, floor B-4.2, with a north bay of stacks and four group rooms behind it): oak floor, concrete columns
+// with leaning oak V-fins on the 7.92 m grid, linear LED strips, grey high-backed booth pods with mustard armchairs, angled study
+// counters, two glass group rooms on the east, the lit curtain wall onto the sunken garden (the south lightwell). No tunnel to Stewart.
 // Terrain: the module is terrainAware. It lifts itself like the loader did (B = footprintBaseY(CLEAR), flatten the site), then digs a
 // HIDDEN sink (terrain.js flattenPoly opts.hidden) under the hall: physics heightAt drops to B-4.45 there while the rendered ground
 // stays at grade, and the lawn is walkable on roof-slab boxes at B. The ground is cut away (opts.holes) over the stair void, the
@@ -445,10 +447,14 @@ function farKit(Mt) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // H8 interior (layout-spec.md, Hicks part). Every interior kit runs in the HALL frame: kit y 0 = the reading-court floor
 // (world B - 4.2), x/z world. Hall ceiling 3.7, roof slab underside 3.9 (its top is the lawn, B), lobby floor 4.25 (B + 0.05),
-// lobby ceiling 8.55 (under the membrane roof).
-const HY = -4.2, CEIL = 3.7, LOB = 4.25, LCEIL = 8.55, LA = LOB + 2.4;
-const VOID = [112, 302, 126.8, 309.5], GPR = [72.5, 331.4, 129.5, 342], SWLR = [130.3, 331.6, 138.8, 333.8];
-const PIT = rect(74, 300, 142, 333.4); // hidden sink: the hall + 2 m, so the grid's interpolation slope stays outside the walls
+// lobby ceiling 8.55 (under the membrane roof). Plan registration (world = a + s * plan px, both plans north-up): floor 1
+// x 51.65 + 0.0104 px, z 344.43 + 0.0104 py; G x 39.84 + 0.018 px, z 344.47 + 0.018 py (column grid 7.92 m: x 76.1 + 7.92 i,
+// z 300.3 + 7.92 j). The court runs 2.9 m deeper than the plan (its curtain wall stays on the surveyed sunken garden).
+const HY = -4.2, CEIL = 3.7, LOB = 4.25, LCEIL = 8.55, LA = LOB + 2.4, LAND = 2.125, RH = 1.07;
+const VOIDW = [107.22, 300.86, 117.28, 305.45], VOIDE = [121.94, 300.86, 131.58, 305.45]; // W / E stair well + side void (ground holes)
+const GPR = [72.5, 331.4, 129.5, 342], SWLR = [130.3, 331.6, 138.8, 333.8];
+const PIT = rect(74, 298.2, 142, 333.4); // hidden sink: the hall + 2 m, so the grid's interpolation slope stays outside the walls
+const MX = (x) => 239.22 - x; // the stair hall's east half mirrors its west half about x 119.61
 const R4 = (x0, z0, x1, z1) => ({ x0, z0, x1, z1 });
 const bx = (K, m, x0, y0, z0, x1, y1, z1, col = false, o) => {
   K.box(K.buf(m), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
@@ -536,26 +542,52 @@ function imats(Mt) {
   };
 }
 
-// what is seen from outside (storefront, curtain wall, down the stair void): drawn with the near LOD, colliders via the dry kit
+// what is seen from outside (storefront, curtain wall, down the stair wells): drawn with the near LOD, colliders via the dry kit.
+// Plan-based unless noted (layout-spec.md, Hicks part, tags every element).
 function shellPlan(K) {
-  // reading court: carpet slab, lay-in ceiling with linear LED strips, fascia round the stair void
-  K.slab(R4(76, 302, 140, 331.4), 0, { thick: 0.25, mat: 'floor' });
-  for (const a of [R4(76, 302, 112, 331.4), R4(126.8, 302, 140, 331.4), R4(112, 309.5, 126.8, 331.4)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false, gridMat: 'grid' });
-  // continuous fluorescent rows the length of the court (the ref's 1.2 m troffers butt end to end), 2.4 m apart
-  for (let z = 303.2; z < 331; z += 2.4) {
-    const runs = z < 309.8 ? [[76.6, 111.6], [127.2, 139.4]] : [[76.6, 139.4]];
-    for (const [x0, x1] of runs) K.fixtureStrip([x0, z], [x1, z], CEIL, { housing: false, w: 0.2 });
+  const T = 3.9, W = (a, b, o = {}) => K.wallWithOpenings(a, b, { y1: T, thick: 0.3, ...o });
+  // ground floor (G): oak slab, lay-in ceiling with linear LED rows, fascias round the two stair wells
+  K.slab(R4(76, 300.05, 140, 331.4), 0, { thick: 0.25, mat: 'floor' });
+  for (const a of [R4(76, 308.1, 140, 331.4), R4(76, 303.3, 91.6, 308.1), R4(76, 300.35, 91.6, 303.3), R4(117.28, 300.35, 121.94, 305.28), R4(110.62, 305.28, 128.6, 308.1)]) K.ceilingGrid(a, CEIL, { tile: 1.2, every: 1e3, lights: false, gridMat: 'grid' });
+  const led = (x0, z0, x1, z1) => K.fixtureStrip([x0, z0], [x1, z1], CEIL, { housing: false, w: 0.2 });
+  for (let z = 309.3; z < 331; z += 2.4) for (const [x0, x1] of z < 311.9 ? [[76.6, 112.6], [116.2, 123.0], [126.6, 139.4]] : [[76.6, 139.4]]) led(x0, z, x1, z); // photo: continuous rows
+  for (const z of [301.8, 304.9, 307.3]) led(76.6, z, 91.0, z);
+  led(111.2, 306.7, 128.0, 306.7); led(119.61, 300.9, 119.61, 304.8);
+  for (const s of [1, -1]) {
+    const xr = (a, b) => (s > 0 ? [a, b] : [MX(b), MX(a)]);
+    let [a, b] = xr(110.62, 117.28); bx(K, 'wall', a, CEIL, 305.28, b, T, 305.34);
+    [a, b] = xr(117.25, 117.31); bx(K, 'wall', a, CEIL, 300.86, b, T, 305.34);
   }
-  bx(K, 'wall', 111.9, CEIL, 302, 112, 3.9, 309.5); bx(K, 'wall', 126.8, CEIL, 302, 126.9, 3.9, 309.5); bx(K, 'wall', 112, CEIL, 309.5, 126.8, 3.9, 309.6);
-  // perimeter: N / W / E walls, S wall (brick behind the terrace, the east well window), brick piers at the curtain wall
-  K.wallWithOpenings([76, 302], [140, 302], { y1: 3.9, thick: 0.3 });
-  K.wallWithOpenings([76, 331.4], [76, 302], { y1: 3.9, thick: 0.3 });
-  K.wallWithOpenings([140, 302], [140, 331.4], { y1: 3.9, thick: 0.3 });
-  K.wallWithOpenings([76, 331.25], [101, 331.25], { y1: 3.9, thick: 0.3, mat: 'brick' });
-  K.wallWithOpenings([129.5, 331.25], [140, 331.25], { y1: 3.9, thick: 0.3, windows: [{ u0: 1.1, u1: 9.0, y0: 0.3, y1: 3.4, glass: 'glass' }] });
-  for (const x of [106.6, 112.6, 124.6]) bx(K, 'brick', x - 0.375, 0, 330.9, x + 0.375, CEIL, 331.3, true);
-  // entrance lobby (the pavilion): terrazzo floor round the stair void, lay-in ceiling, brick lining under the window bands
-  K.slab(R4(106.65, 299.55, 132.15, 311.4), LOB, { thick: 0.35, holes: [R4(...VOID)], mat: 'terrazzo' });
+  // perimeter: N / W walls, the court's N wall (door row to the stair hall, closed office doors), E wall, S brick + east well window
+  W([76, 300.2], [91.6, 300.2]); W([76, 331.4], [76, 300.05]); W([91.6, 300.05], [91.6, 308.1]);
+  W([91.45, 308.1], [112.94, 308.1]);
+  W([115.84, 308.1], [123.38, 308.1], { thick: 0.2, doors: [{ u0: 0.35, u1: 3.05, y1: 2.4, glass: true }, { u0: 4.49, u1: 7.19, y1: 2.4, glass: true }] });
+  W([126.28, 308.1], [140.15, 308.1], { doors: [{ u0: 0.12, u1: 1.22, y1: 2.2 }] });
+  W([140, 308.1], [140, 331.4]);
+  W([76, 331.25], [101, 331.25], { mat: 'brick' });
+  W([129.5, 331.25], [140, 331.25], { windows: [{ u0: 1.1, u1: 9.0, y0: 0.3, y1: 3.4, glass: 'glass' }] });
+  // stair hall between the two wells: W / E walls (closed office doors), N wall
+  W([110.53, 305.45], [110.53, 308.1], { thick: 0.18 }); W([128.69, 305.45], [128.69, 308.1], { thick: 0.18 });
+  W([110.44, 300.2], [128.78, 300.2]);
+  // parapets between the stair landings and the lightwells (rise to rail height above the lobby floor)
+  for (const [a, b] of [[110.44, 110.62], [128.6, 128.78]]) { bx(K, 'wall', a, 0, 300.86, b, LOB + RH, 305.45, true); bx(K, 'wall', a, 0, 300.05, b, T, 300.86, true); }
+  // brick piers along the curtain wall (photo-based spacing)
+  for (const [x, w] of [[102.3, 0.4], [104.9, 0.4], [107.7, 0.8], [110.3, 0.4], [112.9, 0.4], [115.7, 0.8], [118.3, 0.4], [120.8, 0.4], [123.6, 0.8], [126.2, 0.4], [128.8, 0.4]]) bx(K, 'brick', x - w / 2, 0, 330.7, x + w / 2, CEIL, 331.3, true);
+  // restroom block by the curtain wall (closed doors only)
+  for (const [a, b] of [[[91.5, 329.2], [100.3, 329.2]], [[91.5, 329.2], [91.5, 331.1]], [[100.3, 329.2], [100.3, 331.1]]]) W(a, b, { thick: 0.15 });
+  // lightwells either side of the stair hall (inferred from the photo windows): concrete walls up to the lobby floor, gravel bed
+  for (const [x0, x1, xw0, xw1] of [[106.95, 110.44, 106.65, 106.95], [128.78, 131.28, 131.28, 131.58]]) {
+    bx(K, 'conc', xw0, 0, 300.05, xw1, LOB, 305.75, true);
+    bx(K, 'conc', x0, 0, 300.05, x1, LOB, 300.35, true); bx(K, 'conc', x0, 0, 305.45, x1, LOB, 305.75, true);
+    bx(K, 'conc', x0, 0, 300.35, x1, 0.02, 305.45);
+  }
+  // elevator / service shafts beside the door row (steel doors on both levels)
+  bx(K, 'conc', 112.94, 0, 307.88, 115.84, T, 311.71, true); bx(K, 'conc', 123.38, 0, 307.88, 126.28, T, 311.71, true);
+  bx(K, 'conc', 112.94, T, 307.88, 115.7, LCEIL, 311.4, true); bx(K, 'conc', 123.2, T, 307.88, 126.28, LCEIL, 311.4, true);
+  bx(K, 'steel', 113.9, 0, 307.86, 114.9, 2.1, 307.88); bx(K, 'steel', 124.33, 0, 311.71, 125.33, 2.1, 311.73);
+  bx(K, 'steel', 113.8, LOB, 307.86, 114.8, LOB + 2.1, 307.88); bx(K, 'steel', 124.2, LOB, 307.86, 125.2, LOB + 2.1, 307.88);
+  // entrance lobby (floor 1, the pavilion): terrazzo floor round the stair wells + lightwells, lay-in ceiling, brick lining
+  K.slab(R4(106.65, 299.55, 132.15, 311.4), LOB, { thick: 0.35, holes: [R4(107.22, 301.1, 110.44, 305.45), R4(110.62, 300.86, 117.28, 305.28), R4(121.94, 300.86, 128.6, 305.28), R4(128.78, 301.1, 131.58, 305.45)], mat: 'terrazzo' });
   K.slab(R4(106.65, 311.4, 115.7, 312.75), LOB, { thick: 0.35, mat: 'terrazzo' });
   K.slab(R4(122.9, 311.4, 132.15, 312.75), LOB, { thick: 0.35, mat: 'terrazzo' });
   K.ceilingGrid(R4(107.2, 300.1, 131.6, 312.14), LCEIL, { tile: 1.2, every: 2.4, lights: false });
@@ -565,16 +597,19 @@ function shellPlan(K) {
   lin(107.2, 300.1, 110.8, 300.16); lin(110.8, 300.1, 128, 300.16, LA); lin(128, 300.1, 131.6, 300.16);
   lin(107.2, 312.14, 115.4, 312.2); lin(123.2, 312.14, 131.6, 312.2);
   lin(115.34, 311.4, 115.4, 312.14); lin(123.2, 311.4, 123.26, 312.14); lin(115.4, 311.34, 123.2, 311.4, LA);
-  // twin elevator cores rising through the void (steel doors on both levels)
-  for (const x0 of [115.4, 121.2]) {
-    bx(K, 'conc', x0, 0, 307.3, x0 + 2.2, LCEIL, 309.5, true);
-    for (const y of [0, LOB]) bx(K, 'steel', x0 + 0.6, y, 309.5, x0 + 1.6, y + 2.1, 309.52);
-  }
+  // glazed partitions (steel-framed, a solid bulkhead above): vestibule screen, the two side vestibules round the lightwells
+  const glassWall = (a, b, doors = []) => { K.wallWithOpenings(a, b, { y0: LOB, y1: LOB + 3.0, thick: 0.1, mat: 'glass', revealMat: 'steel', doors }); K.wallWithOpenings(a, b, { y0: LOB + 3.0, y1: LCEIL, thick: 0.1 }); };
+  glassWall([115.7, 309.0], [123.2, 309.0], [{ u0: 2.45, u1: 4.75, y1: LOB + 2.7, glass: true }]);
+  glassWall([110.53, 305.45], [110.53, 307.9], [{ u0: 0.2, u1: 2.0, y1: LOB + 2.35, glass: true }]);
+  glassWall([107.22, 305.45], [110.53, 305.45]);
+  glassWall([128.78, 305.45], [128.78, 307.9], [{ u0: 0.15, u1: 1.95, y1: LOB + 2.35, glass: true }]);
+  glassWall([128.78, 305.45], [131.58, 305.45]);
+  for (const [a, b] of [[107.22, 112.94], [126.28, 131.58]]) K.wallWithOpenings([a, 307.9], [b, 307.9], { y0: LOB, y1: LCEIL, thick: 0.15 }); // closed rooms
   // the open storefront pair and the open east double door
   K.doubleGlassDoors([118.15, 311.4], [120.45, 311.4], { y0: LOB, y1: LOB + 2.35, thick: 0.1 });
   K.doubleGlassDoors([131.7, 307.5], [131.7, 305.4], { y0: LOB, y1: LOB + 2.3, thick: 0.1 });
   K.interior(R4(107, 300, 132, 312.5), 3.9, 8.6);
-  K.interior(R4(76, 302, 140, 331.4), 0, 3.9);
+  K.interior(R4(76, 299.9, 140, 331.4), 0, 3.9);
 }
 
 function armchair(K, x, z, yaw, y = 0) { // booth chair (reference: local-hicks-reading-room.jpg): mustard bucket seat with side wings on
@@ -615,6 +650,40 @@ function column(K, x, z) { // square board-formed concrete column flanked by two
   }
   K.collide(rect(x - 0.66, z - 0.3, x + 0.66, z + 0.3), 0, CEIL, { surface: 'wood' });
 }
+// solid wall from y 0 up to a sloped top (ya at x0, yb at x1) between z0 and z1: stair spines / balustrades; stepped colliders
+function slopeWall(K, m, x0, x1, z0, z1, ya, yb, n = 6) {
+  const B = K.buf(m), sg = Math.sign(x1 - x0);
+  qn(B, [x0, 0, z0], [x1, 0, z0], [x1, yb, z0], [x0, ya, z0], [0, 0, -1]);
+  qn(B, [x0, 0, z1], [x1, 0, z1], [x1, yb, z1], [x0, ya, z1], [0, 0, 1]);
+  qn(B, [x0, ya, z0], [x1, yb, z0], [x1, yb, z1], [x0, ya, z1], [0, 1, 0]);
+  qn(B, [x0, 0, z0], [x0, 0, z1], [x0, ya, z1], [x0, ya, z0], [-sg, 0, 0]);
+  qn(B, [x1, 0, z0], [x1, 0, z1], [x1, yb, z1], [x1, yb, z0], [sg, 0, 0]);
+  for (let i = 0; i < n; i++) {
+    const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, t = Math.max(ya + ((yb - ya) * i) / n, ya + ((yb - ya) * (i + 1)) / n);
+    K.collide(rect(Math.min(xa, xb), z0, Math.max(xa, xb), z1), 0, t, { surface: 'concrete' });
+  }
+}
+// angled study counter (the plan's reading-court runs): oak top, grey modesty panel on the far side, chairs every ~0.9 m on side s
+function counterA(K, x, z, L, a, s = 1, screens = false) {
+  const c = Math.cos(a), sn = Math.sin(a), P = (u, v) => [x + u * c - v * sn, z + u * sn + v * c];
+  K.box(K.buf('wood'), x, 0.74, z, L, 0.04, 0.6, -a);
+  let p = P(0, -s * 0.27); K.box(K.buf('part2'), p[0], 0.37, p[1], L, 0.72, 0.03, -a);
+  for (const u of [-L / 2 + 0.02, L / 2 - 0.02]) { p = P(u, 0); K.box(K.buf('part2'), p[0], 0.36, p[1], 0.03, 0.72, 0.56, -a); }
+  K.collide([P(-L / 2, -0.3), P(L / 2, -0.3), P(L / 2, 0.3), P(-L / 2, 0.3)], 0, 0.76, { surface: 'wood' });
+  const n = Math.max(1, Math.round(L / 0.9)), D = K.buf('device'), S = K.buf('screen');
+  for (let i = 0; i < n; i++) {
+    const u = -L / 2 + ((i + 0.5) * L) / n;
+    p = P(u, s * 0.62); K.chair(p[0], p[1], { yaw: s > 0 ? -a : Math.PI - a, mat: 'pattern' });
+    if (screens) { p = P(u, -s * 0.16); K.box(D, p[0], 1.2, p[1], 0.56, 0.34, 0.03, -a); p = P(u, -s * 0.143); K.box(S, p[0], 1.205, p[1], 0.53, 0.31, 0.004, -a); p = P(u, -s * 0.19); K.box(D, p[0], 0.94, p[1], 0.05, 0.36, 0.03, -a); }
+    else if (DEV() < 0.5) { p = P(u, s * 0.1); K.box(D, p[0], 0.77, p[1], 0.33, 0.02, 0.23, -a); }
+  }
+}
+// closed door leaf (visual only) proud of a wall face, x0..x1 / z0..z1 its footprint, with a trim head
+function shut(K, x0, z0, x1, z1, y = 0) {
+  bx(K, 'wood', x0, y, z0, x1, y + 2.2, z1);
+  const ex = x1 - x0 > z1 - z0 ? 0.05 : 0, ez = ex ? 0 : 0.05;
+  bx(K, 'trim', x0 - ex, y + 2.2, z0 - ez, x1 + ex, y + 2.28, z1 + ez);
+}
 // laptop (base + lid shell + lit screen) at local seat offset; sv: the side the user sits on (+1 / -1 along the axis a)
 function laptop(K, x, z, sv, alongX, h = 0.74) {
   const D = K.buf('device'), S = K.buf('screen'), at = (v) => (alongX ? [x + v * sv, z] : [x, z + v * sv]), yaw = alongX ? Math.PI / 2 : 0;
@@ -632,68 +701,94 @@ function monitor(K, x, z, sv, h = 0.74) { // desktop monitor on a foot, facing t
 // contents: built lazily on approach (meshes), colliders eager through the dry kit
 let DEV = rnd(311);
 function* contentPlan(K) { // world: a generator (yields between sections), so the mesh pass is built ~6 ms a frame
-  // twin grand stairs, back to back from the court floor up to the lobby (22 risers of 0.193 m)
-  for (const [x, dir] of [[119.04, -Math.PI / 2], [119.76, Math.PI / 2]]) { K.stairs({ x, z: 305.5, dir, width: 2.8, rise: LOB, tread: 0.32, mat: 'floor', railMat: 'steel' }); yield; }
-  const rail = (a, b) => K.railing(a, b, { y0: LOB, glass: true, mat: 'steel' });
-  rail([112, 302], [126.8, 302]); rail([112, 309.5], [115.4, 309.5]); rail([117.6, 309.5], [121.2, 309.5]); rail([123.4, 309.5], [126.8, 309.5]);
-  rail([112, 302], [112, 304.1]); rail([112, 306.9], [112, 309.5]); rail([126.8, 302], [126.8, 304.1]); rail([126.8, 306.9], [126.8, 309.5]);
+  // twin stairs (plan): from the stair hall up a first flight west (east) to a landing over the lightwell side, back up a
+  // second flight to the lobby alcove; a solid spine between the flights, a balustrade on the hall side
+  const st = { tread: 0.27625, maxStep: 0.14, rise: LAND, mat: 'terrazzo', riserMat: 'trim', stringerMat: 'wall', railMat: 'steel' };
+  for (const s of [1, -1]) {
+    const X = (x) => (s > 0 ? x : MX(x)), XR = (a, b) => (s > 0 ? [a, b] : [MX(b), MX(a)]);
+    K.stairs({ ...st, x: X(117.28), z: 304.215, width: 1.85, dir: (-s * Math.PI) / 2 });
+    K.stairs({ ...st, x: X(112.86), z: 301.855, width: 1.99, y0: LAND, dir: (s * Math.PI) / 2 });
+    let [a, b] = XR(110.62, 112.86); bx(K, 'conc', a, 0, 300.35, b, LAND, 305.25, true, { surface: 'concrete' });
+    [a, b] = XR(112.86, 117.28); bx(K, 'wall', a, 0, 300.35, b, LAND, 302.85, true); bx(K, 'wall', a, LAND, 300.35, b, 3.9, 300.86, true);
+    slopeWall(K, 'wall', X(112.86), X(117.28), 302.85, 303.29, LAND + 0.9, LOB + 0.9);
+    slopeWall(K, 'wall', X(112.86), X(117.28), 305.14, 305.28, LAND + 1.0, 1.0);
+    yield;
+  }
+  // glass rails round the wells and lightwells at the lobby, and along the landings
+  const rail = (a, b, y0 = LOB) => K.railing(a, b, { y0, glass: true, mat: 'steel' });
+  rail([107.22, 301.05], [110.44, 301.05]); rail([128.78, 301.05], [131.58, 301.05]);
+  rail([110.62, 300.83], [117.28, 300.83]); rail([121.94, 300.83], [128.6, 300.83]);
+  rail([117.31, 303.29], [117.31, 305.28]); rail([121.91, 303.29], [121.91, 305.28]);
+  rail([110.62, 305.31], [117.31, 305.31]); rail([121.91, 305.31], [128.6, 305.31]);
+  rail([110.62, 305.2], [112.86, 305.2], LAND); rail([126.36, 305.2], [128.6, 305.2], LAND);
   yield;
-  // columns with oak fins, the oak walkway from the stair foot to the curtain wall
-  for (const x of [80, 87.6, 95.2, 102.8, 110.4, 125.6, 133.2]) for (const z of [310.5, 318.1, 325.6]) if (!(x === 133.2 && z < 320)) column(K, x, z);
-  bx(K, 'floor', 117.6, 0, 309.5, 121.2, 0.012, 331);
+  // columns on the plan's 7.92 m grid, with the leaning oak fins (photo); the one inside the east rooms' corner stays plain
+  for (const z of [316.1, 324.0]) for (const x of [84, 91.9, 99.8, 107.7, 115.6, 123.6, 131.5]) if (!(z < 320 && x === 131.5)) column(K, x, z);
+  column(K, 84, 308.2); K.column(131.5, 316.1, { size: 0.62, y1: CEIL, mat: 'conc' });
   yield;
-  // carpet islands (mesh only, 8 mm) under the stacks, the study tables, the pod rows and the group rooms; oak aisles between
+  // carpet islands (mesh only, 8 mm) under the stacks, study tables, group rooms; the dark booth carpet under the pods
   const rug = (x0, z0, x1, z1) => bx(K, 'carpet', x0, 0, z0, x1, 0.008, z1);
-  rug(76.15, 302.15, 89.6, 310.2); rug(76.15, 311.3, 91.6, 329.8); rug(128.08, 302.15, 139.85, 321.9);
-  const rug2 = (x0, z0, x1, z1) => bx(K, 'carpet2', x0, 0, z0, x1, 0.008, z1); // dark patterned carpet under the booth pods
-  for (const [z, L] of [[314.3, 4.6], [321.85, 4.6], [328.3, 4.6]]) { rug2(96.8, z - L / 2 - 0.6, 116.3, z + L / 2 + 0.6); rug2(120.9 + 0.35, z - 2.4, 125.2, z + 2.4); }
-  rug2(129.2, 325.6, 139.7, 331.0);
+  rug(76.15, 303.45, 91.45, 307.95); rug(76.15, 309.8, 90.6, 330.0); rug(76.15, 300.35, 91.45, 303.22); rug(131.56, 312.06, 139.85, 316.04);
+  const rug2 = (x0, z0, x1, z1) => bx(K, 'carpet2', x0, 0, z0, x1, 0.008, z1);
+  rug2(94.45, 317.15, 113.0, 322.95); rug2(102.4, 324.8, 113.0, 330.6); rug2(126.2, 324.8, 137.0, 330.6);
   DEV = rnd(311); // deterministic share of desks with a laptop / monitor (same plan in the dry and mesh passes)
   yield;
-  // stacks (north-west), study tables (west), booth pods (centre, along the curtain wall)
-  for (const [a, b] of [[77, 82], [83.5, 88.5]]) {
-    const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
-    sh([a, 303.0], [b, 303.0]); yield; sh([b, 305.98], [a, 305.98]); yield; sh([a, 306.0], [b, 306.0]); yield; sh([b, 309.0], [a, 309.0]); yield; // world: a run a slice
-  }
-  yield;
-  for (const x of [77.8, 83.8, 89.9]) for (const z of [312.6, 315.2, 320.6, 323.2, 328.2]) {
+  // stacks (plan, north-west bay): a single run on each wall, three back-to-back pairs between
+  const sh = (p, q) => K.bookshelves(p, q, { h: 2.1, depth: 0.4, shelves: 5 });
+  sh([76.2, 307.3], [76.2, 304.5]); yield;
+  for (const x of [79.7, 83.8, 87.9]) { sh([x, 304.5], [x, 307.3]); sh([x + 0.02, 307.3], [x + 0.02, 304.5]); yield; }
+  sh([91.4, 304.5], [91.4, 307.3]); yield;
+  // study tables (west half of the court): computer desks on the front row, laptops on a share of the rest
+  for (const [x, z] of [79.0, 87.95].flatMap((x) => [310.9, 313.4, 318.8, 321.3, 326.6, 329.0].map((z) => [x, z])).concat([[95.85, 310.9], [95.85, 313.4]])) {
     K.table(x, z, { w: 1.6, d: 0.8, chairs: 2, chairMat: 'pattern' });
-    for (const u of [-0.4, 0.4]) for (const sv of [-1, 1]) { // 4 seats; the front row are computer desks (monitors), the rest laptops
-      if (z === 312.6) monitor(K, x + u, z + sv * 0.2, sv); else if (DEV() < 0.55) laptop(K, x + u, z + sv * 0.2, sv, false);
-    }
+    for (const u of [-0.4, 0.4]) for (const sv of [-1, 1]) { if (z === 310.9) monitor(K, x + u, z + sv * 0.2, sv); else if (DEV() < 0.55) laptop(K, x + u, z + sv * 0.2, sv, false); }
   }
   yield;
-  for (const x of [99, 106.6, 114]) for (const z of [314.3, 321.85, 328.3]) pod(K, x, z, 4.6);
-  for (const z of [314.3, 321.85, 328.3]) pod(K, 123, z, 3.6);
-  pod(K, 131.5, 328.3, 3.6); pod(K, 137.2, 328.3, 3.6);
+  // booth pods (photo) between the column rows and along the curtain wall
+  for (const [x, z] of [[103.75, 320.05], [111.65, 320.05], [95.85, 320.05], [103.75, 327.7], [111.65, 327.7], [127.55, 327.7]]) pod(K, x, z, 4.6);
+  pod(K, 135.45, 327.7, 3.6);
   yield;
-  // glass group-study rooms on the east
-  K.wallWithOpenings([128, 302], [128, 322], {
+  // angled study counters (plan reading-court runs), the east one with computer screens
+  counterA(K, 120.0, 318.9, 5.7, (40.7 * Math.PI) / 180); counterA(K, 126.8, 317.2, 7.2, (50.6 * Math.PI) / 180); counterA(K, 136.2, 321.8, 5.6, (-32 * Math.PI) / 180, 1, true);
+  yield;
+  // group-study rooms: four along the north wall (inferred), two in the east bay (plan), glass fronts with doors
+  K.wallWithOpenings([76, 303.3], [91.6, 303.3], {
     y1: CEIL, thick: 0.15, mat: 'part',
-    doors: [0, 1, 2, 3].map((r) => ({ u: r * 5 + 1.2, width: 1.2, y1: 2.2 })),
-    windows: [0, 1, 2, 3].map((r) => ({ u0: r * 5 + 2.2, u1: r * 5 + 4.6, y0: 0.9, y1: 2.9, glass: 'glass' })),
+    doors: [0, 1, 2, 3].map((r) => ({ u: r * 3.9 + 0.9, width: 0.95, y1: 2.2 })),
+    windows: [0, 1, 2, 3].map((r) => ({ u0: r * 3.9 + 1.6, u1: r * 3.9 + 3.6, y0: 0.9, y1: 2.9, glass: 'glass' })),
   });
-  for (const z of [307, 312, 317, 322]) K.wallWithOpenings([128.08, z], [139.85, z], { y1: CEIL, thick: 0.12, mat: 'part' });
-  for (const z of [304.5, 309.5, 314.5, 319.5]) {
-    K.table(134.5, z, { w: 2.4, d: 1.0, chairs: 3, chairMat: 'pattern' }); bx(K, 'paint', 139.8, 0.9, z - 1.5, 139.84, 2.1, z + 1.5);
-    for (const u of [-0.8, 0, 0.8]) for (const sv of [-1, 1]) if (DEV() < 0.45) laptop(K, 134.5 + u, z + sv * 0.25, sv, false);
+  for (const x of [79.9, 83.8, 87.7]) K.wallWithOpenings([x, 300.35], [x, 303.22], { y1: CEIL, thick: 0.12, mat: 'part' });
+  for (let r = 0; r < 4; r++) {
+    const cx = 76 + r * 3.9 + 1.95;
+    K.table(cx, 301.75, { w: 1.8, d: 0.9, chairs: 2, chairMat: 'pattern' }); bx(K, 'paint', cx - 0.9, 0.9, 300.35, cx + 0.9, 2.1, 300.39);
+    for (const sv of [-1, 1]) if (DEV() < 0.45) laptop(K, cx, 301.75 + sv * 0.25, sv, false);
+  }
+  K.wallWithOpenings([131.5, 312], [139.85, 312], {
+    y1: CEIL, thick: 0.15, mat: 'part',
+    doors: [{ u: 0.9, width: 0.95, y1: 2.2 }, { u: 5.07, width: 0.95, y1: 2.2 }],
+    windows: [{ u0: 1.6, u1: 3.8, y0: 0.9, y1: 2.9, glass: 'glass' }, { u0: 5.77, u1: 7.97, y0: 0.9, y1: 2.9, glass: 'glass' }],
+  });
+  K.wallWithOpenings([131.5, 316.1], [131.5, 312], { y1: CEIL, thick: 0.15, mat: 'part', windows: [{ u0: 0.6, u1: 3.5, y0: 0.9, y1: 2.9, glass: 'glass' }] });
+  K.wallWithOpenings([135.67, 312.06], [135.67, 316.04], { y1: CEIL, thick: 0.12, mat: 'part' });
+  K.wallWithOpenings([131.5, 316.1], [139.85, 316.1], { y1: CEIL, thick: 0.15, mat: 'part' });
+  for (const x of [133.6, 137.75]) {
+    K.table(x, 314.05, { w: 2.0, d: 0.9, chairs: 2, chairMat: 'pattern' }); bx(K, 'paint', x - 0.9, 0.9, 315.985, x + 0.9, 2.1, 316.025);
+    for (const sv of [-1, 1]) if (DEV() < 0.45) laptop(K, x, 314.05 + sv * 0.25, sv, false);
   }
   yield;
-  // lobby: info desk, two lounge groups
-  bx(K, 'wood', 107.6, LOB, 300.4, 110.4, LOB + 1.0, 301.1, true, { surface: 'wood' }); bx(K, 'trim', 107.55, LOB + 1.0, 300.35, 110.45, LOB + 1.05, 301.15);
-  for (const [z, yaw, tz] of [[301.0, Math.PI, 302.2], [310.6, 0, 309.8]]) {
-    for (const x of [128.6, 130.4]) armchair(K, x, z, yaw, LOB);
-    bx(K, 'wood', 129.2, LOB + 0.43, tz - 0.3, 129.8, LOB + 0.47, tz + 0.3); bx(K, 'steel', 129.47, LOB, tz - 0.03, 129.53, LOB + 0.43, tz + 0.03);
-    K.collide(rect(129.2, tz - 0.3, 129.8, tz + 0.3), LOB, LOB + 0.5, { surface: 'wood' });
-  }
+  // closed doors to the office suites / restrooms / lobby rooms (not built: visual leaves only)
+  shut(K, 93.5, 308.25, 94.5, 308.29); shut(K, 132.5, 308.25, 133.5, 308.29); shut(K, 135.9, 308.25, 136.9, 308.29);
+  shut(K, 110.62, 305.6, 110.66, 307.6); shut(K, 128.56, 306.2, 128.6, 307.6); shut(K, 118.75, 300.35, 120.5, 300.39);
+  shut(K, 94.1, 329.085, 95.1, 329.125); shut(K, 96.1, 329.085, 97.1, 329.125);
+  shut(K, 111.4, 307.785, 112.4, 307.825, LOB); shut(K, 126.8, 307.785, 127.8, 307.825, LOB);
   yield;
-  // lights: 8 (cool daylight along the curtain wall, warm over the court, one over the void)
-  for (const x of [106, 116, 126]) K.light(x, 3.0, 328.5, { color: 0xfff0dc, intensity: 11, distance: 14 });
-  for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312]]) K.light(x, 3.2, z, { color: 0xffe8cc, intensity: 12, distance: 15 });
-  K.light(119.4, 7.8, 305.8, { intensity: 12, distance: 16 });
+  // lights: 8 (cool daylight along the curtain wall, warm over the court, one over the stair hall)
+  for (const x of [104, 116, 128]) K.light(x, 3.0, 328.5, { color: 0xfff0dc, intensity: 11, distance: 14 });
+  for (const [x, z] of [[84, 312], [98, 318], [112, 316], [133, 322]]) K.light(x, 3.2, z, { color: 0xffe8cc, intensity: 12, distance: 15 });
+  K.light(119.6, 6.5, 303.0, { intensity: 12, distance: 16 });
   for (let x = 102; x <= 128; x += 4) K.lightPool(x, 329.2, 2.2, { color: 0xfff0dc, intensity: 0.25 });
-  for (const [x, z] of [[98, 316], [113, 318], [133, 314], [84, 312], [119.4, 313]]) K.lightPool(x, z, 3, { intensity: 0.3 });
-  for (const x of [110, 129]) K.lightPool(x, 306, 2.6, { y: LOB + 0.012, intensity: 0.3 });
+  for (const [x, z] of [[84, 312], [98, 318], [112, 316], [133, 322], [119.6, 313]]) K.lightPool(x, z, 3, { intensity: 0.3 });
+  K.lightPool(119.6, 306.5, 2.6, { intensity: 0.3 }); K.lightPool(119.6, 306.6, 2.6, { y: LOB + 0.012, intensity: 0.3 });
 }
 
 function solids(B) {
@@ -718,7 +813,7 @@ function boxes(B) {
   b(115.4, 311.2, 115.7, 312.8, 0, COP); b(122.9, 311.2, 123.2, 312.8, 0, COP);
   b(115.7, 311.2, 118.15, 311.5, 0, COP); b(120.45, 311.2, 122.9, 311.5, 0, COP); b(115.7, 311.2, 122.9, 312.8, 2.4, COP, true);
   b(106.6, 299.5, 132.2, 312.8, 4.35, COP, true);
-  for (const [x0, x1, z0, z1] of [[72, 144, 298, 300.1], [72, 106.65, 300.1, 331], [132.15, 144, 300.1, 331], [106.65, 132.15, 312.75, 331], [115.7, 122.9, 311.4, 312.75],
+  for (const [x0, x1, z0, z1] of [[72, 144, 296, 300.1], [72, 106.65, 300.1, 331], [132.15, 144, 300.1, 331], [106.65, 132.15, 312.75, 331], [115.7, 122.9, 311.4, 312.75],
     [129.5, 130.4, 331, 335.4], [138.7, 144, 331, 335.4], [130.4, 138.7, 333.8, 335.4], [71.5, 72.5, 331, 335.4]]) b(x0, z0, x1, z1, -0.3, 0, true);
   return o;
 }
@@ -731,7 +826,7 @@ export async function build(G = {}, zone) {
   if (TR && !TR.flat && TR.footprintBaseY) {
     B = TR.footprintBaseY(CLEAR);
     if (TR.flattenPoly) TR.flattenPoly(rect(69.5, 292.7, 147.5, 344.1), B, 5);
-    if (sunk) TR.flattenPoly(PIT, B - 4.45, 0.05, { hidden: true, holes: [VOID, GPR, SWLR] });
+    if (sunk) TR.flattenPoly(PIT, B - 4.45, 0.05, { hidden: true, holes: [VOIDW, VOIDE, GPR, SWLR] });
   }
   const Mt = mats(), IM = imats(Mt);
   const KN = new Kit(Mt); pavilion(KN); site(KN);
@@ -780,7 +875,7 @@ export async function build(G = {}, zone) {
   let building = null;
   const ibuild = () => (building ??= (async () => {
     const K = createInterior({ baseY: B + HY, meshOnly: true, materials: IM, name: ID + '-interior' });
-    await runPlan(contentPlan(K), 6); const { tris } = K.finish(); K.group.userData.tris = tris;
+    await runPlan(contentPlan(K), 4); const { tris } = K.finish(); K.group.userData.tris = tris;
     K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
     return { group: K.group };
   })());

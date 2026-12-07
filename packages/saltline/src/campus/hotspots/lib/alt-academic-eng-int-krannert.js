@@ -15,7 +15,7 @@
 // (reference/alt/krannert/interior/): terrazzo, swirl carpet with blue runners, black window band over the window bars, the
 // teal currency mural behind the white helical stair round a pebble planter, the blue wall and circle-lattice screen, blue
 // LED fascia, starburst tubs, blue sectionals and booths, the quartz bar, the Purdue screen.
-import { Color, MeshStandardMaterial, Shape, ShapeGeometry, Vector2 } from 'three';
+import { CanvasTexture, Color, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2 } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
@@ -123,18 +123,34 @@ const L = (cx, cz, ry, lx, lz) => [cx + lx * Math.cos(ry) + lz * Math.sin(ry), c
 const face = (dx, dz) => Math.atan2(-dx, -dz);
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
-// world: a generator that yields after each canvas, so the loader's warm list paints them one per slice ahead of the
-// build (same order, same shared rng, so the same pixels); build() runs whatever is left in one go
+// world: a generator that yields after every paint step (a canvas, or part of one), so the loader's warm list paints them
+// one per slice ahead of the build (same order, same shared rng, so the same pixels); build() runs whatever is left in one
+// go. Budget (V-INT-022/023): six interior-specific texture sources, none over 1024 px, no step over ~4 ms here. The four
+// unrepeated pictures (sign, donor wall, mural, starburst) share one atlas (clones with their own offset / repeat), the
+// blue runner is the carpet tinted, the planter pebbles are the terrazzo tinted, the sectional fabric is the upholstery print.
 function* materialSteps() {
   const R = rng(4351);
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
-  // carpet: grey-blue with dark meandering "map" lines (512 px = 3 m)
-  const carpet = canvasTex(512, 512, (g, w, h) => {
-    // light-grey field with darker curling swirls (photos 4351 / 4374)
+  /** a canvas painted over several steps; tex() wraps it the way canvasTex does */
+  const sheet = (w, h) => {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const tex = (repeat = true) => { const t = new CanvasTexture(cv); if (repeat) t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; return t; };
+    return { g: cv.getContext('2d'), w, h, tex };
+  };
+  /** clone sharing the Source (one canvas, one upload); Texture.copy bumps source.version, put it back */
+  const clone = (t) => { const v = t.source.version, c = t.clone(); c.source.version = v; return c; };
+  // carpet: light-grey field with darker curling swirls (photos 4351 / 4374; 512 px = 3 m), in three steps
+  const cp = sheet(512, 512);
+  {
+    const { g, w, h } = cp;
     g.fillStyle = '#a7acb4'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(70,78,94,0.14)' : 'rgba(225,228,234,0.18)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
     g.lineCap = 'round';
-    for (let k = 0; k < 320; k++) {
+  }
+  yield;
+  const curls = (n) => {
+    const { g, w, h } = cp;
+    for (let k = 0; k < n; k++) {
       const cx = R() * w, cy = R() * h, r0 = 4 + R() * 9, turns = 1.2 + R() * 1.3, a0 = R() * Math.PI * 2, dir = R() < 0.5 ? 1 : -1;
       g.strokeStyle = R() < 0.7 ? 'rgba(62,70,88,0.55)' : 'rgba(92,100,118,0.45)'; g.lineWidth = 1.1 + R() * 0.9;
       g.beginPath();
@@ -144,7 +160,11 @@ function* materialSteps() {
       g.moveTo(x, y); for (let s = 0; s < 6; s++) { a += (R() - 0.5) * 0.8; x += Math.cos(a) * 5; y += Math.sin(a) * 5; g.lineTo(x, y); }
       g.stroke();
     }
-  });
+  };
+  curls(160);
+  yield;
+  curls(160);
+  const carpet = cp.tex();
   yield;
   // printed upholstery (grey, tinted by vertex colour), 0.5 m tile. Density pass: a heathered weave of long horizontal
   // light / dark dashes with channel seams every 0.125 m (photo 4374), so the print still reads as texture at 10 m+,
@@ -160,72 +180,14 @@ function* materialSteps() {
     for (let y = 0; y < h; y += 64) { g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, y + 3, w, 2); }
   });
   yield;
-  // donor wall: navy panel, gold title, rows of names (512 x 256 = 3.9 m x 1.95 m)
-  const donor = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#16233f'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#cfb991'; g.fillRect(24, 22, w - 48, 3); g.fillRect(24, 64, w - 48, 1.5);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 24px Georgia, serif'; g.fillText('THE KRANNERT DRAWING ROOM', w / 2, 44);
-    g.font = '600 10px Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)';
-    const N = ['Krannert', 'Daniels', 'Rawls', 'Jerry S. Rawls', 'Class of 1975', 'Class of 1988', 'Ross', 'Young', 'Mitchell', 'Purdue Research Foundation', 'Mackey', 'Lilly Endowment', 'Hockema', 'Boilermaker Fund', 'Elliott', 'Dauch', 'Stewart', 'Hicks', 'Lambert', 'Mollenkopf'];
-    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) g.fillText(N[(r * 4 + c * 3 + r) % N.length], 72 + c * 123, 90 + r * 22);
-    g.fillStyle = '#cfb991'; g.fillRect(24, h - 22, w - 48, 2);
-  }, { repeat: false });
-  // band: saturated blue runner with light rectangles (512 x 256 = 4 m x 1.8 m)
-  const band = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#2f5fae'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { g.fillStyle = R() < 0.5 ? 'rgba(20,40,100,0.35)' : 'rgba(110,150,220,0.25)'; g.fillRect(R() * w, R() * h, 6 + R() * 18, 1.5); }
-    g.fillStyle = '#a7b0bf'; for (const [x, y, rw] of [[40, 70, 70], [210, 150, 95], [380, 50, 60]]) g.fillRect(x, y, rw, 34);
-  }, { repeat: true });
-  yield;
-  // ceiling tile: 2 x 2 tiles of 0.6 m (256 px = 1.2 m)
-  const tile = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#efeeea'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1400; i++) { g.fillStyle = 'rgba(120,118,110,0.10)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
-    g.fillStyle = '#cfcdc6'; g.fillRect(0, 0, w, 3); g.fillRect(0, h / 2 - 1, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w / 2 - 1, 0, 3, h);
-  });
-  // mural: teal, double height, currency symbols (512 x 640 = 6.8 m x 8.9 m)
-  const mural = canvasTex(512, 640, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1d4855'); gr.addColorStop(0.5, '#2b6670'); gr.addColorStop(1, '#183f4c');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(160,220,215,0.12)'; g.lineWidth = 1.5;
-    for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 18); g.stroke(); }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    const sy = ['$', '€', '£', '¥', '₹', '₩', '元', '¢', '₿', '₣'];
-    for (let i = 0; i < 34; i++) {
-      const s = 40 + R() * 120; g.font = `600 ${s | 0}px Georgia, "Times New Roman", serif`;
-      g.fillStyle = `rgba(${140 + (R() * 60) | 0},${200 + (R() * 40) | 0},${195 + (R() * 40) | 0},${0.18 + R() * 0.3})`;
-      g.fillText(sy[(R() * sy.length) | 0], R() * w, R() * h);
-    }
-    g.fillStyle = 'rgba(210,240,235,0.10)'; g.beginPath(); g.ellipse(360, 330, 70, 95, 0, 0, Math.PI * 2); g.fill(); g.fillRect(270, 420, 180, 220);
-  }, { repeat: false });
-  yield;
-  // fabric weave (tinted by vertex colour)
-  const weave = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { g.fillStyle = ((x + y) / 4) % 2 ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.12)'; g.fillRect(x, y, 4, 2); }
-  });
-  // starburst upholstery (tub chairs)
-  const star = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#2d5fae'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 14; i++) {
-      const x = R() * w, y = R() * h, r = 14 + R() * 24, col = ['#7fd0e6', '#f0f4f8', '#b9d94a', '#1b3f86'][i % 4];
-      g.strokeStyle = col; g.lineWidth = 2.5;
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
-    }
-  });
-  // circle lattice (alpha): overlapping rings, 0.45 m tile
-  const lattice = canvasTex(128, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 7;
-    for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]]) { g.beginPath(); g.arc(x, y, w * 0.42, 0, Math.PI * 2); g.stroke(); }
-    g.beginPath(); g.arc(w / 2, h / 2, w * 0.18, 0, Math.PI * 2); g.stroke();
-  });
-  // pebbles
-  const pebble = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#5a5a58'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) { const v = 110 + ((R() * 110) | 0); g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.beginPath(); g.ellipse(R() * w, R() * h, 3 + R() * 5, 2 + R() * 4, R() * 3, 0, Math.PI * 2); g.fill(); }
-  });
-  // sign atlas: Purdue screen (top 288 rows), Daniels poster, Drawing Room poster, team-room slide, room-number plaques (bottom row)
-  const sign = canvasTex(512, 512, (g) => {
+  // picture atlas, 1024 x 768 (canvas px, y down): sign 0,0 512x512 | mural 512,0 512x512 (drawn 512 x 640, squeezed 0.8 so
+  // the texel aspect matches the 6.8 x 8.9 m wall) | donor 0,512 512x256 | starburst 512,512 256x256 (1 m) | free 768,512
+  const AT = sheet(1024, 768);
+  const cell = (x, y, w, h, sy, draw) => { const { g } = AT; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.scale(1, sy); draw(g, w, h / sy); g.restore(); };
+  /** atlas clone showing cell (x, y, w, h) over uv 0..1 (canvas textures are flipY: v = 1 is canvas row 0) */
+  const atl = (x, y, w, h) => { const t = clone(AT.t); t.repeat.set(w / AT.w, h / AT.h); t.offset.set(x / AT.w, 1 - (y + h) / AT.h); return t; };
+  // sign: Purdue screen (top 288 rows), Daniels poster, Drawing Room poster, team-room slide, room-number plaques (bottom row)
+  cell(0, 0, 512, 512, 1, (g) => {
     g.fillStyle = '#0d0e10'; g.fillRect(0, 0, 512, 288);
     const gr = g.createLinearGradient(0, 0, 512, 288); gr.addColorStop(0, 'rgba(207,185,145,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 512, 288);
@@ -252,24 +214,87 @@ function* materialSteps() {
       g.fillStyle = '#1a1c20'; g.fillRect(x + 4, 474, 56, 34);
       g.fillStyle = '#ffffff'; g.font = 'bold 20px Helvetica, Arial, sans-serif'; g.fillText(t, x + 32, 492);
     });
-  }, { repeat: false });
+  });
   yield;
-  // terrazzo: polished cream matrix with fine tan/white/grey chips (photo 4351; 512 px = 2 m)
-  const terr = canvasTex(512, 512, (g, w, h) => {
+  // donor wall: navy panel, gold title, rows of names (512 x 256 = 3.9 m x 1.95 m)
+  cell(0, 512, 512, 256, 1, (g, w, h) => {
+    g.fillStyle = '#16233f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#cfb991'; g.fillRect(24, 22, w - 48, 3); g.fillRect(24, 64, w - 48, 1.5);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 24px Georgia, serif'; g.fillText('THE KRANNERT DRAWING ROOM', w / 2, 44);
+    g.font = '600 10px Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)';
+    const N = ['Krannert', 'Daniels', 'Rawls', 'Jerry S. Rawls', 'Class of 1975', 'Class of 1988', 'Ross', 'Young', 'Mitchell', 'Purdue Research Foundation', 'Mackey', 'Lilly Endowment', 'Hockema', 'Boilermaker Fund', 'Elliott', 'Dauch', 'Stewart', 'Hicks', 'Lambert', 'Mollenkopf'];
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) g.fillText(N[(r * 4 + c * 3 + r) % N.length], 72 + c * 123, 90 + r * 22);
+    g.fillStyle = '#cfb991'; g.fillRect(24, h - 22, w - 48, 2);
+  });
+  // starburst upholstery (tub chairs): 256 px = 1 m (box uv is metres, the biggest face 0.68 m), the old 0.625 m density
+  cell(512, 512, 256, 256, 1, (g, w, h) => {
+    g.fillStyle = '#2d5fae'; g.fillRect(0, 0, w, h);
+    g.lineWidth = 1.6;
+    for (let i = 0; i < 36; i++) {
+      const x = R() * w, y = R() * h, r = (14 + R() * 24) / 1.6, col = ['#7fd0e6', '#f0f4f8', '#b9d94a', '#1b3f86'][i % 4];
+      g.strokeStyle = col;
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+    }
+  });
+  yield;
+  // mural: teal, double height, currency symbols (drawn 512 x 640 = 6.8 m x 8.9 m)
+  cell(512, 0, 512, 512, 0.8, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1d4855'); gr.addColorStop(0.5, '#2b6670'); gr.addColorStop(1, '#183f4c');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(160,220,215,0.12)'; g.lineWidth = 1.5;
+    for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 18); g.stroke(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // only glyphs Georgia / Times carry: a fallback-font glyph (rupee, won, yuan, bitcoin) costs a ~45 ms font search
+    const sy = ['$', '€', '£', '¥', '¢'];
+    for (let i = 0; i < 34; i++) {
+      const s = 40 + R() * 120; g.font = `600 ${s | 0}px Georgia, "Times New Roman", serif`;
+      g.fillStyle = `rgba(${140 + (R() * 60) | 0},${200 + (R() * 40) | 0},${195 + (R() * 40) | 0},${0.18 + R() * 0.3})`;
+      g.fillText(sy[(R() * sy.length) | 0], R() * w, R() * h);
+    }
+    g.fillStyle = 'rgba(210,240,235,0.10)'; g.beginPath(); g.ellipse(360, 330, 70, 95, 0, 0, Math.PI * 2); g.fill(); g.fillRect(270, 420, 180, 220);
+  });
+  AT.t = AT.tex(false);
+  const sign = atl(0, 0, 512, 512), mural = atl(512, 0, 512, 512), donor = atl(0, 512, 512, 256), star = atl(512, 512, 256, 256);
+  yield;
+  // ceiling tile: 2 x 2 tiles of 0.6 m (256 px = 1.2 m)
+  const tile = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#efeeea'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { g.fillStyle = 'rgba(120,118,110,0.10)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.fillStyle = '#cfcdc6'; g.fillRect(0, 0, w, 3); g.fillRect(0, h / 2 - 1, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w / 2 - 1, 0, 3, h);
+  });
+  // circle lattice (alpha): overlapping rings, 0.45 m tile
+  const lattice = canvasTex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 7;
+    for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]]) { g.beginPath(); g.arc(x, y, w * 0.42, 0, Math.PI * 2); g.stroke(); }
+    g.beginPath(); g.arc(w / 2, h / 2, w * 0.18, 0, Math.PI * 2); g.stroke();
+  });
+  yield;
+  // terrazzo: polished cream matrix with fine tan/white/grey chips (photo 4351; 512 px = 2 m), in two steps
+  const tz = sheet(512, 512);
+  const C = ['#c9b99c', '#f6f2e8', '#a99a82', '#bfae90', '#d8ccb4', '#8a7f70', '#efe6d4'];
+  const chips = (n) => { const { g, w, h } = tz; for (let i = 0; i < n; i++) { g.fillStyle = C[(R() * (R() < 0.04 ? 7 : 5)) | 0]; const s = 1 + R() * R() * 3.2; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); } };
+  {
+    const { g, w, h } = tz;
     g.fillStyle = '#ede7dd'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,250,238,0.10)' : 'rgba(190,176,150,0.08)'; g.beginPath(); g.ellipse(R() * w, R() * h, 30 + R() * 70, 20 + R() * 50, R() * 3, 0, Math.PI * 2); g.fill(); }
-    const C = ['#c9b99c', '#f6f2e8', '#a99a82', '#bfae90', '#d8ccb4', '#8a7f70', '#efe6d4'];
-    for (let i = 0; i < 9000; i++) { g.fillStyle = C[(R() * (R() < 0.04 ? 7 : 5)) | 0]; const s = 1 + R() * R() * 3.2; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
-  });
+    chips(4500);
+  }
+  yield;
+  chips(4500);
+  const terr = tz.tex();
   yield;
   rep(terr, 1 / 2);
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   rep(print, 2);
-  rep(carpet, 1 / 3); rep(tile, 1 / 1.2); rep(weave, 2); rep(star, 1.6); rep(lattice, 1 / 0.45); rep(pebble, 1 / 0.4);
+  rep(carpet, 1 / 3); rep(tile, 1 / 1.2); rep(lattice, 1 / 0.45);
+  // runner quads carry uv = metres / 4 along, 0..1 across the 1.5 m strip: the carpet's 3 m tile at the same scale
+  const band = rep(clone(carpet), 4 / 3, 1.5 / 3);
+  // pebbles: the terrazzo at 1 m (chips 2..12 mm), tinted mid-grey
+  const pebble = rep(clone(terr), 1);
   const M = {
     terr: std({ map: terr, roughness: 0.22, envMapIntensity: 0.25, emissive: 0x26221d }),
     carpet: std({ map: carpet, roughness: 1 }),
-    band: std({ map: band, roughness: 1 }),
+    band: std({ map: band, color: 0x4d8ef0, roughness: 1 }),
     tile: std({ map: tile, roughness: 0.9, emissive: 0x38342d }),
     vc: std({ vertexColors: true, roughness: 0.85, emissive: 0x1c1915 }),
     // bright room finishes behind the team-room glass (same program as vc: only the emissive colour differs)
@@ -277,7 +302,7 @@ function* materialSteps() {
     print: std({ vertexColors: true, map: print, roughness: 0.95, emissive: 0x0c0a08 }),
     donor: std({ map: donor, emissiveMap: donor, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
     vcS: std({ vertexColors: true, roughness: 0.35, metalness: 0.6 }),
-    fab: std({ vertexColors: true, map: weave, roughness: 0.95, emissive: 0x080808 }),
+    fab: std({ vertexColors: true, map: print, roughness: 0.95, emissive: 0x080808 }),
     star: std({ map: star, roughness: 0.95 }),
     mural: std({ map: mural, emissiveMap: mural, emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.55 }),
     wood: std({ map: maple, color: 0xffd6a0, roughness: 0.5, emissive: 0x1a0d04 }),
@@ -288,7 +313,7 @@ function* materialSteps() {
     frost: std({ color: 0xf2f4f5, transparent: true, opacity: 0.42, roughness: 0.3, depthWrite: false }),
     lattice: std({ map: lattice, alphaTest: 0.5, color: 0xf0f0ee, metalness: 0.3, roughness: 0.45 }),
     sign: std({ map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 }),
-    pebble: std({ map: pebble, roughness: 0.9 }),
+    pebble: std({ map: pebble, color: 0x8f8c86, roughness: 0.9 }),
   };
   for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = 'kran_int_' + k; if (k !== 'glass' && k !== 'light' && k !== 'frost') m.userData.interior = true; }
   return M;
@@ -309,12 +334,12 @@ export function krannertInterior() {
   const interior = {
     anchor: [279, 394], radius: 120, show: 40,
     entrances: [[268.05, 383.0, 1.2], [285.4, 383.0, 1.2], [280.6, 405.4, 1.2], [272.5, 405.4, 1.2]],
-    warm: Array.from({ length: 9 }, () => step),
+    warm: Array.from({ length: 12 }, () => step),
     build: () => (building ??= (async () => {
       while (!warmM) step();
       const materialsReady = warmM;
       const K = createInterior({ ...o, meshOnly: true, materials: materialsReady });
-      await runPlan(plan(K, false), 6);
+      await runPlan(plan(K, false), 4);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // no sun shadow inside (collider-only shell)

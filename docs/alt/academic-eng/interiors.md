@@ -79,6 +79,10 @@ Textures (`public/campus/hotspots/academic-eng/`, all CC0 ambientCG, see `docs/a
 
 The ceiling tile, pebble carpet and board textures are canvas generated.
 
+Build: a sliced `function*` plan (a yield per section, `runPlan(…, 4)`), materials painted in one `warm` item. Budget
+gate (perf's `interior-budget.mjs`): ok, 5 interior-specific textures, first build slice 4.7 ms (was 8.8 ms, one
+synchronous build), warm 1.7 to 3 ms.
+
 Gaps
 - The real stair is a continuous curved cantilever. Ours is two straight runs around the half-round landing.
 - The real 1H04 entry is a diamond glass vestibule about 1.6 m inside the game chamfer; the game storefront is kept.
@@ -354,12 +358,18 @@ Numbers
   991 / 2.49M, island 780 / 2.35M, west 1073 / 2.54M, landing 573 / 1.88M.
 - `saltline-check` on `?at=krannert` and on `?at=krannert&interiors=eager&tod=night`: 0 console errors.
 - Far-pack: interior meshes are never packed; away from the building the interior is hidden and the veil is back.
+- Budget gate (perf's `interior-budget.mjs`, V-INT-022/023): 6 interior-specific canvases (was 12), largest 1024 × 768,
+  plus `maple.jpg`. Worst warm item 2.0 ms (was 45 ms: the mural's rupee / won / yuan / bitcoin glyphs forced a
+  fallback-font search; the mural now uses only $ € £ ¥ ¢), first build slice 4.5 ms (`runPlan(…, 4)`), later slices
+  ≤ 1.3 ms. The carpet and terrazzo paint over three and two warm items.
 
 References: `reference/alt/krannert/interior/` (six OfficeWorks project photos, needs-clearance; list in
 `sources.txt`), and the FMS KRAN floor plans (local only).
 
-Textures: maple reuses `maple.jpg`. Terrazzo, swirl carpet, runner, tile, mural, fabrics, print upholstery, donor
-wall, lattice and signs (with the room plaques) are generated on canvas.
+Textures: maple reuses `maple.jpg`. Terrazzo, swirl carpet, tile, print upholstery, lattice and one picture atlas
+(1024 × 768: signs with the room plaques, donor wall, mural, starburst upholstery; each material is a clone sharing the
+atlas source, with its own offset / repeat) are generated on canvas. The blue runner is the carpet tinted blue, the
+planter pebbles are the terrazzo tinted grey, the sectional fabric is the print upholstery.
 
 Gaps
 - The facade glazing is the module's windows, not the plan's near-continuous glazing (academic-core owns the facade).

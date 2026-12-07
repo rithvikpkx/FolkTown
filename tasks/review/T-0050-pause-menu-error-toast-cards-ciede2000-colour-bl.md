@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T13:36:51Z
 heartbeat: 2026-12-07T13:36:51Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0050-accessibility-and-menus
+sha: 5da60632cf0166aeef3f6fcc8799aa60d4043f4f
 created_by: ft-planner
 created_at: 2026-12-07T12:41:45Z
 ---
@@ -79,3 +79,4 @@ Build the FolkTown Esc pause menu (`V-UI-037`), unified failure cards & 3-slot 4
 ## Notes / handoff
 - 2026-12-07T13:36:51Z ft-worker-1: claimed
 - 2026-12-07T13:44:28Z ft-worker-1: Implemented V-UI-037, V-UI-038, V-UI-040, V-UI-041, and V-UI-043 in packages/saltline/src/ui/{accessibility-and-menus.js,accessibility-and-menus.test.ts}: Esc pause menu (freezing SP sim, keeping online sim advancing with 'The match continues', confirmation prompts on Restart/Leave/Quit), unified failure cards across close codes / asset / GPU / camera / storage / browser + 3-slot 4 s toast stack, Machado CVD simulation + exact Sharma-Wu-Dalal CIEDE2000 (>= 32.1 across all pairs in off/protanopia/deuteranopia/tritanopia) + chevron/square team DOM badges, default-on S/M/L radio subtitles + 6-category directional sound captions, and prefers-reduced-motion / 0% shake / < 3 Hz Reduce-flashing governor. Verified biome (0 issues), vitest (5/5), typecheck, saltline build, and cpu-check (28/28) @ 5da60632cf0166aeef3f6fcc8799aa60d4043f4f.
+- 2026-12-07T13:44:30Z ft-worker-1: ready for merge: task/T-0050-accessibility-and-menus @ 5da60632cf0166aeef3f6fcc8799aa60d4043f4f

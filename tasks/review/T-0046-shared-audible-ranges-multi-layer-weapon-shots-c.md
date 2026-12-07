@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T13:10:16Z
 heartbeat: 2026-12-07T13:10:16Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0046-audio-ranges-catalog-footsteps
+sha: 5b42e5481c60c49a52de8f7c49f1a6d9ea436481
 created_by: ft-planner
 created_at: 2026-12-07T11:54:34Z
 ---
@@ -74,3 +74,4 @@ Build the shared weapon/footstep audible-range constants in `@folktown/shared/ne
 ## Notes / handoff
 - 2026-12-07T13:10:16Z ft-worker-2: claimed
 - 2026-12-07T13:19:24Z ft-worker-2: Implemented shared weapon & remote-footstep audible-range constants in @folktown/shared/net (packages/shared/src/net/{audio-ranges,index}.ts) and multi-layer weapon shot catalog, 150 m distant crossfade curves, 7 Effects-bus combat feedback cues (including shake-scaled 4s..1s ear-ring and <30 HP heartbeat), 13-surface footstep catalog, and non-fallback ground material mapper in packages/saltline/src/audio/sound-catalog.js. Verified Biome, workspace typecheck, audio-ranges.test.ts (2/2), sound-catalog.test.ts (6/6 scanning collision.bin.gz, ctx/land.json, and hifi-campus.json), forbidden-imports.test.ts (3/3), and cpu-check (22/22).
+- 2026-12-07T13:19:30Z ft-worker-2: ready for merge: task/T-0046-audio-ranges-catalog-footsteps @ 5b42e5481c60c49a52de8f7c49f1a6d9ea436481

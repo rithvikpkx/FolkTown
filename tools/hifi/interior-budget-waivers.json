@@ -1,287 +1,287 @@
 {
- "airport-hangars": {
-  "lights": {
-   "max": 15,
-   "reason": "baseline 2026-12-07: lights 15 > 8"
+  "airport-hangars": {
+    "lights": {
+      "max": 15,
+      "reason": "baseline 2026-12-07: lights 15 > 8"
+    },
+    "tex-count": {
+      "max": 15,
+      "reason": "baseline 2026-12-07: interior-specific textures 15 > 6"
+    },
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 3 texture(s) over 1024 px: canvas 2048x512, canvas 2048x1024, canvas 2048x1024"
+    },
+    "tex-mb": {
+      "max": 43.7,
+      "reason": "baseline 2026-12-07: interior texture memory ~43.7 MB > 32 MB"
+    },
+    "slice": {
+      "max": 18,
+      "reason": "baseline 2026-12-07: build slice 11.6 ms > 8 ms (sync/lamp/slice/tail/warm 6.3 / 0.3 / 0 / 0.9 / 11.6)"
+    }
   },
-  "tex-count": {
-   "max": 15,
-   "reason": "baseline 2026-12-07: interior-specific textures 15 > 6"
+  "airport-niswonger": {
+    "tex-count": {
+      "max": 12,
+      "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
+    },
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
+    }
   },
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 3 texture(s) over 1024 px: canvas 2048x512, canvas 2048x1024, canvas 2048x1024"
+  "airport-terminal": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 2 texture(s) over 1024 px: canvas 2048x1024, canvas 2048x564"
+    },
+    "slice": {
+      "max": 23,
+      "reason": "baseline 2026-12-07: build slice 15.1 ms > 8 ms (sync/lamp/slice/tail/warm 15.1 / 0 / 0 / 0 / 0)"
+    }
   },
-  "tex-mb": {
-   "max": 43.7,
-   "reason": "baseline 2026-12-07: interior texture memory ~43.7 MB > 32 MB"
+  "aquatic": {
+    "tex-count": {
+      "max": 7,
+      "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+    },
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
+    }
   },
-  "slice": {
-   "max": 18,
-   "reason": "baseline 2026-12-07: build slice 11.6 ms > 8 ms (sync/lamp/slice/tail/warm 6.3 / 0.3 / 0 / 0.9 / 11.6)"
-  }
- },
- "airport-niswonger": {
-  "tex-count": {
-   "max": 12,
-   "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
+  "armory": {
+    "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)",
+    "lights": {
+      "max": 28,
+      "reason": "baseline 2026-12-07: lights 28 > 8"
+    }
   },
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
-  }
- },
- "airport-terminal": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 2 texture(s) over 1024 px: canvas 2048x1024, canvas 2048x564"
+  "bechtel": {
+    "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)"
   },
-  "slice": {
-   "max": 23,
-   "reason": "baseline 2026-12-07: build slice 15.1 ms > 8 ms (sync/lamp/slice/tail/warm 15.1 / 0 / 0 / 0 / 0)"
-  }
- },
- "aquatic": {
-  "tex-count": {
-   "max": 7,
-   "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+  "beering": {
+    "tex-count": {
+      "max": 12,
+      "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
+    }
   },
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
-  }
- },
- "armory": {
-  "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)",
-  "lights": {
-   "max": 28,
-   "reason": "baseline 2026-12-07: lights 28 > 8"
-  }
- },
- "bechtel": {
-  "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)"
- },
- "beering": {
-  "tex-count": {
-   "max": 12,
-   "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
-  }
- },
- "bhee": {
-  "tex-count": {
-   "max": 7,
-   "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+  "bhee": {
+    "tex-count": {
+      "max": 7,
+      "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+    },
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
+    }
   },
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
-  }
- },
- "birck": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x512"
-  }
- },
- "cl50": {
-  "tex-count": {
-   "max": 7,
-   "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+  "birck": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x512"
+    }
   },
-  "slice": {
-   "max": 19,
-   "reason": "baseline 2026-12-07: build slice 12.2 ms > 8 ms (sync/lamp/slice/tail/warm 6.6 / 0.1 / 0.1 / 1.2 / 12.2)"
-  }
- },
- "cordova": {
-  "tex-count": {
-   "max": 8,
-   "reason": "baseline 2026-12-07: interior-specific textures 8 > 6"
+  "cl50": {
+    "tex-count": {
+      "max": 7,
+      "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+    },
+    "slice": {
+      "max": 19,
+      "reason": "baseline 2026-12-07: build slice 12.2 ms > 8 ms (sync/lamp/slice/tail/warm 6.6 / 0.1 / 0.1 / 1.2 / 12.2)"
+    }
   },
-  "slice": {
-   "max": 19,
-   "reason": "baseline 2026-12-07: build slice 12.4 ms > 8 ms (sync/lamp/slice/tail/warm 5.7 / 0.2 / 0 / 1 / 12.4)"
-  }
- },
- "dsai": {
-  "tex-count": {
-   "max": 9,
-   "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
+  "cordova": {
+    "tex-count": {
+      "max": 8,
+      "reason": "baseline 2026-12-07: interior-specific textures 8 > 6"
+    },
+    "slice": {
+      "max": 19,
+      "reason": "baseline 2026-12-07: build slice 12.4 ms > 8 ms (sync/lamp/slice/tail/warm 5.7 / 0.2 / 0 / 1 / 12.4)"
+    }
   },
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1536"
+  "dsai": {
+    "tex-count": {
+      "max": 9,
+      "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
+    },
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1536"
+    },
+    "tex-mb": {
+      "max": 36.7,
+      "reason": "baseline 2026-12-07: interior texture memory ~36.7 MB > 32 MB"
+    },
+    "slice": {
+      "max": 16,
+      "reason": "baseline 2026-12-07: build slice 10.1 ms > 8 ms (sync/lamp/slice/tail/warm 10.1 / 0 / 0 / 0 / 0)"
+    }
   },
-  "tex-mb": {
-   "max": 36.7,
-   "reason": "baseline 2026-12-07: interior texture memory ~36.7 MB > 32 MB"
+  "earhart": {
+    "tex-count": {
+      "max": 7,
+      "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
+    }
   },
-  "slice": {
-   "max": 16,
-   "reason": "baseline 2026-12-07: build slice 10.1 ms > 8 ms (sync/lamp/slice/tail/warm 10.1 / 0 / 0 / 0 / 0)"
-  }
- },
- "earhart": {
-  "tex-count": {
-   "max": 7,
-   "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
-  }
- },
- "elliott": {
-  "slice": {
-   "max": 13,
-   "reason": "baseline 2026-12-07: build slice 8.6 ms > 8 ms (sync/lamp/slice/tail/warm 8.6 / 0.1 / 6.9 / 4.1 / 0.4)"
-  }
- },
- "ford-dining": {
-  "tex-count": {
-   "max": 9,
-   "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
+  "elliott": {
+    "slice": {
+      "max": 13,
+      "reason": "baseline 2026-12-07: build slice 8.6 ms > 8 ms (sync/lamp/slice/tail/warm 8.6 / 0.1 / 6.9 / 4.1 / 0.4)"
+    }
   },
-  "slice": {
-   "max": 13,
-   "reason": "baseline 2026-12-07: build slice 8.6 ms > 8 ms (sync/lamp/slice/tail/warm 6.2 / 0 / 4.9 / 2.8 / 8.6)"
-  }
- },
- "honors": {
-  "tex-px": {
-   "max": 1536,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1536x704"
+  "ford-dining": {
+    "tex-count": {
+      "max": 9,
+      "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
+    },
+    "slice": {
+      "max": 13,
+      "reason": "baseline 2026-12-07: build slice 8.6 ms > 8 ms (sync/lamp/slice/tail/warm 6.2 / 0 / 4.9 / 2.8 / 8.6)"
+    }
   },
-  "slice": {
-   "max": 13,
-   "reason": "baseline 2026-12-07: build slice 8.1 ms > 8 ms (sync/lamp/slice/tail/warm 6.5 / 0.2 / 8.1 / 5.8 / 5.1)"
-  }
- },
- "krannert": {
-  "tex-count": {
-   "max": 13,
-   "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
+  "honors": {
+    "tex-px": {
+      "max": 1536,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1536x704"
+    },
+    "slice": {
+      "max": 13,
+      "reason": "baseline 2026-12-07: build slice 8.1 ms > 8 ms (sync/lamp/slice/tail/warm 6.5 / 0.2 / 8.1 / 5.8 / 5.1)"
+    }
   },
-  "slice": {
-   "max": 24,
-   "reason": "baseline 2026-12-07: build slice 15.9 ms > 8 ms (sync/lamp/slice/tail/warm 4.9 / 0 / 0 / 1.2 / 15.9)"
-  }
- },
- "lambert": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
-  }
- },
- "lilly": {
-  "slice": {
-   "max": 15,
-   "reason": "baseline 2026-12-07: build slice 9.4 ms > 8 ms (sync/lamp/slice/tail/warm 6.2 / 0 / 0.8 / 1.8 / 9.4)"
-  }
- },
- "mackey": {
-  "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)",
-  "lights": {
-   "max": 24,
-   "reason": "baseline 2026-12-07: lights 24 > 8"
+  "krannert": {
+    "tex-count": {
+      "max": 13,
+      "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
+    },
+    "slice": {
+      "max": 24,
+      "reason": "baseline 2026-12-07: build slice 15.9 ms > 8 ms (sync/lamp/slice/tail/warm 4.9 / 0 / 0 / 1.2 / 15.9)"
+    }
   },
-  "tex-count": {
-   "max": 18,
-   "reason": "baseline 2026-12-07: interior-specific textures 18 > 6"
+  "lambert": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
+    }
   },
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1024x2048"
-  }
- },
- "me": {
-  "tex-count": {
-   "max": 9,
-   "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
-  }
- },
- "meredith-south": {
-  "tex-count": {
-   "max": 8,
-   "reason": "baseline 2026-12-07: interior-specific textures 8 > 6"
-  }
- },
- "msee": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x186"
-  }
- },
- "rawls": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
-  }
- },
- "stanley-coulter": {
-  "tex-count": {
-   "max": 12,
-   "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
-  }
- },
- "stewart": {
-  "eager": "baseline 2026-12-07: meshes eager (kit contents adopted by the loader; no interior.build)",
-  "lights": {
-   "max": 11,
-   "reason": "baseline 2026-12-07: lights 11 > 8"
+  "lilly": {
+    "slice": {
+      "max": 15,
+      "reason": "baseline 2026-12-07: build slice 9.4 ms > 8 ms (sync/lamp/slice/tail/warm 6.2 / 0 / 0.8 / 1.8 / 9.4)"
+    }
   },
-  "tex-px": {
-   "max": 1536,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: mural.jpg 1536x384"
-  }
- },
- "trec": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1024x2048"
-  }
- },
- "union": {
-  "tex-count": {
-   "max": 13,
-   "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
-  }
- },
- "walc": {
-  "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)"
- },
- "wang": {
-  "tex-px": {
-   "max": 2048,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
-  }
- },
- "wetherill": {
-  "tex-count": {
-   "max": 14,
-   "reason": "baseline 2026-12-07: interior-specific textures 14 > 6"
-  }
- },
- "wiley": {
-  "slice": {
-   "max": 14,
-   "reason": "baseline 2026-12-07: build slice 9.1 ms > 8 ms (sync/lamp/slice/tail/warm 9.1 / 0 / 0 / 0 / 0)"
-  }
- },
- "wiley-dining": {
-  "slice": {
-   "max": 16,
-   "reason": "baseline 2026-12-07: build slice 10.1 ms > 8 ms (sync/lamp/slice/tail/warm 10.1 / 0.1 / 5.5 / 4.2 / 2.6)"
-  }
- },
- "windsor": {
-  "lights": {
-   "max": 12,
-   "reason": "baseline 2026-12-07: lights 12 > 8"
+  "mackey": {
+    "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)",
+    "lights": {
+      "max": 24,
+      "reason": "baseline 2026-12-07: lights 24 > 8"
+    },
+    "tex-count": {
+      "max": 18,
+      "reason": "baseline 2026-12-07: interior-specific textures 18 > 6"
+    },
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1024x2048"
+    }
   },
-  "tex-count": {
-   "max": 14,
-   "reason": "baseline 2026-12-07: interior-specific textures 14 > 6"
+  "me": {
+    "tex-count": {
+      "max": 9,
+      "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
+    }
   },
-  "tex-px": {
-   "max": 1536,
-   "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: windsor-paintings.jpg 1536x512"
+  "meredith-south": {
+    "tex-count": {
+      "max": 8,
+      "reason": "baseline 2026-12-07: interior-specific textures 8 > 6"
+    }
+  },
+  "msee": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x186"
+    }
+  },
+  "rawls": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
+    }
+  },
+  "stanley-coulter": {
+    "tex-count": {
+      "max": 12,
+      "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
+    }
+  },
+  "stewart": {
+    "eager": "baseline 2026-12-07: meshes eager (kit contents adopted by the loader; no interior.build)",
+    "lights": {
+      "max": 11,
+      "reason": "baseline 2026-12-07: lights 11 > 8"
+    },
+    "tex-px": {
+      "max": 1536,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: mural.jpg 1536x384"
+    }
+  },
+  "trec": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1024x2048"
+    }
+  },
+  "union": {
+    "tex-count": {
+      "max": 13,
+      "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
+    }
+  },
+  "walc": {
+    "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)"
+  },
+  "wang": {
+    "tex-px": {
+      "max": 2048,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
+    }
+  },
+  "wetherill": {
+    "tex-count": {
+      "max": 14,
+      "reason": "baseline 2026-12-07: interior-specific textures 14 > 6"
+    }
+  },
+  "wiley": {
+    "slice": {
+      "max": 14,
+      "reason": "baseline 2026-12-07: build slice 9.1 ms > 8 ms (sync/lamp/slice/tail/warm 9.1 / 0 / 0 / 0 / 0)"
+    }
+  },
+  "wiley-dining": {
+    "slice": {
+      "max": 16,
+      "reason": "baseline 2026-12-07: build slice 10.1 ms > 8 ms (sync/lamp/slice/tail/warm 10.1 / 0.1 / 5.5 / 4.2 / 2.6)"
+    }
+  },
+  "windsor": {
+    "lights": {
+      "max": 12,
+      "reason": "baseline 2026-12-07: lights 12 > 8"
+    },
+    "tex-count": {
+      "max": 14,
+      "reason": "baseline 2026-12-07: interior-specific textures 14 > 6"
+    },
+    "tex-px": {
+      "max": 1536,
+      "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: windsor-paintings.jpg 1536x512"
+    }
   }
- }
 }

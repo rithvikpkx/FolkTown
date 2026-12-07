@@ -3,8 +3,8 @@
 // down the drawing, so for a north-up drawing +pz is south, like the world's +z (registration still searches rotation and
 // mirror, because many drawings are not north-up). The scale m (metres per raw unit) is the median over rooms of
 // sqrt(area in rooms.json / polygon area), the same fit as polish's planscale.py.
-import { readFileSync, existsSync } from 'node:fs';
-import { polyArea, inPoly } from './geom.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { inPoly, polyArea } from './geom.mjs';
 
 export const PLAN_ROOT = process.env.FT_PLANS || '/Users/ojas/Coding/FolkTown/reference/floorplans';
 
@@ -109,9 +109,9 @@ export function planDir(code) {
 
 export function readPlan(code, floor) {
   const base = `${planDir(code)}/${floor}`;
-  if (!existsSync(base + '.svg') || !existsSync(base + '.rooms.json')) return null;
-  const svg = readFileSync(base + '.svg', 'utf8');
-  const meta = JSON.parse(readFileSync(base + '.rooms.json', 'utf8'));
+  if (!existsSync(`${base}.svg`) || !existsSync(`${base}.rooms.json`)) return null;
+  const svg = readFileSync(`${base}.svg`, 'utf8');
+  const meta = JSON.parse(readFileSync(`${base}.rooms.json`, 'utf8'));
   const info = new Map(
     meta.rooms.map((r) => [
       r['Room #'],

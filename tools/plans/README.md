@@ -1,0 +1,88 @@
+# tools/plans: plan-driven room-kit interiors
+
+Ordinary buildings (no hand-built interior) get a generated interior from the official Purdue FMS floor plans
+(owner decision, 7 Dec 2026; docs/final-vision.md §4, V-INT). One code path serves every such building.
+
+```
+reference/floorplans/<DIR>/<floor>.{svg,rooms.json}   (internal, gitignored, NEVER committed)
+        │  node tools/plans/extract.mjs [id ...] [--debug]
+        ▼
+packages/saltline/src/campus/roomkit/layouts/<id>.json   (committed: geometry in metres + coarse room type)
+        │  roomkit(K, LAYOUT, { baseY }) inside the building's hotspot module
+        ▼
+eager colliders + lazy interior (interior-kit createInterior/runPlan), 7 draws, 2 light descriptors
+        │  node tools/plans/check.mjs [id,id] [-v]
+        ▼
+budget, determinism, capsule walks through every entrance, flood reachability, stair climb
+```
+
+## Data rules
+
+The plans carry occupant names, room numbers and department labels. Only these leave `extract.mjs`:
+wall rectangles, doorways, stair/lift rooms, exits and one coarse **type** per room (`stair lift restroom corridor
+lobby service storage kitchen meeting lecture classroom complab lab office lounge`, from `lib/plan.mjs roomType()`),
+all in metres in the layout frame. No names, numbers, labels or areas. `roomkit.test.ts` fails if a layout gains any
+other room field or type.
+
+## buildings.json
+
+One entry per building: `id` (hotspot id), `code` (FMS code; `planDir()` maps it to the folder via
+`reference/floorplans/manifest.json`), `ground` (ground-floor sheet), `module`, `footprint` (the module's world rings,
+copied), `tops` (roof height per ring), `floors` (`y` finished-floor height above the module base and `ceil` clear
+height, ground first). `exclude` rings exist but do **not** use them for porticos: the module's `RK.recess` handles
+those at runtime (an exclude notch makes exits project onto zero-width segments). `mirror: 'any'` enables the mirror
+search (off by default: Matthews registered mirrored by mistake).
+
+## extract.mjs
+
+1. Parse the ground-floor SVG layers A-WALL / A-DOOR / A-GLAZ / S-COLS; scale from rooms.json square feet.
+2. Register to the footprint: rotation (0.5° steps) and translation by IoU, per-axis scale reported (≈1 expected).
+3. Rasterise at 0.1 m in the plan frame, close seams, cut doors, read rooms, merge wall runs into rectangles,
+   smooth and cover (keeps colliders in the hundreds).
+4. Connectivity fallback (`connectRooms`): circulation spaces closer than 3 m join; rooms still sealed get a 0.9 m
+   door through the thinnest (≤0.5 m) wall to a reachable neighbour. FMS door detection misses many leaves, so
+   without this whole wings were unreachable (Peirce 34 % → 91 %).
+5. Skin (outer wall ring, 0.3 m, with a roof height per segment), stair core (`coreOf`) per upper floor.
+
+`--debug` writes a PNG per building to `$FT_PLAN_DEBUG`.
+
+| building   | FMS  | θ      | IoU  | scale x/z   | walls | rooms | colliders |
+| ---------- | ---- | ------ | ---- | ----------- | ----- | ----- | --------- |
+| peirce     | 1158 | 359.5° | .850 | .981 / .971 | 177   | 54    | 357       |
+| stone-hall | STON | −1.5°  | .872 | .980 / .982 | 605   | 96    | 878       |
+| matthews   | MTHW | 269.5° | .766 | .964 / .856 | 295   | 63    | 570       |
+
+Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
+
+## Wiring a module
+
+```js
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/<id>.json';
+const RK = roomkit(K, LAYOUT, { baseY });                // after K.base()
+RK.veil(() => { /* draw ground-floor windows */ });      // glass hides while the interior shows; openings recorded
+RK.hide(() => doorSet(...), ['latdoor', 'steel']);       // closed leaves: drawn only while the interior is hidden
+RK.door(f, s0, s1, { y0, y1, o });                       // entrances that open (sill, head, inward depth)
+RK.recess(f, s0, s1, depth);                             // porticos: the inner skin follows
+RK.steps(f, s0, s1, land, nR, rise, run);                // colliders for outside flights
+return RK.finish(K.finish({ solids: [/* no footprint */] }), { covers: [FOOTPRINT rings] });
+```
+
+Drop the module's footprint solids (the interior's skin, floor, walls and upper storeys replace them); keep yards,
+trunks and elevated pieces (K.finish drops `baseY` from solids, so push elevated ones after it). Then add the
+`buildings.json` entry, extract, and run `check.mjs` until it passes.
+
+## check.mjs
+
+Per building: deterministic colliders, ≤2 light descriptors, ≤12 draws and ≤30k tris per floor, ≤6 textures
+≤1024 px, worst build slice ≤8 ms (machine load can push one run over; re-run), steps ≤0.22 m, a capsule walk in through
+every entrance, entrance connectivity, flood reachability of rooms (≥80 %), and a climb of the stair core to every
+landing. `-v` prints blocking solids. `FT_RK_DEBUG=<dir>` writes flood images.
+
+## Known gaps
+
+- Upper floors are solid storeys with stair landings only; upper windows stay opaque.
+- Service doors not modelled as entrances stay closed; fallback doors are synthetic (not in the plan).
+- Peirce's east entrance moved one bay (to bay 7) to meet the plan's cross corridor.
+- Exterior leaves open outward and stand open while the interior shows.
+- Collider changes need a bake by the lander (new interior solids, footprint solids removed).

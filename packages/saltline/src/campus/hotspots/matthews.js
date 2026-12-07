@@ -5,41 +5,40 @@
 // paired casements with taupe frames, flat brick arches over the second floor, deep coffered eave under a red clay-tile hip
 // roof, limestone portico in antis (four columns, three lattice door pairs) on the State Street end, a second portico with a
 // tall round-headed stair window on the east side.
-import {
-  makeKit,
-  makeFace,
-  fq,
-  fBox,
-  fRevS,
-  fRevY,
-  rBox,
-  vCyl,
-  tube,
-  fillPoly,
-  ribbon,
-  inPoly,
-} from './lib/alt-dorms-sw-kit.js';
-import { std } from './lib/common.js';
-import { stairs } from './lib/alt-dorms-sw-es.js';
+
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/matthews.json';
 import {
   addMat,
-  hipBand,
-  sashes,
   archWindow,
-  lantern,
-  downspout,
-  ironFence,
   clipLine,
   cofferTex,
-  latticeDoorTex,
-  friezeTex,
+  downspout,
   farBays,
   farHip,
+  friezeTex,
+  hipBand,
+  ironFence,
+  lantern,
+  latticeDoorTex,
+  sashes,
   vent,
 } from './lib/alt-dorms-sw-central-a.js';
 import SITE from './lib/alt-dorms-sw-central-a-site-mt.js';
-import { roomkit } from '../roomkit/index.js';
-import LAYOUT from '../roomkit/layouts/matthews.json';
+import { stairs } from './lib/alt-dorms-sw-es.js';
+import {
+  fBox,
+  fillPoly,
+  fq,
+  fRevS,
+  fRevY,
+  inPoly,
+  makeFace,
+  makeKit,
+  rBox,
+  vCyl,
+} from './lib/alt-dorms-sw-kit.js';
+import { std } from './lib/common.js';
 
 const ID = 'matthews';
 const C = [-196, 283];

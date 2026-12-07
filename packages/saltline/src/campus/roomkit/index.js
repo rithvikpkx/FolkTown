@@ -99,7 +99,7 @@ export function roomkit(K, L, o = {}) {
         createInterior({
           origin: L.frame.origin,
           yaw: L.frame.yaw,
-          name: L.id + '-interior',
+          name: `${L.id}-interior`,
           ...x,
         });
       const D = kit({ dry: true, baseY });
@@ -141,7 +141,7 @@ export function roomkit(K, L, o = {}) {
 
       // veil meshes: in the near LOD group, hidden while the interior is shown
       const veil = new Group();
-      veil.name = L.id + '-veil';
+      veil.name = `${L.id}-veil`;
       for (const b of veilBufs.values()) if (b.p.length) veil.add(b.mesh());
       const near = h.group.children[0];
       (near || h.group).add(veil);
@@ -192,8 +192,8 @@ export function roomkit(K, L, o = {}) {
       h.interior = interior;
       const up = h.update;
       h.update = function (...a) {
-        veil.visible = !(built && built.visible);
-        return up && up.apply(this, a);
+        veil.visible = !built?.visible;
+        return up?.apply(this, a);
       };
       h.stats = {
         ...(h.stats || {}),

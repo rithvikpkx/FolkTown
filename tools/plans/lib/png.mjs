@@ -1,6 +1,7 @@
 // PNG writer for debug rasters (scratch only, never committed): RGB, no deps beyond zlib.
-import { deflateSync } from 'node:zlib';
+
 import { writeFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 
 const CRC = (() => {
   const t = new Int32Array(256);

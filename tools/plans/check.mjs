@@ -8,7 +8,7 @@
 //     passage; from the ground landing up every flight of the stair core to every landing (V-INT-013)
 //   - flood fill at the capsule's radius from the entrances over the ground floor: the share of plan rooms reached
 // Usage: node tools/plans/check.mjs [peirce,stone-hall,matthews] [-v]      exit 1 on a failure
-import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -77,7 +77,7 @@ async function load() {
     ol = console.log,
     oi = console.info,
     warns = [];
-  console.warn = (...a) => warns.push(a.map((x) => (x && x.message) || String(x)).join(' '));
+  console.warn = (...a) => warns.push(a.map((x) => x?.message || String(x)).join(' '));
   console.log = console.info = (...a) => {
     if (VERBOSE) ol(...a);
   };
@@ -105,7 +105,7 @@ const A = await load(),
 for (const w of A.warns) if (VERBOSE || /roomkit|failed/i.test(w)) console.log('  warn:', w);
 check(
   A.hot.failed.length === 0,
-  `${A.hot.names.length}/${IDS.length} modules built${A.hot.failed.length ? ' FAILED ' + A.hot.failed.join(',') : ''}`,
+  `${A.hot.names.length}/${IDS.length} modules built${A.hot.failed.length ? ` FAILED ${A.hot.failed.join(',')}` : ''}`,
 );
 const T = A.G.terrain;
 Object.assign(Kn, { terrain: T.heightAt, terrainMinY: T.minY, terrainMaxY: T.maxY });
@@ -126,7 +126,7 @@ PH.resetGrid();
 const GRAV = 20,
   DT = 1 / 60,
   SPEED = 4.5,
-  RAD = 0.32;
+  _RAD = 0.32;
 function walk(pos, vel, pts, maxFrames = 2400) {
   let res = { onGround: false };
   for (const [tx, tz] of pts) {
@@ -156,7 +156,7 @@ for (const id of IDS) {
     l2 = B.hot.list.find((q) => q.name === id);
   results.push(`\n[${id}]`);
   const rk = l?.stats?.roomkit;
-  if (!rk || !rk.prep) {
+  if (!rk?.prep) {
     bad(`${id}: no room-kit stats (module not wired)`);
     continue;
   }
@@ -261,7 +261,10 @@ for (const id of IDS) {
     if (!got && VERBOSE) {
       // what stands just ahead of where the walk stopped
       const L = Math.hypot(b[0] - pos.x, b[1] - pos.z),
-        Q = [0, 0.15, 0.3, 0.45, 0.6].map((t) => [pos.x + ((b[0] - pos.x) / L) * t, pos.z + ((b[1] - pos.z) / L) * t]);
+        Q = [0, 0.15, 0.3, 0.45, 0.6].map((t) => [
+          pos.x + ((b[0] - pos.x) / L) * t,
+          pos.z + ((b[1] - pos.z) / L) * t,
+        ]);
       const inP = (poly, x, z) => {
         let c = false;
         for (let k = 0, m = poly.length - 1; k < poly.length; m = k++) {
@@ -272,7 +275,7 @@ for (const id of IDS) {
         return c;
       };
       for (const s of l.solids)
-        if (s.poly && s.poly.some((p) => Math.hypot(p[0] - pos.x, p[1] - pos.z) < 1.5))
+        if (s.poly?.some((p) => Math.hypot(p[0] - pos.x, p[1] - pos.z) < 1.5))
           console.log(
             `    ahead@${Q.map((q) => +inP(s.poly, q[0], q[1])).join('')}: solid base ${f2((s.baseY ?? s.base ?? NaN) - baseY)} top ${f2((s.topY ?? s.top) - baseY)} poly ${JSON.stringify(s.poly.map((p) => p.map((v) => +v.toFixed(2))))}`,
           );
@@ -374,7 +377,7 @@ for (const id of IDS) {
     });
     check(
       !apart.length,
-      `entrances connected: ${ins.length - apart.length}/${ins.length} reach the same floor${apart.length ? ' (apart: ' + apart.map((e) => e[0] + 1).join(', ') + ')' : ''}`,
+      `entrances connected: ${ins.length - apart.length}/${ins.length} reach the same floor${apart.length ? ` (apart: ${apart.map((e) => e[0] + 1).join(', ')})` : ''}`,
     );
     if (process.env.FT_RK_DEBUG) {
       // reached (green), blocked (red), unvisited free (grey); 4 px a cell, layout x right, z down

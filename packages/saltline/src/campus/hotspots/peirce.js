@@ -11,28 +11,29 @@
 // and the CL50 east wing: the projection's end wall with three tall windows (fixed light over a tall sash), two smaller
 // windows and a bricked-in opening above, a downpipe; the main block's south wall of tall narrow windows between piers.
 // The east and north walls have no photo: they reuse the courtyard's pier-and-strip vocabulary (honest gap).
-import { makeKit, makeFace, fq, fBox, rBox, fillPoly } from './lib/alt-dorms-sw-kit.js';
-import { siteKit } from './lib/alt-dorms-sw-es.js';
-import { std } from './lib/common.js';
-import { stack, vent, downspout } from './lib/alt-dorms-sw-central-a.js';
-import { farBays, doorSet, sconce } from './lib/alt-dorms-sw-central-b.js';
+
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/peirce.json';
+import { downspout, stack, vent } from './lib/alt-dorms-sw-central-a.js';
 import SITE from './lib/alt-dorms-sw-central-a-site-pc.js';
+import { doorSet, farBays, sconce } from './lib/alt-dorms-sw-central-b.js';
 import {
-  paneWin,
-  tallWin,
   blindPanel,
-  ventPanel,
-  louvreScreen,
-  piers,
   hoopRow,
   hydrant,
   juniper,
-  utilityBox,
-  trunkSolids,
+  louvreScreen,
+  paneWin,
+  piers,
   rect,
+  tallWin,
+  trunkSolids,
+  utilityBox,
+  ventPanel,
 } from './lib/alt-dorms-sw-central-c.js';
-import { roomkit } from '../roomkit/index.js';
-import LAYOUT from '../roomkit/layouts/peirce.json';
+import { siteKit } from './lib/alt-dorms-sw-es.js';
+import { fBox, fillPoly, fq, makeFace, makeKit, rBox } from './lib/alt-dorms-sw-kit.js';
+import { std } from './lib/common.js';
 
 const ID = 'peirce';
 const C = [-84, 73];

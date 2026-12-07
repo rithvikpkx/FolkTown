@@ -319,7 +319,12 @@ function coreOf(L, segs, exits = []) {
       lo = ax ? z0 : x0;
     if ((v - lo > tLen / 2 ? 1 : -1) !== near) near = -near;
     entries.push(d);
-    extDoors.push([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+    extDoors.push([
+      Math.min(a[0], b[0]),
+      Math.min(a[1], b[1]),
+      Math.max(a[0], b[0]),
+      Math.max(a[1], b[1]),
+    ]);
   }
   const T = (t) => (near < 0 ? (ax ? z0 : x0) + t : (ax ? z1 : x1) - t);
   const toXZ = (t, w) => (ax ? [x0 + w, T(t)] : [T(t), z0 + w]);

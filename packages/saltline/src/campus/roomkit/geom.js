@@ -39,7 +39,7 @@ export function rmerge(rs, eps = 0.02) {
     for (const ax of [0, 1]) {
       // ax 0: merge along x (same z0, z1), ax 1: along z
       const o = 1 - ax,
-        key = (r) => Math.round(r[o] / eps) + ':' + Math.round(r[o + 2] / eps);
+        key = (r) => `${Math.round(r[o] / eps)}:${Math.round(r[o + 2] / eps)}`;
       const groups = new Map();
       for (const r of cur) {
         const k = key(r);

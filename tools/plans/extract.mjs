@@ -5,23 +5,23 @@
 // own axis frame and writes packages/saltline/src/campus/roomkit/layouts/<id>.json: wall rectangles, doorways, coarse
 // room types with their rectangles, stair rooms and plan exits, all in metres. No names, numbers, labels or areas leave
 // this script. --debug writes a PNG per building to $FT_PLAN_DEBUG (default /tmp/ft-roomkit) for checking.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPlan, roomType } from './lib/plan.mjs';
 import {
-  Grid,
   bbox,
-  centroid,
-  polyArea,
-  distanceTo,
-  greedyRects,
-  coverRects,
   cellRect,
+  centroid,
   components,
-  round,
+  coverRects,
+  distanceTo,
+  Grid,
+  greedyRects,
+  polyArea,
   r2,
+  round,
 } from './lib/geom.mjs';
+import { readPlan, roomType } from './lib/plan.mjs';
 import { writePng } from './lib/png.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -134,7 +134,10 @@ function register(pts, rings, excl, mirrors) {
 function doorBoxes(lines) {
   const bs = lines.filter((l) => l.length > 1).map((l) => bbox(l));
   const par = bs.map((_, i) => i),
-    find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
+    find = (i) => {
+      if (par[i] !== i) par[i] = find(par[i]);
+      return par[i];
+    };
   const e = 0.04;
   for (let i = 0; i < bs.length; i++)
     for (let j = i + 1; j < bs.length; j++) {
@@ -475,12 +478,12 @@ function extract(B) {
   G.fill(OUT_);
   // footprint mask, morphologically closed by 0.3 m (adjacent module rings rarely share edges exactly), roof top per cell
   const TOP = new Float32Array(G.a.length);
-  footL.forEach((r, k) =>
+  footL.forEach((r, k) => {
     G.scan(r, (i, j) => {
       const q = j * G.nx + i;
       TOP[q] = Math.max(TOP[q], B.tops[k] ?? B.tops[0]);
-    }),
-  );
+    });
+  });
   const dIn = distanceTo(G, (i, j) => TOP[j * G.nx + i] > 0);
   const dOut = distanceTo(G, (i, j) => dIn[j * G.nx + i] > 0.3);
   for (let k = 0; k < G.a.length; k++) if (TOP[k] > 0 || dOut[k] > 0.3) G.a[k] = WALL;
@@ -762,7 +765,10 @@ function extract(B) {
     doorRects: doorRects.length,
     exits: exits.length,
     rooms: roomOut.length,
-    types: roomOut.reduce((a, r) => ((a[r.t] = (a[r.t] || 0) + 1), a), {}),
+    types: roomOut.reduce((a, r) => {
+      a[r.t] = (a[r.t] || 0) + 1;
+      return a;
+    }, {}),
   };
   if (debug) plot(B.id, G, rooms);
   return { layout, stats };
@@ -809,6 +815,6 @@ mkdirSync(OUT, { recursive: true });
 for (const B of sel) {
   const t0 = Date.now();
   const { layout, stats } = extract(B);
-  writeFileSync(path.join(OUT, `${B.id}.json`), JSON.stringify(layout) + '\n');
+  writeFileSync(path.join(OUT, `${B.id}.json`), `${JSON.stringify(layout)}\n`);
   console.log(JSON.stringify({ ...stats, ms: Date.now() - t0 }));
 }

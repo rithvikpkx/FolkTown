@@ -73,6 +73,10 @@ search (off by default: Matthews registered mirrored by mistake).
 | cov-chas        | CHAS | 46°    | .733 | .878 / .924 | 580   | 45    | 844       |
 | world-marriott  | MRRT | 270°   | .814 | .913 / .978 | 501   | 60    | 724       |
 | world-lambertus | LMBS | 0°     | .889 | .977 / .997 | 265   | 31    | 348       |
+| tss             | PKRW | 90°    | .770 | .981 / .931 | 549   | 59    | 735       |
+| bcc             | BCC  | 2°     | .860 | .977 / .967 | 275   | 29    | 407       |
+| cov-crtn        | CRTN | −0.3°  | .827 | .957 / .907 | 567   | 68    | 777       |
+| cov-lyle        | LYLE | 1.7°   | .799 | .971 / .936 | 849   | 105   | 1210      |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a
@@ -80,6 +84,10 @@ plan office. world-psych-sci's north-east stair tower is not on the plan, so it 
 cov-chas' modelled door moved to the plan's corner vestibule, 3 m from the inner corner; the old spot opened into sealed
 rooms. world-marriott's two doors are cut through the curtain glass under the canopies. Its west-wing rooms have no
 doorway on the plan to the rest of the floor and stay shut (flood 80 %).
+tss opens its five modelled doors (tower foot, east lounge, two mall-face storefront doors, courtyard). bcc opens only
+the main notch beside the rotunda: the module's north door sits on the stair bump, where the plan has the stair, and
+the plan's north vestibule is behind a modelled wall. cov-crtn's plan covers only the north bar (with the entrance frame
+and the end bumps), so the south lab wing and pavilion stay solid mass and only the frame's door opens.
 
 Skipped: kozuch (KFPC). Its ground floor is a corridor-and-rooms strip about 140 × 30 m with a weight room about 50 m
 deep at one end, but the module's office block is 71 m deep along its whole length. The best registration (that block

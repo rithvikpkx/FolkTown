@@ -30,8 +30,8 @@ world. Heights are above the module base (finished ground floor 0.05).
 | Flickr overview photos (owner's scratch, not committed) | Annex front and the bridge connector from outside: confirm the porch position under the connector | as listed in the scratch index; reference only |
 | Existing exterior module (elliott.js, `docs/alt/academic-core/elliott.md`) | The shell: drum, hall box, fly tower, annex, Hovde connector | as listed there |
 
-Textures used inside: `hifi/univ/marble.jpg` (ambientCG Marble012, CC0, tinted rose / cream), `hifi/elliott/terrazzo.jpg`
-(Poly Haven terrazzo_tiles, CC0), `hifi/elliott/stage-planks.jpg` (Poly Haven dark_wooden_planks, CC0); acoustic tile,
+Textures used inside: `hifi/univ/marble.jpg` (ambientCG Marble012, CC0, tinted rose for the marble, cream for the
+polished terrazzo floors and the ashlar; the grainy `hifi/elliott/terrazzo.jpg` was dropped in the bake-6 nits), `hifi/elliott/stage-planks.jpg` (Poly Haven dark_wooden_planks, CC0); acoustic tile,
 sign/poster atlas and stage-light beam gradient are canvases drawn in code. No new downloaded runtime asset.
 
 Tags: **photo** = seen in a photo; **plan** = from the floor plans; **inferred** = a guess.
@@ -105,7 +105,7 @@ The targets are ≤40 draws, ≤150k tris, ≤8 lights, ≤6 own textures of ≤
 |---|---|
 | Draws / tris | 29 draws / 47,295 tris (lazy, built in ~3 ms slices) |
 | Lights | 8 interior lamps (GH01 ×2, stair halls ×2, vestibule/bridge bay ×1, house ×1 cool, stage ×1 warm, forestage blue wash ×1), 0 shadow draws |
-| Own textures | 3 canvases (acoustic tile, sign/poster atlas 512×256, beam gradient) + 3 shared images (marble, terrazzo, planks) |
+| Own textures | 3 canvases (acoustic tile, sign/poster atlas 512×256, beam gradient) + 2 shared images (marble, planks) |
 | Gate (`interior-budget.mjs elliott`, STRICT) | ok, no live breaches: 29 draws, 0 shadow, 47,295 tris, 8 lights, 6/7 own tex (17 MB), geometry 4.3 MB, build 117 ms, slices [sync, lamp, later, tail, warm] = [3.3, 0.1, 3.2, 3.5, 0.4] ms, show worst 35 ms, lazy |
 | interior-perf | inside 89.9–90.3 fps (p95 12.8–13.1 ms, 712 calls); 400 m shipped 970 calls = no-interior 970; approach 86.6 fps, worst 48 ms, 0 frames over 50 ms, 0 new programs (a first run had 2 frames over 50 under lock-queue load) |
 

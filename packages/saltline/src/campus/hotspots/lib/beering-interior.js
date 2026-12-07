@@ -375,6 +375,9 @@ function* plan(K) {
     for (const [z0, z1] of [[186.3, 189.5], [199.5, 201.5], [202.4, 215.9], [216.8, 219.1]]) dado(xw, z0, z1, 1);
     for (const [z0, z1] of [[199.95, 203.52], [205.38, 206.25], [217.5, 218.82], [220.58, 220.9]]) dado(HX1 - 0.01, z0, z1, -1);
     dado(-177.76, 196.55, 198.95, -1);
+    // ...and the niche wall between the drum doors: its three faces and both returns (bake-6 review nit)
+    for (const [z0, z1] of NICHE.solid) dado(NICHE.x0 - 0.01, z0, z1, -1);
+    for (const [z, s] of [[206.24, -1], [217.51, 1]]) { vq('wood', [NICHE.x0 - 0.01, z], [HX1 - 0.01, z], 0, 0.95, [0, 0, s]); bx('wood', NICHE.x0 - 0.04, 0.95, z, HX1 - 0.01, 1.0, z + s * 0.03); }
     for (const [x0, z0, x1, z1] of [[-185.55, 189.6, -178.6, 189.75], [-185.55, 199.25, -178.6, 199.4], [-178.75, 189.75, -178.6, 199.25]]) bx('wood', x0, HC - 0.32, z0, x1, HC, z1); // coffer edge
     // floor border band, acoustic ceiling with round downlights on a 2.4 m grid (photo)
     for (const [x0, z0, x1, z1] of [[-186.3, 185.7, -186.1, 220.45], [-180.25, 185.7, -180.05, 220.45], [-186.1, 185.7, -180.25, 185.9], [-186.1, 220.25, -180.25, 220.45]]) hq('dark', x0, z0, x1, z1, 0.004);

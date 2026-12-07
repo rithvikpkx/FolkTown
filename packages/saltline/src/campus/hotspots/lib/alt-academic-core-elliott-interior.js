@@ -328,9 +328,20 @@ export function elliottInteriorMats() {
   return lazyMats({
     // lobbies (photo: rose-brown marble with horizontal veining, cream terrazzo, white tile)
     marble: () => img('hifi/univ/marble.jpg', 1 / 1.8, 0xc49a8a, 0.3, { envMapIntensity: 0.6 }),
-    ashlar: () => img('hifi/univ/marble.jpg', 1 / 1.8, 0xe6dcc6, 0.6),
+    // cream ashlar and plaster: a weak env term (the campus environment map tinted them green-grey indoors; bake-6 nit)
+    ashlar: () =>
+      img('hifi/univ/marble.jpg', 1 / 1.8, 0xf8e2bc, 0.6, {
+        envMapIntensity: 0.12,
+        emissive: 0xf6dcb4,
+        emissiveIntensity: 0.34,
+      }),
+    // polished cream terrazzo (photo): the shared near-white marble map, cream tint, low roughness (was a grainy grey map)
     terrazzo: () =>
-      img('hifi/elliott/terrazzo.jpg', 0.25, 0xf6efe0, 0.35, { envMapIntensity: 0.5 }),
+      img('hifi/univ/marble.jpg', 1 / 1.8, 0xf0e6d2, 0.22, {
+        envMapIntensity: 0.35,
+        emissive: 0xf2e8d4,
+        emissiveIntensity: 0.05,
+      }),
     band: () =>
       m(0x9a6670, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     inset: () =>
@@ -345,7 +356,8 @@ export function elliottInteriorMats() {
       if (t) s.map = t;
       return s;
     },
-    plaster: () => m(0xe9e1cf, 0.9),
+    plaster: () =>
+      m(0xf2e6cf, 0.9, { envMapIntensity: 0.12, emissive: 0xf4e4c4, emissiveIntensity: 0.16 }),
     light: () => emi(0xfff4e2, 1.8),
     bronze: () => m(0x6b5234, 0.35, { metalness: 0.7 }),
     glass: () =>
@@ -745,7 +757,7 @@ export function* elliottPlan(K, dry = false) {
     // side flights (up towards -z) and the central flight (up towards +z), terrazzo treads, dark risers, bronze rails
     const SM = {
       mat: 'terrazzo',
-      riserMat: 'inset',
+      riserMat: 'panel', // dark, and no polygon offset (with 'inset' the flight's back face won over the marble in front)
       stringerMat: 'marble',
       railMat: 'bronze',
       surface: 'stone',
@@ -753,7 +765,8 @@ export function* elliottPlan(K, dry = false) {
     for (const x of [hx0 + 0.7, hx1 - 0.7])
       K.stairs({ x, z: zu, dir: Math.PI, width: 1.4, y0: GY, rise: LY - GY, tread: 0.28, ...SM });
     K.stairs({ x: xc, z: zl, dir: 0, width: 6.6, y0: LY, rise: F1 - LY, tread: 0.28, ...SM });
-    Vq('marble', [xc - 3.3, zu], [xc + 3.3, zu], GY, LY, [0, 1]);
+    // marble up to the landing soffit, 8 mm proud of the kit's back face under the flight top (read flat grey; bake-6 nit)
+    Vq('marble', [xc - 3.3, zu + 0.008], [xc + 3.3, zu + 0.008], GY, F1 - 0.3, [0, 1]);
     col(xc - 3.3, zl, xc + 3.3, zu, 0, LY, { noNav: true });
     // knee walls between the flights (sloped tops), rails on the upper landing over the side-flight wells
     for (const [a, b] of [
@@ -777,11 +790,11 @@ export function* elliottPlan(K, dry = false) {
       [hx1 - 1.4, hx1],
     ])
       K.railing([a, zu + 0.05], [b, zu + 0.05], { y0: F1, h: 1.0, mat: 'bronze', every: 0.7 });
-    // linings: marble to 4.0, cream plaster above; a bronze line; plaster ceiling with a lit panel
+    // linings: marble to 4.0, cream ashlar above (photo); a bronze line; plaster ceiling with a lit panel
     const lin = (p, q, n, y0 = GY) => {
       Vq('marble', p, q, y0, 4.0, n);
       Vq('bronze', p, q, 4.0, 4.06, n);
-      Vq('plaster', p, q, 4.06, SC, n);
+      Vq('ashlar', p, q, 4.06, SC, n);
     };
     lin([hx0, zb], [hx0, 0.0], [1, 0]);
     lin([hx1, zb], [hx1, 0.0], [-1, 0]);

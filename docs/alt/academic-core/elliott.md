@@ -151,6 +151,14 @@ Gates: STRICT interior-budget ok (29 draws, 0 shadow, 47,295 tris, 8 lights, 6/7
 Shots: `elliott-int-{porch,vestibule,gh01-w,stair-w,1h01,house-rear,house-side,house-mid,house-front,stage,air-ne}.jpg`.
 Photo side by sides: `elliott-int-sbs-{gh01,stair,house,stage}.jpg`.
 
+Bake-6 review nits (render only, no collider change):
+- The terrazzo floors use the shared marble map tinted cream with low roughness, so they read as polished cream terrazzo
+  as in the photo. Before, they used a grainy mid-grey terrazzo map.
+- Above the bronze line the stair halls are cream ashlar to the ceiling (photo), not plaster. The ashlar and plaster get
+  a weak environment term plus a small warm emissive lift. Before, the campus environment map tinted them green-grey.
+- The wall under each upper landing is marble up to the soffit. Before, the kit's dark back face of the central flight
+  showed as a flat grey panel above the marble.
+
 ![Elliott GH01 sbs](../shots/academic-core/elliott-int-sbs-gh01.jpg)
 ![Elliott house sbs](../shots/academic-core/elliott-int-sbs-house.jpg)
 

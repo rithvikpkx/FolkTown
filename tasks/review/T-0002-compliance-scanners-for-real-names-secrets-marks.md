@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T06:27:37Z
 heartbeat: 2026-12-07T06:27:37Z
 attempts: 1
-branch: task/T-0002-compliance-scanners
-sha: 0f045e7e785d2431c7b391e1a53c828a0f55794a
+branch: task/T-0002-compliance-scanners-v2
+sha: a33627ea106b78158ce51586650061888abf9ba6
 created_by: ft-planner
 created_at: 2026-12-07T05:15:05Z
 ---
@@ -62,3 +62,4 @@ If the scan reveals an existing real-person full name in player-facing game stri
 - 2026-12-07T06:11:30Z ft-integrator: rejected by integrator: Per DECISIONS.md (2026-12-07, Ojas) and ft-planner's note on T-0002, packages/saltline/src/campus/hotspots/lib/alt-academic-eng-int-*.js (including alt-academic-eng-int-dsai.js) is actively reserved by Ojas's local agents and must not be modified right now. Please restore alt-academic-eng-int-dsai.js and dsai-seal.jpg so your diff stays strictly within T-0002 touches, quarantine dsai-seal.jpg / alt-academic-eng-int-dsai.js in a documented pending-clearance list in tools/compliance-scan.mjs (still flagged under --strict-signage / --strict, just like LEGACY_CAMPUS_SIGNAGE_NAMES, until Ojas's reservation lifts), rebase onto origin/dev, and mark ready again.
 - 2026-12-07T06:27:37Z ft-worker-2: claimed
 - 2026-12-07T06:49:53Z ft-worker-2: Addressed integrator review & DECISIONS.md (2026-12-07, Ojas): cut clean branch task/T-0002-compliance-scanners-v2 from origin/dev (614e0f68) touching ONLY the 4 files in touches (alt-academic-eng-int-dsai.js and dsai-seal.jpg left completely untouched). Quarantined dsai-seal.jpg in PENDING_CLEARANCE_MARK_PATHS in tools/compliance-scan.mjs (still flagged as a hard error under --strict / --strict-signage, covered by unit test 11/11). Verified: biome check, node tools/compliance-scan.mjs (with dist + gitHistory), pnpm -r typecheck, vitest run tools/compliance-scan.test.ts (11/11), and cpu-check.
+- 2026-12-07T06:49:56Z ft-worker-2: ready for merge: task/T-0002-compliance-scanners-v2 @ a33627ea106b78158ce51586650061888abf9ba6 (Strictly within touches (Ojas-reserved dsai files untouched, dsai-seal.jpg quarantined behind --strict); colliders unchanged)

@@ -572,7 +572,7 @@ export function lillyInteriorMats() {
     ceilS: () =>
       sheet(0xebe5d8, 0.92, {
         emissive: 0xfff2e2,
-        emissiveIntensity: 0.1,
+        emissiveIntensity: 0.26, // warm cream plaster in the photos, not the grey the downlights alone leave
         emissiveMap: hasDOM ? sheetTex() : null,
         envMapIntensity: 0.05,
       }),
@@ -593,14 +593,18 @@ export function lillyInteriorMats() {
     walnut: () =>
       file('hifi/lilly/int-walnut.jpg', 0x7a4a26, 0.45, { envMapIntensity: 0.35 }, 1 / 1.6),
     mural: () => {
-      const s = file('hifi/lilly/int-mural.png', 0xe8e4dc, 0.35, {
-        metalness: 0.55,
+      // bright white aluminium in ow-lobby-0: low metalness (the dim env map turned it blue-grey) plus a little self-light
+      const s = file('hifi/lilly/int-mural.png', 0xf4f2ec, 0.4, {
+        metalness: 0.1,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.22,
         alphaTest: 0.5,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
       if (!s.map) s.visible = false;
+      else s.emissiveMap = s.map;
       return s;
     },
     oak: () => file('hifi/univ/oak.jpg', 0xb98a52, 0.5, {}, 1 / 1.2),
@@ -1180,7 +1184,7 @@ export function* lillyPlan(K, dry = false) {
     ce('plaster', LX0, CZ, LX1, 15.3, LCI);
     ce('plaster', 7.8, 15.3, LX1, 15.5, LCI);
     if (!dry) qn('wall', [LX0, LCI, CZ], [LX1, LCI, CZ], [LX1, LC, CZ], [LX0, LC, CZ], [0, 0, -1]); // the step to the inner ceiling
-    bx('day', LX0, LC - 0.012, SF + 0.05, LX1, LC - 0.004, SF + 0.55); // the cove glow along the storefront (ow-lobby-2)
+    bx('day', LX0, LC - 0.012, SF + 0.05, LX1, LC - 0.004, SF + 0.85); // the cove glow along the storefront (ow-lobby-2)
     bx('day', LX0, LCI - 0.012, CZ + 0.02, LX1, LCI - 0.004, CZ + 0.3);
     ce('layIn', WX0, WZ0, LX0, WZ1, CC);
     ce('layIn', -39.5, 8.45, -38.3, WZ0, 2.6);
@@ -1204,7 +1208,7 @@ export function* lillyPlan(K, dry = false) {
       bx(k, x0, 0.01, z1 - 0.06, x1, y1, z1);
       bx(k, x0, 0.01, z0 + 0.06, x1, 0.22, z1 - 0.06);
       bx(k, x0, y1 - 0.1, z0 + 0.06, x1, y1, z1 - 0.06);
-      bx('vis', x0 + 0.015, 0.22, z0 + 0.06, x1 - 0.015, y1 - 0.1, z1 - 0.06);
+      bx('glass', x0 + 0.015, 0.22, z0 + 0.06, x1 - 0.015, y1 - 0.1, z1 - 0.06); // clear, as the storefront
       col(x0 - 0.02, z0, x1 + 0.02, z1, 0, y1, { surface: 'metal', noNav: true });
     };
     for (const s of [-1, 1])

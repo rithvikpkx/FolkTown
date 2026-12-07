@@ -76,7 +76,7 @@ Code: `lib/alt-academic-core-lilly-interior.js` (`lillyPlan`, a generator sliced
   - 216 seats instead of the Registrar's 446 (to fit the budget);
   - the 1105 entry position.
 - The interior floor is lower than the module's nominal 1.4 m once lifted (the player walks in level from the landing).
-- The render's walnut is darker and its ceiling greyer than in ow-lobby-0.
+- The render's walnut is darker than in ow-lobby-0. The planters are simple boxes, and the 1105 rows read nearly straight.
 
 - The north (shaded) brick still renders a little more crimson than the brown-red of the photos; the sunlit faces are close.
 - Only the north front and the north-west wing were checked against photos; the south, east and west wing faces repeat the same ribbon pattern without photo confirmation.

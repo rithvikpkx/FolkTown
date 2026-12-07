@@ -26,7 +26,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync, inflateSync } from 'node:zlib';
-import { runProbes } from '../../packages/saltline/src/net/bake-export.js';
+import {
+  PROBE_GROUND,
+  PROBE_HEADROOM,
+  PROBE_LOS,
+  PROBE_MOVE,
+  PROBE_RAY,
+  PROBE_STRIDE,
+  PROBE_WALK,
+  runProbes,
+} from '../../packages/saltline/src/net/bake-export.js';
 import {
   BAKE_VERSION,
   bakeCounts,
@@ -729,28 +738,35 @@ function checkProbes(input, live, raw) {
  * real geometry change).
  */
 export function compareDecodedBakesCrossLibm(a, b, coordEps = 1e-11) {
+  const failRes = (maxCoordDiff = Infinity) => ({
+    ok: false,
+    maxCoordDiff,
+    differingBoxes: 0,
+    differingBoxIndices: [],
+  });
   for (const k of ['groundY', 'seaY', 'quayX', 'terrainMinY', 'terrainMaxY', 'groundSurface']) {
-    if (!Object.is(a[k], b[k])) return { ok: false, maxCoordDiff: Infinity };
+    if (!Object.is(a[k], b[k])) return failRes();
   }
   for (const c of ['min', 'max']) {
     for (const k of ['x', 'y', 'z']) {
       if (Math.abs(a.bounds[c][k] - b.bounds[c][k]) > coordEps) {
-        return { ok: false, maxCoordDiff: Infinity };
+        return failRes();
       }
     }
   }
   for (const k of ['x0', 'z0', 'w', 'h']) {
-    if (!Object.is(a.grid[k], b.grid[k])) return { ok: false, maxCoordDiff: Infinity };
+    if (!Object.is(a.grid[k], b.grid[k])) return failRes();
   }
-  if (a.boxes.length !== b.boxes.length) return { ok: false, maxCoordDiff: Infinity };
+  if (a.boxes.length !== b.boxes.length) return failRes();
 
   const nonBoxDiffs = diffBakes({ ...a, boxes: [] }, { ...b, boxes: [] }).filter(
     (line) => !line.startsWith('grid.'),
   );
-  if (nonBoxDiffs.length > 0) return { ok: false, maxCoordDiff: Infinity };
+  if (nonBoxDiffs.length > 0) return failRes();
 
   let maxCoordDiff = 0;
   let differingBoxes = 0;
+  const differingBoxIndices = [];
   for (let i = 0; i < a.boxes.length; i++) {
     const x = a.boxes[i];
     const y = b.boxes[i];
@@ -763,7 +779,7 @@ export function compareDecodedBakesCrossLibm(a, b, coordEps = 1e-11) {
       Boolean(x.poly) !== Boolean(y.poly) ||
       (x.poly?.length ?? 0) !== (y.poly?.length ?? 0)
     ) {
-      return { ok: false, maxCoordDiff: Infinity };
+      return failRes();
     }
     let boxDiff = 0;
     for (const d of [
@@ -774,20 +790,332 @@ export function compareDecodedBakesCrossLibm(a, b, coordEps = 1e-11) {
       Math.abs(x.max.y - y.max.y),
       Math.abs(x.max.z - y.max.z),
     ]) {
-      if (!Number.isFinite(d) || d > coordEps) return { ok: false, maxCoordDiff: d };
+      if (!Number.isFinite(d) || d > coordEps) return failRes(d);
       if (d > boxDiff) boxDiff = d;
     }
     if (x.poly) {
       for (let k = 0; k < x.poly.length; k++) {
         const d = Math.abs(x.poly[k] - y.poly[k]);
-        if (!Number.isFinite(d) || d > coordEps) return { ok: false, maxCoordDiff: d };
+        if (!Number.isFinite(d) || d > coordEps) return failRes(d);
         if (d > boxDiff) boxDiff = d;
       }
     }
-    if (boxDiff > 0) differingBoxes++;
+    if (boxDiff > 0) {
+      differingBoxes++;
+      differingBoxIndices.push(i);
+    }
     if (boxDiff > maxCoordDiff) maxCoordDiff = boxDiff;
   }
-  return { ok: true, maxCoordDiff, differingBoxes };
+  return { ok: true, maxCoordDiff, differingBoxes, differingBoxIndices };
+}
+
+function distPointToSeg2D(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq <= 0) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
+  return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+}
+
+function distToHorizontalBoxEdge(box, x, z) {
+  if (box.poly && box.poly.length >= 6) {
+    let best = Infinity;
+    const p = box.poly;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+      const d = distPointToSeg2D(x, z, p[j], p[j + 1], p[i], p[i + 1]);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  return Math.min(
+    Math.abs(x - box.min.x),
+    Math.abs(x - box.max.x),
+    Math.abs(z - box.min.z),
+    Math.abs(z - box.max.z),
+  );
+}
+
+function segmentIntersectsAabb(ox, oy, oz, dx, dy, dz, tMax, minX, minY, minZ, maxX, maxY, maxZ) {
+  let t0 = 0;
+  let t1 = tMax;
+  const axes = [
+    [ox, dx, minX, maxX],
+    [oy, dy, minY, maxY],
+    [oz, dz, minZ, maxZ],
+  ];
+  for (const [o, d, lo, hi] of axes) {
+    if (Math.abs(d) < 1e-18) {
+      if (o < lo || o > hi) return false;
+      continue;
+    }
+    let ta = (lo - o) / d;
+    let tb = (hi - o) / d;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+function probeTouchesDifferingBox(rec, boxA, boxB, edgeEps) {
+  const minX = Math.min(boxA.min.x, boxB.min.x) - edgeEps;
+  const maxX = Math.max(boxA.max.x, boxB.max.x) + edgeEps;
+  const minY = Math.min(boxA.min.y, boxB.min.y) - edgeEps;
+  const maxY = Math.max(boxA.max.y, boxB.max.y) + edgeEps;
+  const minZ = Math.min(boxA.min.z, boxB.min.z) - edgeEps;
+  const maxZ = Math.max(boxA.max.z, boxB.max.z) + edgeEps;
+  const kind = rec[0];
+
+  if (kind === PROBE_GROUND) {
+    const x = rec[1];
+    const z = rec[2];
+    const maxYCut = rec[3];
+    if (x < minX || x > maxX || z < minZ || z > maxZ) return false;
+    return (
+      Math.abs(maxYCut - boxA.max.y) <= edgeEps ||
+      Math.abs(maxYCut - boxB.max.y) <= edgeEps ||
+      distToHorizontalBoxEdge(boxA, x, z) <= edgeEps ||
+      distToHorizontalBoxEdge(boxB, x, z) <= edgeEps
+    );
+  }
+  if (kind === PROBE_HEADROOM) {
+    const [x, y, z, r, crouchH, standH] = [rec[1], rec[2], rec[3], rec[4], rec[5], rec[6]];
+    return (
+      x >= minX - r &&
+      x <= maxX + r &&
+      z >= minZ - r &&
+      z <= maxZ + r &&
+      y + standH >= minY &&
+      y + crouchH <= maxY
+    );
+  }
+  if (kind === PROBE_RAY) {
+    return segmentIntersectsAabb(
+      rec[1],
+      rec[2],
+      rec[3],
+      rec[4],
+      rec[5],
+      rec[6],
+      rec[7],
+      minX,
+      minY,
+      minZ,
+      maxX,
+      maxY,
+      maxZ,
+    );
+  }
+  if (kind === PROBE_LOS) {
+    return segmentIntersectsAabb(
+      rec[1],
+      rec[2],
+      rec[3],
+      rec[4] - rec[1],
+      rec[5] - rec[2],
+      rec[6] - rec[3],
+      1,
+      minX,
+      minY,
+      minZ,
+      maxX,
+      maxY,
+      maxZ,
+    );
+  }
+  if (kind === PROBE_MOVE || kind === PROBE_WALK) {
+    const steps = kind === PROBE_WALK ? Math.max(1, rec[11]) : 1;
+    const spanT = rec[7] * steps;
+    const r = rec[8];
+    const h = rec[9] + (rec[10] ? 0.42 : 0);
+    const x0 = Math.min(rec[1], rec[1] + rec[4] * spanT) - r;
+    const x1 = Math.max(rec[1], rec[1] + rec[4] * spanT) + r;
+    const z0 = Math.min(rec[3], rec[3] + rec[6] * spanT) - r;
+    const z1 = Math.max(rec[3], rec[3] + rec[6] * spanT) + r;
+    const y0 = Math.min(rec[2], rec[2] + rec[5] * spanT) - 20 * spanT * spanT;
+    const y1 = Math.max(rec[2], rec[2] + rec[5] * spanT) + h;
+    return x1 >= minX && x0 <= maxX && z1 >= minZ && z0 <= maxZ && y1 >= minY && y0 <= maxY;
+  }
+  return false;
+}
+
+function makePerturbations(rec, e) {
+  const kind = rec[0];
+  const list = [];
+  const add = (mut) => {
+    const copy = new Float64Array(rec);
+    mut(copy);
+    list.push(copy);
+  };
+  if (kind === PROBE_GROUND) {
+    for (const dm of [e, -e]) add((c) => (c[3] += dm));
+    for (const [dx, dz] of [
+      [e, 0],
+      [-e, 0],
+      [0, e],
+      [0, -e],
+      [e, e],
+      [-e, -e],
+      [e, -e],
+      [-e, e],
+    ]) {
+      add((c) => {
+        c[1] += dx;
+        c[2] += dz;
+      });
+    }
+  } else if (kind === PROBE_RAY) {
+    for (const [dx, dy, dz] of [
+      [e, 0, 0],
+      [-e, 0, 0],
+      [0, e, 0],
+      [0, -e, 0],
+      [0, 0, e],
+      [0, 0, -e],
+    ]) {
+      add((c) => {
+        c[1] += dx;
+        c[2] += dy;
+        c[3] += dz;
+      });
+    }
+    for (const dm of [e, -e]) add((c) => (c[7] += dm));
+  } else if (kind === PROBE_LOS) {
+    for (const [dx, dy, dz] of [
+      [e, 0, 0],
+      [-e, 0, 0],
+      [0, e, 0],
+      [0, -e, 0],
+      [0, 0, e],
+      [0, 0, -e],
+    ]) {
+      add((c) => {
+        c[1] += dx;
+        c[2] += dy;
+        c[3] += dz;
+        c[4] += dx;
+        c[5] += dy;
+        c[6] += dz;
+      });
+    }
+  } else if (kind === PROBE_HEADROOM) {
+    for (const [dx, dy, dz] of [
+      [e, 0, 0],
+      [-e, 0, 0],
+      [0, e, 0],
+      [0, -e, 0],
+      [0, 0, e],
+      [0, 0, -e],
+    ]) {
+      add((c) => {
+        c[1] += dx;
+        c[2] += dy;
+        c[3] += dz;
+      });
+    }
+    for (const dr of [e, -e]) add((c) => (c[4] += dr));
+  } else if (kind === PROBE_MOVE || kind === PROBE_WALK) {
+    for (const [dx, dy, dz] of [
+      [e, 0, 0],
+      [-e, 0, 0],
+      [0, e, 0],
+      [0, -e, 0],
+      [0, 0, e],
+      [0, 0, -e],
+    ]) {
+      add((c) => {
+        c[1] += dx;
+        c[2] += dy;
+        c[3] += dz;
+      });
+    }
+  }
+  return list;
+}
+
+function makeWorldProbeHooks(world) {
+  return {
+    vec: (x, y, z) => ({ x, y, z }),
+    headroom: (p, radius, crouch, stand) => world.headroom(p, radius, crouch, stand),
+    walkable: (x, z) => (world.level?.nav ? navWalkable(world.level.nav, x, z) : false),
+  };
+}
+
+/**
+ * Verifies probes between `live` (generated on `freshRaw`'s libm) and `committedRaw` after
+ * `compareDecodedBakesCrossLibm` has already verified all non-box data is bit-identical and box
+ * coordinates differ by <= 1e-11 m. Any probe disagreement must BOTH touch within `edgeEps`
+ * (1e-9 m) of a differing box AND reconcile across a `±edgeEps` perturbation; otherwise throws
+ * `BakeFailure`.
+ */
+export function checkCrossLibmProbes(
+  input,
+  live,
+  freshRaw,
+  committedRaw,
+  freshData,
+  committedData,
+  differingBoxIndices,
+  { tolerance = TOLERANCE, edgeEps = 1e-9 } = {},
+) {
+  const committedWorld = loadBake(committedRaw);
+  const committedHooks = makeWorldProbeHooks(committedWorld);
+  const port = runProbes(committedWorld, input, committedHooks);
+  const { failures } = compareProbes(input, live, port, tolerance);
+  if (failures.length === 0) return { grazingCount: 0 };
+
+  const freshWorld = loadBake(freshRaw);
+  const freshHooks = makeWorldProbeHooks(freshWorld);
+  const unexplained = [];
+  const grazing = [];
+
+  for (const o of failures) {
+    const rec = input.subarray(o, o + PROBE_STRIDE);
+    let touchedBox = -1;
+    for (const idx of differingBoxIndices) {
+      if (probeTouchesDifferingBox(rec, freshData.boxes[idx], committedData.boxes[idx], edgeEps)) {
+        touchedBox = idx;
+        break;
+      }
+    }
+    if (touchedBox < 0) {
+      unexplained.push(o);
+      continue;
+    }
+    const liveSingle = {
+      out: live.out.subarray(o, o + PROBE_STRIDE),
+      strings: live.strings,
+    };
+    let reconciled = false;
+    for (const pert of makePerturbations(rec, edgeEps)) {
+      const pf = runProbes(freshWorld, pert, freshHooks);
+      const pc = runProbes(committedWorld, pert, committedHooks);
+      if (
+        compareProbes(pert, pf, pc, tolerance).failures.length === 0 &&
+        compareProbes(pert, liveSingle, pc, tolerance).failures.length === 0
+      ) {
+        reconciled = true;
+        break;
+      }
+    }
+    if (reconciled) {
+      grazing.push({ offset: o, boxIndex: touchedBox });
+    } else {
+      unexplained.push(o);
+    }
+  }
+
+  if (unexplained.length > 0) {
+    for (const o of unexplained.slice(0, 10)) console.log(describeProbe(input, live, port, o));
+    fail(`${unexplained.length} probes disagree with committed bake`);
+  }
+
+  console.log(
+    `cross-libm grazing-edge probes: ${grazing.length} verified (within ${edgeEps.toExponential(0)} m of a <= 1e-11 m libm box edge)`,
+  );
+  return { grazingCount: grazing.length, grazing };
 }
 
 function printDiff(lines) {
@@ -833,10 +1161,12 @@ export async function runCollisionBakeNode(opts) {
     const enc = committed.json.terrainEncoding;
     const fresh = encodeBake(data, { terrainEncoding: ENCODINGS[enc] });
     const exactMatch = sameBytes(fresh, committed.raw);
+    let committedData = null;
+    let cross = null;
     if (!exactMatch) {
-      const committedData = decodeBake(committed.raw);
-      const cross = opts.strictBytes
-        ? { ok: false, maxCoordDiff: Infinity }
+      committedData = decodeBake(committed.raw);
+      cross = opts.strictBytes
+        ? { ok: false, maxCoordDiff: Infinity, differingBoxes: 0, differingBoxIndices: [] }
         : compareDecodedBakesCrossLibm(committedData, data);
       if (!cross.ok) {
         console.log(`a fresh pure-Node bake differs from ${rel(gzPath)}:`);
@@ -847,7 +1177,22 @@ export async function runCollisionBakeNode(opts) {
         `cross-arch libm check: terrain/nav/spawns/arenas bit-identical; ${cross.differingBoxes}/${counts.boxes} roof boxes within ${cross.maxCoordDiff.toExponential(2)} m (<= 1e-11 m)`,
       );
     }
-    const probeStats = s1.probe ? checkProbes(s1.probeInput, s1.probe, committed.raw) : null;
+    let probeStats = null;
+    if (s1.probe) {
+      probeStats = checkProbes(s1.probeInput, s1.probe, fresh);
+      if (!exactMatch && cross?.ok) {
+        const crossRes = checkCrossLibmProbes(
+          s1.probeInput,
+          s1.probe,
+          fresh,
+          committed.raw,
+          data,
+          committedData,
+          cross.differingBoxIndices,
+        );
+        probeStats = { ...probeStats, crossLibmGrazing: crossRes.grazingCount };
+      }
+    }
     console.log(
       `ok: ${rel(gzPath)} is current (sha256 ${committed.json.sha256}) in ${secs(performance.now() - t0)}`,
     );

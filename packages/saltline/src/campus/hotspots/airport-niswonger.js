@@ -2,7 +2,8 @@
 // (orange-red brick blocks with silver coping, the black NISWONGER sign block, the glazed lobby under its silver canopy,
 // the brick entrance pier, the curtain-wall wing with blue glass, the proud silver band and the up-swept champagne-soffit
 // roof), the east brick block, the old aviation hangar behind it (steel windows, ribbed infill door, metal roof), the 1940s
-// brick old wing with its steel-sash strips (context: were glass block) and the AVIATION TECHNOLOGY bay, the rotating airport beacon on its lattice
+// brick old wing with its glass-block strips (context: kept as glass block, owner decision) and the AVIATION TECHNOLOGY
+// bay, the rotating airport beacon on its lattice
 // tower on the old-wing roof, Building 51 to the west, the two metal hangars to the east (OSM 301915052/053), the plaza,
 // the picket fence on the airside line, the lots and parked cars.
 // References: reference/alt/airport-niswonger/* (facade-and-sign, entrance, older-wing-entrance, addition-curtain-wall,
@@ -14,7 +15,6 @@ import { frame, polyFrames, qn, sash, wallHoles, wbox } from './lib/alt-airport-
 import { BRICK_U, BRICK_V, CAR_COLOURS, brickBlock, brickWall, carGeometry, curb, drapeRect, fenceRun, lotLight, materials, shrub, sides, stallRow, yielder } from './lib/alt-airport-site.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
 import { niswongerInterior } from './lib/niswonger-interior.js'; // context: Niswonger lobby, atrium and hangar bay interior
-import { onTodLook } from '../env/sky.js'; // context: night: the sash strips open onto the lit interior
 
 const ID = 'airport-niswonger';
 const CX = { x0: -1332.2, z0: 1175.5, x1: -1272, z1: 1249.4 }; // Niswonger complex bbox (base level)
@@ -61,22 +61,20 @@ function signAtlas() {
 }
 const atlasUV = (x, y, w, h) => { const W = 1024, H = 512; return [[x / W, 1 - (y + h) / H], [(x + w) / W, 1 - (y + h) / H], [(x + w) / W, 1 - y / H], [x / W, 1 - y / H]]; };
 
-// context: the old wing's strips are tall steel sash (4 x 10 panes, a transom bar 4 panes down), matching the interior
-// (lib/niswonger-interior.js sashPaint) instead of glass block; seen from outside: dark sky-reflecting panes
-/** steel sash: one texture per 1.6 x 5.2 m strip, 4 x 10 panes of 0.4 x 0.52 m */
-function sashTex() {
-  return cTex(256, 832, (cx, w, h) => {
-    const R = rng(31), cols = 4, rows = 10, pw = w / cols, ph = h / rows;
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const t = j / (rows - 1), v = (R() - 0.5) * 18, x = i * pw, y = j * ph, c = (a, b2, s2) => Math.round(a + (b2 - a) * s2 + v);
-      const g = cx.createLinearGradient(x, y, x, y + ph);
-      g.addColorStop(0, `rgb(${c(150, 92, t)},${c(168, 106, t)},${c(184, 122, t)})`); g.addColorStop(1, `rgb(${c(132, 84, t)},${c(150, 98, t)},${c(168, 114, t)})`);
-      cx.fillStyle = g; cx.fillRect(x, y, pw, ph);
-      if (R() < 0.25) { cx.fillStyle = 'rgba(255,255,255,0.16)'; cx.beginPath(); cx.moveTo(x + pw * 0.15, y + ph); cx.lineTo(x + pw * 0.5, y + ph); cx.lineTo(x + pw * 0.9, y); cx.lineTo(x + pw * 0.55, y); cx.closePath(); cx.fill(); }
+/** glass block: 256 px = 1.6 m, 8 x 8 blocks of 0.2 m */
+function glassBlockTex() {
+  return cTex(256, 256, (cx, w, h) => {
+    cx.fillStyle = '#c9cac4'; cx.fillRect(0, 0, w, h);
+    const R = rng(31);
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+      const x = i * 32 + 2, y = j * 32 + 2, s = 28, v = 150 + R() * 40;
+      const g = cx.createRadialGradient(x + s / 2, y + s / 2, 2, x + s / 2, y + s / 2, s * 0.75);
+      g.addColorStop(0, `rgb(${v + 40},${v + 52},${v + 60})`); g.addColorStop(0.7, `rgb(${v - 30},${v - 14},${v})`); g.addColorStop(1, `rgb(${v - 60},${v - 50},${v - 40})`);
+      cx.fillStyle = g; cx.fillRect(x, y, s, s);
+      cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1; cx.beginPath();
+      for (let k = 0; k < 3; k++) { const yy = y + 6 + k * 8 + R() * 2; cx.moveTo(x + 3, yy); cx.bezierCurveTo(x + 10, yy - 3, x + 18, yy + 3, x + s - 3, yy); }
+      cx.stroke();
     }
-    cx.fillStyle = '#3e464e';
-    for (let i = 0; i <= cols; i++) cx.fillRect(i * pw - (i % cols ? 3 : 6), 0, i % cols ? 6 : 12, h);
-    for (let j = 0; j <= rows; j++) cx.fillRect(0, j * ph - (j === 4 ? 7 : j % rows ? 3 : 8), w, j === 4 ? 14 : j % rows ? 6 : 16);
   }, { repeat: true });
 }
 /** ribbed metal: 256 px = 1.2 m, rib every 0.3 m */
@@ -102,10 +100,7 @@ export async function build(G, zone) {
   // reflective blue curtain wall (photo: sky-blue, almost mirror-like, no blinds) and the teal lobby glazing (reflects the lot)
   const blueGlass = parallaxGlassMaterial({ color: 0x3fa4f0, room: [5, 3.4, 8], lit: 0.1, seed: 27, roughness: 0.02, metalness: 0.2, blinds: 0, strength: 0.3, fresnel: 1.6, envMapIntensity: 1.8, probe: false });
   const lobbyGlass = parallaxGlassMaterial({ color: 0x5f9cb4, room: [3.2, 4.6, 9], lit: 0.6, seed: 5, roughness: 0.03, metalness: 0.4, blinds: 0, strength: 0.7, fresnel: 1.5, envMapIntensity: 1.9 });
-  const gbMat = new MeshStandardMaterial({ map: sashTex(), vertexColors: true, roughness: 0.12, metalness: 0.25, envMapIntensity: 1.3 }); // context: steel sash (was glass block)
-  // context: named so glass.js nightGlassTree leaves it alone (unnamed, polished and metallic read as plain window glass and
-  // got hashed warm "lit room" patches at night over the dark panes)
-  gbMat.name = 'niswonger_steel_sash';
+  const gbMat = new MeshStandardMaterial({ map: glassBlockTex(), vertexColors: true, roughness: 0.2, metalness: 0.05 });
   const ribMat = new MeshStandardMaterial({ map: ribTex(), vertexColors: true, roughness: 0.5, metalness: 0.35 });
   const signMat = new MeshStandardMaterial({ map: signAtlas(), roughness: 0.5, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const litMat = new MeshBasicMaterial({ vertexColors: true });
@@ -118,8 +113,7 @@ export async function build(G, zone) {
 
   const tb = footing(T, h, rect(CX.x0, CX.z0, CX.x1, CX.z1)).base + 0.05, Y = (v) => tb + v, YB = Y(-0.7);
   const int = niswongerInterior(tb); // context: colliders, lights and interiorBoxes now; meshes on approach (sliced)
-  // context: sash UVs: the strips take the texture once (u 0..1, v 0..1); `rep` = [u, v0] for other openings (top-anchored)
-  const gblock = (F, u0, u1, v0, v1, d, rep = [1, 0]) => qn(GK, F.P(u0, v0, d), F.P(u1, v0, d), F.P(u1, v1, d), F.P(u0, v1, d), F.N, WHITE, [[0, rep[1]], [rep[0], rep[1]], [rep[0], 1], [0, 1]]);
+  const gblock = (F, u0, u1, v0, v1, d) => qn(GK, F.P(u0, v0, d), F.P(u1, v0, d), F.P(u1, v1, d), F.P(u0, v1, d), F.N, WHITE, [[0, 0], [(u1 - u0) / 1.6, 0], [(u1 - u0) / 1.6, (v1 - v0) / 1.6], [0, (v1 - v0) / 1.6]]);
   const signQ = (F, uLo, uHi, y0, y1, d, uv) => qn(SG, F.P(uHi, y0, d), F.P(uLo, y0, d), F.P(uLo, y1, d), F.P(uHi, y1, d), F.N, null, uv);
   const ribWall = (F, u0, u1, y0, y1, c, holes = [], d = 0) => wallHoles(RB, F, u0, u1, y0, y1, holes, { color: c, su: 1 / 1.2, sv: 1 / 1.2, d });
   /** aluminium window units: sash + sill */
@@ -320,7 +314,7 @@ export async function build(G, zone) {
     brickWall(B, F.E, 0, F.E.L, YB, Y(Bay.H), [], BRO); brickWall(B, F.W, 0, F.W.L, YB, Y(Bay.H), [], BRO);
     const gbk = { u0: 1.7, u1: 4.8, v0: Y(3.7), v1: Y(7.6) }, dr = { u0: 2.3, u1: 4.2, v0: Y(0.15), v1: Y(2.45) };
     brickWall(B, Fs, rec.u0, rec.u1, rec.v0, rec.v1, [gbk, dr], BRO, { d: -0.3, reveal: 0.1 });
-    gblock(Fs, gbk.u0, gbk.u1, gbk.v0, gbk.v1, -0.38, [2, 0.25]); // context: 8 x 7.5 panes
+    gblock(Fs, gbk.u0, gbk.u1, gbk.v0, gbk.v1, -0.38);
     wbox(V, Fs, gbk.u0, gbk.u1, gbk.v1, gbk.v1 + 0.06, -0.4, -0.3, col(0x2a2826), {});
     for (const [a, b] of [[dr.u0, (dr.u0 + dr.u1) / 2], [(dr.u0 + dr.u1) / 2, dr.u1]]) {
       wbox(V, Fs, a + 0.01, b - 0.01, dr.v0, dr.v1, -0.42, -0.37, col(0x1b1c1e), { sides: false, top: false });
@@ -488,7 +482,7 @@ export async function build(G, zone) {
   // ================= assemble =================
   const near = new Group(); near.name = ID + '-near';
   const add = (gb, mat, o) => { if (gb.n) { const m = gb.mesh(mat, o); near.add(m); return m; } }; // context: returns the mesh
-  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); const sashOut = add(GK, gbMat, { cast: false });
+  add(B, M.brick); add(V, M.vc); add(MT, M.met); add(GL, M.glass, { cast: false }); add(GK, gbMat, { cast: false });
   // context: lobby and curtain-wall glazing look into the interior: parallax while it is hidden, clear while it shows;
   // the door bay glass and leaves go while it shows (the interior draws the pair open)
   const blueHid = add(GB2, blueGlass, { cast: false }), lobbyHid = add(LG, lobbyGlass, { cast: false });
@@ -512,9 +506,7 @@ export async function build(G, zone) {
     rect(-1287, 1175.5, -1272, 1213.3), rect(-1287, 1213.3, -1275.2, 1249.4), rect(-1305.5, 1245.8, -1299, 1247.4), B51, quadOf(H52), quadOf(H53),
     ...int.shell, ...int.solids,
   ];
-  let night = false; onTodLook((n) => { night = n; }); // context
   const update = (t) => {
-    if (sashOut) sashOut.visible = !(night && int.isShown()); // context: at night near by, the lit bay shows through its own sash
     beaconHead.rotation.y = -t * ((Math.PI * 2) / 5); // 12 rpm
     int.update(); const s = int.isShown(); // context: glazing swap while the interior shows
     if (lobbyShow.visible !== s) { lobbyShow.visible = blueShow.visible = s; lobbyHid.visible = blueHid.visible = !s; doorGlass.visible = doorLeaves.visible = !s; }

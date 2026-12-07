@@ -638,7 +638,7 @@ function* plan(K, live, G) {
   for (const x of [4.0, 9.0]) { const zz = 18.6, yy = dk(zz) - 1.4; cylY('paint', x, zz, yy, yy + 0.18, 0.28, 12, C.grey); hq('light', x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, yy - 0.003, true); K.beam(B('metal', true), [x, yy + 0.18, zz], [x, dk(zz) - 0.05, zz], 0.02, C.dGrey); }
   yield;
 
-  // ================================================================ lights (6), interior boxes, nav
+  // ================================================================ lights (7), interior boxes, nav
   K.light(15.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
   K.light(15.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
   K.light(28.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });

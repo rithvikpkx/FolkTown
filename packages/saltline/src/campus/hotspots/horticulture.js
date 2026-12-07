@@ -18,6 +18,8 @@ import { kit, farTex, simplify } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { clayTile, carvedTex, hipRoof, railing, sconce, chimney, leafMat, leafyShrubs, fernMat, ferns } from './lib/alt-dorms-w-fh.js';
 import { ventTex, sash, hipCaps, gutters, setTex, herringTex, bandBrickTex, NB_SU as SU, NB_SV as SV, pathPoly, flowerMats, flowerBeds, gatePier, lattice, foliageMat, domeShrubs } from './lib/alt-dorms-w-ag-south.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/horticulture.json';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
@@ -171,5 +173,5 @@ export async function build() {
 
   const h = K.finish({ solids: [OSM], centre: [-31, 620], trees, stats: {} });
   const vx = -31, vz = 571, tx = -31, tz = 606;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/117396620'], clear: [CY, [[-63.6, 598.0], [2.6, 598.0], [2.6, 601.6], [-63.6, 601.6]], GARDEN, ...WALKS.map((w) => pathPoly(w, 2.2))] };
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/117396620'], clear: [CY, [[-63.6, 598.0], [2.6, 598.0], [2.6, 601.6], [-63.6, 601.6]], GARDEN, ...WALKS.map((w) => pathPoly(w, 2.2))] }, { auto: true });
 }

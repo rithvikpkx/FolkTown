@@ -18,6 +18,8 @@ import { westSite, picnic, signTex, SU, SV } from './lib/alt-dorms-w-modern.js';
 import { clayTile, hipRoof, panelTex, picketMat, paverTex, cafeSet, shadeSail, vq, fernMat, ferns, leafMat, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 import { upN } from './lib/g5-farwest-kit.js';
 import data from './data/alt-dorms-w.json';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hanley.json';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search); // comparison shots against tree-less archive photos
 
@@ -275,5 +277,6 @@ export async function build() {
 
   const h = K.finish({ solids: [data.gis.hnly.ring, LINK], centre: [-746, 287], trees: NOTREES ? [] : [...site.trees, ...birch], stats: {} });
   const vx = -705, vz = 312, tx = -728, tz = 290;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/283275000', 'way/1072474689', 'way/988509816', 'way/988509817', 'way/988509818'] };
+  // room-kit interior from the FMS plan (auto mode: the east door and the lab-school notch door are the entrances)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/283275000', 'way/1072474689', 'way/988509816', 'way/988509817', 'way/988509818'] }, { auto: true });
 }

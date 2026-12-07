@@ -10,6 +10,8 @@
 import { makeKit, makeFace, rBox, tube, blob, fillPoly, ribbon, inPoly, fBox } from './lib/alt-dorms-sw-kit.js';
 import { buildTwin, siteKit, SHARED_ES } from './lib/alt-dorms-sw-es.js';
 import SITE from './lib/alt-dorms-sw-site-es.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/shreve.json';
 
 const ID = 'shreve';
 const C = [-922, 55];
@@ -55,7 +57,11 @@ export async function build(G = {}, zone = {}) {
 
   // =========================================================== building (shared twin builder, mirrored)
   const frontFace = makeFace([-892.0, FZ], [-953.4, FZ], FRONT);
-  const { solids: twinSolids } = buildTwin(K, {
+  // room-kit ground floor from the plan (tools/plans): the shared twin builder is wrapped, not edited. Its ground-storey
+  // glass is veiled, its fake lobbies / vestibule floors and ceilings show only while the interior is hidden, and the
+  // four raised tower-end doors are the entrances (buildings/shreve.json exits; finish(auto) cuts them open)
+  const RK = roomkit(K, LAYOUT, { baseY });
+  const { solids: twinSolids } = RK.veil(() => RK.hide(() => buildTwin(K, {
     parts: PARTS, cx: -922, lantTop: 11.4, spandrel: '#c2babd', endStripW: 1.45, endStripIn: 3.4, endStripLime: 0.22, farBrick: '#86402f', inter: B.lobby,
     dockFace: [[-916.0, 85.3], [-928.8, 85.4]], sideDoors: DOORS, frontFace,
     towerSign: { a: [-953.4, 18.7], b: [-965.7, 18.8], at: [-958.6, 18.74], y: 7.0, text: 'SHREVE HALL', h: 0.36, color: '#e4e4e2' },
@@ -72,7 +78,12 @@ export async function build(G = {}, zone = {}) {
         [-903.4, -892.0, 'gdoor', { door: -897.6, cdep: 2.4 }],
       ],
     },
-  });
+  }), ['lobby', 'ifloor', 'ceil']));
+  // colliders for the tower-door flights the twin builder draws (3 risers of 0.16 up to the 0.48 floor)
+  for (const d of DOORS) {
+    const t = PARTS[d[0] < -922 ? 0 : 1].ring, f = makeFace(t[1], t[2], t), s = (d[0] - f.A[0]) * f.u[0] + (d[1] - f.A[1]) * f.u[1];
+    RK.steps(f, s - 1.4, s + 1.4, 1.3, 3, 0.16, 0.32);
+  }
 
   // =========================================================== site
   const rings = [OUTLINE];
@@ -136,16 +147,23 @@ export async function build(G = {}, zone = {}) {
   S.lawns(); // after trees: shade patches under the crowns
 
 
+  // the shell-covered parts leave the solids (the interior replaces them); the dock and the east vestibule stay
+  const SHELL = new Set(['tower', 'front', 'hall', 'low', 'lantern']);
+  const covers = PARTS.filter((p) => SHELL.has(p.t) && p.t !== 'lantern').map((p) => p.ring);
   const solids = [
-    ...twinSolids,
+    ...twinSolids.filter((s) => !SHELL.has(PARTS.find((p) => p.ring === s.poly)?.t)),
     { poly: VBOX, top: 3.5 },
   ];
   const view = { x: -925, z: 2, yaw: Math.PI };
-  return K.finish({
+  const out = K.finish({
     id: ID, G, baseY, pad: PAD, C, FAR: 280, trees, solids, clear: [PAD], view,
     replaces: ['way/128488704', 'relation/14480205', 'relation/14480206', 'relation/14480207', 'way/1087770428', 'way/1087770429', 'way/1087770430'],
     extra: { lamps: lamps.length },
   });
+  // raised volumes above the interior's storeys: the penthouses on the towers, the monitor over the hall
+  for (const p of PARTS.filter((q) => q.t === 'pent')) out.solids.push({ poly: p.ring, baseY: baseY + 20.5, topY: baseY + 25.8, surface: 'concrete' });
+  { const p = PARTS.find((q) => q.t === 'lantern'); out.solids.push({ poly: p.ring, baseY: baseY + 7.0, topY: baseY + 11.4, surface: 'concrete' }); }
+  return RK.finish(out, { auto: true, stoops: false, covers });
 }
 
 // Chaikin-smoothed polyline (rounds the corners where the OSM walks kink)

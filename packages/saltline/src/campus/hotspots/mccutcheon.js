@@ -7,6 +7,8 @@
 import { makeKit } from './lib/alt-dorms-sw-kit.js';
 import { buildHM, hmSite, SHARED_HM, HM } from './lib/alt-dorms-sw-hm.js';
 import SITE from './lib/alt-dorms-sw-site-hm.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/mccutcheon.json';
 
 const ID = 'mccutcheon';
 const C = [-1185, 249];
@@ -18,7 +20,8 @@ export async function build(G = {}, zone = {}) {
   K.M.brick.color.setRGB(0.65, 0.41, 0.38);
   K.M.spandrel.color.set('#7ea6cf');
   const baseY = K.base(G, SHARED_HM);
-  const b = buildHM(K, { id: ID, mirror: true, wingW: [-1103.8, -1104.5], ndoors: [[-1094.3, 217.2], [-1094.8, 278.8]], sign: 'McCUTCHEON HALL', farBrick: '#8a4a3c' });
+  const RK = roomkit(K, LAYOUT, { baseY }); // room-kit ground floor from the plan (veiled ground-storey glass, wing side doors open)
+  const b = buildHM(K, { id: ID, mirror: true, wingW: [-1103.8, -1104.5], ndoors: [[-1094.3, 217.2], [-1094.8, 278.8]], sign: 'McCUTCHEON HALL', farBrick: '#8a4a3c', RK });
   const { trees, lamps } = hmSite(K, SITE, b, {
     PAD, outline: SITE.misc.find((m) => m.id === 'way/508846929').pts,
     stalls: [[[-1152.5, 228.9], [-1137, 228.9], 5.4, 0.7], [[-1134, 265.6], [-1149.4, 265.6], 5.4, 0.75], [[-1140.9, 217.8], [-1140.9, 196], 5.4, 0.75]],
@@ -32,9 +35,12 @@ export async function build(G = {}, zone = {}) {
     courtTrees: [[-1196.2, 224.5, 'maple', 0.5], [-1183.4, 274.3, 'maple', 0.5]],
   });
   const view = { x: -1250, z: 249, yaw: -Math.PI / 2 };
-  return K.finish({
+  const h = K.finish({
     id: ID, G, baseY, pad: PAD, C, FAR: 300, trees, solids: b.solids, clear: [PAD], view,
     replaces: ['relation/12652930', 'way/508846929', 'way/1088309801'],
     extra: { lamps: lamps.length },
   });
+  // the raised box sits on the commons roof: a lifted solid over the room-kit's interior
+  h.solids.push({ poly: b.BOX, baseY: baseY + HM.COMM, topY: baseY + HM.BOX, surface: 'concrete' });
+  return RK.finish(h, { covers: b.covers });
 }

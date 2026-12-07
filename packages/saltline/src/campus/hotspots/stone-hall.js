@@ -14,6 +14,8 @@ import { makeKit, makeFace, fq, fBox, rBox, vCyl, fillPoly } from './lib/alt-dor
 import { std } from './lib/common.js';
 import { stairs } from './lib/alt-dorms-sw-es.js';
 import { addMat, hipBand, alumWin, flutedTex, farBays, farHip, vent, downspout } from './lib/alt-dorms-sw-central-a.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/stone-hall.json';
 
 const ID = 'stone-hall';
 const C = [-111, 291];
@@ -36,6 +38,8 @@ export async function build(G = {}, zone = {}) {
   addMat(K, 'fluted', std({ map: flutedTex(), roughness: 0.35, metalness: 0.55 }));
   addMat(K, 'louvre', std({ color: 0x9a9c98, roughness: 0.5, metalness: 0.4 }));
   const baseY = K.base(G, PAD);
+  // ground floor interior from the FMS plan (tools/plans): ground-floor glass is veiled, the two entrances open
+  const RK = roomkit(K, LAYOUT, { baseY });
   const faceOf = (ring, i) => makeFace(ring[i], ring[(i + 1) % ring.length], ring);
   const T = TALL.map((_, i) => faceOf(TALL, i)); // 0 N(east wing) 1 E 2 S 3 W(south wing) 4 N(south wing) 5 W(east wing)
   const BANDS = [[0, H.BASE, B.lime], [H.B10, H.B11, B.lime], [H.B20, H.B21, B.lime], [H.COR0, H.EAVE + 0.01, B.lime]];
@@ -86,6 +90,7 @@ export async function build(G = {}, zone = {}) {
   // ---------------- entrance (south front, OSM walk x -101.5): three-bay limestone frame, aluminium spandrels, glass doors
   const fS = T[2], xe = -101.5, se = -83.1 - xe + 0.0; // face runs east -> west
   const FW = 4.1, ent = [se - FW, 0, se + FW, 8.1];
+  RK.veil(() => {
   {
     const f = fS, o = -0.3, pw = 0.45, piw = 0.35, bw = (2 * FW - 2 * pw - 2 * piw) / 3;
     fBox(B.lime, f, se - FW, se - FW + pw, -0.02, 0.14, 0, 8.1, 1 / 2.5); fBox(B.lime, f, se + FW - pw, se + FW, -0.02, 0.14, 0, 8.1, 1 / 2.5);
@@ -102,7 +107,8 @@ export async function build(G = {}, zone = {}) {
       if (i === 1) { // double glass doors with a transom
         const d0 = m - 0.92, d1 = m + 0.92, dt = 3.25;
         K.glassQ(f, a, 1.0, d0, H.G1 - 0.06, o - 0.01, 2); K.glassQ(f, d1, 1.0, b, H.G1 - 0.06, o - 0.01, 2);
-        for (const [p, q] of [[d0, m - 0.01], [m + 0.01, d1]]) { fq(B.alum, f, p, 1.0, q, dt, o + 0.02); K.glassQ(f, p + 0.1, 1.15, q - 0.1, dt - 0.1, o + 0.025, 6); fBox(B.steel, f, (p < m ? q - 0.12 : p + 0.06), (p < m ? q - 0.06 : p + 0.12), o + 0.03, o + 0.1, 1.9, 2.5, 1); }
+        RK.hide(() => { for (const [p, q] of [[d0, m - 0.01], [m + 0.01, d1]]) { fq(B.alum, f, p, 1.0, q, dt, o + 0.02); K.glassQ(f, p + 0.1, 1.15, q - 0.1, dt - 0.1, o + 0.025, 6); fBox(B.steel, f, (p < m ? q - 0.12 : p + 0.06), (p < m ? q - 0.06 : p + 0.12), o + 0.03, o + 0.1, 1.9, 2.5, 1); } }, ['alum', 'glass', 'steel']);
+        RK.door(f, d0, d1, { y0: 1.0, y1: dt, o: -o });
         K.glassQ(f, d0, dt + 0.06, d1, H.G1 - 0.06, o + 0.02, 3); fq(B.alum, f, d0, dt, d1, dt + 0.06, o + 0.03);
         for (const s of [d0, d1]) fq(B.alum, f, s - 0.04, 1.0, s + 0.04, H.G1, o + 0.035);
         B.ifloor.q(f.P(d0, 1.01, 0), f.P(d1, 1.01, 0), f.P(d1, 1.01, o), f.P(d0, 1.01, o), 0.5, 0.5);
@@ -112,6 +118,7 @@ export async function build(G = {}, zone = {}) {
     // limestone landing the width of the frame, six steps down the middle with four rails, two planters at the foot
     fBox(B.lime, f, se - FW - 0.2, se + FW + 0.2, -0.05, 1.7, -0.3, 1.0, 1 / 2.5);
     stairs(K, f, se - 2.5, se + 2.5, 1.7, 6, { rise: 1.0 / 6, run: 0.33, rails: [se - 2.3, se - 0.75, se + 0.75, se + 2.3] });
+    RK.steps(f, se - FW - 0.2, se + FW + 0.2, 1.7, 1, 1.0, 0); RK.steps(f, se - 2.5, se + 2.5, 1.7, 6, 1.0 / 6, 0.33);
     for (const s of [se - 3.3, se + 3.3]) { const p = f.P(s, 0, 2.6); rBox(B.pre, p[0], p[2], 0.55, 0.35, 0, 0, 0.55, 1); rBox(B.mulch, p[0], p[2], 0.48, 0.28, 0, 0.55, 0.57, 1); for (const d of [-0.25, 0, 0.25]) vCyl(B.shrub2, p[0] + d, p[2], 0.16, 0.57, 0.8, 6, undefined, 0.05); }
   }
 
@@ -137,9 +144,11 @@ export async function build(G = {}, zone = {}) {
     holes.push([a - 0.35, 0, b + 0.35, yt + 0.5]);
     fBox(B.lime, f, a - 0.35, a, -0.02, 0.12, 0, yt + 0.5, 1 / 2.5); fBox(B.lime, f, b, b + 0.35, -0.02, 0.12, 0, yt + 0.5, 1 / 2.5); fBox(B.lime, f, a - 0.45, b + 0.45, -0.02, 0.18, yt, yt + 0.5, 1 / 2.5);
     fq(B.lime, f, a, 0, b, y0, -0.25, 1 / 2.5, 1 / 2.5); K.reveals(B.lime, f, a, y0, b, yt, 0.25, 0);
-    for (const [p, q] of [[a, sd - 0.01], [sd + 0.01, b]]) { fq(B.alum, f, p, y0, q, yt - 0.7, -0.24); K.glassQ(f, p + 0.1, y0 + 0.15, q - 0.1, yt - 0.8, -0.235, 6); }
+    RK.hide(() => { for (const [p, q] of [[a, sd - 0.01], [sd + 0.01, b]]) { fq(B.alum, f, p, y0, q, yt - 0.7, -0.24); K.glassQ(f, p + 0.1, y0 + 0.15, q - 0.1, yt - 0.8, -0.235, 6); } }, ['alum', 'glass']);
+    RK.door(f, a, b, { y0, y1: yt - 0.7, o: 0.25 });
     K.glassQ(f, a, yt - 0.64, b, yt, -0.25, 3); fq(B.alum, f, a, yt - 0.7, b, yt - 0.64, -0.23);
     stairs(K, f, a - 0.4, b + 0.4, 1.4, 5, { rise: 0.17, run: 0.32, rails: [a - 0.25, b + 0.25] });
+    RK.steps(f, a - 0.4, b + 0.4, 1.4, 5, 0.17, 0.32);
     tallFace(f, cs, { extra: holes });
     for (const s of [1.0, f.L - 1.0, f.L / 2]) downspout(K, f, s, H.EAVE - 0.2, 0.12, B.alum);
   }
@@ -189,6 +198,7 @@ export async function build(G = {}, zone = {}) {
     K.rtu(-108.2, 282, 2.4, 1.8, 1.1, H.LOW - 0.45); K.rtu(-108.4, 292, 2.0, 1.6, 1.0, H.LOW - 0.45);
     for (const [x, z] of [[-111.5, 277], [-105, 287], [-110.5, 297]]) vent(K, x, z, H.LOW - 0.45);
   }
+  });
 
   // ---------------- entrance forecourt (concrete with a red brick border, archive photo) + foundation hedges
   {
@@ -212,9 +222,8 @@ export async function build(G = {}, zone = {}) {
   fillPoly(K.farMat('roof', M.roof), LOW, H.LOW, 0.3); K.farPrism('fstpent', { wall: '#9a4e3e', wins: [] }, PENT, H.LOW, H.PENT, 3, H.PENT - H.LOW);
 
   const view = { x: -96, z: 352, yaw: 0.1 };
-  return K.finish({
-    id: ID, G, baseY, pad: PAD, C, FAR: 280,
-    solids: [{ poly: EWING, top: H.TOP }, { poly: SWING, top: H.TOP }, { poly: LOW, top: H.LOW }, { poly: PENT, top: H.PENT }],
-    view, replaces: ['way/117147178'],
-  });
+  // EWING, SWING and LOW: the room-kit's skin, floor and upper-storey colliders; the penthouse sits on the service roof
+  const h = K.finish({ id: ID, G, baseY, pad: PAD, C, FAR: 280, solids: [], view, replaces: ['way/117147178'] });
+  h.solids.push({ poly: PENT, baseY: baseY + H.LOW - 0.45, topY: baseY + H.PENT, surface: 'concrete' });
+  return RK.finish(h, { covers: [EWING, SWING, LOW] });
 }

@@ -7,9 +7,9 @@ vision: [V-NET-032]
 needs_gpu: false
 touches: [packages/shared/src/net/codec.ts, packages/shared/test/net/codec.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T11:07:01Z
+heartbeat: 2026-12-07T11:07:01Z
 attempts: 0
 branch: 
 sha: 
@@ -52,3 +52,6 @@ In `packages/shared/src/net/codec.ts` and `packages/shared/test/net/codec.test.t
     - per-entity encoded byte sizes strictly within `<= 13 B` (player), `<= 144 B` (own state), `<= 16 B` (vehicle), `<= 16 B` (NPC), and `<= 64` events;
     - `p99` delta-encoded snapshot size `<= 1,400 B` across the entire 10-minute full-room trace!
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/shared/src/net/codec.ts packages/shared/test/net/codec.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T11:07:01Z ft-worker-2: claimed

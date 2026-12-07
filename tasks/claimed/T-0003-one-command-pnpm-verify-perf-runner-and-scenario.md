@@ -65,3 +65,4 @@ Implement the one-command performance runner `pnpm verify:perf` and the determin
 
 ## Notes / handoff
 - 2026-12-07T05:36:59Z ft-worker-1: claimed
+- 2026-12-07T05:52:58Z ft-worker-1: Verified [cpu]: pnpm verify:perf --dry-run tools/perf/fixtures/pass exits 0 and renders full Markdown report; failing fixture exits 1; headless/hidden/CI/*.cs.purdue.edu refused with zero Chrome processes launched; non-M1 machines marked countsTowardBudgets: false; S1-S8 lint + unit tests (6/6), biome check, pnpm -r typecheck, saltline build, cpu-check OK (28/28), and vitest (71/71 files; note [perf] weekly M1 baseline run is for Rithvik on MacBookAir10,1 16 GB).

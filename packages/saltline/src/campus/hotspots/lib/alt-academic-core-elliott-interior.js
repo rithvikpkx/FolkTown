@@ -941,7 +941,7 @@ export function* elliottPlan(K, dry = false) {
     for (let th = -1.0; th <= 1.0; th += dth) {
       const x = CX + r * Math.sin(th),
         z = CZ - r * Math.cos(th);
-      const aisle = AIS.some((a) => Math.abs(th - a) * r < 0.65);
+      const aisle = AIS.some((a) => Math.abs(th - a) * r < 0.78); // 1.56 m aisles (capsule-walkable between the row colliders)
       const ok = !aisle && inSeat(x, z);
       if (ok && !cur) cur = [AIS.filter((a) => a < th).length, th, th];
       else if (ok) cur[2] = th;
@@ -1004,12 +1004,23 @@ export function* elliottPlan(K, dry = false) {
           pts = [];
         const rIn = ri - 0.5,
           rOut = ro + 0.42;
+        // a side that meets an aisle runs a straight 0.58 m off the aisle line (no jog between bands, so a capsule slides
+        // down the aisle); other sides (side walls, the mix position) follow the seat runs
+        const ends = (r, rr, a, b) => {
+          let t0 = a - 0.2 / r,
+            t1 = b + 0.2 / r;
+          if (s > 0 && t0 - (AIS[s - 1] + 0.58 / r) < 0.3 / r) t0 = AIS[s - 1] + 0.58 / rr;
+          if (s < SEC - 1 && AIS[s] - 0.58 / r - t1 < 0.3 / r) t1 = AIS[s] - 0.58 / rr;
+          return [t0, t1];
+        };
+        const [i0t, i1t] = ends(ri, rIn, ai, bi),
+          [o0t, o1t] = ends(ro, rOut, ao, bo);
         for (let k = 0; k <= 4; k++) {
-          const th = ai - 0.25 / ri + ((bi - ai + 0.5 / ri) * k) / 4;
+          const th = i0t + ((i1t - i0t) * k) / 4;
           pts.push([CX + rIn * Math.sin(th), CZ - rIn * Math.cos(th)]);
         }
         for (let k = 4; k >= 0; k--) {
-          const th = ao - 0.25 / ro + ((bo - ao + 0.5 / ro) * k) / 4;
+          const th = o0t + ((o1t - o0t) * k) / 4;
           pts.push([CX + rOut * Math.sin(th), CZ - rOut * Math.cos(th)]);
         }
         const zs = pts.map((p) => p[1]);

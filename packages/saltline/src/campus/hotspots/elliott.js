@@ -17,10 +17,12 @@
 //   low terracotta tile half-dome (quarter-ellipse to 17.35) with a bronze finial. Behind it a tall flat-topped brick box (x 13..45,
 //   top 27.8) with stone bands, slit vents, corner piers and a small penthouse.
 //   NE: low annex (OSM outline, 4.5 m) and the connector block that takes Hovde's bridge (to 12.85).
-// Interior (lazy, interiors phase 5 Dec 2026; lib/alt-academic-core-elliott-interior.js): in through the Deco door to the
-//   terrazzo foyer and rotunda in the drum, three doors in the partition into the back of the 58 x 44 m house (raked
-//   orchestra, balcony seen not reached), stairs up to the stage. Colliders from a dry pass of the same plan; the exterior
-//   shell opens only at the door (the hall/ring/box walls are now explicit solids instead of the one footprint prism).
+// Interior (lazy; rebuilt from the campus floor plans 7 Dec 2026, lib/alt-academic-core-elliott-interior.js): the public
+//   way in is the NE annex front under the Hovde bridge connector (open porch -> glass vestibule -> ground lobby GH01 ->
+//   two imperial stair halls -> first-floor lobby 1H01 -> six passages into the back of the house); the fan of raked rows
+//   falls to a curved forestage and the stage at the SW end, under the fly tower (the tall box). The 1st-floor plan puts the
+//   stair halls at first-floor height in the annex, so the annex is two storeys over x 14.9..43.5 (STB). The Deco door in
+//   the drum is closed (no interior behind it). Colliders from a dry pass of the same plan; the shell is explicit solids.
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
@@ -31,7 +33,7 @@ import { railing, handrail, lathe } from './lib/alt-academic-core-classical.js';
 import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-core-tile.js';
 import data from './data/elliott.json';
 import { createInterior, runPlan } from './lib/interior-kit.js';
-import { elliottPlan, elliottInteriorMats, HALL_POLY } from './lib/alt-academic-core-elliott-interior.js';
+import { EI, ELLIOTT_ROOMS, elliottPlan, elliottInteriorMats, elliottWarm } from './lib/alt-academic-core-elliott-interior.js';
 
 const ID = 'elliott';
 const OSM = 'way/74151922';
@@ -60,6 +62,23 @@ const ENT = { y: 0.76, x0: 26.4, x1: 31.8, z0: 87.0, z1: 89.2, n: 4, h: 0.19, t:
 const PLINTH = [DC[0] - ENT.w / 2 - 0.2, ENT.z1 + ENT.n * ENT.t, DC[0] + ENT.w / 2 + 0.2, ENT.z1 + ENT.n * ENT.t + 0.4], PLINTH_Y = 0.04;
 const ANNEX = [[55.9, 0], [55.8, -5.1], [55.4, -6.1], [54.7, -6.9], [53.6, -7.3], [46, -7.4], [45.9, -8.3], [45.3, -9], [44.5, -9.5], [32.9, -9.7], [25.6, -9.7], [14, -9.7], [13.1, -9.2], [12.7, -8.3], [12.5, -7.6], [5.1, -7.8], [4.2, -7.6], [3.3, -6.7], [2.9, -5.9], [2.8, 0]];
 const AN_H = 4.5, CONN = { x0: 25.4, x1: 33.0, z0: -9.7, z1: 0, y1: 12.85 };
+// two-storey part of the annex round the stair halls (the 1st-floor plan: stairs to the first floor either side of the
+// connector, low roof only beyond them); its front follows the annex outline
+const STB = { x0: 14.9, x1: 43.5, h: 7.6 };
+const STBP = [[STB.x0, -9.7], [CONN.x0, -9.7], [CONN.x1, -9.7], [STB.x1, -9.7 + ((STB.x1 - 32.9) / (44.5 - 32.9)) * 0.2], [STB.x1, 0], [STB.x0, 0]];
+const PORCH = { x0: EI.VX[0], x1: EI.VX[1], z0: -9.7, z1: EI.ZO, h: EI.GC }; // open porch under the connector
+/** clip a polygon to x <= c (keep < 0) or x >= c (keep > 0) */
+const clipX = (poly, c, keep) => {
+  const out = [], ins = (p) => (keep < 0 ? p[0] <= c : p[0] >= c);
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    if (ins(p)) out.push(p);
+    if (ins(p) !== ins(q)) { const t = (c - p[0]) / (q[0] - p[0]); out.push([c, p[1] + t * (q[1] - p[1])]); }
+  }
+  return out;
+};
+const ANNEX_W = clipX(ANNEX, STB.x0, -1), ANNEX_E = clipX(ANNEX, STB.x1, 1);
+const STAGE_X = [13.4, 45.2]; // the proscenium / stage-house opening through the hall's SW wall (to the stage ceiling, 15.0)
 
 // hall faces: a = left end seen from outside, u runs left -> right, n outward
 const LONG = { joints: [6.9, 15.4, 41.0, 49.5], wins: [11.2, 45.2], bay: true }, ENDF = { joints: [7, 51.6], wins: [14, 44.6], bay: false };
@@ -370,9 +389,13 @@ export async function build(G, zone) {
         fbox(f, 'limeP', u - 0.55, u + 0.55, 10.8, 11.4, 0, 0.05); fquad(K, f, 'panel', u - 0.5, u + 0.5, 10.83, 11.37, 0.06);
       }
     }
-    if (f.k === 'sw') { // the partition between the foyer and the house is the interior's (lazy): no exterior face behind the ring
-      bops.push({ u0: 8.6, u1: 49.6, v0: BASE, v1: 6.4, depth: 0, glass: null });
-      lops.push({ u0: 8.6, u1: 49.6, v0: -0.3, v1: BASE, depth: 0, glass: null });
+    if (f.k === 'sw') { // the stage house opens through the SW wall (the interior's black stage walls and ceiling at 15.0)
+      bops.push({ u0: STAGE_X[0], u1: STAGE_X[1], v0: BASE, v1: 15.0, depth: 0, glass: null });
+      lops.push({ u0: STAGE_X[0], u1: STAGE_X[1], v0: -0.3, v1: BASE, depth: 0, glass: null });
+    }
+    if (f.k === 'ne') { // the stair halls / vestibule / bridge bay stand against the NE wall inside the two-storey annex
+      bops.push({ u0: HX - STB.x1, u1: HX - STB.x0, v0: BASE, v1: STB.h, depth: 0, glass: null });
+      lops.push({ u0: HX - STB.x1, u1: HX - STB.x0, v0: -0.3, v1: BASE, depth: 0, glass: null });
     }
     K.wall(f.a, f.b, { y0: BASE, y1: WALL, ops: bops, mat: 'brick', su: 1, sv: 1, normal: f.n });
     if (f.k === 'se') lops.push({ u0: 2.6, u1: 4.0, v0: 0, v1: 2.7, depth: 0.25, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], recessMat: 'limeP', noSillFace: true });
@@ -409,12 +432,11 @@ export async function build(G, zone) {
       for (const p of [-4.68, -1.56, 1.56, 4.68]) { const [lx, , lz] = fp(f, BAY + p, 0, se ? 0.82 : 0.22); K.box('lamp', lx - 0.04, (se ? 3.6 : 1.9), lz - 0.04, lx + 0.04, (se ? 3.92 : 2.22), lz + 0.04); lantern(lx, lz, se ? 3.9 : 2.2); }
     }
   }
-  // limestone bands round the hall
-  K.band('limeP', HR, -0.3, 0.25, 0.06);
-  K.band('limeP', HR, 3.75, BASE, 0.08);
-  K.band('limeP', HR, 14.0, 14.3, 0.1);
-  K.band('limeP', HR, 14.5, 14.95, 0.32);
-  K.band('limeP', HR, 14.95, 15.2, 0.22);
+  // limestone bands round the hall (open at the stage opening and, below the annex top, at the stair-hall block)
+  const lowB = [[[STB.x1, 0], [HX, 0], [HX, HZ], [STAGE_X[1], HZ]], [[STAGE_X[0], HZ], [0, HZ], [0, 0], [STB.x0, 0]]];
+  const midB = [[[STAGE_X[0], HZ], [0, HZ], [0, 0], [HX, 0], [HX, HZ], [STAGE_X[1], HZ]]];
+  for (const p of lowB) { K.band('limeP', p, -0.3, 0.25, 0.06, { closed: false }); K.band('limeP', p, 3.75, BASE, 0.08, { closed: false }); }
+  for (const p of midB) { K.band('limeP', p, 14.0, 14.3, 0.1, { closed: false }); K.band('limeP', p, 14.5, 14.95, 0.32, { closed: false }); K.band('limeP', p, 14.95, 15.2, 0.22, { closed: false }); }
   K.band('limeP', HR, WALL, 17.4, 0.1);
   K.band('metal', HR, 17.4, EAVE, ROH);
   // SE: green awning over the service door at the SW end
@@ -457,10 +479,6 @@ export async function build(G, zone) {
       const u = e.L / 2, lops = [], bops = [], ch = e.L < 3;
       if (ch && baseW.includes(a)) for (const d of [-0.68, 0.68]) lops.push({ u0: u + d - 0.42, u1: u + d + 0.42, v0: 0.75, v1: 2.25, depth: 0.22, glass: 'glass', frame: 'bronze', fw: 0.05, mull: [0.5], sill: { mat: 'limeP', h: 0.08, out: 0.05 } });
       if (ch && bandW.includes(a)) for (const d of [-0.68, 0.68]) bops.push({ u0: u + d - 0.4, u1: u + d + 0.4, v0: 4.3, v1: 5.6, depth: 0.18, glass: 'glass', frame: 'bronze', fw: 0.05, recessMat: 'limeP', sill: { mat: 'limeP', h: 0.08, out: 0.05 } });
-      if (a < 7.6) { // the axis chords: the doorway behind the frontispiece (x 28.15..30.05, up to 2.9)
-        const ua = uK(e.a, e.b, e.n, [28.15, mz]), ub = uK(e.a, e.b, e.n, [30.05, mz]), u0 = Math.max(0, Math.min(ua, ub)), u1 = Math.min(e.L, Math.max(ua, ub));
-        if (u1 - u0 > 0.05) lops.push({ u0, u1, v0: -0.3, v1: 2.9, depth: 0, glass: null });
-      }
       K.wall(e.a, e.b, { y0: -0.3, y1: 3.55, ops: lops, mat: 'lime', su: 1, sv: 1, normal: e.n });
       K.wall(e.a, e.b, { y0: 3.75, y1: 6.1, ops: bops, mat: 'brick', su: 1, sv: 1, normal: e.n });
       if (ch && ac.some((q) => Math.abs(q - th) < 0.1)) { // window AC unit under one of the band windows
@@ -470,9 +488,9 @@ export async function build(G, zone) {
     K.band('limeP', LR, -0.3, 0.25, 0.05, { closed: false });
     K.band('limeP', LR, 3.55, 3.75, 0.07, { closed: false });
     K.band('limeP', LR, 6.1, RING_TOP, 0.14, { closed: false });
-    { // ring roof: an annulus round the upper drum (the rotunda rises inside it) + the crossover under the tall box
+    { // ring roof: an annulus round the upper drum + the crossover under the tall box, open over the stage (x 13.4..45.2)
       const RL = K.b('roofL'), y = RING_TOP - 0.03;
-      for (const q of [rect(DC[0] - R1, HZ, DC[0] + R1, 62.4), rect(DC[0] - R1, 62.4, DC[0] - R2 + 0.1, DC[1]), rect(DC[0] + R2 - 0.1, 62.4, DC[0] + R1, DC[1])]) fillPoly(RL, q, y, 0.5);
+      for (const q of [rect(DC[0] - R1, HZ, STAGE_X[0], 62.4), rect(STAGE_X[1], HZ, DC[0] + R1, 62.4), rect(STAGE_X[0], 62.3, STAGE_X[1], 62.4), rect(DC[0] - R1, 62.4, DC[0] - R2 + 0.1, DC[1]), rect(DC[0] + R2 - 0.1, 62.4, DC[0] + R1, DC[1])]) fillPoly(RL, q, y, 0.5);
       for (let a = -90; a < 90 - 1e-6; a += 1.5) fillPoly(RL, [arcP(R2 - 0.1, a), arcP(R2 - 0.1, a + 1.5), arcP(R1 - 0.05, a + 1.5), arcP(R1 - 0.05, a)], y, 0.5);
     }
   }
@@ -517,7 +535,7 @@ export async function build(G, zone) {
       for (let k = 0; k < 4; k++) K.box('slit', x0 + 0.06, 4.55 + k * 0.17, 87.95, x1 - 0.06, 4.58 + k * 0.17, 87.97); // horizontal grooves
       const xi = x0 < 29 ? x1 - 0.3 : x0; K.box('lime', xi, 5.3, 86.9, xi + 0.3, 5.62, 87.85); // stepped top beside the ribs
     }
-    K.wall([28.15, zf], [30.05, zf], { y0, y1: 5.3, mat: 'lime', su: 1, sv: 1, normal: [0, 1], ops: [{ u0: 0.05, u1: 1.85, v0: y0, v1: 2.9, depth: 0.3, glass: null, frame: 'bronze', fw: 0.07, recessMat: 'limeP', noSillFace: true }] }); // open doorway into the foyer (1.8 x 2.14 m)
+    K.wall([28.15, zf], [30.05, zf], { y0, y1: 5.3, mat: 'lime', su: 1, sv: 1, normal: [0, 1], ops: [{ u0: 0.05, u1: 1.85, v0: y0, v1: 2.9, depth: 0.3, glass: 'glassD', frame: 'bronze', fw: 0.07, mull: [0.5], recessMat: 'limeP', noSillFace: true }] }); // the Deco doors (1.8 x 2.14 m), closed: the public way in is the NE annex
     K.box('limeP', 28.05, 2.9, zf, 30.15, 3.0, zf + 0.08);
     K.box('limeP', 28.15, 3.32, zf, 30.05, 3.38, zf + 0.1);
     strokeText3D(K, 'letters', 'PURDUE BANDS', (u) => ({ p: [DC[0] + u, 3.135, zf], t: [1, 0], n: [0, 1] }), { h: 0.26, w: 0.13, gap: 0.03, space: 0.12, thick: 0.05, depth: 0.018 });
@@ -582,18 +600,61 @@ export async function build(G, zone) {
         ops.push({ u0: q, u1: q + 1.3, v0: 1.2, v1: 2.9, depth: 0.25, glass: 'glass', frame: 'bronze', fw: 0.05, mull: [0.5], sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
       }
       if (Math.abs(e.a[0] - 55.9) < 0.2 && Math.abs(e.b[0] - 55.8) < 0.3) ops.push({ u0: e.L / 2 - 1.0, u1: e.L / 2 + 1.0, v0: 0, v1: 2.4, depth: 0.2, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], noSillFace: true });
+      if (e.a[1] < -9.6 && e.b[1] < -9.6 && Math.min(e.a[0], e.b[0]) < PORCH.x0 && Math.max(e.a[0], e.b[0]) > PORCH.x1) { // the porch mouth
+        const ua = uK(e.a, e.b, e.n, [PORCH.x0, -9.7]), ub = uK(e.a, e.b, e.n, [PORCH.x1, -9.7]);
+        ops.push({ u0: Math.min(ua, ub), u1: Math.max(ua, ub), v0: -0.3, v1: PORCH.h, depth: 0.3, glass: null, recessMat: 'limeP' });
+      }
       K.wall(e.a, e.b, { y0: -0.3, y1: 3.9, ops, mat: 'brick', su: 1, sv: 1, normal: e.n });
     }
-    K.band('limeP', AP, -0.3, 0.6, 0.06, { closed: false });
+    { // base band: split at the porch mouth
+      const i = AP.findIndex(([x, z]) => z < -9.6 && x > PORCH.x1);
+      K.band('limeP', [...AP.slice(0, i + 1), [PORCH.x1 + 0.3, -9.7]], -0.3, 0.6, 0.06, { closed: false });
+      K.band('limeP', [[PORCH.x0 - 0.3, -9.7], ...AP.slice(i + 1)], -0.3, 0.6, 0.06, { closed: false });
+    }
     K.band('limeP', AP, 3.9, AN_H, 0.25, { closed: false });
-    fillPoly(K.b('roofF'), AP, AN_H - 0.02, 0.5);
+    for (const p of [ANNEX_W, ANNEX_E]) fillPoly(K.b('roofF'), p, AN_H - 0.02, 0.5); // (none over the two-storey block)
+    // porch: limestone reveals, soffit with downlights, a step-free floor, the vestibule's outer glass doors (z -5.2; the
+    // interior's colliders: closed side leaves, two open centre leaves)
+    {
+      const { x0: px0, x1: px1, z0: pz0, z1: pz1, h: ph } = PORCH, AXp = EI.AX;
+      K.box('step', px0, -0.3, pz0 - 0.3, px1, EI.GY, pz1, { skip: ['bottom'] });
+      K.box('limeP', px0 - 0.3, -0.3, pz0, px0, ph, pz1, { skip: ['bottom'] });
+      K.box('limeP', px1, -0.3, pz0, px1 + 0.3, ph, pz1, { skip: ['bottom'] });
+      K.box('limeP', px0 - 0.3, ph, pz0 - 0.3, px1 + 0.3, ph + 0.4, pz1, { skip: ['top'] });
+      for (const z of [-8.6, -6.6]) for (const x of [AXp - 1.6, AXp + 1.6]) { K.box('lamp', x - 0.2, ph - 0.03, z - 0.2, x + 0.2, ph, z + 0.2); K.box('lampG', x - 0.15, ph - 0.035, z - 0.15, x + 0.15, ph - 0.03, z + 0.15); }
+      const zd = pz1;
+      for (const x of [px0 + 0.05, AXp - 1.6, AXp + 1.6, px1 - 0.05]) K.box('bronze', x - 0.05, EI.GY, zd - 0.06, x + 0.05, ph, zd + 0.06);
+      K.box('bronze', px0, 2.4, zd - 0.07, px1, 2.5, zd + 0.07);
+      for (const [a, b] of [[px0 + 0.1, AXp - 1.65], [AXp + 1.65, px1 - 0.1]]) {
+        K.box('glassD', a, EI.GY + 0.12, zd - 0.01, b, 2.4, zd + 0.01);
+        K.box('bronze', a, EI.GY, zd - 0.03, b, EI.GY + 0.12, zd + 0.03);
+      }
+      K.box('glassD', px0 + 0.1, 2.5, zd - 0.01, px1 - 0.1, ph, zd + 0.01); // transom
+      for (const [hx, s] of [[AXp - 1.6, 1], [AXp + 1.6, -1]]) { // open leaves, swung out onto the porch
+        const xa = hx + s * 0.06, xb = hx + s * 0.1;
+        K.box('glassD', Math.min(xa, xb), EI.GY + 0.12, zd - 1.5, Math.max(xa, xb), 2.36, zd - 0.06);
+        K.box('bronze', Math.min(xa, xb) - 0.02, EI.GY, zd - 1.5, Math.max(xa, xb) + 0.02, EI.GY + 0.12, zd - 0.06);
+      }
+      solids.push(...[[AXp - 1.6, 1], [AXp + 1.6, -1]].map(([hx, s]) => ({ poly: rect(hx + s * 0.02, zd - 1.5, hx + s * 0.14, zd - 0.06).map(([a, b]) => W(a, b)), topY: 2.4, noNav: true })));
+    }
+    // two-storey block over the stair halls (brick, limestone coping, dark first-floor windows), the connector in its middle
+    for (const e of wallEdges(STBP)) {
+      if (e.a[1] > -0.01 && e.b[1] > -0.01) continue; // on the hall face
+      if (e.a[1] < -9.6 && e.b[1] < -9.6 && Math.min(e.a[0], e.b[0]) >= CONN.x0 - 0.01 && Math.max(e.a[0], e.b[0]) <= CONN.x1 + 0.01) continue; // the connector's
+      const ops = [];
+      if (e.L > 8) for (let q = 2.4; q < e.L - 1.8; q += 3.2) ops.push({ u0: q, u1: q + 1.2, v0: 5.0, v1: 6.8, depth: 0.2, glass: 'glassD', frame: 'bronze', fw: 0.05, mull: [0.5], sill: { mat: 'limeP', h: 0.1, out: 0.06 } });
+      K.wall(e.a, e.b, { y0: AN_H - 0.1, y1: STB.h, ops, mat: 'brick', su: 1, sv: 1, normal: e.n });
+    }
+    fillPoly(K.b('roofF'), STBP, STB.h - 0.02, 0.5);
+    for (const p of [[STBP[5], STBP[0], STBP[1]], [STBP[2], STBP[3], STBP[4]]]) K.band('limeP', p, STB.h - 0.25, STB.h + 0.1, 0.12, { closed: false });
     // connector block that receives Hovde's 2-storey bridge on its NE face
     const { x0, x1, z0, z1, y1 } = CONN, cr = rect(x0, z0, x1, z1);
     for (const e of wallEdges(cr)) {
       if (e.n[1] > 0.5) continue;
       const ops = [];
-      if (Math.abs(e.n[0]) > 0.5) for (const zc of [-7.2, -4.8, -2.4]) for (const [v0, v1] of [[4.9, 6.9], [8.1, 10.3]]) { const u = (zc - e.a[1]) * Math.sign(e.b[1] - e.a[1]); ops.push({ u0: u - 0.6, u1: u + 0.6, v0, v1, depth: 0.2, glass: 'glass', frame: 'bronze', fw: 0.06, mull: [0.5], sill: { mat: 'limeP', h: 0.1, out: 0.06 } }); }
-      K.wall(e.a, e.b, { y0: AN_H - 0.1, y1, ops, mat: 'brick', su: 1, sv: 1, normal: e.n });
+      const side = Math.abs(e.n[0]) > 0.5; // the sides rise out of the two-storey block (the stair halls stand against them)
+      if (side) for (const zc of [-7.2, -4.8, -2.4]) for (const [v0, v1] of [[8.1, 10.3]]) { const u = (zc - e.a[1]) * Math.sign(e.b[1] - e.a[1]); ops.push({ u0: u - 0.6, u1: u + 0.6, v0, v1, depth: 0.2, glass: 'glass', frame: 'bronze', fw: 0.06, mull: [0.5], sill: { mat: 'limeP', h: 0.1, out: 0.06 } }); }
+      K.wall(e.a, e.b, { y0: side ? STB.h - 0.1 : AN_H - 0.1, y1, ops, mat: 'brick', su: 1, sv: 1, normal: e.n });
     }
     K.parapet('brick', cr, y1 - 0.5, y1, 0.3, { coping: 'limeP', copOut: 0.05, copH: 0.1 });
     fillPoly(K.b('roofF'), cr, y1 - 0.5, 0.5);
@@ -655,6 +716,11 @@ export async function build(G, zone) {
       }
     }
     fillPoly(F.b('roofF'), ANNEX, AN_H, 0.5);
+    for (const e of wallEdges(STBP)) { // two-storey block
+      if ((e.a[1] > -0.01 && e.b[1] > -0.01) || (e.a[1] < -9.6 && e.b[1] < -9.6 && Math.min(e.a[0], e.b[0]) >= CONN.x0 - 0.01 && Math.max(e.a[0], e.b[0]) <= CONN.x1 + 0.01)) continue;
+      FA.q([e.a[0], AN_H, e.a[1]], [e.b[0], AN_H, e.b[1]], [e.b[0], STB.h, e.b[1]], [e.a[0], STB.h, e.a[1]], 1, 1, uvR(AT.F3, 0, 0.3, Math.min(1, e.L / 6.4), 1));
+    }
+    fillPoly(F.b('roofF'), STBP, STB.h, 0.5);
     { const { x0, x1, z0, z1, y1 } = CONN; for (const e of wallEdges(rect(x0, z0, x1, z1))) { if (e.n[1] > 0.5) continue; FA.q([e.a[0], AN_H, e.a[1]], [e.b[0], AN_H, e.b[1]], [e.b[0], y1, e.b[1]], [e.a[0], y1, e.a[1]], 1, 1, Math.abs(e.n[0]) > 0.5 ? uvR(AT.H) : uvR(AT.I)); } fillPoly(F.b('roofF'), rect(x0, z0, x1, z1), y1, 0.5); }
   }
 
@@ -736,74 +802,83 @@ export async function build(G, zone) {
 
   // ================= solids / clear / floor / view =================
   // The building is enterable (lazy interior): instead of one prism over the whole footprint, the shell is explicit solids
-  // (hall walls, ring chords open at the Deco door, frontispiece piers + lintel, roofs and the box from their soffits, with
-  // proxyFrom 0 so the far proxy stays a closed block); the interior's own colliders come from a dry pass of the plan.
+  // (hall walls open at the annex block and the stage opening, the drum and ring sealed, the two-storey annex block and the
+  // connector round the stair halls / vestibule / porch, roofs and the box from their soffits, with proxyFrom 0 so the far
+  // proxy stays a closed block); the interior's own colliders come from a dry pass of the plan.
   const S = (poly, o = {}) => solids.push({ poly: poly.map(([x, z]) => W(x, z)), ...o });
-  const arcQ = (r0, r1, a, b) => [arcP(r0, a), arcP(r1, a), arcP(r1, b), arcP(r0, b)];
-  for (const q of [rect(0, 0, 0.5, HZ), rect(HX - 0.5, 0, HX, HZ), rect(0.5, 0, HX - 0.5, 0.5), rect(0.5, HZ - 0.5, 8.6, HZ), rect(49.6, HZ - 0.5, HX - 0.5, HZ)]) S(q, { topY: EAVE });
-  S(rect(8.6, HZ - 0.5, 49.6, HZ), { baseY: 6.4, topY: EAVE }); // over the partition (the interior's wall with three doors)
-  S(rect(DC[0] - R1, HZ, DC[0] - R1 + 0.5, DC[1]), { topY: RING_TOP }); S(rect(DC[0] + R1 - 0.5, HZ, DC[0] + R1, DC[1]), { topY: RING_TOP });
-  const CUT = Math.asin(0.95 / 20.75) / D2R; // half the doorway (x 28.15..30.05) in degrees on the ring
-  for (let a = -90; a < 90 - 1e-6; a += 7.5) {
-    const b = a + 7.5;
-    if (Math.abs(a) < 1e-6) S(arcQ(R1 - 0.5, R1, CUT, b), { topY: RING_TOP });
-    else if (Math.abs(b) < 1e-6) S(arcQ(R1 - 0.5, R1, a, -CUT), { topY: RING_TOP });
-    else S(arcQ(R1 - 0.5, R1, a, b), { topY: RING_TOP });
-  }
+  for (const q of [rect(0, 0, 0.5, HZ), rect(HX - 0.5, 0, HX, HZ), rect(0.5, 0, STB.x0, 0.5), rect(STB.x1, 0, HX - 0.5, 0.5), rect(0.5, HZ - 0.5, STAGE_X[0], HZ), rect(STAGE_X[1], HZ - 0.5, HX - 0.5, HZ)]) S(q, { topY: EAVE });
+  S(rect(STB.x0, 0, STB.x1, 0.5), { baseY: EI.SC, topY: EAVE }); // NE wall over the stair halls / vestibule openings
+  S(rect(STAGE_X[0], HZ - 0.5, STAGE_X[1], HZ), { baseY: 15.0, topY: EAVE }); // SW wall over the stage opening
+  // the drum and the lower ring are sealed (no interior behind the Deco door): solid from the ground, round the stage house
+  S(rect(DC[0] - R1, HZ, STAGE_X[0], DC[1]), { topY: RING_TOP }); S(rect(STAGE_X[1], HZ, DC[0] + R1, DC[1]), { topY: RING_TOP });
+  S(rect(STAGE_X[0], 62.3, STAGE_X[1], DC[1]), { topY: RING_TOP });
+  for (let a = -90; a < 90 - 1e-6; a += 7.5) S([DC, arcP(R1, a), arcP(R1, a + 7.5)], { topY: RING_TOP });
   S(rect(27.4, 86.9, 28.15, 87.95), { topY: 5.62 }); S(rect(30.05, 86.9, 30.8, 87.95), { topY: 5.62 });
-  S(rect(28.15, 86.85, 30.05, 87.95), { baseY: 2.9, topY: RING_TOP, noNav: true }); // over the doorway
+  S(rect(28.15, 86.85, 30.05, 87.95), { topY: RING_TOP }); // the closed Deco doors
   // entrance landing + steps (K.steps: step i covers i*t..(i+1)*t out from the bottom edge at height (i+1)*h)
   S(rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1), { topY: ENT.y });
   for (let i = 0, zb = ENT.z1 + ENT.n * ENT.t; i < ENT.n; i++) S(rect(DC[0] - ENT.w / 2, zb - (i + 1) * ENT.t, DC[0] + ENT.w / 2, zb - i * ENT.t), { topY: (i + 1) * ENT.h });
   // curb step: the sidewalk sits 0.1-0.2 m below the module base, so without it the first rise from the ground to step 2
   // (within walk mode's 0.4 m radius of the bottom tread) is more than a step and ?walk=1 stalls at the foot of the stair
   S(rect(...PLINTH), { topY: PLINTH_Y });
-  S(ANNEX, { topY: AN_H }); S(rect(CONN.x0, CONN.z0, CONN.x1, CONN.z1), { topY: CONN.y1 });
+  // annex: the low wings either side, the two-storey block (front + side walls, roof over the stair halls), the connector
+  // (porch reveals, over the porch, over the bridge bay)
+  for (const p of [ANNEX_W, ANNEX_E]) S(p, { topY: AN_H });
+  S(rect(STB.x0, -9.7, CONN.x0, -7.3), { topY: STB.h }); S([[CONN.x1, -9.7], [STB.x1, STBP[3][1]], [STB.x1, -7.3], [CONN.x1, -7.3]], { topY: STB.h });
+  S(rect(STB.x0, -7.3, EI.HALLS[0][0], 0), { topY: STB.h }); S(rect(EI.HALLS[1][1], -7.3, STB.x1, 0), { topY: STB.h });
+  S(STBP, { baseY: EI.SC, topY: STB.h, proxyFrom: 0 });
+  S(rect(CONN.x0, -9.7, PORCH.x0, -7.0), { topY: CONN.y1 }); S(rect(PORCH.x1, -9.7, CONN.x1, -7.0), { topY: CONN.y1 });
+  S(rect(PORCH.x0, -9.7, PORCH.x1, -7.0), { baseY: PORCH.h, topY: CONN.y1, proxyFrom: 0 });
+  S(rect(CONN.x0, -9.7, CONN.x1, 0), { baseY: EI.C1, topY: CONN.y1, proxyFrom: 0 });
   S(HR, { baseY: 16.4, topY: 22.5, proxyFrom: 0 }); // hall roof over the house ceiling
-  S(rect(DC[0] - R1, HZ, DC[0] + R1, 62.4), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 }); // ring roof over the foyer ceiling
-  S(rect(DC[0] - R1, 62.4, DC[0] - R2 + 0.5, DC[1]), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 }); S(rect(DC[0] + R2 - 0.5, 62.4, DC[0] + R1, DC[1]), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 });
-  for (let a = -90; a < 90 - 1e-6; a += 7.5) S(arcQ(R2 - 0.5, R1, a, a + 7.5), { baseY: 5.9, topY: RING_TOP, proxyFrom: 0 });
-  for (let a = -90; a < 90 - 1e-6; a += 6) S(arcQ(R2 - 0.5, R2, a, a + 6), { baseY: 5.9, topY: UD.top, noProxy: true }); // upper drum wall round the rotunda
-  S(rect(DC[0] - R2, 62.4, DC[0] - R2 + 0.5, DC[1]), { baseY: 5.9, topY: UD.top, noProxy: true }); S(rect(DC[0] + R2 - 0.5, 62.4, DC[0] + R2, DC[1]), { baseY: 5.9, topY: UD.top, noProxy: true });
-  S(UR, { baseY: 14.9, topY: DOME.y0 + DOME.H, proxyFrom: 0 }); // dome over the rotunda soffit
+  S(UR, { topY: DOME.y0 + DOME.H }); // upper drum + dome (sealed)
   S(rect(BX0, 50.4, BX1, HZ), { baseY: 16.4, topY: BT, proxyFrom: 0 }); // tall box over the house ceiling
-  S([[BX0, HZ], [BX1, HZ], ...BOX.slice(2)], { baseY: RING_TOP, topY: BT, proxyFrom: 0 }); // tall box over the foyer
+  S([[BX0, HZ], [BX1, HZ], ...BOX.slice(2)], { baseY: 15.0, topY: BT, proxyFrom: 0 }); // tall box over the stage ceiling
+  for (const q of [rect(BX0 - 0.35, HZ, STAGE_X[0], 62.75), rect(STAGE_X[1], HZ, BX1 + 0.35, 62.75), rect(STAGE_X[0], 62.3, STAGE_X[1], 62.75)]) S(q, { baseY: RING_TOP - 0.1, topY: 15.0, proxyFrom: 0 }); // round the stage house
   // interior colliders, lights, nav (eager); meshes are lazy (interior.build)
   const DK = createInterior({ baseY: 0, origin: O, yaw: TH, dry: true, name: ID + '-interior' });
   runPlan(elliottPlan(DK, true)); // world: unsliced (colliders now)
   const dk = DK.finish();
-  // world: materials made ahead while approaching (interior.warm); the build in ~6 ms slices, once (re-entry: same promise)
-  let warmM = null, building = null;
-  const iwarm = [() => { warmM ??= elliottInteriorMats(); }];
+  // world: the canvas atlas in staged steps and the materials (lazy getters) made ahead while approaching (interior.warm);
+  // the build in ~6 ms slices, once (re-entry: same promise)
+  const IM = elliottInteriorMats();
+  let building = null;
   const ibuild = () => (building ??= (async () => {
-    const IK = createInterior({ baseY: 0, origin: O, yaw: TH, meshOnly: true, materials: warmM ?? elliottInteriorMats(), name: ID + '-interior' });
-    warmM = null; await runPlan(elliottPlan(IK, false), 6);
-    const { tris } = IK.finish();
-    IK.group.userData.tris = tris;
-    IK.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); // no sun shadow inside (the shells cast none)
+    const IK = createInterior({ baseY: 0, origin: O, yaw: TH, meshOnly: true, materials: IM, name: ID + '-interior' });
+    await runPlan(elliottPlan(IK, false), 6);
+    IK.finish();
+    for (const o of [...IK.group.children]) if (o.isMesh && o.material?.visible === false) { IK.group.remove(o); o.geometry.dispose(); }
+    let tris = 0;
+    IK.group.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = false; o.receiveShadow = false; // no sun shadow inside (the shells cast none)
+      const g = o.geometry; tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+    });
+    IK.group.userData.tris = Math.round(tris);
     return { group: IK.group };
   })());
-  // camera-containment boxes: world-aligned 2.5 m rows of runs inside the hall + foyer outline
+  // camera-containment boxes: world-aligned 2.5 m rows of runs inside each room outline (house + stage, lobbies, stair halls,
+  // vestibule / bridge bay), plus the kit's own
   const interiorBoxes = [];
-  {
-    const HW = HALL_POLY.map(([x, z]) => W(x, z)), xs = HW.map((p) => p[0]), zs = HW.map((p) => p[1]);
-    const inH = (X, Z) => { const [x, z] = L(X, Z); return inPoly(x, z, HALL_POLY); };
+  for (const [poly, by0, by1] of ELLIOTT_ROOMS) {
+    const HW = poly.map(([x, z]) => W(x, z)), xs = HW.map((p) => p[0]), zs = HW.map((p) => p[1]);
+    const inH = (X, Z) => { const [x, z] = L(X, Z); return inPoly(x, z, poly); };
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     for (let z0 = Math.min(...zs); z0 < Math.max(...zs); z0 += 2.5) {
       const z1 = z0 + 2.5; let run = null;
-      const close = (xe) => { if (run !== null && xe - run >= 2) interiorBoxes.push({ min: [run, -0.5, z0], max: [xe, 17, z1] }); run = null; };
+      const close = (xe) => { if (run !== null && xe - run >= 2) interiorBoxes.push({ min: [run, by0, z0], max: [xe, by1, z1] }); run = null; };
       for (let x = x0; x <= x1 + 1e-6; x += 0.5) {
         const ok = inH(x, z0) && inH(x, z0 + 1.25) && inH(x, z1);
         if (ok && run === null) run = x; else if (!ok && run !== null) close(x - 0.5);
       }
       close(x1);
     }
-    interiorBoxes.push(...dk.interiorBoxes);
   }
+  interiorBoxes.push(...dk.interiorBoxes);
   const covers = [data.ring.map(([x, z]) => [x, z])]; // the old footprint stands in for the split solids (street furniture)
   const terrW = rect(HX, ST.z0, TERR.x1 + 0.5, TERR.z1 + 0.5).map(([x, z]) => W(x, z));
   const entW = rect(ENT.x0, ENT.z0, ENT.x1, ENT.z1 + ENT.n * ENT.t).map(([x, z]) => W(x, z));
-  const clear = [ringW, terrW, entW, rect(20.5, 86, 37.7, ENT.z1 + ENT.n * ENT.t + 3.0).map(([x, z]) => W(x, z)), rect(55.9, -4.4, 59.8, -0.4).map(([x, z]) => W(x, z)),
+  const clear = [ringW, terrW, entW, rect(20.5, 86, 37.7, ENT.z1 + ENT.n * ENT.t + 3.0).map(([x, z]) => W(x, z)), rect(55.9, -4.4, 59.8, -0.4).map(([x, z]) => W(x, z)), rect(PORCH.x0 - 0.5, -12.5, PORCH.x1 + 0.5, PORCH.z1).map(([x, z]) => W(x, z)),
     // the shared context-tree layer plants the same OSM nodes (random species, late-season yellow/orange accents): a 1 m clear
     // square on each node removes its copy so only this module's summer-green, crown-lifted tree (or none, in the door wedge) stands
     ...treePts0.map(([x, z]) => rect(x - 0.5, z - 0.5, x + 0.5, z + 0.5))];
@@ -823,11 +898,14 @@ export async function build(G, zone) {
   solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
   solids.push(...dk.solids); // interior (dry pass)
   noGrass.push(ringW);
-  const navOpen = [...dk.navOpen, [...W(DC[0], 85.5), ...W(DC[0], 90.6), 1.6]]; // through the Deco door
-  const interior = { anchor: W(DC[0], 50), radius: 120, show: 10, see: 60, entrances: [[...W(DC[0], 88.5), ENT.y + 1.5]], warm: iwarm, build: ibuild };
-  // team world: the hall as one yawed air box for render.js' interior haze (hotspots.js `hazeBoxes`), so the haze fills the whole
-  // house instead of the 2.5 m camera row the camera stands in (the seams in the stage view); foyer boxes stay axis aligned
-  const hazeBoxes = [{ c: [...W(29.3, 28.325)].flatMap((v, i) => (i ? [8.25, v] : [v])), h: [28.8, 8.75, 27.825], yaw: TH }];
+  const navOpen = [...dk.navOpen]; // (the porch route in from the annex front is the plan's)
+  // the loader shows the built interior when the porch mouth is in view within `see`; through the open vestibule doors the
+  // cut-away hall wall would show the void behind it otherwise
+  const interior = { anchor: W(EI.XC, 25), radius: 120, show: 10, see: 120, entrances: [[...W(EI.AX, -10.5), EI.GY + 1.5]], warm: [...elliottWarm(), IM], build: ibuild };
+  // team world: the house and the stage house as yawed air boxes for render.js' interior haze (hotspots.js `hazeBoxes`), so the
+  // haze fills the whole house instead of the 2.5 m camera row the camera stands in
+  const hb = (x0, y0, z0, x1, y1, z1) => { const c = W((x0 + x1) / 2, (z0 + z1) / 2); return { c: [c[0], (y0 + y1) / 2, c[1]], h: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], yaw: TH }; };
+  const hazeBoxes = [hb(3.1, EI.HF, EI.ZB, 55.5, EI.HC, EI.ZP), hb(13.7, EI.SY, EI.ZP, 44.9, 15.0, EI.ZS)];
   // interiorFog 0.12 (hifi/hotspots.js): the default 7x dusty-interior air greyed the 58 m house, and 0.3 still bloomed at the stage
   return { id: ID, group, solids, interiorFog: 0.12, boxes: dk.boxes, interiorBoxes, hazeBoxes, lights: dk.lights, navOpen, interior, covers, clear, noGrass, replaces: [OSM], footprints: [ringW], floor, view, stats };
 }

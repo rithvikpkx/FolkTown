@@ -530,7 +530,7 @@ if (process.argv.includes('--write-waivers')) {
     }
   writeFileSync(
     waiverFile,
-    `${JSON.stringify(Object.fromEntries(Object.entries(base).sort()), null, 1)}\n`,
+    `${JSON.stringify(Object.fromEntries(Object.entries(base).sort()), null, 2)}\n`,
   );
   console.log('waivers written to', waiverFile);
 }

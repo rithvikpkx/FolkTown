@@ -7,9 +7,9 @@ vision: [V-NET-018]
 needs_gpu: false
 touches: [tools/net/collision-bake-node.mjs, tools/net/collision-bake-node.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T09:25:58Z
+heartbeat: 2026-12-07T09:25:58Z
 attempts: 0
 branch: 
 sha: 
@@ -44,3 +44,6 @@ In `tools/net/collision-bake-node.mjs` and `tools/net/collision-bake-node.test.t
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/net/collision-bake-node.mjs --check` -> exits `0` on `dev` (`d828b6a6`)!
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm exec vitest run --maxWorkers=1 tools/net/collision-bake-node.test.ts` -> PASS.
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check tools/net/collision-bake-node.mjs tools/net/collision-bake-node.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T09:25:58Z ft-worker-2: claimed

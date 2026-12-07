@@ -6,13 +6,24 @@
 // the director, idling, staggered planning, determinism and the cost of a think.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  applyBotDifficultyToPlayer,
+  attackHearingRadius,
+  BOT_DIFFICULTIES,
+  BOT_HEAR_QUIET_METERS,
+  BOT_HEAR_UNSUPPRESSED_METERS,
   BOT_TUNE,
   Bot,
+  type BotDifficulty,
   BotDirector,
   BotMode,
   type BotOptions,
   type BotView,
+  botDifficultyPreset,
   createBotTune,
+  createBotTuneForDifficulty,
+  createPlayerTuningForDifficulty,
+  DIFFICULTY_PRESETS,
+  isBotDifficulty,
 } from '../../src/saltline/bots.ts';
 import {
   BODY_BOTTOM,
@@ -22,6 +33,16 @@ import {
   type HitPose,
 } from '../../src/saltline/hitbox.ts';
 import { createHitscanResult, HitscanKind, resolveAttack } from '../../src/saltline/hitscan.ts';
+import {
+  clearMatchEvents,
+  createMatch,
+  createMatchRules,
+  EliminationCause,
+  joinMatch,
+  MatchEventType,
+  matchDamage,
+  stepMatch,
+} from '../../src/saltline/match.ts';
 import { createNavPoint, Nav, type NavCircle } from '../../src/saltline/nav.ts';
 import { damagePlayer, stepPlayer } from '../../src/saltline/player.ts';
 import { Rng } from '../../src/saltline/rng.ts';
@@ -32,8 +53,12 @@ import {
   resetPlayer,
   type StepEvents,
 } from '../../src/saltline/state.ts';
-import { DEFAULT_TUNING } from '../../src/saltline/tuning.ts';
-import { Btn, type Command, createCommand, TICK_RATE } from '../../src/saltline/types.ts';
+import {
+  DEFAULT_TUNING,
+  tuningWithWeaponMobility,
+  weaponMobility,
+} from '../../src/saltline/tuning.ts';
+import { Btn, type Command, createCommand, TICK_DT, TICK_RATE } from '../../src/saltline/types.ts';
 import { type AttackEvent, Slot, stepWeapon } from '../../src/saltline/weapons.ts';
 import { createWorld, type World } from '../../src/saltline/world.ts';
 import { buildNav, type NavFootprint } from './helpers/world-bake.ts';
@@ -1070,5 +1095,496 @@ describe('bots: cost', () => {
     );
     expect(mean).toBeLessThan(50);
     expect(plan).toBeLessThan(100);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T-0026: V-GAME-037 & V-GAME-038 acceptance checks
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  if (sorted.length === 0) return Number.NaN;
+  return (sorted.length & 1) === 1
+    ? (sorted[mid] as number)
+    : ((sorted[mid - 1] as number) + (sorted[mid] as number)) * 0.5;
+}
+
+describe('V-GAME-037: bots obey player rules and weapon hearing radii', () => {
+  it('traces every elimination in a 31-bot + 1-player FFA to a physical weapon hit and caps bot speed at 6.4 m/s * mobility', () => {
+    const seats = 32; // seat 0: human player, seats 1..31: 31 bots
+    const arenaRadius = 52;
+    const { world, nav } = level(YARD, 75);
+    const rules = createMatchRules();
+    rules.warmup = 0;
+    rules.protection = 0.25;
+    rules.respawnDelay = 1.0;
+    rules.ffaScoreLimit = 200;
+    rules.timeLimit = 600;
+
+    const match = createMatch({
+      mode: 'ffa',
+      seed: 2026,
+      tick: 0,
+      arenas: [{ id: 'yard', x: 0, z: 0, radius: arenaRadius }],
+      seats,
+      rules,
+    });
+
+    const weaponLoadouts = ['m4a1', 'mp5', 'm249', 'm82'] as const;
+    const seatTuning = Array.from({ length: seats }, (_, i) =>
+      tuningWithWeaponMobility(weaponLoadouts[i % weaponLoadouts.length] ?? 'm4a1', 'primary'),
+    );
+    const seatMobilities = seatTuning.map(
+      (t) => t.weapons.primary.mobility ?? weaponMobility('m4a1'),
+    );
+
+    const players: PlayerState[] = [];
+    const cmds: Command[] = [];
+    const evs: StepEvents[] = [];
+    const poses: HitPose[] = [];
+    const bots: (Bot | null)[] = [];
+    const lastAttacker = new Int32Array(seats).fill(-1);
+    const director = new BotDirector(seats, { difficulty: 'normal' });
+    const weaponRng = new Rng();
+    const hit = createHitscanResult();
+
+    for (let i = 0; i < seats; i++) {
+      const tuning = seatTuning[i] ?? T;
+      const p = createPlayerState(tuning);
+      players.push(p);
+      cmds.push(createCommand());
+      evs.push(createStepEvents());
+      poses.push(createHitPose(i));
+      joinMatch(match, i);
+      if (i === 0) {
+        bots.push(null);
+      } else {
+        bots.push(
+          new Bot(i, 2026, {
+            difficulty: 'normal',
+            tuning,
+            director,
+          }),
+        );
+      }
+    }
+
+    const arenaCircle: NavCircle = { x: 0, z: 0, radius: arenaRadius };
+    let simTick = 0;
+
+    const view: BotView = {
+      get tick() {
+        return simTick;
+      },
+      world,
+      nav,
+      arena: arenaCircle,
+      seats,
+      get active() {
+        return match.phase === 'warmup' || match.phase === 'live';
+      },
+      player(slot: number) {
+        return players[slot] ?? null;
+      },
+      team() {
+        return -1;
+      },
+      attacker(slot: number) {
+        return lastAttacker[slot] ?? -1;
+      },
+    };
+
+    // Spawn all 32 seats via initial stepMatch
+    stepMatch(match, 0, world, players, evs, T);
+    clearMatchEvents(match);
+
+    interface PhysicalHitLog {
+      readonly tick: number;
+      readonly attacker: number;
+      readonly target: number;
+      readonly weapon: number;
+      readonly damage: number;
+      readonly lethal: boolean;
+    }
+
+    const hitLog: PhysicalHitLog[] = [];
+    let eliminationEvents = 0;
+    let maxRatioToCap = 0;
+    let speedViolations = 0;
+
+    const totalTicks = 25 * S; // 25 s with 32 active combatants produces dozens of eliminations
+    for (let step = 1; step <= totalTicks; step++) {
+      simTick = step;
+      for (let i = 0; i < seats; i++) {
+        const p = players[i] as PlayerState;
+        const pose = poses[i] as HitPose;
+        pose.alive = p.alive;
+        pose.team = -1;
+        pose.x = p.pos.x;
+        pose.y = p.pos.y;
+        pose.z = p.pos.z;
+        pose.eye = p.eye;
+        pose.yaw = p.yaw;
+      }
+
+      for (let i = 0; i < seats; i++) {
+        const p = players[i] as PlayerState;
+        const cmd = cmds[i] as Command;
+        cmd.moveX = 0;
+        cmd.moveZ = 0;
+        cmd.yaw = p.yaw;
+        cmd.pitch = p.pitch;
+        cmd.buttons = 0;
+        const bot = bots[i];
+        if (bot) {
+          bot.think(p, view, cmd);
+        } else {
+          // Seat 0: human player strafing in a circle
+          cmd.moveX = 0.6;
+          cmd.moveZ = 0.6;
+          cmd.yaw = (step * 0.03) % (Math.PI * 2);
+        }
+        cmd.seq = step;
+        cmd.viewTick = step - 1;
+      }
+
+      for (let i = 0; i < seats; i++) {
+        const p = players[i] as PlayerState;
+        const cmd = cmds[i] as Command;
+        const ev = evs[i] as StepEvents;
+        const tuning = seatTuning[i] ?? T;
+        stepPlayer(world, p, cmd, tuning, ev);
+        weaponRng.seed(2026, i, cmd.seq);
+        stepWeapon(p, cmd, tuning, weaponRng, ev);
+
+        if (i >= 1 && p.alive) {
+          const slotMob =
+            p.weapon.slot === Slot.SIDEARM
+              ? (tuning.weapons.sidearm.mobility ?? 1)
+              : (seatMobilities[i] ?? 1);
+          const cap = 6.4 * slotMob;
+          if (p.speed > cap + 1e-6) speedViolations++;
+          maxRatioToCap = Math.max(maxRatioToCap, p.speed / cap);
+        }
+      }
+
+      const tickLethalHits = new Map<number, PhysicalHitLog>();
+      for (let i = 0; i < seats; i++) {
+        const ev = evs[i] as StepEvents;
+        const tuning = seatTuning[i] ?? T;
+        for (let k = 0; k < ev.attackCount; k++) {
+          const a = ev.attacks[k] as AttackEvent;
+          const kind = resolveAttack(world, a, tuning.weapons, poses, i, -1, hit);
+          if (kind !== HitscanKind.PLAYER || hit.target < 0) continue;
+          const targetSlot = hit.target;
+          const dealt = matchDamage(match, players, targetSlot, i, hit.damage, a.weapon, hit.head);
+          if (dealt > 0) {
+            lastAttacker[targetSlot] = i;
+            const targetPlayer = players[targetSlot] as PlayerState;
+            const entry: PhysicalHitLog = {
+              tick: step,
+              attacker: i,
+              target: targetSlot,
+              weapon: a.weapon,
+              damage: dealt,
+              lethal: !targetPlayer.alive,
+            };
+            hitLog.push(entry);
+            if (entry.lethal) {
+              tickLethalHits.set(targetSlot, entry);
+            }
+          }
+        }
+      }
+
+      stepMatch(match, step, world, players, evs, T);
+
+      for (let eIdx = 0; eIdx < match.eventCount; eIdx++) {
+        const ev = match.events[eIdx];
+        if (!ev) continue;
+        if (ev.type === MatchEventType.RESPAWN && ev.target >= 1) {
+          lastAttacker[ev.target] = -1;
+          bots[ev.target]?.reset();
+        }
+        if (ev.type === MatchEventType.ELIMINATION) {
+          eliminationEvents++;
+          expect(ev.cause).toBe(EliminationCause.ATTACK);
+          const logged = tickLethalHits.get(ev.target);
+          expect(logged).toBeDefined();
+          expect(logged?.attacker).toBe(ev.actor);
+          expect(logged?.weapon).toBe(ev.weapon);
+        }
+      }
+      clearMatchEvents(match);
+    }
+
+    const scoreboardKills = match.seats.reduce((acc, s) => acc + s.eliminations, 0);
+    expect(speedViolations).toBe(0);
+    expect(eliminationEvents).toBeGreaterThan(15);
+    expect(scoreboardKills).toBe(eliminationEvents);
+    expect(hitLog.filter((h) => h.lethal)).toHaveLength(eliminationEvents);
+    expect(maxRatioToCap).toBeGreaterThan(0.65);
+    expect(maxRatioToCap).toBeLessThanOrEqual(1 + 1e-7);
+  });
+
+  it('enforces 45 m unsuppressed firearm hearing and 15 m quiet/melee hearing', () => {
+    expect(BOT_HEAR_UNSUPPRESSED_METERS).toBe(45);
+    expect(BOT_HEAR_QUIET_METERS).toBe(15);
+
+    const probe = createPlayerState(T);
+    expect(attackHearingRadius(probe, T, BOT_TUNE, false)).toBe(45);
+    expect(attackHearingRadius(probe, T, BOT_TUNE, true)).toBe(15);
+    probe.weapon.slot = 2; // melee / hammer slot
+    expect(attackHearingRadius(probe, T, BOT_TUNE, false)).toBe(15);
+
+    function runHearProbe(distanceMeters: number, quiet: boolean): boolean {
+      const room = new Arena({ arena: { x: 0, z: 0, radius: 80 } });
+      const bot = room.addBot(0, 0, 0); // facing -z
+      const shooter = room.add(0, distanceMeters, Math.PI); // behind the bot (+z)
+      if (quiet) {
+        (room as BotView).isQuietAttack = (slot: number) => slot === shooter;
+      }
+      room.onCommand = (slot, cmd) => {
+        if (slot !== shooter) return;
+        cmd.yaw = Math.PI;
+        cmd.pitch = 0.8;
+        cmd.buttons = room.tick <= 6 ? Btn.ATTACK : 0;
+      };
+      room.run(12, () => bot.target === shooter);
+      return bot.target === shooter && bot.mode === BotMode.INVESTIGATE;
+    }
+
+    // Unsuppressed rifle: 44 m alerts, 46 m does not
+    expect(runHearProbe(44, false)).toBe(true);
+    expect(runHearProbe(46, false)).toBe(false);
+
+    // Quiet / suppressed / hammer strike: 14 m alerts, 16 m does not
+    expect(runHearProbe(14, true)).toBe(true);
+    expect(runHearProbe(16, true)).toBe(false);
+  });
+});
+
+describe('V-GAME-038: Normal, Hard and Brutal difficulty presets', () => {
+  it('defines exact preset health (100/115/130), token caps (2/3/4) and player regen (4/5.5/7 s at 25/16/10 hp/s)', () => {
+    expect(BOT_DIFFICULTIES).toEqual(['normal', 'hard', 'brutal']);
+    expect(isBotDifficulty('normal')).toBe(true);
+    expect(isBotDifficulty('hard')).toBe(true);
+    expect(isBotDifficulty('brutal')).toBe(true);
+    expect(isBotDifficulty('easy')).toBe(false);
+
+    expect(DIFFICULTY_PRESETS.normal).toEqual({
+      difficulty: 'normal',
+      botHealth: 100,
+      reactionTime: 0.45,
+      maxSimultaneousAttackers: 2,
+      playerRegenDelay: 4,
+      playerRegenRate: 25,
+    });
+    expect(DIFFICULTY_PRESETS.hard).toEqual({
+      difficulty: 'hard',
+      botHealth: 115,
+      reactionTime: 0.38,
+      maxSimultaneousAttackers: 3,
+      playerRegenDelay: 5.5,
+      playerRegenRate: 16,
+    });
+    expect(DIFFICULTY_PRESETS.brutal).toEqual({
+      difficulty: 'brutal',
+      botHealth: 130,
+      reactionTime: 0.3,
+      maxSimultaneousAttackers: 4,
+      playerRegenDelay: 7,
+      playerRegenRate: 10,
+    });
+
+    const { world } = level([]);
+    const idle = createCommand();
+    const ev = createStepEvents();
+
+    for (const diff of BOT_DIFFICULTIES) {
+      const preset = botDifficultyPreset(diff);
+      const botPlayer = createPlayerState(T);
+      applyBotDifficultyToPlayer(botPlayer, diff);
+      expect(botPlayer.maxHealth).toBe(preset.botHealth);
+      expect(botPlayer.health).toBe(preset.botHealth);
+
+      // Verify player regeneration delay and rate through stepPlayer
+      const playerTuning = createPlayerTuningForDifficulty(diff);
+      const human = createPlayerState(playerTuning);
+      resetPlayer(human, 0, 0, 0, 0, playerTuning);
+      damagePlayer(human, 50);
+      expect(human.health).toBe(50);
+
+      const preDelayTicks = Math.floor((preset.playerRegenDelay - 0.1) * S);
+      for (let t = 0; t < preDelayTicks; t++) {
+        stepPlayer(world, human, idle, playerTuning, ev);
+      }
+      expect(human.health).toBe(50);
+
+      // Advance past regenDelay by 1.0 s total
+      const remainingToPlusOneSec = Math.round((preset.playerRegenDelay + 1) * S) - preDelayTicks;
+      for (let t = 0; t < remainingToPlusOneSec; t++) {
+        stepPlayer(world, human, idle, playerTuning, ev);
+      }
+      expect(human.health).toBeCloseTo(50 + preset.playerRegenRate, 0);
+    }
+  });
+
+  it('samples 1,000 bot reactions per preset and finds medians within 0.02 s of 0.45, 0.38 and 0.30 s', () => {
+    const { world } = level([]);
+    const self = createPlayerState(T);
+    const foe = createPlayerState(T);
+    const cmd = createCommand();
+
+    function samplePresetMedians(difficulty: BotDifficulty, count: number): number {
+      const tune = createBotTuneForDifficulty(difficulty);
+      const samples: number[] = [];
+      let foeVisible = false;
+      let tick = 0;
+
+      const view: BotView = {
+        get tick() {
+          return tick;
+        },
+        world,
+        nav: null,
+        arena: null,
+        seats: 2,
+        active: true,
+        player(slot: number) {
+          if (slot === 0) return self;
+          if (slot === 1 && foeVisible) return foe;
+          return null;
+        },
+        team() {
+          return -1;
+        },
+      };
+
+      for (let i = 0; i < count; i++) {
+        resetPlayer(self, 0, 0, 0, 0, T);
+        const bot = new Bot(0, 10_000 + i, { tune });
+        foeVisible = false;
+        tick = 0;
+
+        // Roam unalerted for 0..19 ticks before the opponent appears in view
+        const roamLeadTicks = i % 20;
+        for (let r = 0; r < roamLeadTicks; r++) {
+          tick++;
+          bot.think(self, view, cmd);
+          self.yaw = cmd.yaw;
+        }
+
+        // Place opponent 14 m directly in front of the bot's current facing
+        const appearTick = tick + 1;
+        resetPlayer(
+          foe,
+          self.pos.x - Math.sin(self.yaw) * 14,
+          0,
+          self.pos.z - Math.cos(self.yaw) * 14,
+          0,
+          T,
+        );
+        foeVisible = true;
+
+        let engagedTick = -1;
+        for (let step = 0; step < 90; step++) {
+          tick++;
+          bot.think(self, view, cmd);
+          self.yaw = cmd.yaw;
+          if (bot.mode === BotMode.ENGAGE) {
+            engagedTick = tick;
+            break;
+          }
+        }
+        expect(engagedTick).toBeGreaterThanOrEqual(appearTick);
+        samples.push((engagedTick - appearTick) * TICK_DT);
+      }
+
+      return median(samples);
+    }
+
+    const normalMedian = samplePresetMedians('normal', 1000);
+    const hardMedian = samplePresetMedians('hard', 1000);
+    const brutalMedian = samplePresetMedians('brutal', 1000);
+
+    console.info(
+      `1,000-sample reaction medians: normal=${normalMedian.toFixed(4)}s, ` +
+        `hard=${hardMedian.toFixed(4)}s, brutal=${brutalMedian.toFixed(4)}s`,
+    );
+
+    expect(Math.abs(normalMedian - 0.45)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(hardMedian - 0.38)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(brutalMedian - 0.3)).toBeLessThanOrEqual(0.02);
+  });
+
+  it('never allows more than 4 bots to hold firing tokens against the same player in any tick of a 10-minute Brutal soak', () => {
+    const botCount = 8; // > BOT_TUNE.crowd (5), exercising crowd conditions throughout
+    const seats = botCount + 1;
+    const room = new Arena({
+      arena: { x: 0, z: 0, radius: 36 },
+      seats,
+      seed: 909,
+      lethal: false,
+    });
+    const brutalDirector = new BotDirector(seats, { difficulty: 'brutal' });
+
+    // Seat 0: lone player in the middle; seats 1..8: 8 Brutal bots on team 1 targeting seat 0
+    const playerSlot = room.add(0, 0, 0, 0);
+    const brutalBots: Bot[] = [];
+    for (let i = 0; i < botCount; i++) {
+      const angle = (i / botCount) * Math.PI * 2;
+      const bx = Math.cos(angle) * 16;
+      const bz = Math.sin(angle) * 16;
+      const bot = room.addBot(bx, bz, facing(bx, bz, 0, 0), 1, {
+        difficulty: 'brutal',
+        director: brutalDirector,
+        every: 3, // standard 20 Hz planning cadence for fast 10-min soak while director runs every request
+      });
+      applyBotDifficultyToPlayer(room.p(bot.slot), 'brutal');
+      brutalBots.push(bot);
+    }
+
+    // Keep bots supplied with ammo across 10 minutes so firing token contention stays saturated
+    let maxTokensObserved = 0;
+    let maxAttackingObserved = 0;
+    let tokenCountMismatches = 0;
+    let tokenCapViolations = 0;
+    const soakTicks = 10 * 60 * S; // 36,000 ticks (10 minutes at 60 Hz)
+
+    for (let t = 0; t < soakTicks; t++) {
+      room.step();
+
+      const recordedTokens = brutalDirector.tokens[playerSlot] as number;
+      let heldCount = 0;
+      let attackingCount = 0;
+      for (let i = 0; i < brutalBots.length; i++) {
+        const b = brutalBots[i] as Bot;
+        const bp = room.p(b.slot);
+        if (bp.weapon.primaryReserve < 60) {
+          bp.weapon.primaryReserve = 150;
+        }
+        if (b.tokenTarget === playerSlot) heldCount++;
+        if (b.attacking && b.target === playerSlot) attackingCount++;
+      }
+
+      if (recordedTokens !== heldCount) tokenCountMismatches++;
+      if (heldCount > 4 || attackingCount > 4) tokenCapViolations++;
+      if (heldCount > maxTokensObserved) maxTokensObserved = heldCount;
+      if (attackingCount > maxAttackingObserved) maxAttackingObserved = attackingCount;
+    }
+
+    console.info(
+      `10-min Brutal soak (${soakTicks} ticks, ${botCount} bots vs 1 player): ` +
+        `peak simultaneous tokens=${maxTokensObserved}/4, peak simultaneous attackers=${maxAttackingObserved}/4, ` +
+        `total attacks=${sum(room.attacks)}`,
+    );
+
+    expect(tokenCountMismatches).toBe(0);
+    expect(tokenCapViolations).toBe(0);
+    expect(maxTokensObserved).toBe(4);
+    expect(maxAttackingObserved).toBeLessThanOrEqual(4);
+    expect(sum(room.attacks)).toBeGreaterThan(500);
   });
 });

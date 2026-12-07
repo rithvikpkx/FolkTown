@@ -43,6 +43,68 @@ export const BotMode = { ROAM: 0, INVESTIGATE: 1, SEARCH: 2, ENGAGE: 3 } as cons
 /** Steps of an engagement (the original's `es`). */
 export const BotEngage = { MOVE: 0, AIM: 1, RAISE: 2, BURST: 3, COOL: 4 } as const;
 
+/** Canonical difficulty levels (`V-GAME-038`). */
+export const BOT_DIFFICULTIES = ['normal', 'hard', 'brutal'] as const;
+export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
+
+/** Unsuppressed firearm vs quiet/suppressed/melee bot-alert radii in metres (`V-GAME-034`, `V-GAME-037`). */
+export const BOT_HEAR_UNSUPPRESSED_METERS = 45;
+export const BOT_HEAR_QUIET_METERS = 15;
+
+/** Difficulty preset numbers (`V-GAME-038`). */
+export interface BotDifficultyPreset {
+  readonly difficulty: BotDifficulty;
+  /** Bot spawn/max health (`100` / `115` / `130`). */
+  readonly botHealth: number;
+  /** Median unalerted bot reaction time in seconds (`0.45` / `0.38` / `0.30`). */
+  readonly reactionTime: number;
+  /** Maximum bots holding firing tokens against the same target simultaneously (`2` / `3` / `4`). */
+  readonly maxSimultaneousAttackers: number;
+  /** Player health regeneration delay after taking damage, in seconds (`4` / `5.5` / `7`). */
+  readonly playerRegenDelay: number;
+  /** Player health regeneration rate in hp/s (`25` / `16` / `10`). */
+  readonly playerRegenRate: number;
+}
+
+/** Frozen difficulty preset table (`V-GAME-038`). */
+export const DIFFICULTY_PRESETS: Readonly<Record<BotDifficulty, Readonly<BotDifficultyPreset>>> =
+  Object.freeze({
+    normal: Object.freeze({
+      difficulty: 'normal',
+      botHealth: 100,
+      reactionTime: 0.45,
+      maxSimultaneousAttackers: 2,
+      playerRegenDelay: 4,
+      playerRegenRate: 25,
+    }),
+    hard: Object.freeze({
+      difficulty: 'hard',
+      botHealth: 115,
+      reactionTime: 0.38,
+      maxSimultaneousAttackers: 3,
+      playerRegenDelay: 5.5,
+      playerRegenRate: 16,
+    }),
+    brutal: Object.freeze({
+      difficulty: 'brutal',
+      botHealth: 130,
+      reactionTime: 0.3,
+      maxSimultaneousAttackers: 4,
+      playerRegenDelay: 7,
+      playerRegenRate: 10,
+    }),
+  });
+
+/** Type guard for `BotDifficulty`. */
+export function isBotDifficulty(value: unknown): value is BotDifficulty {
+  return value === 'normal' || value === 'hard' || value === 'brutal';
+}
+
+/** Returns the frozen `BotDifficultyPreset` for `difficulty` (`V-GAME-038`). */
+export function botDifficultyPreset(difficulty: BotDifficulty): Readonly<BotDifficultyPreset> {
+  return DIFFICULTY_PRESETS[difficulty];
+}
+
 /** Bot behaviour numbers. Times in seconds, distances in metres, speeds in m/s. */
 export interface BotTune {
   // The original's BotTune (enemies.js).
@@ -123,6 +185,16 @@ export interface BotTune {
   reloadFraction: number;
   /** A burst ends after this long even if not every attack happened. */
   burstTimeout: number;
+
+  // Optional V-GAME-037 / V-GAME-038 extensions (omitted on legacy `BOT_TUNE` for bit-exactness).
+  difficulty?: BotDifficulty;
+  maxHealth?: number;
+  reactionJitter?: number;
+  quietHearRadius?: number;
+  playerRegenDelay?: number;
+  playerRegenRate?: number;
+  senseMin?: number;
+  senseJitter?: number;
 }
 
 /** Fresh, mutable defaults: the original's numbers plus the online ones. */
@@ -179,6 +251,107 @@ export function createBotTune(): BotTune {
 
 export const BOT_TUNE: Readonly<BotTune> = Object.freeze(createBotTune());
 
+/** Fresh mutable `BotTune` configured for `difficulty` (`V-GAME-038`). */
+export function createBotTuneForDifficulty(difficulty: BotDifficulty): BotTune {
+  const preset = DIFFICULTY_PRESETS[difficulty];
+  const tune = createBotTune();
+  tune.difficulty = difficulty;
+  tune.maxHealth = preset.botHealth;
+  tune.reaction = preset.reactionTime;
+  tune.reactionJitter = 0.015;
+  tune.maxTokens = preset.maxSimultaneousAttackers;
+  tune.maxTokensCrowd = preset.maxSimultaneousAttackers;
+  tune.tokenGap = difficulty === 'brutal' ? 0.06 : difficulty === 'hard' ? 0.1 : 0.15;
+  tune.quietHearRadius = BOT_HEAR_QUIET_METERS;
+  tune.playerRegenDelay = preset.playerRegenDelay;
+  tune.playerRegenRate = preset.playerRegenRate;
+  tune.thinkEvery = 1;
+  tune.senseMin = 0;
+  tune.senseJitter = 0;
+  if (difficulty === 'hard') {
+    tune.spreadFar = 0.058;
+    tune.spreadNear = 0.022;
+    tune.raise = 0.25;
+    tune.cooldownMin = 0.75;
+    tune.cooldownMax = 1.55;
+  } else if (difficulty === 'brutal') {
+    tune.spreadFar = 0.046;
+    tune.spreadNear = 0.016;
+    tune.raise = 0.2;
+    tune.cooldownMin = 0.6;
+    tune.cooldownMax = 1.25;
+  }
+  return tune;
+}
+
+/** Frozen `BotTune` instances keyed by `BotDifficulty` (`V-GAME-038`). */
+export const BOT_TUNES_BY_DIFFICULTY: Readonly<Record<BotDifficulty, Readonly<BotTune>>> =
+  Object.freeze({
+    normal: Object.freeze(createBotTuneForDifficulty('normal')),
+    hard: Object.freeze(createBotTuneForDifficulty('hard')),
+    brutal: Object.freeze(createBotTuneForDifficulty('brutal')),
+  });
+
+/** Sets `p.maxHealth` and `p.health` to `difficulty`'s bot health (`100` / `115` / `130`, `V-GAME-038`). */
+export function applyBotDifficultyToPlayer(p: PlayerState, difficulty: BotDifficulty): void {
+  const hp = DIFFICULTY_PRESETS[difficulty].botHealth;
+  p.maxHealth = hp;
+  p.health = hp;
+}
+
+/**
+ * Returns a `Tuning` copy with human player health regeneration delay (`4` / `5.5` / `7` s) and
+ * rate (`25` / `16` / `10` hp/s) set for `difficulty` (`V-GAME-038`).
+ */
+export function createPlayerTuningForDifficulty(
+  difficulty: BotDifficulty,
+  base: Readonly<Tuning> = DEFAULT_TUNING,
+): Tuning {
+  const preset = DIFFICULTY_PRESETS[difficulty];
+  return {
+    move: {
+      ...base.move,
+      regenDelay: preset.playerRegenDelay,
+      regenRate: preset.playerRegenRate,
+    },
+    weapons: {
+      ...base.weapons,
+      primary: { ...base.weapons.primary },
+      sidearm: { ...base.weapons.sidearm },
+    },
+  };
+}
+
+/** Optional quiet/suppressed/melee flags recognized on `WeaponDef` (`V-GAME-037`). */
+interface QuietWeaponFlags {
+  readonly quiet?: boolean;
+  readonly suppressed?: boolean;
+  readonly melee?: boolean;
+}
+
+/**
+ * Computes the distance in metres within which `p`'s equipped attack alerts unengaged bots
+ * (`45 m` unsuppressed firearms vs `15 m` quiet/suppressed weapons and melee, `V-GAME-037`).
+ */
+export function attackHearingRadius(
+  p: Readonly<PlayerState>,
+  tuning: Readonly<Tuning> = DEFAULT_TUNING,
+  tune: Readonly<BotTune> = BOT_TUNE,
+  quietOverride = false,
+): number {
+  const quietRadius = tune.quietHearRadius ?? BOT_HEAR_QUIET_METERS;
+  if (quietOverride || p.weapon.slot >= 2) {
+    return quietRadius;
+  }
+  const def = weaponDef(tuning.weapons, p.weapon.slot) as Readonly<
+    ReturnType<typeof weaponDef> & QuietWeaponFlags
+  >;
+  if (def.quiet === true || def.suppressed === true || def.melee === true || def.range <= 4) {
+    return quietRadius;
+  }
+  return tune.hearRadius;
+}
+
 /** What bots read from the collision world (`World` fits). */
 export interface BotWorld {
   /** True when nothing blocks the segment a→b. */
@@ -206,9 +379,22 @@ export interface BotView {
   team(slot: number): number;
   /** Who last damaged the seat's player, or -1. Without it a damaged bot guesses. */
   attacker?(slot: number): number;
+  /** Optional: true when `slot`'s most recent attack was quiet/suppressed or melee (`15 m` alert). */
+  isQuietAttack?(slot: number): boolean;
+  /** Optional: explicit hearing radius in metres for `slot`'s most recent attack. */
+  attackHearRadius?(slot: number): number;
+}
+
+export interface BotDirectorOptions {
+  /** Optional preset enforcing `2` / `3` / `4` simultaneous firing tokens per target (`V-GAME-038`). */
+  difficulty?: BotDifficulty;
+  /** Optional hard cap on simultaneous tokens per target across all crowd sizes. */
+  maxTokensPerTarget?: number;
 }
 
 export interface BotOptions {
+  /** Optional difficulty preset (`normal` / `hard` / `brutal`) selecting `BOT_TUNES_BY_DIFFICULTY`. */
+  difficulty?: BotDifficulty;
   tune?: Readonly<BotTune>;
   tuning?: Readonly<Tuning>;
   /** Shared by a room's bots; null: no attack limits and no rallies. */
@@ -372,10 +558,17 @@ export class BotDirector {
   readonly tokens: Int32Array;
   /** When (seconds) a token for each target seat was last granted. */
   readonly granted: Float64Array;
+  /** Optional hard cap on simultaneous tokens per target (`-1` uses each bot's `BotTune`). */
+  readonly maxTokensOverride: number;
 
-  constructor(seats = 16) {
+  constructor(seats = 16, options: BotDirectorOptions = {}) {
     this.tokens = new Int32Array(seats);
     this.granted = new Float64Array(seats).fill(Number.NEGATIVE_INFINITY);
+    this.maxTokensOverride =
+      options.maxTokensPerTarget ??
+      (options.difficulty !== undefined
+        ? DIFFICULTY_PRESETS[options.difficulty].maxSimultaneousAttackers
+        : -1);
   }
 
   add(bot: Bot): void {
@@ -407,7 +600,8 @@ export class BotDirector {
     this.releaseToken(bot);
     if (target < 0 || target >= this.tokens.length) return false;
     const t = bot.tune;
-    const max = this.inPlay() > t.crowd ? t.maxTokensCrowd : t.maxTokens;
+    const botMax = this.inPlay() > t.crowd ? t.maxTokensCrowd : t.maxTokens;
+    const max = this.maxTokensOverride > 0 ? Math.min(botMax, this.maxTokensOverride) : botMax;
     if ((this.tokens[target] as number) >= max) return false;
     if (time - (this.granted[target] as number) < t.tokenGap) return false;
     this.tokens[target] = (this.tokens[target] as number) + 1;
@@ -488,6 +682,7 @@ export class Bot {
   seeT = 0;
   noSeeT = 0;
   senseT = 0;
+  reactionTarget = 0.45;
   exposure = 0;
   readonly lastKnown: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -559,8 +754,11 @@ export class Bot {
 
   constructor(slot: number, seed: number, options: BotOptions = {}) {
     this.slot = slot;
-    this.tune = options.tune ?? BOT_TUNE;
+    this.tune =
+      options.tune ??
+      (options.difficulty !== undefined ? BOT_TUNES_BY_DIFFICULTY[options.difficulty] : BOT_TUNE);
     this.tuning = options.tuning ?? DEFAULT_TUNING;
+    this.reactionTarget = this.tune.reaction;
     this.every = Math.max(1, Math.floor(options.every ?? this.tune.thinkEvery));
     this.phase = (((options.phase ?? slot) % this.every) + this.every) % this.every;
     this.rng.seed(seed, BOT_STREAM + slot, 0);
@@ -646,8 +844,10 @@ export class Bot {
     this.los = false;
     this.seeT = 0;
     this.noSeeT = 0;
+    this.reactionTarget = this.tune.reaction;
     this.exposure = 0;
-    this.senseT = this.rng.float() * SENSE_JITTER;
+    const enterSenseJitter = this.tune.senseJitter ?? SENSE_JITTER;
+    this.senseT = enterSenseJitter > 0 ? this.rng.float() * enterSenseJitter : 0;
     copyVec(this.pos, self.pos);
     copyVec(this.home, self.pos);
     copyVec(this.lastKnown, self.pos);
@@ -718,10 +918,15 @@ export class Bot {
     // Damage since the last plan reveals the attacker.
     if (self.damageTicks < ticks && this.mode !== BotMode.ENGAGE) this.provoke(view, ticks);
 
+    const wasLos = this.los;
+    const prevTarget = this.target;
+
     // Looking, then hearing.
     this.senseT -= dt;
     if (this.senseT <= 0) {
-      this.senseT = SENSE_MIN + this.rng.float() * SENSE_JITTER;
+      const sMin = t.senseMin ?? SENSE_MIN;
+      const sJit = t.senseJitter ?? SENSE_JITTER;
+      this.senseT = sMin + (sJit > 0 ? this.rng.float() * sJit : 0);
       this.sense(view);
     }
     if (this.mode !== BotMode.ENGAGE) this.listen(view);
@@ -729,7 +934,18 @@ export class Bot {
     const tp = this.targetPlayer(view);
     if (!tp) this.los = false;
     if (this.los && tp) {
-      this.seeT += dt;
+      if (t.difficulty !== undefined) {
+        if (!wasLos || this.target !== prevTarget) {
+          if (this.seeT === 0) {
+            const jit = t.reactionJitter ?? 0;
+            this.reactionTarget = t.reaction + (jit > 0 ? (this.rng.float() * 2 - 1) * jit : 0);
+          }
+        } else {
+          this.seeT += dt;
+        }
+      } else {
+        this.seeT += dt;
+      }
       this.noSeeT = 0;
       copyVec(this.lastKnown, tp.pos);
       this.exposure = Math.min(1, this.exposure + t.exposureUp * dt);
@@ -740,16 +956,16 @@ export class Bot {
     }
 
     // The director's transitions.
+    const baseReaction = t.difficulty !== undefined ? this.reactionTarget : t.reaction;
+    const requiredSee = this.mode === BotMode.ROAM ? baseReaction : baseReaction * ALERT_REACTION;
+    const reacted =
+      t.difficulty !== undefined ? this.seeT + 0.5 * dt >= requiredSee : this.seeT > requiredSee;
     if (this.mode === BotMode.ENGAGE) {
       if (this.noSeeT > t.loseSight || !tp) {
         this.setMode(BotMode.SEARCH, view);
         this.modeT = t.searchTime + this.rng.float() * SEARCH_JITTER;
       }
-    } else if (
-      this.los &&
-      tp &&
-      this.seeT > (this.mode === BotMode.ROAM ? t.reaction : t.reaction * ALERT_REACTION)
-    ) {
+    } else if (this.los && tp && reacted) {
       this.setMode(BotMode.ENGAGE, view);
       this.noSeeT = 0;
       if (this.director) this.director.rally(this, t.rallyRadius, tp.pos, this.target);
@@ -864,10 +1080,10 @@ export class Bot {
     }
   }
 
-  /** Hearing: the nearest opponent that just attacked, within `hearRadius`. */
+  /** Hearing: the nearest opponent that just attacked within its attack's hearing radius. */
   private listen(view: BotView): void {
     const t = this.tune;
-    let best = t.hearRadius * t.hearRadius;
+    let best = Number.POSITIVE_INFINITY;
     let slot = -1;
     for (let s = 0; s < view.seats; s++) {
       if (s === this.slot) continue;
@@ -875,11 +1091,20 @@ export class Bot {
       if (!p?.alive || p.weapon.sinceAttack > t.hearTicks || !this.isOpponent(view, s)) {
         continue;
       }
+      const hearR = view.attackHearRadius
+        ? view.attackHearRadius(s)
+        : attackHearingRadius(
+            p,
+            this.tuning,
+            t,
+            view.isQuietAttack ? view.isQuietAttack(s) : false,
+          );
+      if (!(hearR > 0)) continue;
       const dx = p.pos.x - this.pos.x;
       const dy = p.pos.y - this.pos.y;
       const dz = p.pos.z - this.pos.z;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < best) {
+      if (d2 < hearR * hearR && d2 < best) {
         best = d2;
         slot = s;
       }
@@ -954,12 +1179,28 @@ export class Bot {
 
   /** The opponent in play whose last attack is the most recent (within HUNT_TICKS), or null. */
   private loudest(view: BotView): Readonly<PlayerState> | null {
+    const t = this.tune;
+    const quietCap = t.quietHearRadius ?? BOT_HEAR_QUIET_METERS;
     let best: Readonly<PlayerState> | null = null;
     let since = HUNT_TICKS;
     for (let s = 0; s < view.seats; s++) {
       if (s === this.slot) continue;
       const p = view.player(s);
       if (!p?.alive || p.weapon.sinceAttack >= since || !this.isOpponent(view, s)) continue;
+      const hearR = view.attackHearRadius
+        ? view.attackHearRadius(s)
+        : attackHearingRadius(
+            p,
+            this.tuning,
+            t,
+            view.isQuietAttack ? view.isQuietAttack(s) : false,
+          );
+      if (hearR <= quietCap) {
+        const dx = p.pos.x - this.pos.x;
+        const dy = p.pos.y - this.pos.y;
+        const dz = p.pos.z - this.pos.z;
+        if (dx * dx + dy * dy + dz * dz >= hearR * hearR) continue;
+      }
       since = p.weapon.sinceAttack;
       best = p;
     }

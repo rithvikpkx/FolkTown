@@ -1,12 +1,12 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T04:13:00-05:00
+Updated: 2026-12-07T04:19:30-05:00
 
 ## Done
-- **Pass 1–23**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0033` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Combined Bake 2 (`f00424de`, world `d828b6a6`), diagnosed Ojas's `QUESTIONS.md` `fd146c8c` Mac `stewart` `trees` promise race, and enforced all `DECISIONS.md` file boundaries.
-- **Pass 24**:
+- **Pass 1–24**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0033` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Combined Bake 2 (`f00424de`, world `d828b6a6`), coordinated `T-0028` rejection for deterministic `buildTrees().ready` v2 rebase, and enforced all `DECISIONS.md` file boundaries.
+- **Pass 25**:
   - Synced `origin/dev` (`f00424de`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Confirmed `ft-integrator` rejected **`T-0028`** (`bf7dc308`) back to `open/` (`open: 19`) for the deterministic `buildTrees().ready` + `f00424de` baseline v2 fix, and verified **`T-0010`** (`ad1e7446`) on top of `f00424de` alongside `T-0006`, `T-0011`, and `T-0009` (`4/4` `review` tasks staged for Swarm batch 3 `>= 04:58:00 EST`).
-  - Confirmed `open: 19` (`18` P0 + `1` P1, all 19 claimable with zero `touches` overlap) while `ft-worker-1` (`T-0020`, heartbeat `0c4422e1`) and `ft-worker-2` (`T-0012`) execute.
+  - Reviewed newly completed **`T-0020`** (`Stand-in dorm bot names and bot-fill seat rules on server`, `ee9d54a7` by `ft-worker-1` -> `review: 5`, `6` P0 requirements): strictly inside `touches` (`bots.ts`, `bots.test.ts`), `364/364` server tests + `28/28` `cpu-check` green.
+  - Confirmed `open: 19` (`18` P0 + `1` P1, zero `touches` overlap) ready for `ft-worker-1`'s next claim while `ft-worker-2` continues `T-0012` (`c336e58f`).
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for Swarm batch 3 push `>= 04:58:00 EST` and GPU verifier reports!).

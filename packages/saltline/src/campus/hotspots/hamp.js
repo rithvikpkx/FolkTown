@@ -22,6 +22,8 @@ import {
   lantern, bench, bin, bikeRack, shrubs, lightConcTex,
 } from './lib/alt-academic-eng-phys-kit.js';
 import { alWinAtlas, ribPanelTex, ribPanelNormal, letterTex, ribBrickTex, glassReflTex } from './lib/alt-academic-eng-hamp-kit.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hamp.json';
 
 const ID = 'hamp', FAR = 250;
 const rr = (s0, s1, t0, t1) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]];
@@ -96,6 +98,9 @@ export async function build(G, zone) {
   };
   const pairsIn = (a, b) => { const n = Math.max(1, Math.round((b - a) / 5.9)), bw = (b - a) / n; return Array.from({ length: n }, (_, i) => a + (i + 0.5) * bw); };
   const sconce = (f, s, y, o = 0) => { box(B.alu, f, s - 0.13, s + 0.13, o, o + 0.08, y - 0.3, y + 0.3, 1); const p = f.P(s, 0, o + 0.2); vCyl(B.lampG, p[0], p[2], 0.11, y - 0.26, y + 0.26, 10); vCyl(B.alu, p[0], p[2], 0.125, y + 0.26, y + 0.32, 10); vCyl(B.alu, p[0], p[2], 0.125, y - 0.32, y - 0.26, 10); };
+  // colliders for the outside landings, treads and cheek blocks (y relative to the module base; the room-kit ground floor is at 0.8)
+  const steps = [];
+  const col = (f, a, b, o0, o1, y1) => steps.push({ poly: [f.P(a, 0, o0), f.P(b, 0, o0), f.P(b, 0, o1), f.P(a, 0, o1)].map((p) => [p[0], p[2]]), baseY: -0.4, topY: y1, surface: 'concrete', noProxy: true });
   const rail = (f, s, pts) => { for (let i = 0; i + 1 < pts.length; i++) tube(B.alu, f.P(s, pts[i][1] + 0.9, pts[i][0]), f.P(s, pts[i + 1][1] + 0.9, pts[i + 1][0]), 0.025, 6); for (const [o, y] of pts) tube(B.alu, f.P(s, y, o), f.P(s, y + 0.9, o), 0.022, 5); };
   // 2-bay glazed entrance in a limestone frame centred at c (landing 0.8, frame top 11.25), steps out to depth `out`
   const ent2 = (f, c, out = 3.8) => {
@@ -116,6 +121,9 @@ export async function build(G, zone) {
     for (let k = 1; k <= 4; k++) box(B.lime, f, c - 2.05, c + 2.05, land, land + (5 - k) * 0.48, 0, 0.16 * k);
     for (const sg of [-1, 1]) { box(B.lime, f, c + sg * 2.05, c + sg * 2.45, 0, out, 0, 0.95); box(B.lime, f, c + sg * 2.0, c + sg * 2.5, 0, out + 0.05, 0.95, 1.05); }
     for (const s of [c - 1.45, c, c + 1.45]) rail(f, s, [[0.3, 0.8], [land, 0.8], [out - 0.15, 0.05]]);
+    col(f, c - 2.05, c + 2.05, -0.32, land, 0.8);
+    for (let k = 1; k <= 4; k++) col(f, c - 2.05, c + 2.05, land + (4 - k) * 0.48, land + (5 - k) * 0.48, 0.16 * k);
+    for (const sg of [-1, 1]) col(f, c + sg * 2.05, c + sg * 2.45, 0, out, 1.05);
   };
   // segs [[a, b, y0, kind, c?]]: 'p' pairs, 'e' 2-bay entrance (F3 pair above), 'b' plain brick
   const sysFace = (f, segs, ev = EV) => {
@@ -149,7 +157,7 @@ export async function build(G, zone) {
   sysFace(LF[9], [[0, LF[9].L, 0, 'p']]);
   { // main entrance: 12 m limestone frame of five bays over ground + floors 1-2 (head at the floor-3 sill band, as in the night
     // photo), floor-3 window pairs above it; on the bump front (p = s - 278.5; from outside +p runs to the left)
-    const f = LF[2], L = f.L, c = 9.7, F0 = c - 6, F1 = c + 6, top = 11.25, LAND = 1.1, rows = rowsOf(EV);
+    const f = LF[2], L = f.L, c = 9.7, F0 = c - 6, F1 = c + 6, top = 11.25, LAND = 0.8, rows = rowsOf(EV);
     const w3 = [c - 2.95, c + 2.95].flatMap((pc) => [-1.05, 1.05].map((d) => [pc + d - 0.75, pc + d + 0.75]));
     holey(B.brick, f, 0, L, 0, EV - 0.6, [[F0, 0, F1, top], ...w3.map(([x0, x1]) => [x0 - SR, rows[2][0] - SR, x1 + SR, rows[2][1] + SR])], KB);
     for (const [x0, x1] of w3) winU(f, x0, x1, rows[2][0], rows[2][1], 1);
@@ -177,18 +185,22 @@ export async function build(G, zone) {
     });
     // "DELON AND ELIZABETH / HAMPTON HALL" to the right of the frame (lower p), about 5 m up
     texQ(B.letters, f, 0.3, 5.25, 3.5, 5.87, 0.02, true);
-    // landing (1.1), 6 risers to the walk, cheek blocks, rails, post lamps
+    // landing (0.8, level with the room-kit ground floor), 6 risers to the walk, cheek blocks, rails, post lamps
     const S0 = F0 - 1.5, S1 = F1 + 1.5, LD = 1.85;
     box(B.lime, f, S0, S1, -0.35, LD, 0, LAND);
     for (let k = 1; k <= 5; k++) box(B.lime, f, S0, S1, LD, LD + (6 - k) * 0.47, 0, (LAND * k) / 6);
+    col(f, S0, S1, -0.35, LD, LAND);
+    for (let k = 1; k <= 5; k++) col(f, S0, S1, LD + (5 - k) * 0.47, LD + (6 - k) * 0.47, (LAND * k) / 6);
     const out = LD + 6 * 0.47 - 0.47;
     // stone cheek walls: full height beside the landing, stepping down with the risers to a low block at the walk, capped;
     // the tall square aluminium bollard lamps stand on the walk just outside them (photo)
     for (const [a, b, sg] of [[S0 - 0.9, S0, -1], [S1, S1 + 0.9, 1]]) {
       box(B.lime, f, a, b, -0.35, LD, 0, LAND + 0.45); box(B.lime, f, a - 0.05, b + 0.05, -0.35, LD + 0.05, LAND + 0.45, LAND + 0.55);
+      col(f, a, b, -0.35, LD, LAND + 0.55);
       for (let k = 0; k < 5; k++) {
         const o0 = LD + k * 0.47, o1 = o0 + 0.47, hy = Math.max(0.6, LAND + 0.45 - (k + 1) * 0.17);
         box(B.lime, f, a, b, o0, o1 + (k === 4 ? 0.3 : 0), 0, hy); box(B.lime, f, a - 0.05, b + 0.05, o0, o1 + (k === 4 ? 0.35 : 0.05), hy, hy + 0.1);
+        col(f, a, b, o0, o1 + (k === 4 ? 0.3 : 0), hy + 0.1);
       }
       const lp = (sg < 0 ? a : b) + sg * 0.55, oo = out - 0.2, H2 = 2.65;
       box(B.alu, f, lp - 0.13, lp + 0.13, oo - 0.13, oo + 0.13, 0, H2, 1);
@@ -327,12 +339,15 @@ export async function build(G, zone) {
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
   group.add(near, far, pump, trees);
   const tris = sumTris(B), trisFar = sumTris(F);
-  const solids = [LW, NWB, NWE, LOW].map(WR);
+  const solids = [...[LW, NWB, NWE, LOW].map(WR), ...steps];
   const clear = [WR(CLEAR)];
   const vp = W(288, 110), tg = W(288.2, 134);
-  return {
+  // room-kit ground floor from the plan (auto mode): the main entrance's two door bays and both leaves of the four 2-bay
+  // entrances open onto their landings (colliders above)
+  const h = {
     id: ID, group, solids, clear, update() {},
     stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: T.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
   };
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(h, { auto: true, stoops: false });
 }

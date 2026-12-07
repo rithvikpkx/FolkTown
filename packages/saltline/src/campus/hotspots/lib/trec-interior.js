@@ -51,9 +51,10 @@ const SL = (RIDGE - EAVE) / HW, roofExt = (a) => RIDGE - Math.abs(a) * SL, DECK 
 const FX = 20.1, TZ0 = 1.0, TZ1 = L - 1.0, FL = TZ1 - TZ0, TY = 0.035, BI = 0.5; // turf; field boundary inset
 
 // ---------------------------------------------------------------- canvas textures (mesh pass only)
+const TW = 512, TH = 1024;
 function turfTex() { // the whole carpet, x -FX..FX across (u), z TZ0..TZ1 down the canvas (v = 1 at TZ0); drawn in metres
-  return canvasTex(1024, 2048, (g) => {
-    const sx = 1024 / (2 * FX), sz = 2048 / FL, R = rng(91);
+  return canvasTex(TW, TH, (g) => { // 512 x 1024 (12.7 px/m, 2.8 MB with mips; was 1024 x 2048, 11.2 MB)
+    const sx = TW / (2 * FX), sz = TH / FL, R = rng(91);
     g.setTransform(sx, 0, 0, sz, FX * sx, 0);
     // world: polish, darker olive carpet with brushed bands across the hall (refs fl-009/010), grain, and worn, infilled patches
     for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#47641e' : '#527128'; g.fillRect(-FX, (FL * i) / 16, 2 * FX, FL / 16 + 0.02); }
@@ -61,10 +62,10 @@ function turfTex() { // the whole carpet, x -FX..FX across (u), z TZ0..TZ1 down 
     { // grain: one 256 px tile of specks, laid as a pattern (one blit instead of ~26k rects in the warm slice)
       const tc = document.createElement('canvas'); tc.width = tc.height = 256; const q = tc.getContext('2d');
       for (let i = 0; i < 5000; i++) { const k = R(); q.fillStyle = k < 0.45 ? 'rgba(16,34,12,0.22)' : k < 0.9 ? 'rgba(96,136,64,0.20)' : 'rgba(26,22,20,0.35)'; q.fillRect(R() * 256, R() * 256, 1 + R() * 1.3, 1 + R() * 2); }
-      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(tc, 'repeat'); g.fillRect(0, 0, 1024, 2048); g.restore();
+      g.save(); g.setTransform(TW / 1024, 0, 0, TH / 2048, 0, 0); g.fillStyle = g.createPattern(tc, 'repeat'); g.fillRect(0, 0, 1024, 2048); g.restore(); // same specks per metre as at 1024 px
     }
     for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(120,150,80,0.07)'; g.fillRect((R() - 0.5) * 2 * FX, R() * FL, 0.6 + R() * 2.4, 0.02 + R() * 0.02); } // brushed grain
-    const W = '#f2f2ee', Y = '#e8c22a', lw = 0.1, m = FL / 2, xa = -FX + BI, xb = FX - BI, za = BI, zb = FL - BI;
+    const W = '#f2f2ee', Y = '#e8c22a', lw = Math.max(0.1, 1.6 / sx), m = FL / 2, xa = -FX + BI, xb = FX - BI, za = BI, zb = FL - BI;
     const line = (c, x0, z0, x1, z1) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, z0); g.lineTo(x1, z1); g.stroke(); };
     const rect = (c, x0, z0, x1, z1) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x0, z0, x1 - x0, z1 - z0); };
     rect(W, xa, za, xb, zb);

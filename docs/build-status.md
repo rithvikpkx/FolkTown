@@ -108,6 +108,42 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Third combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`f00424de`, world `d828b6a6…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Plan-based interiors** (laid out from the official floor plans; the plans themselves are not committed):
+  - **PMU** (`?at=union`): the Great Hall, main corridor, imperial stair and main lounges.
+  - **Hicks** (`?at=hicks`): the B/G/1 spaces with the twin stairs, stair-hall door row, lightwells and group rooms; the court, pods and curtain wall stay.
+  - **Hillenbrand** (`?at=hillenbrand`): the dining court after the 2024 renovation, SafeBytes, the octagon; blue-grey tables.
+  - **Wang** (`?at=wang`): the bay-2 entrance, core, 2501, the hub, 2503 and the café, both floors.
+  - **acad-eng:** Lawson, Krannert, BHEE (with the keyhole over the centre door closed), CL50 and Rawls.
+  - **Math** (`?at=math`): the east entrance, corridor 1H03, the passage, lobby 1H02 and MATH 175.
+- **Render-only:** Lilly (finer build slices, planters, split-face block), MSEE and DSAI perf, and the airport perf pass (Niswonger, the hangars and the terminal: shared textures, fewer lights, sliced builds, sign atlases at 1024 px or less).
+- **Texture sharing:** `tex()` and the g3 kit's `T()` load, decode and upload each file once; callers get clones that share the Source. The aquatic and Lambert sign atlases are 1024×512, and the Lambert vestibule sign no longer clips ("AMBERT FIELDHOUS").
+- **Interior dispose** (V-INT-025): built interiors free their GPU side beyond 400 m and come back lazily. **The interior budget gate** (W6, V-INT-022/023): `tools/hifi/interior-budget.mjs`.
+
+**It changes the colliders: the Collision bake has world id `05370158…`** (sha256 `05370158e4ac7efe90e2fd86e71cf19fe6e4075186d56ac0168fe91a23d2c177`; it was `d828b6a6…`). `collision-fixes.json` was spliced per module from raw rect audits. Each rect includes the audit's 32 m margin, because new adds can land in it:
+
+| area | spliced x / z rect | modules | result (drops / raises / adds) |
+|---|---|---|---|
+| north | x 32..352, z 112..384 | union, hicks | union 2 / 0 / 104 (same drops), hicks 3 / 0 / 7 |
+| Wang | x 32..224, z −480..−224 | wang, wang-fence | wang 0 / 1 / 5 (was 109 adds), wang-fence 0 / 0 / 4 |
+| Hillenbrand | x −1184..−992, z −32..160 | hillenbrand | 0 / 0 / 110 (was 112) |
+
+The acad-eng fixes were committed with that branch and re-audit identical (Lawson, Krannert, CL50, Rawls, and BHEE after the keyhole fix). Math has no fixes.
+
+- Capsule walks on the new bake: PMU, Hicks, Math and Wang (both floors, the café and 2503) walk; their wall pushes all hold. Lilly, Birck and Niswonger walk as before.
+- Checks:
+  - `pnpm test`: 1,608 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev` (see the second bake). `compliance-scan.test.ts` failed once while a build was rewriting `dist` beside it and passed when rerun alone.
+  - `node tools/net/collision-bake.mjs --check`: 22,500 probes exact. `collision-bake-node.mjs --check`: terrain, nav, spawns and arenas bit-identical; boxes within 2.8e-12 m.
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above.
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` union, hicks, lilly, hillenbrand, wang, math, krannert, bhee, cl50, rawls, lawson, the three airport modules, aquatic, lambert and elliott with `interiors=eager`. No console errors.
+  - `interior-perf wang`: 93 fps inside; the 25 s approach has one frame over 50 ms (67.7) and no new programs.
+
+Not in this bake: the roomkit pilot and its batches, and the further hero interiors. They follow in a fourth bake.
+
 ## Second combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 This is `dev` (`614e0f68`) plus four pieces of work, absorbed on `ojas/land` and re-baked once. **When `dev` goes to `main`, the release server must be deployed with it.**

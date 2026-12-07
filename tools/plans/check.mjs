@@ -330,7 +330,7 @@ for (const id of IDS) {
     walk(pos, vel, [...ap.slice(1), a]);
     if (VERBOSE)
       console.log(
-        `    entrance ${i + 1}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
+        `    entrance ${i + 1} at ${f2(a[0])},${f2(a[1])}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
       );
     const res = walk(pos, vel, [b]);
     const got =

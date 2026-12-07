@@ -55,3 +55,4 @@ Implement and verify the P0 netcode clock synchronization, interpolation delay f
 - 2026-12-07T08:54:45Z ft-worker-2: claimed
 - 2026-12-07T09:20:23Z ft-worker-2: Implemented fast post-stall jitter and interpolation offset recovery (gaps 105 & 106), interpolationDelayMs helper, monotonic non-backward-warping renderTick (V-NET-024), and V-NET-024/V-NET-027 lagsim + unit tests. Verified Biome, typecheck, netcode tests (109/109), server e2e (5/5), and cpu-check (22/22).
 - 2026-12-07T09:20:25Z ft-worker-2: ready for merge: task/T-0012-netcode-clock-stall-recovery @ 8e7608a884b0a0de74492d122a5adedc1b12dab2
+- 2026-12-07T09:25:02Z ft-integrator: verified on local integrate @ 9656a87c over origin/dev f00424de (world d828b6a6): biome, typecheck, netcode + server e2e suites (20/20 files), saltline build, compliance-scan ok; staged for Swarm batch 3 push to dev (>= 04:58:00 EST per 2h deploy budget)

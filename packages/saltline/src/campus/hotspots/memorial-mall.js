@@ -516,10 +516,17 @@ export async function build(G, zone) {
   // pushed their crowns through it into the Student Commons interior. Narrow their crowns (sx, the shared tree system's
   // horizontal scale; crown radius + cluster size per unit scale below) to stay 0.5 m clear; trunks and colliders unchanged.
   const CROWN_R = { oak: 7.3, maple: 6.3, linden: 5.05, pear: 3.7, locust: 6.45, spruce: 4.3 };
+  // Same for the walk-in classroom 129 in University Hall's north-east corner (room box x -95.05..-86.55, z 203.15..212.55):
+  // the north-lawn trees 1.5-4 m off the north face, about (-92.4, 201.1) and (-82.5, 202.6), reached into it.
+  const C129 = [-95.05, 203.15, -86.55, 212.55];
   const uhClear = (x, z, sp, scale) => {
-    const gap = x + 86.1 - 0.5, r = (CROWN_R[sp] || 7.3) * (scale ?? 1.25);
-    if (z < 219 - 4 || z > 229.6 + 4 || x < -86.1 || gap >= r * 1.2) return undefined; // 1.2: the system's widest default sx
-    return Math.max(0.3, gap / r);
+    const r = (CROWN_R[sp] || 7.3) * (scale ?? 1.25);
+    let sx;
+    const gap = x + 86.1 - 0.5;
+    if (!(z < 219 - 4 || z > 229.6 + 4 || x < -86.1 || gap >= r * 1.2)) sx = Math.max(0.3, gap / r); // 1.2: the system's widest default sx
+    const g129 = Math.hypot(Math.max(C129[0] - x, 0, x - C129[2]), Math.max(C129[1] - z, 0, z - C129[3])) - 0.5;
+    if (g129 > 0 && g129 < r * 1.2) sx = Math.min(sx ?? 1.2, Math.max(0.15, Math.min(0.85, g129 / r))); // 0.85: the system's narrowest default sx
+    return sx;
   };
   const treePts = osm.filter((t) => !nearWalk(t.x, t.z, 0.4) && Math.hypot(t.x - FOUNTAIN.x, t.z - FOUNTAIN.z) > FOUNTAIN.pool + 0.8 && Math.hypot(t.x - FLAG.x, t.z - FLAG.z) > 1.5 && Math.hypot(t.x - GRAVE.x, t.z - GRAVE.z) > GRAVE.loop + 0.6 && !inGate(t.x, t.z, 1)).map((t) => {
     // Hello Walk is lined by small upright Callery pears (m: tour photo + OSM/canopy pairs at x -42.4 and x 0.5): snap them symmetric at

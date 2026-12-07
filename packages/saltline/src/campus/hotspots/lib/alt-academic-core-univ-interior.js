@@ -261,7 +261,7 @@ export function univInteriorMats(tx = {}) {
     return s;
   };
   const oakT = T('hifi/univ/oak.jpg'), signT = get('sign', signAtlas), filT = get('filigree', filigreeTexture);
-  const fil = m(0x3a3d40, 0.5, { metalness: 0.5 }); // dark painted cast iron (the Overlook rendering)
+  const fil = m(0xc9cbc8, 0.38, { metalness: 0.3 }); // pale nickel filigree (both renderings; brass cap rail on top)
   if (filT) { fil.map = filT; fil.alphaTest = 0.5; }
   const glass = clearArchGlassMaterial({ name: 'univ_int_glass', minAlpha: 0.08, maxAlpha: 0.6 });
   glass.userData.interior = true;
@@ -271,7 +271,7 @@ export function univInteriorMats(tx = {}) {
     oakD: mapped(m(0xd2a47c, 0.6), oakT, 1 / 1.2),
     carpet: mapped(m(hasDOM ? 0xffffff : 0x7f857b, 0.97, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), get('carpet', carpetTexture), 1 / 1.2),
     cpt: m(0x5c6266, 0.97), plaster: m(0xf2eee6, 0.9), ceil: m(0xf7f6f2, 0.95), panel: m(0x3b3d3f, 0.85),
-    iron: m(0x8a8d90, 0.42, { metalness: 0.55 }), filigree: fil, brass: m(0xb8924f, 0.35, { metalness: 0.75 }),
+    iron: m(0x8a8d90, 0.42, { metalness: 0.55 }), filigree: fil, column: m(0xbfc2c3, 0.5, { metalness: 0.15 }), nickel: m(0xc9cbc8, 0.38, { metalness: 0.3 }), brass: m(0xb8924f, 0.35, { metalness: 0.75 }),
     steel: m(0x9a9ea2, 0.4, { metalness: 0.6 }), vis: m(0x1d2228, 0.12, { metalness: 0.4 }), white: m(0xf4f5f2, 0.25),
     light: emi(0xfff3e2, 2.0), shade: emi(0xffe4bc, 1.3),
     fabric: m(0x6c1f2e, 0.92), top: m(0xf0efea, 0.35), chairT: mapped(m(0x8a5e3e, 0.62), oakT, 1 / 0.6), chairT2: mapped(m(0x6a4630, 0.62), oakT, 1 / 0.6),
@@ -317,6 +317,7 @@ export function* univPlan(K, dry = false) { // world: a generator (yields betwee
   };
   const cell = (i) => { const u0 = (i % 8) / 8, v1 = 1 - Math.floor(i / 8) / 8; return [u0, v1 - 1 / 8, u0 + 1 / 8, v1]; };
   const PL = B('plaster'), OK = B('oak'), BR = B('brass'), LT = B('light'), IR = B('iron'), PN = B('panel'), DKm = B('dark'), SG = B('sign'), ST = B('steel');
+  const CM = B('column'), NI = B('nickel'); // Commons: satin-grey columns and fascias, nickel rail posts (the renderings)
   const MB = B('marble'), GL = B('glass');
   const ROOMS = UNIV_ROOMS;
   const sq = (x, z, y, r = 0.1) => Hq(LT, [x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r], y, -1); // square downlight
@@ -521,8 +522,8 @@ export function* univPlan(K, dry = false) { // world: a generator (yields betwee
   for (const sx of [-1, 1]) for (const z of [-2.65, 2.93]) {
     const x = sx * CX;
     if (!dry) {
-      lathe(IR, x, z, COL_F1, 16, { crease: 0.6 }); lathe(IR, x, z, COL_F2, 16, { crease: 0.6 });
-      bx(IR, x - 0.28, 5.77, z - 0.28, x + 0.28, FB0, z + 0.28); bx(IR, x - 0.25, 11.12, z - 0.25, x + 0.25, CL, z + 0.25);
+      lathe(CM, x, z, COL_F1, 16, { crease: 0.6 }); lathe(CM, x, z, COL_F2, 16, { crease: 0.6 });
+      bx(CM, x - 0.28, 5.77, z - 0.28, x + 0.28, FB0, z + 0.28); bx(CM, x - 0.25, 11.12, z - 0.25, x + 0.25, CL, z + 0.25);
       for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bx(PN, x + dx * 0.2 - 0.02, 5.765, z + dz * 0.2 - 0.02, x + dx * 0.2 + 0.02, 5.775, z + dz * 0.2 + 0.02); // bolt heads
     }
     K.collide(rect(x - 0.2, z - 0.2, x + 0.2, z + 0.2), FL, FB0, { surface: 'metal' });
@@ -530,12 +531,12 @@ export function* univPlan(K, dry = false) { // world: a generator (yields betwee
   }
   for (const sx of [-1, 1]) { // steel fascia beams under the balcony edges (groove + brackets), filigree railing on top
     const x0 = sx > 0 ? 3.24 : -3.6, x1 = sx > 0 ? 3.6 : -3.24, xi = sx * 3.24;
-    bx(IR, x0, FB0, -2.8, x1, FB1, 6.0);
+    bx(CM, x0, FB0, -2.8, x1, FB1, 6.0);
     K.collide(rect(x0, -2.8, x1, 6.0), FB0, SOF, { noNav: true, noProxy: true, surface: 'metal' });
     bx(PN, Math.min(xi, xi - sx * 0.01), 6.17, -2.8, Math.max(xi, xi - sx * 0.01), 6.26, 6.0);
-    if (!dry) for (let z = -1.9; z < 5.8; z += 1.5) bx(IR, sx > 0 ? 3.24 : -3.39, 5.55, z - 0.03, sx > 0 ? 3.39 : -3.24, FB0, z + 0.03);
+    if (!dry) for (let z = -1.9; z < 5.8; z += 1.5) bx(CM, sx > 0 ? 3.24 : -3.39, 5.55, z - 0.03, sx > 0 ? 3.39 : -3.24, FB0, z + 0.03);
   }
-  bx(IR, -3.3, FB0, -2.84, 3.3, FB1, -2.8); // fascia plate across the north face
+  bx(CM, -3.3, FB0, -2.84, 3.3, FB1, -2.8); // fascia plate across the north face
   {
     const FI = B('filigree');
     for (const sx of [-1, 1]) {
@@ -543,7 +544,7 @@ export function* univPlan(K, dry = false) { // world: a generator (yields betwee
       Q(FI, [a[0], FB1, a[1]], [b[0], FB1, b[1]], [b[0], RT, b[1]], [a[0], RT, a[1]], [-sx, 0, 0], [[0, 0], [L / 1.2, 0], [L / 1.2, 1], [0, 1]]);
       Q(FI, [a[0], FB1, a[1]], [b[0], FB1, b[1]], [b[0], RT, b[1]], [a[0], RT, a[1]], [sx, 0, 0], [[0, 0], [L / 1.2, 0], [L / 1.2, 1], [0, 1]]);
       bx(BR, x - 0.045, RT, -2.8, x + 0.045, RT + 0.06, 6.0);
-      for (let i = 0; i <= 5; i++) { const z = -2.8 + (L * i) / 5; bx(DKm, x - 0.03, FB1, Math.max(-2.8, z - 0.03), x + 0.03, RT, Math.min(6.0, z + 0.03)); }
+      for (let i = 0; i <= 5; i++) { const z = -2.8 + (L * i) / 5; bx(NI, x - 0.03, FB1, Math.max(-2.8, z - 0.03), x + 0.03, RT, Math.min(6.0, z + 0.03)); }
       K.collide(rect(x - 0.06, -2.8, x + 0.06, 6.0), F2 + 0.001, RT + 0.06, { noNav: true, noProxy: true, surface: 'metal' });
     }
   }

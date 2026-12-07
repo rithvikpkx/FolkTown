@@ -15,6 +15,7 @@ import { canvasTex, makeFace, fRevS, fRevY, fBox, rBox, tube, vCyl, blob, lodPum
 import { pbr } from './lib/g5-farwest-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
 import { armsInterior } from './lib/alt-academic-eng-int-arms.js';
+import { armsGeo } from './lib/alt-academic-eng-int-arms-geo.js';
 import { fetchAhead } from '../hifi/ahead.js';
 
 const STATUE = import.meta.glob('./lib/alt-academic-eng-arms-statue.js');
@@ -415,7 +416,9 @@ export async function build(G, zone) {
   const KC = at(P.K, P.J, 13.9), XE = KC[0], ZS = P.O[1];
   const ATR = [P.L, P.K, KC, [XE, ZS], P.O], BARC = [KC, P.J, P.I, P.H, P.G, P.E, P.D, P.B, P.A, P.Z, P.O, [XE, ZS]];
   fillPoly(B.roof, BARC, BAR_TOP - 0.02, 0.25); fillPoly(B.vRoof, ATR, BAR_TOP - 0.02, 0.25);
-  const INT = armsInterior({ baseY, O: P.O, L: P.L, K: P.K, KC, ZS, doors: [fb[11].L / 2 - 2.6, fb[11].L / 2 + 2.6] });
+  // the ground floor south of the atrium (lounge, west-wing corridor, lecture hall) is carved out of the bar and wing solids too
+  const GEO = armsGeo(P, KC, ZS);
+  const INT = armsInterior({ baseY, O: P.O, L: P.L, K: P.K, KC, ZS, geo: GEO, doors: [fb[11].L / 2 - 2.6, fb[11].L / 2 + 2.6] });
   const yawBar = -Math.atan2(P.I[1] - P.J[1], P.I[0] - P.J[0]);
   for (const [x, z, hx, hz, h] of [[-24, -413, 4.5, 3, 2.3], [-36, -416, 3, 2, 1.7], [-52, -414, 4, 2.6, 1.9], [-70, -419, 3, 3, 1.5], [-88, -414, 2.6, 2.2, 1.3], [-106, -419, 2.2, 1.6, 1.1], [-60, -409, 1.2, 1.2, 1.0]]) {
     rBox(B.mech, x, z, hx, hz, yawBar, BAR_TOP, BAR_TOP + h, 0.5);
@@ -633,8 +636,8 @@ export async function build(G, zone) {
   group.add(near, far, pump, trees);
   const tris = sumTris(B) + (statue?.stats?.tris ?? 0), trisFar = sumTris(F) + (statue?.stats?.trisFar ?? 0);
   const solids = [
-    { poly: BARC, baseY, topY: baseY + BAR_TOP + 0.3 },
-    { poly: WRING, baseY, topY: baseY + WING_TOP },
+    { poly: GEO.barSolid(P.J, P.I, P.H, P.G, P.E, P.D, P.B), baseY, topY: baseY + BAR_TOP + 0.3 },
+    { poly: GEO.wingSolid(WCHAIN), baseY, topY: baseY + WING_TOP },
     { poly: SRING, baseY, topY: baseY + WING_TOP },
     { poly: [fOP.P(PL0, 0, 0.15), fOP.P(PL1, 0, 0.15), fOP.P(PL1, 0, 2.45), fOP.P(PL0, 0, 2.45)].map((p) => [p[0], p[2]]), baseY, topY: baseY + 0.5 },
     { poly: [[BOSQ[0], BOSQ[1]], [BOSQ[2], BOSQ[1]], [BOSQ[2], BOSQ[3]], [BOSQ[0], BOSQ[3]]], baseY, topY: baseY + 0.5 },

@@ -108,6 +108,59 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Fifth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`59e26882`, world `180e7fb9…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Plan-based hero interiors** (laid out from the official floor plans; the plans themselves are not committed):
+  - **ARMS** (`?at=arms`), plus a render-only corridor nit.
+  - **Stewart** (`?at=stewart`), plus render-only nits (travertine, fog).
+  - **Recitation** (`?at=recitation`), plus render/build-only slicing. Also the MSEE NE stoop.
+- **The roomkit** (`ojas/roomkit` up to `7875ebcf`, plus the collider fix `758c22e9`):
+  - outline walls, dress v2, and Owen, Tarkington and Hampton;
+  - batches 3–4: Bindley, Brees, Hawkins, the Hull band, Frieda Parker, Meredith, Cov Haas, Psych Sci and Cov Tel;
+  - batch 5: Cov Chas, Marriott and Lambertus;
+  - the fixes the verifier asked for in the fourth bake.
+- **Collider fix `758c22e9`:** overlapping interior wall rects now collide only where no earlier rect does. Before it, pairs of wall colliders shared a face, and the pure-Node bake check (`collision-bake-node.mjs --check`, run by `pnpm test`) failed on ray ties between them. Hampton alone had 846 such pairs. Now `tools/plans/check.mjs` reports coplanar collider faces.
+
+**It changes the colliders: the Collision bake has world id `666f6c1a…`** (sha256 `666f6c1a7f488591be902abe5d4a83c2c10862e98601951a090223bb64c185b0`; it was `180e7fb9…`).
+- The bake grows from 12.9 MB to 13.8 MB gzipped: boxes 74,878 → 91,350, prisms 31,260 → 42,066.
+- `collision-fixes.json` was spliced per module from 26 raw rect audits. Each audit square has a 32 m margin, and the splice rect includes it. Every module's extent and all of its old adds lie inside its rect, so each one was replaced whole.
+- Modules whose fixes changed:
+
+| audit squares (x0, z0, x1, z1) | modules: drops / raises / adds, old → new |
+|---|---|
+| −192, −448, 64, −256 | hamp 0/0/137 → 0/0/8 (outline walls), arms 0/0/6 → 0/0/6 |
+| −256, 0, 0, 128 | cov-haas 0/0/1 → 0/0/4, world-psych-sci 0/0/2 → 0/0/2, peirce none |
+| −256, 256, −64, 320 | matthews 0/0/16 → 0/0/12, stone-hall none |
+| −832, 448, −768, 576 | bindley 0/0/11 → 0/0/15 |
+| −256, −832, −192, −704 | brees none → 3/0/3 (re-audited after `758c22e9`) |
+| −512, −192, −448, −64 | frieda-parker 0/0/2 → 0/0/7 |
+| −896, 0, −704, 192 | meredith 0/0/13 → 0/0/21 |
+| −640, −640, −512, −512 | owen 0/0/11 → 0/0/13 |
+| 64, −128, 192, 64 | potr 0/0/38 → 0/0/23, world-lambertus 0/0/4 → 0/0/4 |
+| −320, 256, −192, 320 | world-marriott 0/1/36 → 0/0/12 (the old ones were stale) |
+
+Re-audited and unchanged: stewart 12, recitation none, cov-tel none, cov-chas none, msee none, tarkington 17, hawkins 20, hull-band 63, horticulture 39, agad 5, hansen 15, biochem 11, young-hall none, grissom 17, brown 0/2/2, pao-hall 1/0/49, harrison 37, mccutcheon 31, hanley 7, fowler 2 and shreve 44.
+
+- Capsule walks on the new bake:
+  - Regression walks: PMU, Hicks, Lilly, Birck, Niswonger, CL50, Rawls, Wang and Math. Their wall pushes hold.
+  - Physics and Brown Chrome walks pass, with every push held. The Knoy walk test passes. `tools/plans/check.mjs` is OK.
+  - The verifier's walk of the bake is the gate for the push to `dev`.
+- Checks:
+  - `pnpm test`: 1,991 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev`. The `collision-bake-node` test passes.
+  - `node tools/net/collision-bake.mjs --check`: 22,500 probes exact.
+  - `collision-bake-node.mjs --check` with its default 22,500 probes flags 1 ground probe at (−222.2, −1894.8). The probe starts exactly on the top of an older rotated roof box (#3104, top 48.327…), and the pure-Node libm puts that top 1e-14 m higher, so the probe misses it. It is a cross-libm tie, not a geometry change.
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above (28 checks OK).
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` arms, stewart, recitation, msee, hamp, owen, meredith, bindley, cov-haas, world-psych-sci, cov-tel, cov-chas, world-marriott, world-lambertus, matthews and potr with `interiors=eager`. No console errors.
+
+Not in this bake, and planned for a sixth:
+- roomkit `ca29725f`: B6 (tss, bcc, cov-crtn, cov-lyle), furniture placement, B7 (FST east/west/central, Hagle) and no coplanar faces anywhere. The fst-west stoops must be fixed first.
+- ELLT (`ojas/ellt-plan` `457595e7`, passed; its 77 stale elliott adds must be re-audited).
+- UNIV, ME, BRNG and HOVD.
+- The Meredith South atlas and the Niswonger warm split.
+
 ## Fourth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 This is `dev` (`3a9d1f95`, world `05370158…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**

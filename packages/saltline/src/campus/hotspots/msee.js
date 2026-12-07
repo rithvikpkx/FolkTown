@@ -18,7 +18,8 @@
 // (lib/alt-academic-eng-int-msee.js, lazy: colliders eager, meshes built near). The slab collider is split round the atrium
 // (a 0..35.1, b 30.75..44.75) and the SE hall + cafe (a 20.4..35.1, b 44.75..53.1); both stoops have step solids. The door
 // leaves of both entrances, the SW fan light and stair windows and the two cafe windows on the NE face are a veil (msee-veil)
-// hidden while the interior is shown (the interior draws its own glazing there).
+// hidden while the interior is shown (the interior draws its own glazing there). afterLift digs a hidden terrain sink (with a
+// ground hole) under the grand stair so its flights down to the basement landing are walkable.
 import { Color, Group, Vector2 } from 'three';
 import { MATS, PROTO } from '../env/furniture.js';
 import { buildWalkTrees } from '../env/trees.js';
@@ -877,6 +878,20 @@ export async function build(G, zone) {
     update() {
       const ib = INT.interior.built;
       veil.visible = !ib?.visible;
+    },
+    // hidden sink (terrain.js flattenPoly opts.hidden) under the grand stair: physics heightAt drops below the basement
+    // landing (module y -3.0) so the two flights down are walkable, while the rendered ground keeps its height; the
+    // ground is cut away (opts.holes, world AABB) over the well and the landing, which the atrium floor covers above.
+    // The sink rect is the stair + 2 m so the 2 m grid's interpolation slope stays outside the shaft walls.
+    afterLift({ terrain: T, baseY }) {
+      if (!T?.flattenPoly || !T.renderHeightAt) return;
+      const hole = fr.rect(14.3, 24.8, 36.1, 39.4);
+      const xs = hole.map((p) => p[0]),
+        zs = hole.map((p) => p[1]);
+      T.flattenPoly(fr.rect(12.3, 26.8, 34.1, 41.4), baseY - 3.6, 0.05, {
+        hidden: true,
+        holes: [[Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]],
+      });
     },
   };
 }

@@ -398,6 +398,7 @@ function* plan(K, dry) {
   // ---------------------------------------------------------------- floors, ceilings, floor + roof colliders
   const well = [[WX0, WZ0], ...arcPts(WR, -Math.PI / 2, Math.PI / 2), [WX0, WZ1]];
   if (!dry) shapeY(B('floor'), rect(X0, Z0, X1, Z1), [well], FL, 1);
+  yield; // the first slice also pays for the kit's buffers; keep it under ~4 ms
   for (const [z0, z1] of SDOORS) {
     Q('floor', 'y', FL, -0.01, X0, z0, z1, 1);
     Q('floor', 'y', FL, X1, A1 + 0.01, z0, z1, 1);

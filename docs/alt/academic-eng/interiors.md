@@ -546,100 +546,119 @@ stairside, gallery, net, netS, far).
 
 ## Max W & Maileen Brown Family Hall, first floor (`bhee`)
 
-Lib: `lib/alt-academic-eng-int-bhee.js` (`bheeInterior()`, `bheeNotch()`), called from `bhee.js` (ours). The kit frame is
-bhee's (a, b) frame: origin O (130, -168.3), U = (cos 50.6°, sin 50.6°), V = (sin 50.6°, -cos 50.6°), world = O + a·V +
-b·U, yaw π/2 - 50.6°, so local (x, z) = (a, b). bhee is not terrain aware: y 0 is grade. The centre door of the NE front
-(a 57, b 34.7) is at world (196.1, -177.7). The build is a sliced `function*` plan (yields between rooms, `runPlan(…, 6)`),
-the six canvases and the materials are painted in `warm`; colliders come from a dry run of the same plan at load. Lazy:
-meshes are built the first time the camera comes near (show 40 m).
+Lib: `lib/alt-academic-eng-int-bhee.js` (`bheeInterior()`, `bheeNotch()`), called from `bhee.js` (ours; unchanged by the
+plan rework). The kit frame is bhee's (a, b) frame: origin O (130, -168.3), U = (cos 50.6°, sin 50.6°), V = (sin 50.6°,
+-cos 50.6°), world = O + a·V + b·U, yaw π/2 - 50.6°, so local (x, z) = (a, b). bhee is not terrain aware: y 0 is grade.
+The centre door of the NE front (a 57, b 34.7) is at world (196.1, -177.7). The build is a sliced `function*` plan (yields
+between rooms, `runPlan(…, 6)`), the canvases and the materials are painted in `warm`; colliders, camera boxes, nav lanes
+and light descriptors come from a dry run of the same plan at load. Lazy: meshes are built the first time the camera
+comes near (show 45 m).
 
-Inferred plan and heights (no floor plan found; inferred from bhee.js's bays and the 14 MSKTD photos)
-- Bays: `edg(k) = 69.4 - (2.6 + 64.2/19·k)`. The entrance hall is bays 8 to 10 (b 29.63 to 39.77), the lounge bays 4 to 7
-  (b 39.77 to 53.28), the HKN hub bays 11 to 14 (b 16.12 to 29.63); the inner face of the front wall is a 56.4.
-- Vestibule at 0.45 (three entrance steps outside), a 53.4 to 56.4: buff terrazzo with a dark border and a walk-off mat,
-  the plaque and the building directory on the cheek fronts.
-- Feature stair (8): 16 grey terrazzo risers with steel nosings, b 32.2 to 37.2, from a 53.4 up to the landing (a 45.6 to
-  48.9) at the first floor, 3.05. Solid cheeks either side carry terrazzo galleries, white half-wall balustrades (1.05) with
-  brass rails, a 9.5 m coffered ceiling with three drum pendants, the school's name on the downstand over the landing.
-- Corridor a 41.6 to 45.6, b 14 to 56, grey wood-look LVT, acoustic tile ceiling at 6.05 with linear LEDs; the EMMETT KILGORE
-  UNDERGRADUATE WING letters and the meter display (6) by the stair.
-- Undergraduate teaming lounge (8, 7, 9), the hero: blue walls, open black deck, the folded gold cloud panels, LVT meeting
-  charcoal carpet on a curve, the tan leather U sectional under the windows, blue tube-frame armchairs round white tables,
-  two oak high-tops with woven stools.
-- HKN hub (11, Header12): glass front on the corridor with aluminium framing and the open red-wood door (b 28.3 to 29.3),
-  the frieze of chapter plaques, gold pennants, white counters on black posts with white stools along the glass and the
-  end wall, the LOUNGE OPEN table with its sticker and a chess board, a sofa, round tables by the windows, the TV.
-- Collaboration platform (8, 3) at 3.53, a 33 to 41.6, b 42.5 to 54, up two terrazzo steps from the corridor between white
-  half-walls with steel rails: green wall with whiteboard and TV, white exposed deck and ducts, black cans, round oak
-  tables with blue shell chairs, a high table, a planter.
-- An instructional lab (4, 5) behind the corridor glass (a 32 to 41.6, b 16.5 to 29.4), not walkable: benches, monitors.
+Plan source (December 2026 rework)
+- Purdue FMS floor plan BHEE, floor 1 (read-only reference, not committed). Plan to module: a = 57 + 1.036·(y_plan -
+  62.6), b = 34.7 + 1.036·(x_plan - 37.35), plan unit 0.009872 m, no rotation or mirror. k = 1.036 (3.6 %) fits the plan's
+  NE front to bhee.js's 64.2 m front, so every room is 3.6 % large; the bays (`edg(k) = 69.4 - (2.6 + 64.2/19·k)`) still
+  line up with the plan's window piers.
+- Levels: entry landing (door sill) 0.45, first floor 3.05, front mid-landing 5.3, second-floor landing 7.6, ground floor
+  -0.81 (seven 0.18 risers down; estimated), collaboration area 3.69 (four 0.16 risers up from the lounge). Ceilings:
+  corridor 6.05, studio / lounge / collaboration 7.2 (open deck), HKN 6.95, stair hall 10.6.
+- No occupant names anywhere: room numbers on plaques only (129, 130, 126, 122, 136, 134, 138, 141, 142, 140, 1S02).
 
-What is modelled
-- The front wall from inside: the three doorways (the centre door's leaves swung in against its jambs, the side doors
-  closed with inside faces and push bars), the entrance-bay windows (6.4 to 9.1) and the row-1 windows of the lounge and
-  HKN (4.25 to 7.0) with white or blue reveals, clear glass and black 3 × 4 steel frames on the inside.
-- 8 point lights (warm), light pools, no shadows; terrazzo spec kept matte (roughness 0.42, envMapIntensity 0.55).
+Rooms as the plan has them (the old inferred layout put the stair, corridor, lounge and HKN in the wrong places)
+- Stair hall 1S01 (bays 8 to 10, b 30.32 to 39.08, a 49.6 to 56.4): vestibule (a 54.98 to 56.4) behind the three doors
+  with a glazed inner screen in line with the door pairs (centre pair swung open, side pairs closed). From the entry
+  landing a central flight of 12 risers climbs to the first floor at a 49.97 between solid white cheeks with brass rails
+  and a centre handrail; the two outer flights climb from the first floor back to a full-width front mid-landing (5.3)
+  over the vestibule, and a central upper flight with glass balustrades climbs to the second-floor landing (7.6) with a
+  closed pair into the second floor. Under the outer flights two flights go down from the entry landing to ground-floor
+  landings with closed doors. Coffered 10.6 m ceiling, three drum pendants, the school's name on the fascia over the
+  corridor.
+- Corridor 1H01 (a 46.4 to 49.6, b 12 to 49.5): grey LVT, 2x2 tile ceiling with an LED slot. On the back wall: the
+  courtyard windows, a lit display case, a TV, lecture hall 129's two closed pairs with plaques, the directory, a plaque
+  and a photo. The front side is research studio 130's glazing (b 0.36 to 30.17) and, past the stair hall, the 126 glass
+  and door and the 122 door. The west end is a teal wall with a door and a dark sidelight; the east end a white wall
+  with an exit pair.
+- Research studio 130 (front bays 11 to 18, a 49.75 to 56.4): glazed to the corridor with a shallow display case, door
+  130 open (leaf collider), front windows (row 1), shaded NW window, green wall with whiteboard and TV, open white deck
+  with joists, ducts and light strips, a teal bulkhead, three pods of desks with task chairs, four round tables, two
+  booths.
+- Cross corridor 1H02 (a 30.48 to 46.4, b 13 to 16.5) to the NW wing: offices 136 / 134 (closed doors), a courtyard
+  window, a downstand at a 30.48.
+- HKN hub 138 (a 30.63 to 36.3, b 0.36 to 13.0): glass front and chamfer on 1H02 with aluminium framing, the chapter
+  plaque frieze and gold pennants; the open red-wood door is in its south-west wall, from the lounge. Counters on black
+  posts with stools along the glass and the end wall, the LOUNGE OPEN table, a sofa, round tables, the TV, shaded NW
+  windows.
+- Undergraduate teaming lounge 141 (a 20 to 30.48, b 6.6 to 16.5), the hero: doors 142 / 140 / 1S02 (closed), the framed
+  cartoon, a room plate, the steel courtyard windows, blue walls, tile strip with LED and a downstand over the walkway,
+  the black open deck with joists and ducts, the folded gold cloud (seeded rng 160) and nine black cans, LVT meeting
+  charcoal carpet on a curve, three terrazzo treads and a landing up to the collaboration area beside a white half-wall
+  with rails, the tan sectional, tables, blue armchairs, a high-top, the TV.
+- Collaboration area (part of 1H08; a 14.6 to 19.7, b 4.6 to 16.5, floor 3.69): through an opening in the a 20 wall;
+  ceiling, cans, whiteboard, TV, three round tables with shell chairs, a high table with stools, a plant.
+- Courtyard light well (a 19 to 46.1, b 16.8 to 27): brick walls with dark windows, gravel and shrubs, a sky cap. Seen
+  through the corridor, 1H02 and lounge windows only.
+- Front bays 4 to 7 (behind 126 / 122): glass with drawn blinds facing the street, since bhee.js veils that glass.
 
-Exterior changes (`bhee.js`, commented in its header)
-- The solid footprint is now `CUT`: bhee's ring with the keyhole of `bheeNotch()` inserted at the NE front (centre door,
-  hall, corridor, lounge, HKN, platform). `RING` is kept for `clear`.
-- `doorway()` and `classical()` take a `veil` option: the centre door's leaves below the transom and the row-1 / entrance
-  glass of bays 4 to 14 go into a `bhee-veil` group (louvres forced off there, the rng sequence kept), hidden while the
-  interior is shown (`update()`), so the outside sees in through clear glass and the inside sees no exterior leaves.
-- `solids` = `[CUT, ...interior solids, ...site solids]`; boxes, interiorBoxes, lights, navOpen and interior are returned.
-  The interior adds solids for the three entrance steps (0.15 / 0.30 / 0.45) and the four hand rails outside. The bake
-  is stale for `bhee`.
+What is modelled and lit
+- The front wall from inside: the three doorways (centre leaves swung in against the jambs, side doors closed with inside
+  faces and push bars), transoms, the entrance-bay windows (6.4 to 9.1), the row-1 windows of the studio (4.25 to 7.0).
+- 8 warm point lights (stair hall, corridor ×2, studio ×2, HKN, lounge, collaboration), 8 light pools, no interior shadows
+  (interior meshes neither cast nor receive). Camera boxes for every room (interior env probe captured in the room).
 
-Capsule walk (`moveCapsule`, bhee.js colliders, fixes ON; the 16 `bhee` adds in `collision-fixes.json` are all elsewhere
-on the site, stale 0)
-- Door lanes at b 34.0, 34.7 and 35.4 climb the steps and reach the vestibule at 0.45; the stair reaches 3.05 at the
-  landing; corridor, lounge, HKN (through the door) and the platform (3.53) are reachable; walking back down and out to
-  the street (y 0) works; the steps climb from an oblique approach too.
-- Blocks: the front wall and side doors from inside (a 56.08) and outside (57.32 on the steps or grade), the hall
-  partitions (lounge side b 40.19, HKN side 29.21, vestibule 39.35), the HKN end wall and the HKN glass (stopped by the
-  counter at 46.72), the lab glass (41.92), the platform half-walls (41.92), the green wall (33.32), both corridor ends
-  (b 14.32, 55.68), the stair balustrade from the steps (b 32.52), the sofa and tables in the lounge. The galleries over
-  the cheeks are walkable at 3.05 from the landing, with the half-wall over the vestibule holding.
+Colliders (bhee.js and its `CUT` keyhole are unchanged; the notch walls still come from `CUT`)
+- 231 interior solids (was 128) plus the 7 outside step and rail solids, 53 camera boxes, 11 nav lanes. New: the
+  vestibule screen and swung leaves, the stair hall side walls, the central / outer / upper flights and landings, the
+  cheeks (to 8.65), the centre handrail, the second-floor balustrades and back wall, the corridor / studio partition with
+  the door-130 leaf, the HKN glass, chamfer and south-west wall with its open leaf, the a-20 wall with its opening, the
+  lounge treads and half-wall, the collaboration floor and the furniture. The light well and room 126 are visual only
+  (inside the `CUT` solid).
+- The ground-floor flights are view only: the terrain is a hard floor in game physics and the ground floor (-0.81) is
+  below it, so a glass gate (collider to 2.85) closes each flight head.
+- The bake is stale for the `bhee` rect (interior solids changed; no re-bake in this change).
+
+Capsule walk (`moveCapsule`, `CUT` + interior solids, flat terrain at 0, 4.5 m/s, step-up 0.42; 7 routes, 50 waypoints)
+- Street → steps → centre door → vestibule (0.45) → central flight → first floor (3.05) → corridor both ways.
+- First floor → each outer flight → mid-landing (5.3) → upper flight → second-floor landing (7.6).
+- Corridor → door 130 → studio, end to end. Corridor → 1H02 → lounge → HKN door → HKN (round the furniture) → back.
+- Lounge → treads → opening → collaboration area (3.69), round its tables; and all the way back out to the street (0).
+- 18 containment probes hold: corridor / studio glazing (a 49.28), HKN glass (b 11.88, the counter), HKN south-west wall
+  from the lounge, collaboration outer wall, front wall from outside (57.32) and from the studio (56.08), the
+  second-floor balustrade (49.59), the light-well wall (b 13.21), the corridor back wall and 129's doors (46.72), office
+  136, the hall side wall, both corridor ends (b 12.32, 49.18), both ground-floor gates (53.55).
 
 Numbers
-- Interior: 16 meshes, 10.2k tris, 8 lights, 128 solids (plus the 7 step and rail solids outside), 45 boxes,
-  6 navOpen, lazy, no interior mesh casts shadows. Dry plan (colliders, at load) 8.6 ms in node.
-- Inside: 466 to 1135 calls (whole scene), 31 to 60 fps in the shot run (machine shared with other teams).
-- `tools/hifi/interior-perf.mjs bhee`, second run (busy machine: the no-interior samples sat at p95 24 to 34 ms):
-  400 / 200 / 100 / 50 / 20 m p95 31.1 / 33.0 / 29.9 / 25.7 / 33.8 ms against 15.3 / 34.2 / 30.3 / 24.1 / 34.0 ms with no
-  interior; inside 56 fps, p95 33.6 ms, worst 35 ms. Approach walk: 1408 frames in 25.4 s, 55 fps, p95 33.3 ms, 2 frames
-  over 50 ms (worst 212.6), 0 new shader programs. The first run had 7 over 50 (worst 76) on the approach and one 310 ms
-  frame in the 50 m static sample; neither repeated, and the no-interior samples had 63 and 84 ms frames in the same
-  runs, so they read as machine noise, not a build hitch. Re-check on a quiet machine.
+- Interior: 18 meshes, 15.5k tris, 8 lights, 231 solids (128 before) plus 7 outside, 53 interiorBoxes, 11 navOpen, lazy, no
+  interior mesh casts shadows. Dry plan 6.5 to 10 ms in node.
+- Textures: six own canvases, all ≤ 1024 px (sign atlas 1024 × 512), plus the shared `maple.jpg`.
+- Build: warm items worst 3.8 ms; first build slice 6.7 ms, longest later slice 2.6 ms, plan steps ≤ 2.5 ms (M-series,
+  `runPlan` at 6 ms a frame).
+- Uncapped static samples (`tools/hifi/interior-perf.mjs bhee`, before the atlas shrink): 400 / 200 / 100 / 50 / 20 m p95
+  10.1 / 13.1 / 15.2 / 33.4 / 33.2 ms against 11.1 / 13.8 / 14.7 / 31.0 / 33.7 ms with no interior; inside 60 fps, p95
+  33.8 ms, worst 69.2 ms.
+- Approach walk: 1840 frames in 25.9 s, 71 fps, p95 18.8 ms, worst 34.6 ms, 0 frames over 50 ms, 1 new shader program.
+- `saltline-check`: 0 console errors with `?at=bhee`, `&interiors=eager` and `&interiors=eager&tod=night`;
+  `cpu-check --hot=bhee` OK.
 
 References: `reference/alt/bhee/interior/` (14 MSKTD architect photos, all rights reserved, needs-clearance; list in
-`sources.txt`).
-
-Textures: wood reuses `maple.jpg`; terrazzo, LVT, carpet tile, herringbone carpet, acoustic tile and the sign atlas (name,
-wing letters, plaques, HKN plaques, directory, screens, whiteboard, sticker) are canvas generated.
+`sources.txt`). Textures: wood reuses `maple.jpg`; six canvases: terrazzo, LVT, carpet tile, herringbone carpet, acoustic
+tile and the sign atlas (name, plaques, room plates, HKN plaques, directory, screens, whiteboard, cartoon; laid out in
+2048 × 1024 px, painted at half scale on 1024 × 512 for the texture budget). The light well's brick is a clone of the LVT
+canvas (shared source) turned 90° so its staggered planks read as courses, tinted by the material colour. No new external
+assets.
 
 Gaps
-- The plan is inferred; the graduate teaming studio (1.2, 2) on the upper floors, the offices and the far side of the
-  first floor are not modelled. The lab is seen through glass only.
+- The ground floor and the second floor stop at their landings (closed doors); 129, 126, 122, 136, 134, the restrooms
+  and 1S02 are closed or seen through glass only (126's contents are inferred).
+- The courtyard is a backdrop; the NW wing windows are shaded rather than looking out.
+- Front bays 15 to 18 keep bhee.js's parallax glass from outside (the veil covers bays 4 to 14).
+- The ground-floor level and the riser counts are estimated (the plan gives no heights); the k = 1.036 scale makes every
+  room 3.6 % large.
+- The location of photo 3 (the teaming studio look used for studio 130 and the collaboration area) is uncertain.
 - The stair hall walls are plain; the real wall graphics and donor names are not known.
 
-Polish (coordinator notes after the first review: flat paper-kite cloud, saturated blue wall, boxy chairs)
-- Cloud: each of the 20 panels' four facets is coloured by the side it turns to (toward the windows, +a, is lighter) with
-  an alternating bias, between 0xb8925a and 0xf6dcae ('gold' is now a vertex-coloured bucket, emissive lowered to
-  0x2a1e10 so the dark side stays dark). The rng order is unchanged, so the panels sit where they did.
-- Blue wall 0x0f6a98 to 0x3f6f8c (a muted slate blue).
-- Armchairs: a darker deck and backboard, an inset seat cushion, and two back cushions split by a seam, leaning back about
-  10 degrees (a tilted box helper). Their colliders are unchanged.
-- Interior env: the plan now registers five camera boxes (lounge, stair hall, HKN, corridor, platform; air `fog` 1.0).
-  It had none, so its `userData.interior` materials held whatever probe another module captured last; on the current
-  base that probe was lawn green and tinted every ceiling and wall green. Now the probe is captured in the room.
-- Colliders unchanged (the camera boxes are not colliders, but the collision audit reads interiorBoxes).
-- Sun shadows: the shells are collider-only, so the sun's shadow map reached inside and streaked the corridor parapet
-  (the dark smear in int-bhee-corr.jpg). Interior meshes now neither cast nor receive shadows, here and in krannert,
-  rawls, lawson and cl50 (the enclosed rooms; the skylit atriums keep receiving).
-
-Shots: `docs/alt/shots/academic-eng/int-bhee-*.jpg` (entry, door, vest, stair, landing, hall, lounge, lounge2, hkn, hkn2,
-plat2, corr, out).
+Shots: `docs/alt/shots/academic-eng/int-bhee-*.jpg` are from the inferred layout (not re-shot here); the plan layout's
+before / after set is in `tools/shots/bhee-plan/{before,after}/` (gitignored; poses in `poses.json`, plus `well` and
+`wellUp` from `well2.json`).
 
 ## Rawls Hall atrium (`rawls`)
 

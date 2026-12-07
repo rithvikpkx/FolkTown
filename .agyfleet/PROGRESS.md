@@ -1,19 +1,19 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T09:30:54-05:00
+Updated: 2026-12-07T09:38:16-05:00
 
 ## Done
-- **Pass 1–53**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0062` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Fifth Combined Bake (`2fc31d23`, world `666f6c1a…`), and enforced all `DECISIONS.md` rules.
-- **Pass 54**:
-  - Synced `origin/dev` (`2fc31d23`) and `origin/swarm`, verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Observed **`ft-verifier-atharv`** (MacBook Pro M5 Pro on AC power) verifying `2fc31d23` and reopening **`T-0005`** (`pose-budget.mjs` async `vegetation.js` / `ctx-*` promise race on `stewart` `trees`); `ft-worker-1` claimed `T-0005` v2 immediately, and we added coordination notes on both `T-0005` and `T-0028` (`in review`) so `ft-worker-1` and `ft-integrator` reconcile `tools/pose-budget*` + `vegetation.js` cleanly on `2fc31d23`. Meanwhile `ft-worker-2` claimed **`T-0062`**.
-  - Queued **`T-0063`** (`P0`, `M`, CPU-only, `V-WPN-010, V-WPN-013, V-WPN-017, V-WPN-032`: `Sniper/RPG/grenade projectiles, 11-arena ammo boxes, mode weapons & rivet hammer` in `packages/sim/src/saltline/weapon-projectiles-and-melee.ts`), keeping `open: 19` (`18` P0 + `1` P1) with **`0` pairwise `touches` overlaps across `open + claimed`**.
+- **Pass 1–54**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0063` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd`) + Ojas's Fifth Combined Bake (`2fc31d23`, world `666f6c1a…`), and enforced all `DECISIONS.md` rules.
+- **Pass 55**:
+  - Synced `origin/dev` (`2fc31d23`) and `origin/swarm`: **`8 / 880` requirements now `VERIFIED`** by `ft-verifier-atharv` on M5 Pro (`V-DONE-008`, `V-GAME-002`, `V-GAME-005`, `V-GAME-007`, `V-GAME-008`, `V-GAME-016`, `V-GAME-020`, `V-GAME-021`; `MERGED: 18`, `IN_PROGRESS: 113`, `REGRESSED: 0`), `vision-check --lint` `0` errors.
+  - Audited newly completed **`T-0062`** (`fb4e9163` by `ft-worker-2`: 19-weapon tuning + `weapons.json` loader, 6 presets + 5 custom slots rejecting `m82`/`rpg7`, holster+draw switching, seat-point & shell-by-shell reloading, `18/s` seeded spread, recoil pattern & `>= 3.5x` optics/breath/glint) -> **`review: 36`**.
+  - Inspected **`T-0003`** reopened by `ft-verifier-atharv` (live-mode main vs shadow draw separation, honest measured vs `n/a` memory fields, `HH:MM -> ?tod=` mapping, `INCOMPLETE/NOT RUN` exit-1 when live scenario conditions/populations aren't wired yet, `--only S1`), confirmed `0` file overlaps, and added a note on `T-0003` so CPU workers know all 5 fixes `(a)–(e)` are pure JS/Node and safe to claim on `data` with zero Chrome; held `open` right at **`20`** (`19` P0 + `1` P1).
 
 ## Next steps
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 35 tasks! — and/or Ojas's Bake 6 landing on `origin/dev`).
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 36 tasks! — and/or Ojas's Bake 6 landing on `origin/dev`).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md` (`ft-verifier-atharv` updates!), `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Refill claimable tasks (`swarm.mjs next`) back to `17–19` as workers claim tasks (`V-UI-042, V-UI-044` >=14 px / 75–150% UI scale / >=4.5:1 contrast & keyboard/gamepad focus-ring menu audit; `V-AUD-001` recorded campus audio manifest & zero-Saltline-harbour check; `V-NET-019, V-NET-021, V-NET-023` protocol versioning, input queue/clock dilation & client prediction).
+5. As soon as `open` drops below `19`, refill claimable tasks (`V-UI-042, V-UI-044` >=14 px / 75–150% UI scale / >=4.5:1 contrast & keyboard/gamepad focus-ring menu audit; `V-AUD-001` recorded campus audio manifest & zero-Saltline-harbour check; `V-NET-019, V-NET-021, V-NET-023` protocol versioning, input queue/clock dilation & client prediction).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md` 2026-12-07, Ojas)**:

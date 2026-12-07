@@ -49,7 +49,7 @@ export async function build() {
     cornice: std({ color: 0xebe7dc, roughness: 0.75 }),
     soffit: std({ color: 0xcdc7b9, roughness: 0.8 }),
     fascia: std({ color: 0xd2ccbf, roughness: 0.7 }),
-    roof: clayTile(0xdeae94), // deep red-brown tile (fl-9405973252)
+    roof: clayTile(0xd6cfe6, { ns: 1.1 }), // muted brick-red tile, slightly purple of the texture orange (fl-9405973252, arch28)
     sash: std({ color: 0xf1eee6, roughness: 0.5 }),
     door: std({ color: 0x4a2c1c, roughness: 0.55 }),
     bronze: std({ color: 0x3a2c22, roughness: 0.4, metalness: 0.6 }),
@@ -106,7 +106,7 @@ export async function build() {
   { const f = F3([0, 19.5], [9.73, 19.5], [0, 1]); elev(f, grp(4.565, 3), { quo: [[0, 1]] }); }
   { const f = F3([42.27, 19.65], [50.18, 19.65], [0, 1]); elev(f, grp(3.95, 3), { quo: [[f.L, -1]] }); }
   { const f = F3([9.73, 19.5], [42.27, 19.5], [0, 1]); K.wall(B.brick, f, 0, 12.5, f.L, Y.cb, [], SU, SV); K.blk(B.stone, f, -0.04, Y.s1, f.L, Y.l2, 0, 0.06); entab(f, 0, f.L); }
-  hipRoof(K, L.ring([[0, 0], [50.18, 0], [50.18, 19.6], [0, 19.6]]), { wall: W_O, slope: KR, ov: OV, inset: INS, fh: FH, rsu: 0.45, top: 'membrane' });
+  hipRoof(K, L.ring([[0, 0], [50.18, 0], [50.18, 19.6], [0, 19.6]]), { wall: W_O, slope: KR, ov: OV, inset: INS, fh: FH, rsu: 0.2, top: 'membrane' });
 
   // ---------- centre pavilion: rusticated three-arch arcade, AGRICULTURE frieze, pilasters, pediment ----------
   {
@@ -208,7 +208,7 @@ export async function build() {
         }
       }
     }
-    if (pc.hip) hipRoof(K, L.ring(r), { wall: W_L, slope: KL, ov: OV, inset: pc.hip, fh: FH, rsu: 0.45, top: 'roof' });
+    if (pc.hip) hipRoof(K, L.ring(r), { wall: W_L, slope: KL, ov: OV, inset: pc.hip, fh: FH, rsu: 0.2, top: 'roof' });
     else K.flatRoof(L.ring(r), pc.h - 0.55, { ph: 0.55, t: 0.25, roof: 'membrane', cop: 'stone' });
   }
   // atrium skylights over the link, rooftop units on the lab block
@@ -255,7 +255,16 @@ export async function build() {
   const TREES = [[-123.3, 372.3, 'linden', 1.3], [-101.5, 372.7, 'locust', 1.55], [-96.0, 384.5, 'maple', 1.25]];
   const TCLR = TREES.map(([x, z]) => [[x - 1.2, z - 1.2], [x + 1.2, z - 1.2], [x + 1.2, z + 1.2], [x - 1.2, z + 1.2]]);
 
-  const h = K.finish({ solids: [RING], centre: [-115, 417], trees: TREES });
+  // fl-9405973252 / arch28: the front-lawn trees are big, full and mid green, not the default dark crowns. The linden left of the walk
+  // is broad and dense down to ~2.5 m; the tree right of the walk is a tall sycamore (pale bark, crown from ~6 m to ~22 m), drawn with
+  // the locust branching but a taller, narrower crown; the maple behind it fills the gap in front of the east wing.
+  const pal = (late, autumn) => ({ late, summer: late, autumn, spring: ['#8cb040'], winter: ['#6a5a40'] });
+  const species = {
+    linden: { crown: [4.5, 5.4, 4.5], cy: 7.4, clusters: 58, cr: 1.6, pal: pal(['#557f34', '#4a7430', '#62903c', '#4f7a30'], ['#b8a838', '#a29a34', '#c4a83c']) },
+    locust: { trunkH: 5.6, crown: [4.3, 5.6, 4.3], cy: 9.9, clusters: 50, cr: 1.4, bark: '#7c766a', pal: pal(['#5f8f36', '#6d9c3e', '#527f30', '#689440'], ['#d2b33c', '#c9a534', '#dcc14e']) },
+    maple: { clusters: 52, cr: 1.55, pal: pal(['#4f8234', '#5a8e3a', '#46762e'], ['#c2401c', '#d8661e', '#e08a22']) },
+  };
+  const h = K.finish({ solids: [RING], centre: [-115, 417], trees: TREES, species });
   const vx = -114.4, vz = 372, tx = -114.4, tz = 405;
   const CLEAR = L.ring([[-3, -3], [18.5, -3], [18.5, -7], [31.7, -7], [31.7, -3], [53.2, -3], [53.2, 22.5], [45.3, 22.5], [45.3, 46.3], [15.0, 46.3], [15.0, 46.0], [5.8, 46.0], [5.8, 33.0], [-3, 33.0]]);
   return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR, ...TCLR], replaces: ['way/117396619'] };

@@ -14,10 +14,25 @@
 import { kit, farTex } from './lib/g5-farwest-kit.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
+import { canvasTex } from './lib/g7-extras-kit.js';
 import { clayTile, carvedTex, hipRoof, sconce } from './lib/alt-dorms-w-fh.js';
 import { SU as SU0, SV as SV0, pieceKit, planter, hostas, walk, blockBench, bin, replant, agwMats } from './lib/alt-dorms-w-ag-west.js';
 
-const SU = SU0 * 1.3, SV = SV0 * 1.3; // finer coursing than the shared tile (cb211-0: ~13 courses per metre)
+const SU = SU0 * 1.3, SV = SV0 * 1.3; // finer coursing than the shared tile so the running bond still reads at the forecourt distance
+// 1913 face brick (cb211-0): deep red with a few purple-brown flashed units, even range, crisp pale grey mortar in a thin running bond.
+// Darker and finer than the Tudor tapestry brick: 8 x 16 units per tile with 4 px joints, so the coursing survives the mip chain.
+const smithBrick = (seed, base, mortar) => canvasTex(1024, 683, (g, w, h) => {
+  let sd = seed; const R = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  g.fillStyle = mortar; g.fillRect(0, 0, w, h);
+  const bw = w / 8, bh = h / 16;
+  for (let r = 0; r < 16; r++) for (let k = -1; k < 9; k++) {
+    const x = k * bw + (r % 2 ? bw / 2 : 0), q = R(), f = R(), dk = f < 0.11 ? 0.66 : f < 0.24 ? 0.84 : f > 0.93 ? 1.12 : 1, pu = f < 0.11 ? 10 : 0;
+    g.fillStyle = `rgb(${(base[0] + q * 18) * dk | 0},${(base[1] + q * 8) * dk | 0},${(base[2] + q * 7 + pu) * dk | 0})`;
+    g.fillRect(x + 2, r * bh + 2, bw - 4, bh - 4);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 2, r * bh + bh - 5, bw - 4, 3);
+    for (let s = 0; s < 5; s++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,215,195'},.07)`; g.fillRect(x + 4 + R() * (bw - 12), r * bh + 4 + R() * (bh - 10), 3 + R() * 6, 2); }
+  }
+});
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
 const MAIN = [[-254.13, 420.2], [-216.94, 420.2], [-216.94, 402.0], [-254.13, 402.0]]; // 1913 front block (GIS)
@@ -36,8 +51,8 @@ const Y = { wt: 0.42, sb0: 1.22, sb1: 1.4, s1: 1.4, h1: 3.95, s2: 5.3, h2: 7.95,
 export async function build() {
   const K = kit('smith', {
     ...agwMats(),
-    brick: std({ map: brickTex(211, [118, 52, 42], '#9f9a92'), roughness: 0.92 }), // dark red-brown, pale grey mortar (cb211-0)
-    brickN: std({ map: brickTex(212, [108, 54, 43], '#a09a90'), roughness: 0.92 }), // 1950 wings
+    brick: std({ map: smithBrick(211, [112, 40, 33], '#a8a39b'), roughness: 0.92 }), // deep red, pale grey mortar (cb211-0)
+    brickN: std({ map: smithBrick(212, [106, 44, 36], '#a39e96'), roughness: 0.92 }), // 1950 wings, matched to the 1913 brick
     brick72: std({ map: brickTex(213, [94, 50, 41], '#8a837a'), roughness: 0.93 }), // 1970s addition: darker, browner
     farW: std({ map: farTex({ wall: '#6c3a2f', win: '#2c3034', frame: '#cbc2ad', bay: 2.6, storey: 4.0, ww: 1.35, wh: 2.5, sill: 1.2 }), roughness: 0.9 }),
     farN: std({ map: farTex({ wall: '#704036', win: '#30363b', frame: '#c8c4b8', bay: 3.4, storey: 4.8, ww: 1.8, wh: 2.6, sill: 1.1 }), roughness: 0.9 }),

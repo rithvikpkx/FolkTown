@@ -70,10 +70,16 @@ search (off by default: Matthews registered mirrored by mistake).
 | cov-haas        | HAAS | 266°   | .720 | .891 / .839 | 447   | 60    | 767       |
 | world-psych-sci | PSYC | 358.6° | .825 | .982 / .984 | 641   | 128   | 999       |
 | cov-tel         | TEL  | 0.4°   | .826 | .972 / .990 | 184   | 24    | 341       |
+| cov-chas        | CHAS | 46°    | .733 | .878 / .924 | 580   | 45    | 844       |
+| world-marriott  | MRRT | 270°   | .814 | .913 / .978 | 501   | 60    | 724       |
+| world-lambertus | LMBS | 0°     | .889 | .977 / .997 | 265   | 31    | 348       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a
 plan office. world-psych-sci's north-east stair tower is not on the plan, so it stays mass and its door stays shut.
+cov-chas' modelled door moved to the plan's corner vestibule, 3 m from the inner corner; the old spot opened into sealed
+rooms. world-marriott's two doors are cut through the curtain glass under the canopies. Its west-wing rooms have no
+doorway on the plan to the rest of the floor and stay shut (flood 80 %).
 
 Skipped: kozuch (KFPC). Its ground floor is a corridor-and-rooms strip about 140 × 30 m with a weight room about 50 m
 deep at one end, but the module's office block is 71 m deep along its whole length. The best registration (that block

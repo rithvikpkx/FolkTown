@@ -418,17 +418,26 @@ export function* plan(K, P, o = {}) {
 
   // ------------------------------------------------------------------ interior walls (plan), lintels over doorways
   // pilaster bumps and corner specks (under 0.45 m both ways) are drawn but get no collider: no gap they leave admits a
-  // 0.6 m capsule, and they were a third of the colliders
+  // 0.6 m capsule, and they were a third of the colliders. Faces: the layout's simplified outline (prep wallFaces), with
+  // boxes only for the rects prep cut (their new end faces); layouts without an outline draw every rect as a box
+  const boxSet = new Set(P.boxWalls || walls);
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
     if (Math.max(w[2] - w[0], w[3] - w[1]) >= 0.45) colRect(w, FY, CY, NOP);
     if (!dry) {
-      wallBox(w, FY, CY);
+      if (boxSet.has(w)) wallBox(w, FY, CY);
       guards(w);
       // a plan wall runs floor to ceiling, so it has no top face, except in the core shaft (no ground ceiling over it)
       if (core && rhit(w, core.rect)) aab(W, w, FY, CY, WALL_DEFAULT, PY);
     }
     if (i % 25 === 24) yield;
+  }
+  if (!dry) {
+    const faces = P.wallFaces || [];
+    for (let i = 0; i < faces.length; i++) {
+      pface(faces[i], 0, faces[i].len, 0, FY, CY, WALL_DEFAULT);
+      if (i % 60 === 59) yield;
+    }
   }
   if (CY - FY > 2.25)
     for (let i = 0; i < doorRects.length; i++) {

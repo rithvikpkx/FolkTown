@@ -56,3 +56,4 @@ Replace the real Purdue hall names in `packages/server/src/bots.ts` with the sta
 
 ## Notes / handoff
 - 2026-12-07T08:56:25Z ft-worker-1: claimed
+- 2026-12-07T09:17:25Z ft-worker-1: Replaced BOT_NAMES in packages/server/src/bots.ts with the 16 exact <=16-char folk dorm names from data/names.json (kind==='dorm'), added TDM short-team rebalancing in RoomBots.fill(), and added [cpu] acceptance tests in packages/server/test/bots.test.ts for V-NET-008, V-EXP-018, V-NET-003, V-NET-010, V-NET-015, and V-NET-034. Verified pnpm -r typecheck, @folktown/server vitest (13/13 files, 364/364 tests PASS), and cpu-check (28/28 PASS).

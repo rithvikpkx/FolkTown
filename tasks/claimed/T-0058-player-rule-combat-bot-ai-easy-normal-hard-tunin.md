@@ -7,9 +7,9 @@ vision: [V-NPC-013, V-NPC-014, V-NPC-016, V-NPC-019, V-NPC-023, V-NPC-024]
 needs_gpu: false
 touches: [packages/sim/src/saltline/bot-combat-ai.ts, packages/sim/test/saltline/bot-combat-ai.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T14:58:30Z
+heartbeat: 2026-12-07T14:58:30Z
 attempts: 0
 branch: 
 sha: 
@@ -67,3 +67,6 @@ Implement the player-rule-enforced combat Bot AI controller (`V-NPC-013`, `V-NPC
 ## Out of scope
 
 - 200-duel win-rate ladder (`V-NPC-015`), cover-point bake density (`V-NPC-017`), server DanBot 8-room CPU soak (`V-NPC-026`), and M1 Air 128-Bot GPU frame budget (`V-NPC-027` `[perf]`).
+
+## Notes / handoff
+- 2026-12-07T14:58:30Z ft-worker-2: claimed

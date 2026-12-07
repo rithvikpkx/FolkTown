@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**8 / 880 VERIFIED** · 18 merged · 117 in progress · 0 regressed · 737 open
+**8 / 880 VERIFIED** · 18 merged · 123 in progress · 0 regressed · 731 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -550,18 +550,18 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-010 | P0 | Who can be hurt | IN_PROGRESS | T-0057 | 2026-12-07 |  |
 | V-NPC-011 | P0 | Stand-in names, no real people | IN_PROGRESS | T-0057 | 2026-12-07 |  |
 | V-NPC-012 | P0 | Characters, animation and drawing cost | OPEN |  | 2026-12-07 |  |
-| V-NPC-013 | P0 | Bots play by player rules | OPEN |  | 2026-12-07 |  |
-| V-NPC-014 | P0 | Three difficulties | OPEN |  | 2026-12-07 |  |
+| V-NPC-013 | P0 | Bots play by player rules | IN_PROGRESS | T-0058 | 2026-12-07 |  |
+| V-NPC-014 | P0 | Three difficulties | IN_PROGRESS | T-0058 | 2026-12-07 |  |
 | V-NPC-015 | P1 | Difficulties that feel different | OPEN |  | 2026-12-07 |  |
-| V-NPC-016 | P0 | Bot behaviour repertoire | OPEN |  | 2026-12-07 |  |
+| V-NPC-016 | P0 | Bot behaviour repertoire | IN_PROGRESS | T-0058 | 2026-12-07 |  |
 | V-NPC-017 | P1 | Using cover | OPEN |  | 2026-12-07 |  |
 | V-NPC-018 | P1 | Teamwork | OPEN |  | 2026-12-07 |  |
-| V-NPC-019 | P0 | Every Bot is a real fighter | OPEN |  | 2026-12-07 |  |
+| V-NPC-019 | P0 | Every Bot is a real fighter | IN_PROGRESS | T-0058 | 2026-12-07 |  |
 | V-NPC-020 | P1 | Indoors and up high | OPEN |  | 2026-12-07 |  |
 | V-NPC-021 | P1 | Bots know the modes | OPEN |  | 2026-12-07 |  |
 | V-NPC-022 | P2 | Bots in vehicles | OPEN |  | 2026-12-07 |  |
-| V-NPC-023 | P0 | Fair Bots | OPEN |  | 2026-12-07 |  |
-| V-NPC-024 | P0 | Never stuck | OPEN |  | 2026-12-07 |  |
+| V-NPC-023 | P0 | Fair Bots | IN_PROGRESS | T-0058 | 2026-12-07 |  |
+| V-NPC-024 | P0 | Never stuck | IN_PROGRESS | T-0058 | 2026-12-07 |  |
 | V-NPC-025 | P1 | Bot names and looks | OPEN |  | 2026-12-07 |  |
 | V-NPC-026 | P0 | Server Bots | OPEN |  | 2026-12-07 |  |
 | V-NPC-027 | P0 | 128 Bots in single-player | OPEN |  | 2026-12-07 |  |

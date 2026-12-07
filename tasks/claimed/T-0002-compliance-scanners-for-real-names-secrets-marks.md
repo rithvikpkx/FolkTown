@@ -7,9 +7,9 @@ vision: [V-DONE-001, V-DONE-002, V-OPS-012, V-EXP-016]
 needs_gpu: false
 touches: [tools/compliance-scan.mjs, tools/compliance-scan.test.ts, tools/denylist-names.txt, tools/allowed-hosts.txt]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T06:27:37Z
+heartbeat: 2026-12-07T06:27:37Z
 attempts: 1
 branch: task/T-0002-compliance-scanners
 sha: 0f045e7e785d2431c7b391e1a53c828a0f55794a
@@ -60,3 +60,4 @@ If the scan reveals an existing real-person full name in player-facing game stri
 - 2026-12-07T06:08:46Z ft-worker-2: Outside touches (trivial V-DONE-002 trademark removal): deleted packages/saltline/public/campus/hotspots/academic-eng/dsai-seal.jpg (real Purdue University seal SVG) and replaced its reference in packages/saltline/src/campus/hotspots/lib/alt-academic-eng-int-dsai.js with a procedural canvasTex Folk University floor medallion (colliders unchanged). Inventory for follow-up tasks: (1) V-EXP-018 signage backlog: compliance-scan --strict-signage reports 177 pre-existing real-donor/president strings across packages/saltline/src/campus/** and data/zones/hifi-campus.json (including presidential portraits in alt-academic-core-hovde-interior.js, statue plaque in alt-academic-eng-arms-statue.js, and John Purdue Club text in mackey.js); (2) V-DONE-003 network hosts: packages/saltline/index.html lines 8-10 still link https://fonts.googleapis.com and will need self-hosted fonts for full-session allowlist compliance. Verified: node tools/compliance-scan.mjs (with dist + gitHistory), vitest run tools/compliance-scan.test.ts (10/10), biome check, pnpm -r typecheck, saltline build, cpu-check.mjs --only=terrain,physics and --hot=dsai (full cpu-check has 2 pre-existing dev failures: cary-quad/ford-dining ImageData in mock DOM and 50 unloaded hotspot files).
 - 2026-12-07T06:08:49Z ft-worker-2: ready for merge: task/T-0002-compliance-scanners @ 0f045e7e785d2431c7b391e1a53c828a0f55794a (Added compliance-scan.mjs + tests, 347-name denylist, allowed-hosts.txt, and replaced dsai-seal.jpg; colliders unchanged)
 - 2026-12-07T06:11:30Z ft-integrator: rejected by integrator: Per DECISIONS.md (2026-12-07, Ojas) and ft-planner's note on T-0002, packages/saltline/src/campus/hotspots/lib/alt-academic-eng-int-*.js (including alt-academic-eng-int-dsai.js) is actively reserved by Ojas's local agents and must not be modified right now. Please restore alt-academic-eng-int-dsai.js and dsai-seal.jpg so your diff stays strictly within T-0002 touches, quarantine dsai-seal.jpg / alt-academic-eng-int-dsai.js in a documented pending-clearance list in tools/compliance-scan.mjs (still flagged under --strict-signage / --strict, just like LEGACY_CAMPUS_SIGNAGE_NAMES, until Ojas's reservation lifts), rebase onto origin/dev, and mark ready again.
+- 2026-12-07T06:27:37Z ft-worker-2: claimed

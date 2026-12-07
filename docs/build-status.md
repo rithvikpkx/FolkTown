@@ -108,6 +108,50 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Eighth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`b111ae40`, world `779fe9cd…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **MSEE from the plans** (`?at=msee`, `ojas/msee-plan` `9a5fb39b`): the Max W. Brown Atrium.
+  - **Interior:** SW and NE arch vestibules, the atrium with three LED-ring pendants and the name wall, a grand stair down to the basement landing (walkable through a hidden terrain sink, the 5th of the 8 global ground holes), the SE hall and an unbranded café.
+  - **Facade-base grass band fixed:** `near.userData.liftWith = far` puts the near site on far's lift. Before, it sat 0.41 m low, which buried the forecourt and mall-walk pavers under grass.
+- **The roomkit** (`ojas/roomkit` `aebf0e9f`):
+  - **Multi-layout covMerged modules:** `cov-ag-forestry` (EEL and FPRD) and `cov-stadium-health` (Heine, JNSN and PUSH) are fitted out from the plans.
+  - **University Church:** chancel roof and arched windows.
+  - **Kit:** sun fill.
+- **Render-only:**
+  - perf-tex `4ddd61d6`: the trec and union textures (union 13 → 10).
+  - The SC and ELLT nits (`def4f5d2`): SC noSun flat fill, the west-leg windows, the ELLT terrazzo and floor.
+- **Tools only:** gate-kit `b142111a`. `interior-budget` counts a texture's users by module (`texUsers`), and the tex-count waivers are re-baselined.
+
+**It changes the colliders: the Collision bake has world id `c1ea2c88…`** (sha256 `c1ea2c8854292514fa123eb85a0fcecfaa36755e5d1fff3efdaa3bc282f9769a`; it was `779fe9cd…`).
+- Boxes 101,045 → 104,728; prisms 47,803 → 51,470; 14.6 MB gzipped; 0 boxes dropped.
+- All 40 rect audits were re-run on the final build, because the roomkit's shared code changed again. MSEE and its neighbours (msee, me, armshamp) were re-audited after MSEE was merged.
+- Two new rects were added:
+  - agfor −128, 448, 0, 512;
+  - stadh −512, −384, −64, −192. It was widened because the module reaches x −479.
+- Three modules' fixes changed:
+  - **cov-ag-forestry:** new, 0/0/8.
+  - **cov-stadium-health:** new, 0/0/11.
+  - **brees:** 3/0/3 → none. The roomkit change makes the old cheek fixes unnecessary; its rect audits clean without them.
+- Every other module is unchanged. msee needs no fixes.
+
+- Capsule walks on the new bake:
+  - Regression walks: PMU, Hicks, Lilly, Birck, Niswonger, CL50, Rawls, Wang and Math. They match the seventh bake.
+  - Physics and Brown Chrome walks pass, with all 27 pushes held. The Knoy walk test passes. `tools/plans/check.mjs` is OK.
+  - The verifier's walk of the bake is the gate for the push to `dev`.
+- Checks:
+  - `pnpm test`: 2,185 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, the same as on `dev`.
+  - Chrome `collision-bake.mjs --check`: current. `collision-bake-node.mjs --check`: passes, all 22,500 probes.
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above (28 checks OK).
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` cov-ag-forestry, cov-stadium-health, world-univ-church, union, trec, msee, stanley-coulter, hawkins, elliott and stone-hall with `interiors=eager`. No console errors.
+
+Not in this bake, and planned for a ninth (all passed review, all need the re-bake):
+- roomkit `f3a06be0`: the church nave/chancel join, JNSN pads and the FORS layout.
+- lilly's sprawl-lift scan `658fba46`: 18 modules' sites, props and trees ride the building's lift.
+- Under review: Owen's front door (roomkit `817f187a`), KRCH and FRNY.
+
 ## Seventh combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 This is `dev` (`1c302fb0`, world `3682c9e4…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**

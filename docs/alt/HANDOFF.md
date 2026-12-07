@@ -1,6 +1,13 @@
 # Handoff: `high-fidelity-alternate` coordinator
 
 > [!IMPORTANT]
+> **7 Dec 2026, eighth combined bake: `dev` = `b111ae40` plus:**
+> - MSEE from the plans (`9a5fb39b`): the Brown Atrium interior, with the near site riding far's lift (fixes the facade grass band and the buried mall-walk pavers);
+> - roomkit `aebf0e9f`: multi-layout covMerged (`cov-ag-forestry` EEL+FPRD, `cov-stadium-health` Heine/JNSN/PUSH), church chancel roof and arched windows, kit sun fill;
+> - render-only perf-tex (trec, union) and the SC/ELLT nits; tools-only gate-kit (interior-budget texUsers).
+>
+> **Re-baked to world id `c1ea2c88…` (was `779fe9cd…`).** All audit rects were re-run; the new cov-ag-forestry (8 adds) and cov-stadium-health (11 adds) fixes were added, and brees's fixes are no longer needed. Next bake: roomkit `f3a06be0` (church join, JNSN pads, FORS), sprawl-lift `658fba46`, Owen's door, KRCH, FRNY. When `dev` goes to `main`, deploy the release server with it. See `docs/build-status.md` ("Eighth combined bake").
+>
 > **7 Dec 2026, seventh combined bake: `dev` = `1c302fb0` plus:**
 > - the plan-based Stanley Coulter and Wetherill interiors, the latter with its nits;
 > - roomkit `acfb6801`: B9 church pews and chancel, and the 6 m meeting-table cap;

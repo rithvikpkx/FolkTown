@@ -145,10 +145,26 @@ function materials() {
     for (let i = 0; i < 15000; i++) { g.fillStyle = C[(R() * (R() < 0.06 ? 8 : 5)) | 0]; const s = 0.7 + R() * R() * 1.8; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
     g.fillStyle = '#aeaba3'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
   });
-  // the Purdue seal in gold terrazzo inside a brass ring (v19). The artwork is the real seal (en.wikipedia
-  // File:Purdue_University_seal.svg, non-free trademark, needs-clearance, docs/assets.md), composited offline with
-  // ImageMagick into dsai-seal.jpg: gold field, brass ring at radius 475..505 px of 1024, the seal in dark bronze.
-  const seal = tex('hotspots/academic-eng/dsai-seal.jpg');
+  // Folk University bronze/gold terrazzo floor medallion inside a brass ring (replaces non-free university emblem per V-DONE-002).
+  const medallion = canvasTex(512, 512, (g, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    g.fillStyle = '#c8aa62'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#9e7d34'; g.lineWidth = 15;
+    g.beginPath(); g.arc(cx, cy, 245, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#3b2e1a'; g.lineWidth = 5;
+    g.beginPath(); g.arc(cx, cy, 214, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(cx, cy, 170, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, rOuter = i % 2 === 0 ? 156 : 108;
+      g.fillStyle = '#3b2e1a'; g.beginPath();
+      g.moveTo(cx + Math.cos(a) * rOuter, cy + Math.sin(a) * rOuter);
+      g.lineTo(cx + Math.cos(a + 0.22) * 44, cy + Math.sin(a + 0.22) * 44);
+      g.lineTo(cx + Math.cos(a - 0.22) * 44, cy + Math.sin(a - 0.22) * 44);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = '#c8aa62'; g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#3b2e1a'; g.lineWidth = 4; g.stroke();
+  });
   // dark porcelain: 0.6 x 1.2 m tiles, light grout (v110; 512 px = 2.4 m)
   const tile = canvasTex(512, 512, (g, w, h) => {
     for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 2; tx++) {
@@ -236,7 +252,7 @@ function materials() {
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   const M = {
     terr: greyEnv(std({ map: terr, roughness: 0.3, envMapIntensity: 0.75, emissive: 0x302d28 }), 'dsaiTerr'),
-    seal: greyEnv(std({ map: seal, roughness: 0.3, envMapIntensity: 0.75, emissive: 0x302d28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'dsaiTerr'),
+    medallion: greyEnv(std({ map: medallion, roughness: 0.3, envMapIntensity: 0.75, emissive: 0x302d28, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'dsaiTerr'),
     tile: std({ map: tile, roughness: 0.55, emissive: 0x1a1712 }),
     carpet: std({ map: carpet, roughness: 1, emissive: 0x12100d }),
     white: std({ color: 0xf1f0ec, roughness: 0.8, emissive: 0x2e2b26 }),
@@ -308,14 +324,12 @@ function plan(K, dry) {
 
   // ---------------------------------------------------------------- floors (+ floor colliders)
   Q('terr', 'y', FL, LX0, LX1, LZ0, LZ1, 1);
-  // the seal: a round inlay (r 1.43 m) flush in the terrazzo, read upright from the door (image up = +s, image right = +t;
-  // u along +t, v along +s; checked in shots from the door and from the side against the artwork); the 1.43 m disc covers
-  // image radius 505 px of 1024 (the brass ring's outer edge)
+  // the floor medallion: a round inlay (r 1.43 m) flush in the terrazzo, read upright from the door
   { const SR = 1.43, N = 48, y = FL + 0.003, uv = (s, t) => { const ds = (s - SC) / SH, dt = (t - TC) / SH; return [0.5 + dt * Math.SQRT1_2, 0.5 + ds * Math.SQRT1_2]; };
     for (let i = 0; i < N; i++) {
       const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
       const p0 = [SC + Math.cos(a0) * SR, TC + Math.sin(a0) * SR], p1 = [SC + Math.cos(a1) * SR, TC + Math.sin(a1) * SR];
-      QN('seal', [SC, y, TC], [p0[0], y, p0[1]], [p1[0], y, p1[1]], [SC, y, TC], [0, 1, 0], null, [uv(SC, TC), uv(...p0), uv(...p1), uv(SC, TC)]);
+      QN('medallion', [SC, y, TC], [p0[0], y, p0[1]], [p1[0], y, p1[1]], [SC, y, TC], [0, 1, 0], null, [uv(SC, TC), uv(...p0), uv(...p1), uv(SC, TC)]);
     }
   }
   Q('vc', 'y', FL, 9.6, LX0, 23.0, 29.2, 1, DST); // threshold

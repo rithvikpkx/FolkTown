@@ -117,10 +117,15 @@ export const LL_SLOTS = {
   ao: [9, 1],
   terr: [10, 2.0],
 };
-const speck = (g, r, n, w, h, cols, a0, a1, s = 2) => {
-  for (let k = 0; k < n; k++) {
-    g.fillStyle = `rgba(${cols[Math.floor(r() * cols.length)]},${(a0 + r() * (a1 - a0)).toFixed(3)})`;
-    g.fillRect(r() * w, r() * h, 1 + r() * s, 1 + r() * s);
+// specks batched into one path (one fill) per colour x 4 opacity steps: the sheet paints within the warm-item budget
+const speck = (g, r, n, w, h, cols, a0, a1, s = 2, x0 = 0, y0 = 0) => {
+  const nb = cols.length * 4,
+    per = Math.ceil(n / nb);
+  for (let b = 0; b < nb; b++) {
+    g.fillStyle = `rgba(${cols[b % cols.length]},${(a0 + ((Math.floor(b / cols.length) + 0.5) / 4) * (a1 - a0)).toFixed(3)})`;
+    g.beginPath();
+    for (let k = 0; k < per; k++) g.rect(x0 + r() * w, y0 + r() * h, 1 + r() * s, 1 + r() * s);
+    g.fill();
   }
 };
 const TILES = {
@@ -245,10 +250,7 @@ const TILES = {
         g.fillRect(x + 3, y + 52, 114, 5);
         g.fillStyle = 'rgba(30,26,20,0.18)';
         g.fillRect(x + 113, y + 3, 4, 54);
-        for (let k = 0; k < 260; k++) {
-          g.fillStyle = `rgba(${r() < 0.55 ? '52,42,30' : '246,236,214'},${(0.12 + r() * 0.22).toFixed(3)})`;
-          g.fillRect(x + 3 + r() * 112, y + 3 + r() * 52, 1 + r() * 3, 1 + r() * 2.5);
-        }
+        speck(g, r, 260, 112, 52, ['52,42,30', '246,236,214'], 0.12, 0.34, 3, x + 3, y + 3);
       }
   },
   cork(g, r) {
@@ -271,10 +273,14 @@ const TILES = {
     g.fillStyle = '#c9c0b0';
     g.fillRect(0, 0, ST, ST);
     const P = ['#efe9de', '#a89f90', '#7d7466', '#e2d6bf', '#5e5a54', '#9a8a70'];
-    for (let k = 0; k < 2400; k++) {
-      g.fillStyle = P[Math.floor(r() * P.length)];
-      const s = 1 + r() * 3;
-      g.fillRect(r() * ST, r() * ST, s, s * (0.6 + r() * 0.8));
+    for (const col of P) {
+      g.fillStyle = col;
+      g.beginPath();
+      for (let k = 0; k < 400; k++) {
+        const s = 1 + r() * 3;
+        g.rect(r() * ST, r() * ST, s, s * (0.6 + r() * 0.8));
+      }
+      g.fill();
     }
     g.fillStyle = '#9a7a44';
     g.fillRect(0, 0, ST, 2);

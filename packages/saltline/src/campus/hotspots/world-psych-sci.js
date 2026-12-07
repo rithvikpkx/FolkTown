@@ -5,6 +5,8 @@
 // on its middle; two brick stair towers (NE corner 16 m, south 17 m); a one-storey brick west wing (4.5 m); and a 12.5 m link
 // south to Peirce. The link stops at z 60.2, short of Peirce's north wall (peirce.js is not touched). Kit: lib/ctx-apt-kit.js.
 import { building, brick, panel, flat, edgePts } from './lib/ctx-apt-kit.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/world-psych-sci.json';
 
 const WEST = [[-88.2, 15.5], [-110.8, 15.8], [-110.8, 19.8], [-110.6, 35.3], [-114.4, 35.3], [-114.3, 40.1], [-109.1, 40], [-107.4, 40],
   [-107.4, 43.1], [-94.2, 43], [-90.5, 42.9], [-88.3, 42.9]];
@@ -24,7 +26,7 @@ const pc = { fh: FH, bay: 1.7, mat: 'pc', // precast storeys: deep-set windows b
 const towerStyle = (c) => (c.L > 3.5 && c.i === Math.floor(c.n / 2) ? { wins: [{ y0: 7.4, y1: 8.6, w: 1.0, cols: 1 }] } : { win: false });
 
 export async function build() {
-  return building('world-psych-sci', {
+  const r = await building('world-psych-sci', {
     mats: {
       brick: brick([156, 76, 57], { seed: 23, mortar: '#a69d92' }),
       pc: panel('#cbc3b0', { joint: '#a9a191', n: 2, pw: 1.7, ph: 1.55, rough: 0.9, metal: 0 }),
@@ -57,4 +59,6 @@ export async function build() {
     view: { label: 'Psychological Sciences Building', category: 'Academic' },
     replaces: ['way/117147173'],
   });
+  // ground floor from the FMS plan (room kit, auto mode): three grade doors open (the NE stair tower is not on the plan; its door stays shut)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

@@ -6,6 +6,8 @@
 //  - the north-east corner is a quarter-round drum (ortho); its north-facing half is glazed full height, and a glazed
 //    storefront with the entrance runs along the bottom of the east-facing half.
 import { covModule, rect, panel } from './lib/alt-academic-core-cov.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/cov-tel.json';
 
 const R = 11.7, CX = -245, CZ = 143.7, H = 10.3;
 const arc = [...Array(8)].map((_, i) => { const t = ((i + 1) / 8) * (Math.PI / 2); return [CX + R * Math.sin(t), CZ - R * Math.cos(t)]; });
@@ -21,7 +23,7 @@ const cw = [
 ];
 
 export async function build() {
-  return covModule({
+  const r = await covModule({
     id: 'cov-tel', osm: ['way/159752232'], c: [-249, 141], footprint: FP,
     parts: [{
       ring: RING, simplify: false, h: H, mat: 'brickDk', s: 1,
@@ -46,4 +48,6 @@ export async function build() {
       }
     },
   });
+  // ground floor from the FMS plan (room kit, auto mode): the drum door opens into the lobby
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

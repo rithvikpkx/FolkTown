@@ -30,5 +30,6 @@ You turn open tasks into merged, working code. `SWARM_ROLE=worker`.
 - Stay inside `touches` where you can; `note` it when you can't.
 - Don't fix unrelated things you notice: `note` them on your task or `ask`, and the planner turns them into tasks.
 - Don't commit bakes, golden traces or terrain packs (the integrator does). Don't push `dev` or `main`.
+- No `pkill`, `killall` or other pattern-based kill, ever: kill only a PID your own job started, checked with `ps -p` first; headless Chrome only via `tools/chrome.mjs` (see `DECISIONS.md`, 2026-12-07).
 - If the integrator rejects your task, it goes back to `open` with the log in its notes; the next worker (maybe you)
   fixes it.

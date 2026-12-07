@@ -51,3 +51,4 @@ still run the perf poses every time as an early warning (with `--cpu-throttle 2`
 - `[human]` acceptance lines are the owners': list them in the report as "awaiting owner play-test".
 - This is a person's laptop. If its owner says pause, or is using it for something heavy, set
   `Status: WAITING_FOR_USER` and stop. Never sign up for anything or spend money.
+- No `pkill`, `killall` or other pattern-based kill, ever: kill only a PID your own job started, checked with `ps -p` first; headless Chrome only via `tools/chrome.mjs` (see `DECISIONS.md`, 2026-12-07).

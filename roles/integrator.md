@@ -26,6 +26,7 @@ colliders change, and keep the Vercel deploy budget. `SWARM_ROLE=integrator`. Th
 
 ## Rules
 
+- No `pkill`, `killall` or other pattern-based kill, ever: kill only a PID your own job started, checked with `ps -p` first; headless Chrome only via `tools/chrome.mjs` (see `DECISIONS.md`, 2026-12-07).
 - `dev` must always build and pass `pnpm test`. If a push breaks `dev` (a check you couldn't run, the preview
   fails), revert the batch on `dev` at once (`git revert`, never a force-push), `reopen` its tasks and log it.
 - Never push `main`, never run `pnpm deploy:server`. Releases are the owners'. When `dev` has collected a meaningful

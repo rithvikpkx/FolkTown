@@ -93,6 +93,8 @@ open ──claim──▶ claimed ──ready──▶ review ──merged──
 Agents on data.cs.purdue.edu: no headless Chrome, no GPU work, no Vite dev servers left running; wrap long jobs
 in `nice`. Leave no background processes behind. A `[perf]` line is never passed by a number from a faster machine.
 
+**No pattern-based kills, ever (owner decision, Ojas, 7 December 2026, after a `pkill` took down his Chrome)**: no `pkill`, `killall` or `pgrep | xargs kill` for node, vite, Chrome or anything else. Kill only a PID your own job started (`$!`, your own pidfile, or `chrome.kill()` on your child), after checking it with `ps -p <pid> -o command`. Headless Chrome only via `tools/chrome.mjs` (its own temp `--user-data-dir`); never the default profile and never CDP into a browser you did not launch. See `DECISIONS.md`.
+
 ## Money and hosting
 
 The project costs $0 a month until launch. **Never sign up for, buy or start a trial of anything**, and never add a

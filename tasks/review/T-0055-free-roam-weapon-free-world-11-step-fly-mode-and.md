@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T14:01:06Z
 heartbeat: 2026-12-07T14:01:06Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0055-free-roam-fly-zero-damage
+sha: b6d7edd52e2d9ebbaca80c5ec3aada01356db49e
 created_by: ft-planner
 created_at: 2026-12-07T13:35:00Z
 ---
@@ -65,3 +65,4 @@ Implement the deterministic Free Roam mode rules (`V-MODE-035`, `V-MODE-037`) an
 ## Notes / handoff
 - 2026-12-07T14:01:06Z ft-worker-2: claimed
 - 2026-12-07T14:12:36Z ft-worker-2: Implemented Free Roam open-campus world & civilian pedestrian/vehicle population (V-MODE-035), shared 11-step Fly Mode controller with Y/double-Space toggle, 26 m/s & 78 m/s Ctrl boost, 1500 m ceiling, and ground-landing exit (V-MODE-036), and weapon-free zero-damage invariants across 60s combat inputs, 50 m falls, out-of-world rescue, and 20 m/s vehicle impacts (V-MODE-037) in packages/sim/src/saltline/free-roam.ts + free-roam.test.ts (4/4 in 1.79s, walking Bell Tower -> Stadium Mall -> Armory on collision.bin.gz). Verified Biome, workspace typecheck, forbidden-imports (3/3), and cpu-check (22/22).
+- 2026-12-07T14:12:39Z ft-worker-2: ready for merge: task/T-0055-free-roam-fly-zero-damage @ b6d7edd52e2d9ebbaca80c5ec3aada01356db49e

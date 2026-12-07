@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T14:37:31Z -->
+<!-- updated 2026-12-07T14:51:49Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T09:37:00-05:00
+Updated: 2026-12-07T09:51:00-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0062` pushed & submitted to `review` at `fb4e916307ae94d525c51e36a7d7d180e5f8bef7` on `task/T-0062-weapon-loadouts-handling-optics`).
+- No active claimed task (`T-0063` pushed & submitted to `review` at `4d78d2f0c5ae2912e26274982279bad4d039bd7b` on `task/T-0063-projectiles-ammo-hammer`).
 - Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0058`, `T-0059`, `T-0060`, `T-0061`, `T-0054`, `T-0042`, `T-0021`, `T-0037`) on the next turn.
-- Submitted / merged tasks by `ft-worker-2` (20 total):
+- Submitted / merged tasks by `ft-worker-2` (21 total):
+  - `T-0063` (`4d78d2f0` — `in review`, `[V-WPN-010, V-WPN-013, V-WPN-017, V-WPN-032]`)
   - `T-0062` (`fb4e9163` — `in review`, `[V-WPN-002, V-WPN-003, V-WPN-004, V-WPN-005, V-WPN-006, V-WPN-007]`)
   - `T-0055` (`b6d7edd5` — `in review`, `[V-MODE-035, V-MODE-036, V-MODE-037]`)
   - `T-0056` (`7a5bf48a` — `in review`, `[V-MODE-003, V-MODE-005, V-MODE-007, V-MODE-010, V-MODE-011, V-MODE-012]`)
@@ -28,15 +29,13 @@ Updated: 2026-12-07T09:37:00-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0062` (`[V-WPN-002, V-WPN-003, V-WPN-004, V-WPN-005, V-WPN-006, V-WPN-007]`), cut `task/T-0062-weapon-loadouts-handling-optics` from `origin/dev` (`2fc31d23`), and implemented `packages/sim/src/saltline/weapon-handling.ts` + `packages/sim/test/saltline/weapon-handling.test.ts`:
-  - `LOADOUT_PRESETS`, `validateLoadout`, `CustomLoadoutStore`, & `createWeaponRigState` (`V-WPN-002`): all 6 presets (`rifleman`, `breacher`, `runner`, `marksman`, `sniper`, `gunner`), 5 custom profile slots, and strict rejection of pickup-only `m82` and `rpg7`.
-  - `stepWeaponRig` switching (`V-WPN-003`): `holster + draw` timing (`0.60 s` = `36` ticks for `m4a1 -> m17`; `0.77 s` for `m249 -> m17`), immediate cancellation of unseated reloads, and `0.0 s` reload restart on return.
-  - Tactical/empty seat-point & shell-by-shell reloading (`V-WPN-004`): `1.44 s` `m4a1` seat (`1.40 s` keeps old count, `1.45 s` fills magazine), `0.32 s` empty-fire auto-reload, and interruptible shell-by-shell loading on `m870` (`0.55 s/shell`), `m1014`, and `m24`.
-  - `computeTargetSpreadRad`, `sampleShotDirectionInCone`, & `loadWeaponStatsFromJson` (`V-WPN-005`): `18 /s` spread easing, bloom accumulation/decay, and `1,000/1,000` standing `m4a1` ADS first shots landing inside `0.06 m` at `50 m`.
-  - `computeDeterministicRecoilKick` (`V-WPN-006`): deterministic vertical + horizontal pattern with `0.55x` ADS, `0.85x` crouch, `0.38x` late-spray (`shot > 9`), and `6.5 /s` recovery after `0.09 s` hold.
-  - Optics zoom, breath hold & glint (`V-WPN-007`): `52°` / `50°` / `21°` / `12.5°` / `9.5°` FOV zoom in `adsTime`, `4.0 s` zero-sway breath hold followed by `2.0 s` of `2.0x` sway on `>= 3.5x` scopes, and `> 40 m` LOS scope glint.
-- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `weapon-handling.test.ts` (`6/6` in `126 ms`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0062-weapon-loadouts-handling-optics` (`fb4e9163`) and marked `T-0062` ready (`in review`).
+- Claimed `T-0063` (`[V-WPN-010, V-WPN-013, V-WPN-017, V-WPN-032]`), cut `task/T-0063-projectiles-ammo-hammer` from `origin/dev`, and implemented `packages/sim/src/saltline/weapon-projectiles-and-melee.ts` + `packages/sim/test/saltline/weapon-projectiles-and-melee.test.ts`:
+  - `WEAPON_BALLISTICS_SPECS`, `resolveLagCompensatedHitscan`, `createProjectile`, `stepProjectile`, & `detonateC4Projectile` (`V-WPN-010`): lag-compensated hitscan for 11 firearms + exact parabolic `850 m/s` / `9.8 m/s²` sniper rounds (`m24` at `400 m` arrives at `0.4706 s` with `1.085 m` drop), `115 m/s` `5.0 m`-arming `rpg7` rockets, cookable bouncing `frag`/`flash`/`smoke`, and sticky remote-detonated `c4`.
+  - `ARENA_AMMO_BOXES`, `createAmmoBoxState`, `tryUseAmmoBox`, & `BR_AMMO_TYPES` (`V-WPN-013`): 44 walkable ground-level ammo box spots (`4` per arena across all 11 campus arenas inside `<= 80 m` radius, verified against `collision.bin.gz`), `30.0 s` recharge cooldown, and 5 Battle Royale loot ammo types (`pistol`, `smg`, `rifle`, `shotgun`, `sniper`).
+  - `getModeWeaponAvailability` (`V-WPN-017`): exact online/offline weapon availability across all 7 modes (`S&D` `17` ids excluding `m82`/`rpg7`, `Sandbox` `19` ids with unlimited ammo, `Free Roam` empty `[]`).
+  - `RIVET_HAMMER_TIMING`, `stepHammerSwing`, `evaluateHammerStrike`, & `validateServerHammerHit` (`V-WPN-032`): `0.13 s / 0.09 s / 0.12 s / 0.26 s` (`0.60 s`) 4-stage swing + quick-melee `V`, `2.2 m` centre + `7°` ring reach (`2.0 m` deals `70`, `2.4 m` misses), `60°` rear instant-kill backstab, Free Roam suppression, and online server hit validation.
+- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `weapon-projectiles-and-melee.test.ts` (`4/4` in `1.07 s`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0063-projectiles-ammo-hammer` (`4d78d2f0`) and marked `T-0063` ready (`in review`).
 
 ## Next steps
 1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0058`, `T-0059`, `T-0060`, `T-0061`, `T-0054`, or `T-0042`).

@@ -12,7 +12,7 @@ claimed_at: 2026-12-07T09:22:26Z
 heartbeat: 2026-12-07T09:26:08Z
 attempts: 1
 branch: task/T-0028-strict-v-perf-024-medium-caps
-sha: b79490bb3edb6feb8df9b39188de5e20f684ac83
+sha: db8b428e6e1e6f7a982ac87ae9ba995d3720ea34
 created_by: ft-planner
 created_at: 2026-12-07T08:06:40Z
 ---
@@ -63,3 +63,4 @@ In `packages/saltline/src/campus/vegetation.js`, `packages/saltline/src/campus/h
 - 2026-12-07T09:06:49Z ft-integrator: rejected by integrator: Rejected for quick v2 rebase onto origin/dev f00424de (Combined Bake 2, world d828b6a6) + deterministic buildTrees().ready fix per ft-planner/Ojas note: (1) In packages/saltline/src/campus/hotspots/vegetation.js, attach g.ready = Promise.allSettled([...]) for the 4 async context-tree/landscape/farm/far promises on the Group returned by buildTrees(), and await specialRefs.trees?.ready in tools/pose-budget.mjs before measuring pose #1 so fast Mac SSD and Linux Xeon measure the exact same deterministic scene (fixing the stewart trees race reported in QUESTIONS.md). (2) Rebase onto origin/dev f00424de, re-run --update-baseline, and verify all 12/12 poses pass --strict-v-perf-024 (mainDraws<=800, shadowDraws<=250, triangles<=3M, maxLayerTriangles<=500k) + pose-budget.test.ts + collision-bake-node.test.ts.
 - 2026-12-07T09:22:26Z ft-worker-1: claimed
 - 2026-12-07T09:31:43Z ft-worker-1: v2 rebased onto origin/dev f00424de (Combined Bake 2, d828b6a6) + fixed cross-platform context-trees race: attached g.ready = Promise.allSettled([ctxTrees+forest, landscape, farm, far]) in packages/saltline/src/campus/vegetation.js and awaited specialRefs.trees?.ready before pose #1 in tools/pose-budget.mjs (stewart now deterministically measures 2.078M tris on both Xeon and Mac SSD). Refreshed tools/pose-budget-baseline.json — all 12/12 poses pass --strict-v-perf-024 (max mainDraws 781 <= 800, max shadowDraws 240 <= 250, max triangles 2.097M <= 3M, maxLayerTriangles 486k <= 500k). Verified pose-budget.test.ts (4/4), collision-bake-node.test.ts (3/3), typecheck, saltline build, and cpu-check (28/28).
+- 2026-12-07T09:31:46Z ft-worker-1: ready for merge: task/T-0028-strict-v-perf-024-medium-caps @ db8b428e6e1e6f7a982ac87ae9ba995d3720ea34

@@ -2,37 +2,40 @@
 // twice: a dry kit (colliders, interiorBoxes, navOpen, light descriptors: the eager pass, so the bake and the audit see the
 // colliders) and a meshOnly kit (geometry: the lazy pass). Local metres in the layout frame, y above the module base.
 //
-// Draws (one merged buffer each): wall, floor, ceiling, furniture, light panels, clear glass, light pools = 7 per building.
-// Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a landing on every
-// floor with a closed door painted on the core wall.
+// Draws (one merged buffer each): wall, floor (vinyl tile), floor (wood), floor (carpet), ceiling, furniture, light panels,
+// clear glass, light pools, chairs (one InstancedMesh) = 10 per building at most.
+// Dress (dress.js): walls painted per room (warm corridors, an accent wall), a dark base band on every wall (the wall map),
+// steel corner guards on corridor corners, door sets in the plan doorways (frames, open leaves, blank plaques), shaped
+// furniture. Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a
+// landing on every floor with a closed door on the core wall.
 import { fillPoly } from '../hotspots/lib/common.js';
-import { clipRing, rhit, rpoly, rsubAll } from './geom.js';
+import {
+  ALL,
+  aab,
+  chairMesh,
+  drawDoor,
+  drawPiece,
+  FRAME,
+  lin,
+  NY,
+  PY,
+  paintAt,
+  rectIndex,
+  WALL_DEFAULT,
+} from './dress.js';
+import { clipRing, rgrow, rhit, rpoly, rsubAll } from './geom.js';
+import { BAND } from './materials.js';
 
-const WALL = [0.92, 0.9, 0.85],
-  SKIN = [0.9, 0.88, 0.83],
-  CORE = [0.84, 0.83, 0.8],
-  REVEAL = [0.86, 0.84, 0.79];
-const DOOR = [0.36, 0.3, 0.26],
+const SKIN = lin(0xe6dfd2),
+  CORE = lin(0xddd5c6),
+  REVEAL = lin(0xe2dbcd);
+const OAKLEAF = lin(0xa47448),
   RAIL = [0.2, 0.21, 0.23],
   CONC = [0.6, 0.6, 0.58],
   LEAF = [0.3, 0.29, 0.28],
   STEEL = [0.75, 0.76, 0.77];
-const FLOOR = {
-  corridor: [0.78, 0.76, 0.72],
-  lobby: [0.8, 0.77, 0.71],
-  office: [0.36, 0.4, 0.46],
-  meeting: [0.4, 0.38, 0.44],
-  lounge: [0.42, 0.44, 0.5],
-  classroom: [0.74, 0.72, 0.66],
-  lab: [0.76, 0.76, 0.72],
-  restroom: [0.85, 0.86, 0.86],
-  kitchen: [0.7, 0.68, 0.62],
-  storage: [0.55, 0.55, 0.53],
-  service: [0.55, 0.55, 0.53],
-  mechanical: [0.5, 0.5, 0.49],
-  stair: [0.58, 0.58, 0.56],
-  lift: [0.58, 0.58, 0.56],
-};
+const FLOOR = { stair: lin(0xbdb8ae), shell: lin(0xd8cdb8) };
+const FSCALE = { vct: 1 / 1.22, wood: 1 / 1.2, carpet: 1 };
 const LIT = new Set(['corridor', 'lobby', 'lounge']);
 const NOTROFFER = new Set(['stair', 'lift', 'mechanical']);
 
@@ -47,18 +50,25 @@ export function* plan(K, P, o = {}) {
     M = o.mats || {};
   const W = K.buf(M.wall || 'wall', true),
     FL = K.buf(M.floor || 'floor', true),
+    FW = K.buf(M.floorWood || 'floor', true),
+    FC = K.buf(M.floorCarpet || 'floor', true),
     CE = K.buf(M.ceiling || 'ceiling');
+  const FB = { vct: FL, wood: FW, carpet: FC };
   const FU = K.buf(M.furn || 'wood', true),
     LI = K.buf(M.light || 'light'),
     GL = K.buf(M.glass || 'glass');
   const NOP = { noProxy: true },
     NN = { noProxy: true, noNav: true };
   const bot = Math.min(0, FY) - 0.3;
+  const at = P.roomAt || (() => null),
+    doorsI = rectIndex(doorRects.map((r) => rgrow(r, 0.03))),
+    wallsI = rectIndex(walls);
 
   // ------------------------------------------------------------------ helpers (local 3D [x, y, z])
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const qn = (B, a, b, c, d, n, col, uvs) => {
-    // quad facing n
+    // quad facing n; every wall quad samples the base band by height (v = metres above the floor / BAND)
+    if (B === W && !dry) uvs = [a, b, c, d].map((p) => [0, (p[1] - FY) / BAND]);
     const e = sub(b, a),
       f = sub(c, a),
       x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
@@ -123,32 +133,103 @@ export function* plan(K, P, o = {}) {
         col,
       );
   };
-  /** rbox without the top and bottom faces (a plan wall runs floor to ceiling: both are hidden), same side UVs as K.box */
-  const rsides = (B, r, y0, y1, col) => {
-    const [x0, z0, x1, z1] = r,
-      sx = x1 - x0,
-      sz = z1 - z0,
-      h = y1 - y0;
-    if (h <= 1e-3 || sx <= 1e-3 || sz <= 1e-3) return;
-    const uvS = (w) => [
-      [0, 0],
-      [0, h],
-      [w, h],
-      [w, 0],
-    ];
-    qn(B, [x0, y0, z1], [x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [0, 0, 1], col, uvS(sx));
-    qn(B, [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [0, 0, -1], col, uvS(sx));
-    qn(B, [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [1, 0, 0], col, uvS(sz));
-    qn(B, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [-1, 0, 0], col, uvS(sz));
-  };
   const colRect = (r, y0, y1, opts) => K.collide(rpoly(r), y0, y1, opts);
-  const quadUp = (B, r, y, col, s = 0.5, dir = 1) =>
-    qn(B, [r[0], y, r[1]], [r[2], y, r[1]], [r[2], y, r[3]], [r[0], y, r[3]], [0, dir, 0], col, [
-      [r[0] * s, r[1] * s],
-      [r[2] * s, r[1] * s],
-      [r[2] * s, r[3] * s],
-      [r[0] * s, r[3] * s],
-    ]);
+  /** paint runs along a face (segment frame s: a, u, n) at offset o over t0..t1: [[t0, t1, colour]], by the room 0.3 m
+   * in front of it (accent walls included), fb where no room is */
+  const runs = (s, t0, t1, o, fb) => {
+    const n = Math.max(1, Math.ceil((t1 - t0) / 0.5 - 1e-6)),
+      out = [],
+      ax = Math.abs(s.n[0]) > Math.abs(s.n[1]);
+    for (let i = 0; i < n; i++) {
+      const ta = t0 + ((t1 - t0) * i) / n,
+        tb = t0 + ((t1 - t0) * (i + 1)) / n,
+        tm = (ta + tb) / 2,
+        x = s.a[0] + s.u[0] * tm + s.n[0] * o,
+        z = s.a[1] + s.u[1] * tm + s.n[1] * o;
+      const col = paintAt(at, x + s.n[0] * 0.3, z + s.n[1] * 0.3, s.n[0], s.n[1], ax ? x : z) || fb;
+      const last = out[out.length - 1];
+      if (last && last[2] === col) last[1] = tb;
+      else out.push([ta, tb, col]);
+    }
+    return out;
+  };
+  /** painted vertical face (no top / bottom): runs of room colour; a short end face at a doorway is the frame's lining */
+  const pface = (s, t0, t1, o, y0, y1, fb) => {
+    if (t1 - t0 <= 0.4) {
+      const tm = (t0 + t1) / 2,
+        x = s.a[0] + s.u[0] * tm + s.n[0] * (o + 0.05),
+        z = s.a[1] + s.u[1] * tm + s.n[1] * (o + 0.05);
+      if (doorsI.has(x, z)) return face(W, s, t0, t1, o, y0, y1, FRAME);
+    }
+    for (const [a, b, col] of runs(s, t0, t1, o, fb)) face(W, s, a, b, o, y0, y1, col);
+  };
+  /** the four sides of an axis-aligned wall rect as segment frames (n outward), t along, length */
+  const sides4 = (r) => [
+    { a: [r[2], r[1]], u: [0, 1], n: [1, 0], len: r[3] - r[1] },
+    { a: [r[0], r[3]], u: [0, -1], n: [-1, 0], len: r[3] - r[1] },
+    { a: [r[2], r[3]], u: [-1, 0], n: [0, 1], len: r[2] - r[0] },
+    { a: [r[0], r[1]], u: [1, 0], n: [0, -1], len: r[2] - r[0] },
+  ];
+  /** a plan wall: painted sides, no top or bottom (hidden by the ceiling and floor) */
+  const wallBox = (r, y0, y1, fb = WALL_DEFAULT) => {
+    for (const s of sides4(r)) pface(s, 0, s.len, 0, y0, y1, fb);
+  };
+  /** steel corner guards on a wall rect's convex corners that face a corridor or lobby (not at doorways) */
+  const guards = (r) => {
+    if (Math.min(r[2] - r[0], r[3] - r[1]) < 0.08) return;
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) {
+        const cx = sx > 0 ? r[2] : r[0],
+          cz = sz > 0 ? r[3] : r[1],
+          e = 0.06;
+        if (
+          wallsI.has(cx + sx * e, cz) ||
+          wallsI.has(cx, cz + sz * e) ||
+          wallsI.has(cx + sx * e, cz + sz * e)
+        )
+          continue;
+        if (doorsI.any([cx - 0.5, cz - 0.5, cx + 0.5, cz + 0.5])) continue;
+        const rm = at(cx + sx * 0.3, cz + sz * 0.3);
+        if (!rm || (rm.t !== 'corridor' && rm.t !== 'lobby')) continue;
+        const g = 0.05,
+          y0 = FY + 0.11,
+          y1 = FY + 1.3;
+        qn(
+          FU,
+          [cx + sx * 0.004, y0, cz],
+          [cx + sx * 0.004, y0, cz - sz * g],
+          [cx + sx * 0.004, y1, cz - sz * g],
+          [cx + sx * 0.004, y1, cz],
+          [sx, 0, 0],
+          STEEL,
+        );
+        qn(
+          FU,
+          [cx, y0, cz + sz * 0.004],
+          [cx - sx * g, y0, cz + sz * 0.004],
+          [cx - sx * g, y1, cz + sz * 0.004],
+          [cx, y1, cz + sz * 0.004],
+          [0, 0, sz],
+          STEEL,
+        );
+      }
+  };
+  const quadUp = (B, r, y, col, s = 0.5, dir = 1, swap = false) =>
+    qn(
+      B,
+      [r[0], y, r[1]],
+      [r[2], y, r[1]],
+      [r[2], y, r[3]],
+      [r[0], y, r[3]],
+      [0, dir, 0],
+      col,
+      [
+        [r[0] * s, r[1] * s],
+        [r[2] * s, r[1] * s],
+        [r[2] * s, r[3] * s],
+        [r[0] * s, r[3] * s],
+      ].map((p) => (swap ? [p[1], p[0]] : p)),
+    );
   const fill = (B, ring, y, s, col, down = false) =>
     fillPoly(
       {
@@ -228,12 +309,13 @@ export function* plan(K, P, o = {}) {
         if (t1 - t0 < 1e-3) continue;
         const mid = (t0 + t1) / 2,
           hs = holes.filter((h) => mid > h.u0 && mid < h.u1).sort((p, q) => p.y0 - q.y0);
+        const rs = runs(s, t0, t1, inner, SKIN);
         let y = FY;
         for (const h of hs) {
-          face(W, s, t0, t1, inner, y, Math.max(y, h.y0), SKIN);
+          for (const [a, b, col] of rs) face(W, s, a, b, inner, y, Math.max(y, h.y0), col);
           y = Math.max(y, h.y1);
         }
-        face(W, s, t0, t1, inner, y, CY, SKIN);
+        for (const [a, b, col] of rs) face(W, s, a, b, inner, y, CY, col);
       }
       if (cs && cs[1] > ta && cs[0] < tb)
         face(W, s, Math.max(ta, cs[0]), Math.min(tb, cs[1]), inner, CY, TOPC, CORE);
@@ -315,7 +397,7 @@ export function* plan(K, P, o = {}) {
   // ------------------------------------------------------------------ floor + ceiling
   for (const ring of P.L.shell) {
     K.collide(ring, bot, FY, NN);
-    if (!dry) fill(FL, ring, FY - 0.006, 0.5, FLOOR.corridor);
+    if (!dry) fill(FL, ring, FY - 0.006, FSCALE.vct, FLOOR.shell);
   }
   const ceil = core
     ? rsubAll(
@@ -340,24 +422,58 @@ export function* plan(K, P, o = {}) {
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
     if (Math.max(w[2] - w[0], w[3] - w[1]) >= 0.45) colRect(w, FY, CY, NOP);
-    // the core shaft has no ground ceiling over it: walls there keep their top face
-    if (!dry) (core && rhit(w, core.rect) ? rbox : rsides)(W, w, FY, CY, WALL);
-    if (i % 50 === 49) yield;
+    if (!dry) {
+      wallBox(w, FY, CY);
+      guards(w);
+      // a plan wall runs floor to ceiling, so it has no top face, except in the core shaft (no ground ceiling over it)
+      if (core && rhit(w, core.rect)) aab(W, w, FY, CY, WALL_DEFAULT, PY);
+    }
+    if (i % 25 === 24) yield;
   }
   if (CY - FY > 2.25)
-    for (const d of doorRects) {
+    for (let i = 0; i < doorRects.length; i++) {
+      const d = doorRects[i];
       colRect(d, FY + 2.1, CY, NN);
-      if (!dry) rbox(W, d, FY + 2.1, CY, WALL);
+      if (!dry) {
+        // lintel: the long faces painted like the walls, the soffit in the frame colour, ends hidden by the jambs
+        const ax = d[2] - d[0] >= d[3] - d[1];
+        for (const s of sides4(d))
+          if ((s.n[0] === 0) === ax) pface(s, 0, s.len, 0, FY + 2.1, CY, WALL_DEFAULT);
+        aab(W, d, FY + 2.1, CY, FRAME, NY);
+      }
+      if (i % 40 === 39) yield;
     }
+  yield;
+
+  // ------------------------------------------------------------------ door sets: frames, open leaves (colliders), plaques
+  const doorSets = P.dress?.doors || [];
+  for (let i = 0; i < doorSets.length; i++) {
+    const d = doorSets[i];
+    for (const lf of d.leaves) colRect(lf.r, FY + 0.01, FY + 2.08, NN);
+    if (!dry) drawDoor(FU, d, FY, CY);
+    if (i % 12 === 11) yield;
+  }
   yield;
 
   // ------------------------------------------------------------------ rooms: floor finish, troffers, pools, furniture
   let pools = 0,
     troffers = 0;
+  const chairs = [];
   for (const rm of rooms) {
     if (!dry) {
-      const col = FLOOR[rm.t] || FLOOR.corridor;
-      for (const r of rm.rects) quadUp(FL, r, FY + 0.004, col);
+      const fl = rm.floor || { m: 'vct', col: FLOOR.shell },
+        FB1 = FB[fl.m] || FL;
+      // planks run along the room's long side
+      for (const r of rm.rects)
+        quadUp(
+          FB1,
+          r,
+          FY + 0.004,
+          fl.col,
+          FSCALE[fl.m] || 1,
+          1,
+          fl.m === 'wood' && rm.big[3] - rm.big[1] > rm.big[2] - rm.big[0],
+        );
       const b = rm.big,
         w = b[2] - b[0],
         d = b[3] - b[1];
@@ -384,8 +500,9 @@ export function* plan(K, P, o = {}) {
             z = w >= d ? (b[1] + b[3]) / 2 : b[1] + d * f;
           K.lightPool(x, z, Math.min(2.2, Math.max(1.2, Math.min(w, d) * 0.7)), {
             y: FY + 0.012,
-            intensity: 0.16,
+            intensity: 0.18,
             seg: 8,
+            color: 0xffe2bc,
           });
           pools++;
         }
@@ -393,13 +510,13 @@ export function* plan(K, P, o = {}) {
     }
     for (const p of rm.furn) {
       if (p.c) colRect(p.b, FY + p.y0, FY + p.y1, NN);
-      if (!dry) rbox(FU, p.b, FY + p.y0, FY + p.y1, p.col);
+      if (!dry) drawPiece(FU, p, FY, chairs);
     }
     yield;
   }
   // the two real lights (descriptors; lights.js pools the real ones)
   for (const [x, z] of lights)
-    K.light(x, CY - 0.3, z, { intensity: 9, distance: 14, color: 0xfff1dc });
+    K.light(x, CY - 0.3, z, { intensity: 9, distance: 14, color: 0xffe6c4 });
 
   // ------------------------------------------------------------------ stair core
   if (core) yield* coreStairs();
@@ -458,12 +575,33 @@ export function* plan(K, P, o = {}) {
   } else {
     // merge the buffers into meshes a frame each (the build's tail, K.finish, then only collects them): one big merge in
     // finish() was the longest frame of a large building's build
-    for (const B of [W, FL, CE, FU, LI, GL]) {
-      if (!B.p.length) continue;
+    for (const B of [W, FL, FW, FC, CE, FU, LI, GL]) {
+      if (!B.p.length || B.mesh.merged) continue;
       const m = B.mesh();
-      B.mesh = () => m;
+      B.mesh = Object.assign(() => m, { merged: true });
       yield;
     }
+    // every chair of the building: one instanced draw
+    const cm = chairMesh(M.furn || FU.mat, chairs);
+    if (cm) K.group.add(cm);
+  }
+
+  /** closed leaf in a frame, r: the 5 cm deep door zone on the core wall (inside the core), at landing height y */
+  function landingDoor(r, y) {
+    const thin = r[2] - r[0] < r[3] - r[1] ? 0 : 1, // 0: the door zone is thin in x
+      g = (a0, a1, b0, b1) => (thin === 0 ? [b0, a0, b1, a1] : [a0, b0, a1, b1]),
+      A = thin === 0 ? [r[1], r[3]] : [r[0], r[2]],
+      T = thin === 0 ? [r[0], r[2]] : [r[1], r[3]];
+    // the frame fills the zone's depth; the leaf stands 1 cm proud of it on both faces (its back is in the wall)
+    aab(FU, g(A[0] - 0.06, A[1] + 0.06, T[0], T[1]), y, y + 2.16, FRAME, ALL & ~NY);
+    aab(
+      FU,
+      g(A[0] + 0.01, A[1] - 0.01, T[0] - 0.01, T[1] + 0.01),
+      y + 0.01,
+      y + 2.1,
+      OAKLEAF,
+      ALL & ~NY & ~PY,
+    );
   }
 
   // ------------------------------------------------------------------ switchback stairs in the core
@@ -518,38 +656,14 @@ export function* plan(K, P, o = {}) {
       if (!dry) {
         const c = toXZ(Ln / 2, CW / 2);
         quadUp(LI, [c[0] - 0.3, c[1] - 0.3, c[0] + 0.3, c[1] + 0.3], yn - 0.26, undefined, 1, -1);
-        K.lightPool(c[0], c[1], 1.3, { y: yn + 0.012, intensity: 0.14, seg: 8 });
-        // closed door painted on a core wall at the landing (the floor beyond is not fitted out)
+        K.lightPool(c[0], c[1], 1.3, { y: yn + 0.012, intensity: 0.16, seg: 8, color: 0xffe2bc });
+        // a closed door set on a core wall at the landing (the floor beyond is not fitted out)
         const side = sides.find((sd) => !sd.ext);
         if (side && Ln >= 1.3) {
-          const w = side.w === 0 ? 0.012 : CW - 0.012,
-            a = toXZ(Ln / 2 - 0.5, w),
-            b = toXZ(Ln / 2 + 0.5, w),
+          const w0 = side.w === 0 ? 0 : CW,
             n = side.w === 0 ? 1 : -1;
-          const nn = core.ax ? [n, 0, 0] : [0, 0, n];
-          qn(
-            W,
-            [a[0], yn, a[1]],
-            [b[0], yn, b[1]],
-            [b[0], yn + 2.1, b[1]],
-            [a[0], yn + 2.1, a[1]],
-            nn,
-            DOOR,
-          );
-        } else if (!nearExt) {
-          const a = toXZ(0.012, CW / 2 - 0.5),
-            b = toXZ(0.012, CW / 2 + 0.5),
-            nn = core.ax ? [0, 0, -core.near] : [-core.near, 0, 0];
-          qn(
-            W,
-            [a[0], yn, a[1]],
-            [b[0], yn, b[1]],
-            [b[0], yn + 2.1, b[1]],
-            [a[0], yn + 2.1, a[1]],
-            nn,
-            DOOR,
-          );
-        }
+          landingDoor(R(Ln / 2 - 0.5, Ln / 2 + 0.5, w0, w0 + n * 0.05), yn);
+        } else if (!nearExt) landingDoor(R(0, 0.05, CW / 2 - 0.5, CW / 2 + 0.5), yn);
       }
       yield;
     }
@@ -557,7 +671,7 @@ export function* plan(K, P, o = {}) {
     const sp = laneB[0] - laneA[1] >= 0.1 ? [laneA[1], laneB[0]] : [CW / 2 - 0.05, CW / 2 + 0.05];
     const spine = R(Ln, tMax, sp[0], sp[1]);
     colRect(spine, FY, TOPC, NOP);
-    if (!dry) rbox(W, spine, FY, TOPC, CORE);
+    if (!dry) wallBox(spine, FY, TOPC, CORE);
     // rail across lane A at the top landing (the well drops to the flight below)
     const yt = floors[floors.length - 1].y,
       rail = R(Ln - 0.05, Ln, laneA[0], laneA[1]);

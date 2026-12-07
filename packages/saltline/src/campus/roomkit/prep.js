@@ -1,8 +1,12 @@
 // Room-kit prep: everything the interior plan needs, derived once (deterministically) from the layout JSON plus what the
 // facade module recorded while drawing (ground-floor glass, entrance doors, recesses). Pure data, local metres; runs at
 // module build time, so keep it cheap (a few ms for a large building).
+import { backedBy, dressDoors, dressRooms, rectIndex, trimDress } from './dress.js';
 import { furnish } from './furniture.js';
 import { hash, rarea, rgrow, rhit, rinside, rmerge, rng, rsubAll } from './geom.js';
+
+/** whole-interior triangle target for the dress trim (V-INT allows 30k; the rest is margin) */
+export const DRESS_CAP = 28500;
 
 const D_MIN = 0.35,
   D_MAX = 0.6;
@@ -265,13 +269,67 @@ export function prep(L, rec) {
     const big = rects.reduce((p, q) => (rarea(q) > rarea(p) ? q : p));
     const inCore = core && rinside((big[0] + big[2]) / 2, (big[1] + big[3]) / 2, core.rect);
     const t = inCore ? 'stair' : rm.t;
-    rooms.push({
-      t,
-      rects,
-      big,
-      furn: t === 'stair' || t === 'lift' ? [] : furnish(big, t, R, keep),
-    });
+    rooms.push({ t, rects, big, furn: [] });
   }
+  // dress: a room locator (point -> room), paint / accent / floor finish per room, furniture (wall pieces only where a
+  // wall backs them), door sets (leaves swing into enclosed rooms only: never into a passage, corridor or the core)
+  const at = rectIndex(rooms, (rm) => rm.rects).find;
+  dressRooms(rooms, L.id);
+  const backed = backedBy(walls);
+  const doors = dressDoors({
+    doorRects,
+    walls,
+    at,
+    avoid: [...passages, ...(core ? [rgrow(core.rect, 0.3)] : [])],
+    id: L.id,
+  });
+  // furniture keeps a capsule's width (0.7 m) clear around every open leaf, so a leaf never pinches a way through, and
+  // a straight lane in through the opening as deep as the leaf plus a body width
+  for (const d of doors)
+    for (const lf of d.leaves) {
+      keep.push(rgrow(lf.r, 0.7));
+      const t0 = Math.min(lf.free, lf.free + lf.sgn * 0.9, d.t0, d.t1),
+        t1 = Math.max(lf.free, lf.free + lf.sgn * 0.9, d.t0, d.t1);
+      keep.push(d.ax === 0 ? [d.u0, t0, d.u1, t1] : [t0, d.u0, t1, d.u1]);
+    }
+  // nor in the mouths where a room's own rects meet (a "storage" room drawn as a run of corridor, a lounge alcove):
+  // a shelf there can cut a wing off with no doorway anywhere near it
+  for (const rm of rooms)
+    for (let i = 0; i < rm.rects.length; i++)
+      for (let j = i + 1; j < rm.rects.length; j++) {
+        const a = rm.rects[i],
+          b = rm.rects[j];
+        const x0 = Math.max(a[0], b[0]),
+          z0 = Math.max(a[1], b[1]),
+          x1 = Math.min(a[2], b[2]),
+          z1 = Math.min(a[3], b[3]);
+        // both a way through (not a sliver), touching along an edge at least a capsule wide
+        const thick = (r) => Math.min(r[2] - r[0], r[3] - r[1]) >= 0.8;
+        if (
+          thick(a) &&
+          thick(b) &&
+          x1 - x0 > -0.02 &&
+          z1 - z0 > -0.02 &&
+          Math.max(x1 - x0, z1 - z0) >= 0.6
+        )
+          keep.push(
+            rgrow([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)], 0.9),
+          );
+      }
+  // each rect only tests the keep-outs that touch it
+  const near = (r) => keep.filter((k) => rhit(k, rgrow(r, 0.2)));
+  for (const rm of rooms)
+    if (rm.t === 'corridor')
+      // corridors come as many rects: fit out every long one (one drinking fountain a corridor, in the biggest)
+      rm.furn = rm.rects
+        .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
+        .flatMap((r) => furnish(r, 'corridor', R, near(r), { backed, fountain: r === rm.big }));
+    else if (rm.t !== 'stair' && rm.t !== 'lift')
+      rm.furn = furnish(rm.big, rm.t, R, near(rm.big), { backed });
+  // triangle budget (V-INT 30k, the gate counting every chair instance): the shell, paint, floors, troffers and core
+  // run about 1.5k + 17 a wall rect (measured over the committed layouts); door sets and furniture get what is left
+  // under DRESS_CAP, trimmed least-missed first
+  const trim = trimDress(rooms, doors, DRESS_CAP - (1500 + 17 * walls.length));
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')
@@ -297,6 +355,8 @@ export function prep(L, rec) {
     passages,
     outside,
     P,
+    roomAt: at,
+    dress: { doors, tris: trim.tris, trimmed: trim.dropped },
   };
 }
 

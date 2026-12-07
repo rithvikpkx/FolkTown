@@ -1,14 +1,15 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T00:55:30-05:00
+Updated: 2026-12-07T01:01:30-05:00
 
 ## Done
 - **Pass 1**: Bootstrapped `.swarm`, synced 880 vision requirements (`3c6fa189`), queued `T-0001`–`T-0016` (16 disjoint P0 tasks), and asked owners on `vex = 2.0` live-server deploy (`T-0007`).
 - **Pass 2**: Synced `origin/dev` (`9a944799`), incorporated Ojas's `DECISIONS.md` exclusions + `ft-verifier-atharv` & `ft-integrator` findings, added notes to `T-0006` and `T-0007`, and queued `T-0017`–`T-0019`.
 - **Pass 3**: Synced `origin/dev` (`614e0f68`, including `T-0001` merge and Ojas's Wang interior re-bake), queued `T-0020` (stand-in `folk` dorm bot names + server checks) and `T-0021` (pure-Node campus frame/control-point/bounds/KLAF/Wabash checks), and alerted `T-0002` on Ojas's `DECISIONS.md` file boundary.
-- **Pass 4**:
+- **Pass 4**: Reviewed `T-0003` (`pnpm verify:perf` + S1–S8 deterministic scenarios) entering `review/`; kept claimable queue steady inside `10–20`.
+- **Pass 5**:
   - Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, and ran `swarm.mjs reap` (no stale claims).
-  - Reviewed `T-0003` (`pnpm verify:perf` + S1–S8 deterministic scenarios, `V-PERF-005..007`), now completed by `ft-worker-1` (`ca43b4e0`) and in `review/` with clean CPU checks and zero Chrome processes on `data`.
-  - Confirmed claimable queue sits at `17–18` tasks (`T-0004`–`T-0021`, all pairwise disjoint `touches`), cleanly inside `.swarm/roles/planner.md`'s `10–20` target window — held off adding more tasks until workers pull the open count down so plans stay fresh.
+  - Confirmed `ft-integrator` verified `T-0003` (`1c54d069`, 71/71 test files, `cpu-check` 28/28) and staged it for Swarm batch 2 (`>= 02:39:30 EST` per 2h Vercel deploy budget).
+  - Kept claimable queue steady (`T-0004`–`T-0021`, `17–18` disjoint claimable tasks inside `10–20`) until workers pull open count below `~15`.
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev`.

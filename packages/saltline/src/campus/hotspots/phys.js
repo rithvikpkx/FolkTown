@@ -10,9 +10,12 @@
 // limestone pier-cap band (11.0-11.4), small square limestone medallions on the piers, sill band (12.5-12.8), short top-floor
 // windows (12.8-14.8) with window AC units, a deep dark-green copper cornice with modillions (15.0-16.35) and a red clay tile
 // hip roof (eave 16.35, flat membrane top at 18.6-18.9 m; LiDAR 17.9).
+// Walk-in ground floor behind the SE door (lib/phys-interior.js, from the official floor plan): stair hall, corridor and the two
+// tiered lecture halls; their rooms are cut out of the HR / LOW solids (HR1, HR2, LOW1) and the door is a veil while it shows.
 import { Group } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { Buf, std, tex, rng } from './lib/common.js';
+import { physInterior } from './lib/phys-interior.js';
 import { fq, fRevS, fBox, tube, vCyl, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import {
   W, W3, WR, stFace, stBox, stFill, holey, reveals, atlasQ, texQ, fan, sweep, modillions, hipRoof, hipCaps,
@@ -27,6 +30,8 @@ const LOW = [[171, 208.9], [192.7, 208.9], [192.7, 245.5], [171, 245.5]]; // lec
 const ANX = [[198.8, 224.7], [204.4, 224.7], [204.4, 221.2], [208.3, 221.2], [208.3, 214.3], [210.4, 214.3], [210.4, 238.5], [198.8, 238.5]]; // 3.8 m
 const PRJ = [[210.7, 228.3, 211.3, 214.3], [234.2, 239.3, 212.7, 214.3]]; // one-storey projections on the SW face, 4.4 m
 const VEST = [230.9, 233.7, 260.8, 264.4]; // entrance vestibule in the NE notch, 4.2 m
+const SE_WALK = [[146.5, 235.4], [155.45, 235.4], [155.45, 237.9], [146.5, 237.9]], SE_FOOT = -0.56; // SE door walk; ground below the site plane
+const SE_STEPS = [[146.2, 146.5, -0.153], [145.9, 146.2, -0.34]]; // [s0, s1, tread top]: 3 risers of ~0.19 down to SE_FOOT
 const C = W(210, 238);
 // heights
 const WT0 = 2.3, WT1 = 2.6, PC0 = 11.0, PC1 = 11.4, SB0 = 12.5, SB1 = 12.8, TOPW = 14.8, BR = 15.0, EAVE = 16.35;
@@ -63,7 +68,7 @@ export async function build(G, zone) {
     red: std({ color: 0x8a2a22, roughness: 0.5, metalness: 0.3 }),
     blue: std({ color: 0x2a3e66, roughness: 0.5, metalness: 0.3 }),
   };
-  const B = Object.fromEntries(Object.entries(M).map(([k, m]) => [k, new Buf(m)]));
+  const B = Object.fromEntries(Object.entries({ ...M, vdoor: M.door }).map(([k, m]) => [k, new Buf(m)])); // vdoor: the SE door's veil (below)
   const KB = [1 / 2.4384, 1 / 2.4384, 0], KL = 1 / 1.6;
   const HRw = WR(HR);
 
@@ -75,9 +80,10 @@ export async function build(G, zone) {
     if (sill) fBox(B.lime, f, s0 - 0.07, s1 + 0.07, o - dep * 0.5, o + 0.07, y0 - 0.1, y0 + 0.005, KL);
     if (R() < ac) { const c = (s0 + s1) / 2; fBox(B.metal, f, c - 0.33, c + 0.33, o - dep, o + 0.38, y0 + 0.02, y0 + 0.44, 1); fBox(B.dark, f, c - 0.3, c + 0.3, o + 0.38, o + 0.39, y0 + 0.06, y0 + 0.4, 1); }
   };
-  // limestone doorway: bronze doors 1.8 x 2.9 in a 0.3 m reveal, pilasters, hood and cap (back plane at ob)
-  const doorway = (f, c, ob = -0.15) => {
-    texQ(B.door, f, c - 0.9, 0, c + 0.9, 2.9, -0.3);
+  // limestone doorway: bronze doors 1.8 x 2.9 in a 0.3 m reveal, pilasters, hood and cap (back plane at ob); veil: the doors go in
+  // the veil bucket (hidden while the interior behind them is shown)
+  const doorway = (f, c, ob = -0.15, veil = false) => {
+    texQ(veil ? B.vdoor : B.door, f, c - 0.9, 0, c + 0.9, 2.9, -0.3);
     reveals(B.lime, f, c - 0.9, 0, c + 0.9, 2.9, 0.3, 0, KL);
     fBox(B.lime, f, c - 1.15, c - 0.9, ob, 0.12, 0, 2.9, KL); fBox(B.lime, f, c + 0.9, c + 1.15, ob, 0.12, 0, 2.9, KL);
     fBox(B.lime, f, c - 1.25, c + 1.25, ob, 0.3, 2.9, 3.5, KL); fBox(B.lime, f, c - 1.32, c + 1.32, ob, 0.36, 3.5, 3.6, KL);
@@ -101,7 +107,7 @@ export async function build(G, zone) {
     if (name) { fBox(B.lime, f, name[0], name[1], 0, 0.12, PC1, SB1, KL); texQ(B.name, f, name[0], PC1, name[1], SB1, 0.125, true); }
   };
   // 'main' facade (NE + SE + SW-end fronts): nb bays; centre = glass-block bays with doorways; doors = plain doorway bays; blank = no windows above grade
-  const mainFace = (f, nb, { centre = [], doors = [], blank = [], name = null, fans = [], spouts = [] } = {}) => {
+  const mainFace = (f, nb, { centre = [], doors = [], veilDoors = [], blank = [], name = null, fans = [], spouts = [] } = {}) => {
     const L = f.L, bw = L / nb, cs = Array.from({ length: nb }, (_, b) => (b + 0.5) * bw), ext = 0.07;
     // base: brick 0..2.3 with grade windows, doorways cut
     const holesB = [], cuts = [];
@@ -128,7 +134,7 @@ export async function build(G, zone) {
         for (let k = 0; k <= 5; k++) { const y = 3.75 + (k * 6.85) / 5; fBox(B.dark, f, c - 0.85, c + 0.85, o - 0.12, o - 0.05, y - 0.03, y + 0.03, 1); }
         fBox(B.lime, f, c - 0.92, c + 0.92, o - 0.06, o + 0.08, 3.65, 3.76, KL);
       } else {
-        if (doors.includes(b)) doorway(f, c, o);
+        if (doors.includes(b)) doorway(f, c, o, veilDoors.includes(b));
         win(f, c - 0.775, holes[0][1], c + 0.775, F1[1], o, 0, { ac: 0.06 });
         win(f, c - 0.775, F2[0], c + 0.775, F2[1], o, 0, { ac: 0.1 });
         texQ(B.span, f, c - 0.775, F1[1], c + 0.775, F2[0] - 0.1, o + 0.01);
@@ -196,7 +202,7 @@ export async function build(G, zone) {
   courtFace(HF[11], [[0, HF[11].L, 0]]);
   const bwNE = HF[12].L / 19;
   mainFace(HF[12], 19, { centre: [8, 9, 10], name: [8 * bwNE - 0.55, 11 * bwNE + 0.55], fans: [8, 9, 10, 11], spouts: [6, 13] });
-  mainFace(HF[13], 15, { doors: [7], blank: [5], spouts: [4, 11] });
+  mainFace(HF[13], 15, { doors: [7], veilDoors: [7], blank: [5], spouts: [4, 11] });
 
   // ---------------------------------------------------------------- cornice: limestone band, copper bed mould, soffit, fascia, gutter; modillions
   sweep(B.lime, HRw, [[0, BR], [0.05, BR], [0.05, 15.3]], KL, KL);
@@ -282,7 +288,10 @@ export async function build(G, zone) {
   stFill(B.conc, [[227.4, 264.4], [231.2, 264.4], [231.2, 276], [227.4, 276]], Y + 0.004, 0.4);
   const ribbonST = (pts, w) => { const P = pts.map(([s, t]) => W(s, t)); for (let i = 0; i + 1 < P.length; i++) { const [a, b] = [P[i], P[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / L) * (w / 2), nz = ((b[0] - a[0]) / L) * (w / 2); B.conc.q([a[0] + nx, Y + 0.002, a[1] + nz], [a[0] - nx, Y + 0.002, a[1] - nz], [b[0] - nx, Y + 0.002, b[1] - nz], [b[0] + nx, Y + 0.002, b[1] + nz], 0.4, 0.4); } };
   ribbonST([[195.5, 270.6], [199.3, 271.8], [203.2, 273.1], [208.4, 276]], 2.0);
-  stFill(B.conc, [[146.5, 236.4], [155.4, 236.4], [155.4, 238.9], [146.5, 238.9]], Y + 0.004, 0.4);
+  // SE door walk (on the door's axis, t 236.65): the site plane sits ~0.56 m above the ground at this side, so the walk is a
+  // concrete plinth with three steps down at its outer end (SE_WALK / SE_STEPS, colliders below)
+  stFill(B.conc, SE_WALK, Y + 0.004, 0.4); stBox(B.conc, 146.5, 155.4, 235.4, 237.9, SE_FOOT, Y, 0.4);
+  for (const [s0, s1, top] of SE_STEPS) stBox(B.conc, s0, s1, 235.4, 237.9, SE_FOOT, top, 0.4);
   stFill(B.conc, [[166.6, 203.5], [171.5, 203.5], [171.5, 208.9], [166.6, 208.9]], Y + 0.004, 0.4);
   { const f = stFace([171, 208.9], [155.5, 208.9], HR); for (let k = 0; k < 2; k++) fBox(B.conc, f, 0.7, 3.2, 0, 1.6 - k * 0.5, 0, 0.17 + k * 0.17, 0.4); }
   // foundation shrubs (yews) along the NE and SE fronts, clear of the doors
@@ -328,8 +337,9 @@ export async function build(G, zone) {
   function xBoxST(buf, ring, h) { for (let i = 0; i < ring.length; i++) { const f = stFace(ring[i], ring[(i + 1) % ring.length], ring); fq(buf, f, 0, 0, f.L, h, 0); } stFill(buf, ring, h, 0.3); }
 
   // ---------------------------------------------------------------- assemble
-  const near = new Group(), far = new Group();
-  for (const b of Object.values(B)) if (b.p.length) near.add(b.mesh());
+  const near = new Group(), far = new Group(), veil = new Group(); veil.name = 'phys-veil';
+  for (const [k, b] of Object.entries(B)) if (b.p.length) (k === 'vdoor' ? veil : near).add(b.mesh());
+  near.add(veil);
   for (const b of Object.values(F)) if (b.p.length) far.add(b.mesh());
   far.visible = false;
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null, forceFar = q?.get('far') === '1';
@@ -337,12 +347,21 @@ export async function build(G, zone) {
   const pump = lodPump(near, far, C, forceFar ? -1e9 : FAR, (camera) => { trees.update?.(camera); });
   group.add(near, far, pump, trees);
   const tris = sumTris(B), trisFar = sumTris(F);
-  const solids = [HR, LOW, ANX, ...PRJ.map(([s0, s1, t0, t1]) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]), [[VEST[0], VEST[2]], [VEST[1], VEST[2]], [VEST[1], VEST[3]], [VEST[0], VEST[3]]]].map(WR);
+  // walk-in ground floor (lib/phys-interior.js): the rooms are cut out of the high ring and the lecture block
+  const INT = physInterior();
+  const HR1 = [[155.5, 208.9], [171, 208.9], [171, 213], [164.5, 213], [164.5, 234.65], [155.88, 234.65], [155.88, 235.75], [155.45, 235.75]];
+  const HR2 = [[155.45, 237.55], [155.88, 237.55], [155.88, 239.1], [164.5, 239.1], [164.5, 249], [187.2, 249], [187.2, 245.5], [210.4, 245.5], [210.4, 214.3], [250.4, 214.3], [250.4, 217.4], [265.3, 217.4], [265.3, 264.4], [233.7, 264.4], [233.7, 254.8], [223.6, 254.8], [223.6, 264.4], [155.4, 264.4]];
+  const LOW1 = [[171, 208.9], [192.7, 208.9], [192.7, 245.5], [187.2, 245.5], [187.2, 213], [171, 213]];
+  const step = (ring, top) => ({ poly: WR(ring), baseY: SE_FOOT - 0.5, topY: top, surface: 'concrete' });
+  const seSolids = [step(SE_WALK, Y + 0.004), ...SE_STEPS.map(([s0, s1, top]) => step([[s0, 235.4], [s1, 235.4], [s1, 237.9], [s0, 237.9]], top))];
+  const solids = [...seSolids, ...[HR1, HR2, LOW1, ANX, ...PRJ.map(([s0, s1, t0, t1]) => [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]), [[VEST[0], VEST[2]], [VEST[1], VEST[2]], [VEST[1], VEST[3]], [VEST[0], VEST[3]]]].map(WR), ...INT.solids];
   const clear = [WR([[146, 205.2], [272, 205.2], [272, 280.6], [146, 280.6]])];
   const vp = W(205, 277.6), tg = W(189.5, 264.4);
   return {
-    id: ID, group, solids, clear, update() {},
-    stats: { tris, trisFar, draws: near.children.length, drawsFar: far.children.length, trees: T.length },
+    id: ID, group, solids, clear,
+    boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
+    update() { const ib = INT.interior.built; veil.visible = !ib?.visible; },
+    stats: { tris, trisFar, draws: near.children.length - 1 + veil.children.length, drawsFar: far.children.length, trees: T.length },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
   };
 }

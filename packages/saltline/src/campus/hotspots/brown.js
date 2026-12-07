@@ -592,7 +592,7 @@ export async function build(G = {}, zone) {
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/mulch|walk|light/.test(m.name); }
   const racks = []; for (let x = 127.0; x <= 137.5; x += 0.9) racks.push({ x, z: 68.6, yaw: 0 });
   for (let x = 127.0; x <= 133.0; x += 0.9) racks.push({ x, z: 89.4, yaw: 0 });
-  const bins = [{ x: TC - 0.0, z: 97.4 }, { x: 138.2, z: 69.5 }];
+  const bins = [{ x: TC + 3.1, z: 97.4 }, { x: 138.2, z: 69.5 }];
   const lamps = [{ x: 123.0, z: 68.4 }];
   for (const m of [...inst(PROTO.rack, racks), ...inst(PROTO.bin, bins), ...inst(PROTO.lamp, lamps)]) near.add(m);
   const { root } = lodRoot(ID, near, far, C, FAR);

@@ -19,8 +19,9 @@ its shots `int-sc-*.jpg` are replaced). Layout, element sources (plan / map / in
   illegible plates, cork boards, a shuttered service window at the stair head, a bottle filler, double end doors with EXIT signs.
 - **West-leg corridor** north along the west wing to a double door.
 - **Two classrooms** on the west wall through open oak doors: carpet, whiteboard, projection screen and projector, lectern,
-  tables in rows (21 tables, 42 chairs). The windows are the west face's floor-1 openings, with reveals, sills, mullions, shades
-  and a daylight panel that follows the time of day.
+  tables in rows (21 tables, 42 chairs). The windows are the west face's floor-1 openings, with reveals, stone sills, dark
+  frames (jambs, head, meeting rail, a centre mullion on the wider openings), glass, a roller shade over the top, and a
+  painted outside view (sky, a brick building, trees, lawn) whose tint follows the time of day.
 - `stanley-coulter.js`: `shell()` subtracts the five `SCI.HOLLOW` rects from the west wing and south block solids (11 rects),
   adds a ceiling block over each hollow (`proxyFrom` 0, `noNav`) and keeps the portal solids; the recess floor box now ends at
   the vestibule (z 108.0). Exterior meshes unchanged. **Re-bake needed.**
@@ -32,10 +33,23 @@ its shots `int-sc-*.jpg` are replaced). Layout, element sources (plan / map / in
   walls, a table, a classroom window and the classroom partition block.
 - Shots: `docs/alt/shots/academic-core/int-sc-*.jpg` (day) and `int-sc-night-*.jpg`.
 
+### Bake-7 review nits (render only, no collider change, no re-bake)
+
+- **Orange-tan walls fixed:** the interior meshes do not receive shadows, so the sun lit every interior face turned towards
+  it through the shell (the west-leg partition and the classroom window wall read orange-tan). Walls, trim, doors, signs
+  and fittings now take the sun as a flat 0.35 fill along their own normal (`noSun`, an `onBeforeCompile` patch), so both
+  orientations match the cream. Floors and carpet keep the sun. The wall and ceiling get a small cream emissive lift.
+- **Night corridor AO:** at night the wall and ceiling lift rises (0.34 and 0.3), so the screen-space AO, which fades on
+  brighter surfaces, leaves softer smudges at the wall and ceiling junctions.
+- **Real classroom windows:** see the classroom bullet above. The view is a region of the sign atlas (no new texture);
+  each window samples a different slice. It goes warm at sunset and dark at night, when the glass shows reflections.
+
 ## Honest gaps
 
 - **No interior photographs exist in the references**: the layout follows the floor plans; finishes and the classroom fit-out
-  are inferred.
+  are inferred. A search on 7 Dec 2026 (web searches, the Purdue learning-spaces and classroom pages, which return 404,
+  Wikimedia Commons, which has only yearbook scans, and the 2022 trustees renovation news item, which has no images) found
+  no public interior photos.
 - The airlock is about 1.5 m deeper than the plan (the outer doors stay in the exterior portal at z 108.1).
 - Only the ground floor's walk-in rooms are built; the other rooms are closed doors; floor 2, the basement and the 1994 addition
   are not built.

@@ -335,12 +335,13 @@ export function elliottInteriorMats() {
         emissive: 0xf6dcb4,
         emissiveIntensity: 0.34,
       }),
-    // polished cream terrazzo (photo): the shared near-white marble map, cream tint, low roughness (was a grainy grey map)
+    // polished cream terrazzo (photo): the shared near-white marble map (its own Texture on the shared Source, so a 0.7 m
+    // repeat costs no upload) reads as fine chips rather than veins; cream tint, a little emissive washes the veining out
     terrazzo: () =>
-      img('hifi/univ/marble.jpg', 1 / 1.8, 0xf0e6d2, 0.22, {
+      img('hifi/univ/marble.jpg', 1 / 0.7, 0xf0e6d2, 0.22, {
         envMapIntensity: 0.35,
         emissive: 0xf2e8d4,
-        emissiveIntensity: 0.05,
+        emissiveIntensity: 0.11,
       }),
     band: () =>
       m(0x9a6670, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),

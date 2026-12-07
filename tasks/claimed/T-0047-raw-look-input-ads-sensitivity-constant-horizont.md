@@ -7,9 +7,9 @@ vision: [V-GAME-013, V-UI-012, V-UI-014]
 needs_gpu: false
 touches: [packages/saltline/src/ui/look-and-prompts.js, packages/saltline/src/ui/look-and-prompts.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T13:22:19Z
+heartbeat: 2026-12-07T13:22:19Z
 attempts: 0
 branch: 
 sha: 
@@ -64,3 +64,6 @@ Build the raw frame-rate-independent look input processor (`V-GAME-013`, `V-UI-0
 ## Out of scope
 
 - Editing `packages/saltline/src/ui/controls.js` (`T-0031`), `packages/saltline/src/ui/settings.js` (`T-0043`), or GPU M4A1 viewmodel screenshots (`V-UI-013` `[gpu]`).
+
+## Notes / handoff
+- 2026-12-07T13:22:19Z ft-worker-1: claimed

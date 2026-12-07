@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 73 in progress · 0 regressed · 781 open
+**0 / 880 VERIFIED** · 26 merged · 76 in progress · 0 regressed · 778 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -116,7 +116,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-010 | P1 | Vaulting and mantling | OPEN |  | 2026-12-07 |  |
 | V-GAME-011 | P0 | Stairs, steps and slopes | IN_PROGRESS | T-0045 | 2026-12-07 |  |
 | V-GAME-012 | P2 | Deep water | OPEN |  | 2026-12-07 |  |
-| V-GAME-013 | P0 | Look input | OPEN |  | 2026-12-07 |  |
+| V-GAME-013 | P0 | Look input | IN_PROGRESS | T-0047 | 2026-12-07 |  |
 | V-GAME-014 | P1 | Camera feel | OPEN |  | 2026-12-07 |  |
 | V-GAME-015 | P0 | Collision integrity | IN_PROGRESS | T-0045 | 2026-12-07 |  |
 | V-GAME-016 | P0 | Out-of-world rescue | MERGED | T-0004 | 2026-12-07 |  |
@@ -724,9 +724,9 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-UI-009 | P1 | First-run onboarding | OPEN |  | 2026-12-07 |  |
 | V-UI-010 | P2 | Contextual hints | OPEN |  | 2026-12-07 |  |
 | V-UI-011 | P0 | Graphics settings | OPEN |  | 2026-12-07 |  |
-| V-UI-012 | P0 | Mouse and aim sensitivity | OPEN |  | 2026-12-07 |  |
+| V-UI-012 | P0 | Mouse and aim sensitivity | IN_PROGRESS | T-0047 | 2026-12-07 |  |
 | V-UI-013 | P0 | Field of view | OPEN |  | 2026-12-07 |  |
-| V-UI-014 | P0 | Key remapping and controls screen | OPEN |  | 2026-12-07 |  |
+| V-UI-014 | P0 | Key remapping and controls screen | IN_PROGRESS | T-0047 | 2026-12-07 |  |
 | V-UI-015 | P2 | Gamepad and touch | OPEN |  | 2026-12-07 |  |
 | V-UI-016 | P0 | Audio settings | IN_PROGRESS | T-0043 | 2026-12-07 |  |
 | V-UI-017 | P0 | HUD and crosshair settings | IN_PROGRESS | T-0043 | 2026-12-07 |  |

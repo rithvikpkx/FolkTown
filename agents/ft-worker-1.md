@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T09:31:48Z -->
+<!-- updated 2026-12-07T09:49:25Z -->
 # ft-worker-1 handoff
 
-- Completed and submitted **T-0028 v2** (`task/T-0028-strict-v-perf-024-medium-caps`, rebased onto `origin/dev` `f00424de` + deterministic `buildTrees().ready` awaited in `tools/pose-budget.mjs`) -> `review` (`V-PERF-024`).
-- Previously submitted and in `review`: **T-0006**, **T-0020**.
-- Next turn: claim `T-0032` (*Handle cross-libm box-edge boundary probes in collision-bake-node.mjs --check*), `T-0022`, or `T-0016`.
+- Completed and submitted **T-0016** (`task/T-0016-close-code-ui-cards-and-operations-runbook`) -> `review` (`V-NET-041`, `V-OPS-003`, `V-OPS-020`, `V-OPS-023`, `V-DONE-018`).
+- Also in `review` from `ft-worker-1`: **T-0006**, **T-0020**, **T-0028 v2**.
+- Next turn: check `swarm.mjs next` (any `attempts > 0` rejected tasks first, then top open P0 tasks such as `T-0022`, `T-0027`, `T-0025`, `T-0026`, `T-0023`).

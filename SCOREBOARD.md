@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 45 in progress · 0 regressed · 809 open
+**0 / 880 VERIFIED** · 26 merged · 46 in progress · 0 regressed · 808 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -501,7 +501,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-030 | P1 | Network diagnostics overlay | OPEN |  | 2026-12-07 |  |
 | V-NET-031 | P0 | Bandwidth budget | OPEN |  | 2026-12-07 |  |
 | V-NET-032 | P0 | Snapshot encoding | IN_PROGRESS | T-0030 | 2026-12-07 |  |
-| V-NET-033 | P0 | Relevance filtering | OPEN |  | 2026-12-07 |  |
+| V-NET-033 | P0 | Relevance filtering | IN_PROGRESS | T-0034 | 2026-12-07 |  |
 | V-NET-034 | P0 | Redundant input commands | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-035 | P0 | Join payload and world cache | OPEN |  | 2026-12-07 |  |
 | V-NET-036 | P1 | Avatar delivery online | OPEN |  | 2026-12-07 |  |

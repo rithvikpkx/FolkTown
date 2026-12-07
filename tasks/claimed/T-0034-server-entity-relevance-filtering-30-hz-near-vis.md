@@ -7,9 +7,9 @@ vision: [V-NET-033]
 needs_gpu: false
 touches: [packages/server/src/relevance.ts, packages/server/test/relevance.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T11:34:30Z
+heartbeat: 2026-12-07T11:34:30Z
 attempts: 0
 branch: 
 sha: 
@@ -55,3 +55,6 @@ In `packages/server/src/relevance.ts` and `packages/server/test/relevance.test.t
     - Enemies at `300 m` and `900 m` (out of sight & sound) arrive **`0` times** (unless firing an audible/visible event when explicitly tested);
     - A destruction event (and weather event) `900 m` away arrives immediately on that snapshot!
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/server/src/relevance.ts packages/server/test/relevance.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T11:34:30Z ft-worker-2: claimed

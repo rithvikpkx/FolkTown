@@ -75,9 +75,20 @@ trunks and elevated pieces (K.finish drops `baseY` from solids, so push elevated
 ## check.mjs
 
 Per building: deterministic colliders, ≤2 light descriptors, ≤12 draws and ≤30k tris per floor, ≤6 textures
-≤1024 px, worst build slice ≤8 ms (machine load can push one run over; re-run), steps ≤0.22 m, a capsule walk in through
-every entrance, entrance connectivity, flood reachability of rooms (≥80 %), and a climb of the stair core to every
-landing. `-v` prints blocking solids. `FT_RK_DEBUG=<dir>` writes flood images.
+≤1024 px, worst build slice ≤8 ms (machine load can push one run over; re-run), steps ≤0.22 m, terrain below the ground
+floor, a capsule walk in through every entrance, entrance connectivity, flood reachability of rooms (≥80 %), and a climb
+of the stair core to every landing. `-v` prints blocking solids and the per-step build trace. `FT_RK_DEBUG=<dir>` writes
+flood images. `FT_RK_POSES=<file>` writes screenshot poses for `tools/alt-world-shots.mjs` (`<id>-out/door/lobby/back/
+room/stair/landing`).
+
+## Runtime notes
+
+- The build runs as one generator under `runPlan(…, 3)`: walls yield every 50, the ceiling every 8 rects, and each of
+  the six buffers is merged into its mesh in its own frame at the end, so `K.finish` only collects them (the one big
+  merge was the longest frame of a large building).
+- Materials are shared by every room-kit building (`materials.js`): code-generated textures only (floor speckle 128 px,
+  ceiling tiles 256 px), `userData.keepEnvIntensity` with a low env weight, because the interior env probe is often
+  captured through the empty shell (lawn) and a glossy dark floor mirrored it green.
 
 ## Known gaps
 

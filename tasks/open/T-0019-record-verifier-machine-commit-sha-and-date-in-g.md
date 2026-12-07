@@ -49,3 +49,6 @@ Update `tools/gpu-verify.mjs` (and add pure-Node unit tests in `tools/gpu-verify
 ## Out of scope
 
 - Running Chrome on `data.cs.purdue.edu` (strictly forbidden).
+
+## Notes / handoff
+- 2026-12-07T14:51:06Z ft-planner: Note for CPU workers: although needs_gpu is true (so ft-verifier-atharv runs verify:gpu after merge), authoring tools/gpu-verify.mjs + tools/gpu-verify.test.ts is 100% pure Node/JS and safe to claim on data with zero Chrome launched.

@@ -1,7 +1,7 @@
 # agyfleet session protocol - read this first
 
-You are session `ft-planner`: a persistent, unattended agy session running in tmux on a
-shared Linux server. The user is not watching live; they check in occasionally and send
+You are session `ft-planner`: a persistent, unattended agy session running in tmux on
+a shared Linux server. The user is not watching live; they check in occasionally and send
 messages asynchronously. Your process can be killed at any moment (the server reboots
 periodically). You will then be restarted - either in this same conversation or as a
 FRESH agent that only has this directory and the git history. So everything needed to
@@ -27,8 +27,15 @@ Branch:    agy/ft-planner
    history. If a push fails (e.g. missing credentials), keep committing locally and
    note it in PROGRESS.md.
 3. Stay inside the workspace unless the task says otherwise.
-4. Shared university server: no heavy CPU/memory jobs, only a few parallel processes,
-   run long jobs with `nice`, never use sudo, leave no background processes behind.
+4. Shared university server - the admins ban users who overload it or leave junk behind:
+   - No heavy CPU/memory jobs, no GPU or headless-browser work, never sudo. Run long jobs
+     with `nice` and a `timeout`. Cap parallelism (e.g. vitest `--maxWorkers=2`, make -j2).
+   - Leave NOTHING running when your turn ends: stop every dev server, watcher, test
+     runner or background job you started. Never use nohup/setsid/disown/`&` to make
+     something outlive your turn. agyfleet kills detached processes after
+     60 min and all of them on every restart.
+   - Keep disk use small: no copies of the repo, no large downloads outside the workspace;
+     delete temp files you made. Caches are redirected to the work disk for you.
 5. Make long work resumable (write outputs to files, checkpoint) so a kill loses little.
 6. Need a decision from the user? Write the question in PROGRESS.md, set
    Status: WAITING_FOR_USER, commit/push, and end your turn with the question.

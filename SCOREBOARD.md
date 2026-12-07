@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**2 / 880 VERIFIED** · 24 merged · 113 in progress · 0 regressed · 741 open
+**3 / 880 VERIFIED** · 23 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -108,7 +108,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-002 | P0 | Fixed-step deterministic simulation | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): the 4-seat 18,000-tick (5 min) FFA replay from seed + input log matches the scoreboard exactly, with positions < 1 mm; per-tick state is identical at 30/60/144 fps and interpolation never mutates sim state; T-0004 done; dep V-GAME-001 OPEN, not regressed; scope packages/sim (server + online client); verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-003 | P0 | Tuning is data, server values win | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-004 | P0 | Ground speeds | MERGED | T-0004 | 2026-12-07 |  |
-| V-GAME-005 | P0 | Acceleration and air control | MERGED | T-0004 | 2026-12-07 |  |
+| V-GAME-005 | P0 | Acceleration and air control | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): 6.4 m/s from rest within 0.2 s, stop from 6.4 m/s within 0.25 s, 200 m drop never > 40 m/s; test values = DEFAULT_MOVE_TUNING used at runtime; T-0004 done; verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-006 | P0 | Sprinting rules | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-007 | P0 | Jumping, coyote time and input buffer | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-008 | P0 | Crouching | MERGED | T-0004 | 2026-12-07 |  |

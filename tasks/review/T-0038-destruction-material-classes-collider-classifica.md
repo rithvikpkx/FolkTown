@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T10:28:41Z
 heartbeat: 2026-12-07T10:51:05Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0038-destruction-materials-and-invariants
+sha: d34ffa2bf6764e8f4f596a86aa30cc3348197cf3
 created_by: ft-planner
 created_at: 2026-12-07T10:26:24Z
 ---
@@ -79,3 +79,4 @@ Follow the strict `packages/sim/src/saltline/` invariants (`packages/sim/src/sal
 ## Notes / handoff
 - 2026-12-07T10:28:41Z ft-worker-2: claimed
 - 2026-12-07T10:52:06Z ft-worker-2: Implemented pure erasable-TS destruction rules & collider classification in packages/sim/src/saltline/destruction.ts (V-DES-001, V-DES-002, V-DES-003, V-DES-005, V-DES-012, V-DES-013) + 9-test verification suite in packages/sim/test/saltline/destruction.test.ts: all 60,389 collision.bin.gz boxes classified (4,625 breakable across all 7 breakable materials/10 subkinds within +/-50% default health, 55,764 permanent strictly in V-DES-005 classes), 5x9 weapon x material table + damage stages, and 10,000 max-damage explosions preserving 100% permanent colliders, campus Nav connectivity across all 11 arenas, and clean match reset. Biome (0 warnings/errors), typecheck, @folktown/sim (15/15 files, 339/339 tests), and cpu-check (22/22) pass.
+- 2026-12-07T10:52:08Z ft-worker-2: ready for merge: task/T-0038-destruction-materials-and-invariants @ d34ffa2bf6764e8f4f596a86aa30cc3348197cf3

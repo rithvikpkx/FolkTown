@@ -27,6 +27,8 @@
 export const NAME_MIN_LENGTH = 2;
 /** Most characters (code points) in a name, after cleaning. */
 export const NAME_MAX_LENGTH = 16;
+/** Maximum characters (code points) in a room chat or quick-chat custom message (V-NET-057). */
+export const CHAT_MAX_LENGTH = 120;
 
 export type NameProblem = 'too-short' | 'too-long' | 'blocked';
 
@@ -46,7 +48,8 @@ export const NAME_PROBLEM_TEXT: Readonly<Record<NameProblem, string>> = {
 // Cleaning
 
 /** Input beyond this many UTF-16 units is dropped before cleaning, to bound the work. */
-const MAX_INPUT_LENGTH = 256;
+const MAX_INPUT_LENGTH = 512;
+const MAX_NAME_INPUT_LENGTH = 256;
 
 const WHITESPACE = /\p{White_Space}/gu;
 /** Control, format (zero-width, bidi, tags), private-use and lone surrogate code points. */
@@ -84,11 +87,51 @@ function removeFillers(s: string): string {
  */
 export function cleanName(raw: string): string {
   const visible = removeFillers(
-    raw.slice(0, MAX_INPUT_LENGTH).normalize('NFKC').replace(WHITESPACE, ' ').replace(CONTROL, ''),
+    raw
+      .slice(0, MAX_NAME_INPUT_LENGTH)
+      .normalize('NFKC')
+      .replace(WHITESPACE, ' ')
+      .replace(CONTROL, ''),
   );
   const tidy = visible.replace(ORPHAN_MARKS, '$1').replace(MARK_RUNS, '$1').replace(SPACES, ' ');
   // Removing a character can leave a letter beside its accent: compose them, as NFKC would.
   return tidy.trim().normalize('NFC');
+}
+
+/**
+ * Cleans room chat or quick-chat custom text using the same Unicode NFKC, filler, control, and
+ * combining-mark rules as `cleanName`, capped at `maxLength` code points (default 120).
+ */
+export function cleanChatText(raw: string, maxLength = CHAT_MAX_LENGTH): string {
+  const visible = removeFillers(
+    raw.slice(0, MAX_INPUT_LENGTH).normalize('NFKC').replace(WHITESPACE, ' ').replace(CONTROL, ''),
+  );
+  const tidy = visible
+    .replace(ORPHAN_MARKS, '$1')
+    .replace(MARK_RUNS, '$1')
+    .replace(SPACES, ' ')
+    .trim()
+    .normalize('NFC');
+  const cps = Array.from(tidy);
+  return cps.length <= maxLength ? tidy : cps.slice(0, Math.max(0, maxLength)).join('').trimEnd();
+}
+
+/**
+ * Deterministic fallback name `"Student 01"`..`"Student 99"` used when a player's requested name
+ * is blocked or invalid (`V-NET-056`).
+ */
+export function fallbackStudentName(index = 1): string {
+  const n = Number.isFinite(index) ? (((Math.trunc(Math.abs(index) - 1) % 99) + 99) % 99) + 1 : 1;
+  return `Student ${String(n).padStart(2, '0')}`;
+}
+
+/**
+ * Resolves `raw` to a safe display name: returns the cleaned name when `checkName(raw)` succeeds,
+ * or replaces a blocked / invalid name with `"Student NN"` (`V-NET-013`, `V-NET-056`).
+ */
+export function resolveDisplayName(raw: string, fallbackIndex = 1): string {
+  const res = checkName(raw);
+  return res.ok ? res.name : fallbackStudentName(fallbackIndex);
 }
 
 /** Cleans `raw` and checks the result's length and the word filter. */
@@ -119,9 +162,11 @@ function pairMap(pairs: string): ReadonlyMap<string, string> {
 const LOOKALIKES = pairMap(
   [
     '\u0430a \u0432b \u0435e \u043ak \u043cm \u043dh \u043eo \u043fn \u0440p \u0441c',
-    '\u0442t \u0443y \u0445x \u044cb \u0455s \u0456i \u0458j \u0501d \u051bq \u051dw',
-    '\u03b1a \u03b2b \u03b3y \u03b5e \u03b7n \u03b9i \u03bak \u03bcu \u03bdu \u03bfo',
+    '\u0442t \u0443y \u0445x \u044cb \u0454e \u0455s \u0456i \u0457i \u0458j \u04cfi \u0501d \u051bq \u051dw',
+    '\u03b1a \u03b2b \u03b3y \u03b4d \u03b5e \u03b7n \u03b9i \u03bak \u03bbl \u03bcu \u03bdu \u03bfo',
     '\u03c1p \u03c4t \u03c5u \u03c7x \u03c9w \u03c2s',
+    '\u1d00a \u0299b \u1d04c \u1d05d \u1d07e \ua730f \u0262g \u029ch \u026ai \u1d0aj \u1d0bk \u029fl',
+    '\u1d0dm \u0274n \u1d0fo \u1d18p \ua7afq \u0280r \ua731s \u1d1bt \u1d1cu \u1d20v \u1d21w \u028fy \u1d22z',
     '\u0131i \u0261g \u00f8o \u0111d \u0142l \u0127h \u0192f vu',
   ].join(' '),
 );
@@ -198,51 +243,114 @@ function rot13(s: string): string {
 const STRONG_WORDS =
   'shpx ohyyfuvg fuvgurnq avttre avttn snttbg ergneq juber ovgpu cravf intvan qvyqb oybjwbo ' +
   'unaqwbo wvmm uvgyre jrgonpx genaal nffubyr pbpxfhpx zbyrfg crqbcuvyr';
-/** Blocked only as a whole word, alone or with a plural s or es: they hide in real names. */
-const WEAK_WORDS =
+/** Blocked only as a whole word (alone, elongated, or plural): they can hide inside real names. */
+const PROFANE_WEAK_WORDS =
   'nff nefr fuvg fuvggl phag snt fyhg encr encvfg qvpx pbpx chffl nany nahf anmv xvxr fcvp ' +
   'puvax tbbx pbba cnxv arteb phz jnax jnaxre gvgf frk xlf xxx urvy shx avt wnc ubzb gneq ' +
-  'gjng cbea crqb cnrqb phpx nqzva freire flfgrz zbqrengbe fgnss';
+  'gjng cbea crqb cnrqb phpx';
+/** Reserved role words blocked as player names, but allowed in normal room chat sentences. */
+const RESERVED_NAME_WORDS = 'nqzva freire flfgrz zbqrengbe fgnss';
 
 function wordList(rot: string): string[] {
   return rot13(rot).split(' ').map(fold);
 }
 
-const STRONG_PATTERNS = wordList(STRONG_WORDS).map((word) => word.replace(/./g, '$&+'));
+const GUARDED_STRONG = rot13('uvgyre');
+const GUARDED_SURNAME_STEM = rot13('wnc');
+
+const STRONG_PATTERNS = wordList(STRONG_WORDS).map((word) => {
+  const pat = word.replace(/./g, '$&+');
+  // Avoid false-matching 'whittler' (Whittler Hall in data/names.json) on 'w' + 'hittler'
+  return word === GUARDED_STRONG ? `(?<!w)${pat}` : pat;
+});
 /** A strong word anywhere in one word. */
 const STRONG = new RegExp(STRONG_PATTERNS.join('|'));
 /** A strong word starting at the start of a word and running on into the next ones. */
 const STRONG_START = new RegExp(`^(?:${STRONG_PATTERNS.join('|')})`);
-/** A whole weak word, alone or plural. */
-const WEAK = new RegExp(`^(?:${wordList(WEAK_WORDS).map(plural).join('|')})$`);
 
-/** `word` with an optional plural ending: `es` after s, x, z, ch and sh, `s` otherwise. */
-function plural(word: string): string {
-  return /(?:[sxz]|[cs]h)$/.test(word) ? `${word}(?:es)?` : `${word}s?`;
+/** `word` with repeated-letter tolerance and an optional plural ending (`s` or `es`). */
+function weakPattern(word: string, allowElongation: boolean): string {
+  const pluralSuffix = /(?:[sxz]|[cs]h)$/.test(word) ? '(?:es)?' : 's?';
+  if (!allowElongation) return `${word}${pluralSuffix}`;
+  if (word === GUARDED_SURNAME_STEM) {
+    // Keep English surname 'Japp' unblocked while catching 'jap', 'japs', 'jaaap', etc.
+    return `(?:${word}${pluralSuffix}|j+a{2,}p+${pluralSuffix})`;
+  }
+  const elongated = word.replace(/./g, '$&+');
+  return `${elongated}${pluralSuffix}`;
 }
+
+/** Profane whole words (names + chat + quick-chat). */
+const PROFANE_WEAK = new RegExp(
+  `^(?:${wordList(PROFANE_WEAK_WORDS)
+    .map((w) => weakPattern(w, true))
+    .join('|')})$`,
+);
+/** Reserved staff/server role words (player names only). */
+const RESERVED_NAME = new RegExp(
+  `^(?:${wordList(RESERVED_NAME_WORDS)
+    .map((w) => weakPattern(w, false))
+    .join('|')})$`,
+);
 
 /** Whether one word, or the word without x padding (`xXwordXx`), is a blocked word. */
-function blockedWord(word: string): boolean {
-  if (STRONG.test(word) || WEAK.test(word)) return true;
+function blockedWord(word: string, includeReserved: boolean): boolean {
+  if (STRONG.test(word) || PROFANE_WEAK.test(word)) return true;
+  if (includeReserved && RESERVED_NAME.test(word)) return true;
   const bare = word.replace(X_AT_EDGES, '');
-  // The padding may have taken the word's own last x.
-  return WEAK.test(bare) || (word.endsWith('x') && WEAK.test(`${bare}x`));
+  if (PROFANE_WEAK.test(bare) || (word.endsWith('x') && PROFANE_WEAK.test(`${bare}x`))) {
+    return true;
+  }
+  if (includeReserved) {
+    return RESERVED_NAME.test(bare) || (word.endsWith('x') && RESERVED_NAME.test(`${bare}x`));
+  }
+  return false;
 }
 
-function blockedWords(list: readonly string[]): boolean {
+function blockedWords(list: readonly string[], includeReserved: boolean): boolean {
   for (let i = 0; i < list.length; i++) {
-    if (blockedWord(list[i] as string)) return true;
+    if (blockedWord(list[i] as string, includeReserved)) return true;
     if (i + 1 < list.length && STRONG_START.test(list.slice(i).join(''))) return true;
   }
   return false;
 }
 
-/** Whether the word filter refuses `name`. Cleans it first, so a raw name works too. */
+/** Whether the word filter refuses `name` (profanity, slurs, or reserved staff names). */
 export function isBlockedName(name: string): boolean {
   for (const list of readings(cleanName(name))) {
-    if (blockedWords(list)) return true;
+    if (blockedWords(list, true)) return true;
   }
   return false;
+}
+
+/**
+ * Whether room chat or quick-chat custom text triggers the profanity/slur filter (`V-NET-056`).
+ * Normalises leetspeak, repeated letters, spacing, and look-alike Unicode identically to `isBlockedName`.
+ */
+export function isBlockedText(text: string): boolean {
+  const cleaned = cleanChatText(text, MAX_INPUT_LENGTH);
+  if (!cleaned) return false;
+  for (const list of readings(cleaned)) {
+    if (blockedWords(list, false)) return true;
+  }
+  return false;
+}
+
+export interface ChatFilterResult {
+  readonly ok: boolean;
+  readonly text: string;
+  readonly blocked: boolean;
+}
+
+/**
+ * Cleans and filters room chat or quick-chat custom text (`V-NET-056`, `V-NET-057`).
+ * Blocked messages are flagged (`blocked: true`, `ok: false`) and masked to `'***'`.
+ */
+export function filterChatText(raw: string, maxLength = CHAT_MAX_LENGTH): ChatFilterResult {
+  const cleaned = cleanChatText(raw, maxLength);
+  if (!cleaned) return { ok: false, text: '', blocked: false };
+  if (isBlockedText(cleaned)) return { ok: false, text: '***', blocked: true };
+  return { ok: true, text: cleaned, blocked: false };
 }
 
 // ---------------------------------------------------------------------------------------------

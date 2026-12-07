@@ -3,16 +3,24 @@
  * evasions and pass the listed real names) and de-duplication within a room. Blocked words are
  * written ROT13 (`Fuvg` for the four-letter word for dung), so this file doesn't spell them out.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  CHAT_MAX_LENGTH,
   checkName,
+  cleanChatText,
   cleanName,
   dedupeName,
+  fallbackStudentName,
+  filterChatText,
   isBlockedName,
+  isBlockedText,
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
   NAME_PROBLEM_TEXT,
   nameKey,
+  resolveDisplayName,
 } from '../../src/net/index.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -426,5 +434,264 @@ describe('dedupeName', () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Vision acceptance gates: V-NET-013 & V-NET-056 (Student NN fallback + >=200 blocked / >=200 clean)
+
+describe('V-NET-013 & V-NET-056 display-name and 200+/200+ word filter suite', () => {
+  it('handles Ana Lucía, Sam / Sam (2) deduplication, literal <img src=x>, and Student NN fallback', () => {
+    // NFKC + accented 2..16 char name
+    expect(checkName('  Ana Luc\u00eda  ')).toEqual({ ok: true, name: 'Ana Luc\u00eda' });
+    expect(resolveDisplayName('  Ana Luc\u00eda  ', 7)).toBe('Ana Luc\u00eda');
+
+    // Duplicate display names -> "Sam" and "Sam (2)"
+    expect(dedupeName('Sam', [])).toBe('Sam');
+    expect(dedupeName('Sam', ['Sam'])).toBe('Sam (2)');
+
+    // Literal markup text is never interpreted as HTML and round-trips literally
+    const literalTag = '<img src=x>';
+    expect(cleanName(literalTag)).toBe('<img src=x>');
+    expect(checkName(literalTag)).toEqual({ ok: true, name: '<img src=x>' });
+    expect(cleanChatText('watch <img src=x> mid')).toBe('watch <img src=x> mid');
+
+    // Student NN fallback (01..99, zero-padded, valid under checkName)
+    expect(fallbackStudentName(1)).toBe('Student 01');
+    expect(fallbackStudentName(7)).toBe('Student 07');
+    expect(fallbackStudentName(42)).toBe('Student 42');
+    expect(fallbackStudentName(99)).toBe('Student 99');
+    expect(fallbackStudentName(100)).toBe('Student 01');
+    for (let n = 1; n <= 99; n++) {
+      const fb = fallbackStudentName(n);
+      expect(fb).toMatch(/^Student \d{2}$/);
+      expect(checkName(fb)).toEqual({ ok: true, name: fb });
+    }
+
+    // Blocked names resolve to "Student NN"
+    expect(resolveDisplayName(rot13('Fuvg'), 1)).toBe('Student 01');
+    expect(resolveDisplayName(rot13('Fu1g'), 14)).toBe('Student 14');
+    expect(resolveDisplayName('x', 3)).toBe('Student 03');
+  });
+
+  it('filters room chat and quick-chat custom text with the same normaliser while allowing non-profane words', () => {
+    expect(CHAT_MAX_LENGTH).toBe(120);
+    expect(filterChatText('rush bell tower on left!')).toEqual({
+      ok: true,
+      text: 'rush bell tower on left!',
+      blocked: false,
+    });
+    // Ordinary words like "server" or "system" are allowed in room chat (reserved only for player names)
+    expect(filterChatText('lag spike on the server?')).toEqual({
+      ok: true,
+      text: 'lag spike on the server?',
+      blocked: false,
+    });
+    // Profanity / slurs in chat & quick-chat custom text are blocked and masked
+    expect(filterChatText(`nice ${rot13('fuvg')} bro`)).toEqual({
+      ok: false,
+      text: '***',
+      blocked: true,
+    });
+    expect(filterChatText(`go ${rot13('s h p x')} yourself`)).toEqual({
+      ok: false,
+      text: '***',
+      blocked: true,
+    });
+    expect(filterChatText('a'.repeat(150)).text.length).toBe(120);
+  });
+
+  it('achieves 0 misses across >= 200 blocked variants and 0 false blocks across >= 200 clean campus words (V-NET-056)', () => {
+    // 1. Build >= 200 distinct blocked variants across ROT13 roots (leetspeak, spaces, dots,
+    //    underscores, repeated letters, camelCase, fullwidth, mathBold, Cyrillic/Greek/small-caps)
+    const strongRoots = [
+      'shpx',
+      'ohyyfuvg',
+      'fuvgurnq',
+      'avttre',
+      'avttn',
+      'snttbg',
+      'ergneq',
+      'juber',
+      'ovgpu',
+      'cravf',
+      'intvan',
+      'qvyqb',
+      'oybjwbo',
+      'unaqwbo',
+      'uvgyre',
+      'nffubyr',
+      'pbpxfhpx',
+      'zbyrfg',
+      'crqbcuvyr',
+    ].map(rot13);
+
+    const weakRoots = [
+      'fuvg',
+      'phag',
+      'fyhg',
+      'encr',
+      'qvpx',
+      'pbpx',
+      'chffl',
+      'anmv',
+      'xvxr',
+      'fcvp',
+      'puvax',
+      'tbbx',
+      'arteb',
+      'jnaxre',
+      'gjng',
+      'cbea',
+      'crqb',
+      'phpx',
+    ].map(rot13);
+
+    const toLeet = (w: string): string =>
+      w
+        .replace(/a/g, '4')
+        .replace(/e/g, '3')
+        .replace(/i/g, '1')
+        .replace(/o/g, '0')
+        .replace(/s/g, '$')
+        .replace(/t/g, '7');
+
+    const toCyrillicGreek = (w: string): string =>
+      w
+        .replace(/a/g, '\u0430')
+        .replace(/e/g, '\u0435')
+        .replace(/i/g, '\u0456')
+        .replace(/o/g, '\u03bf')
+        .replace(/c/g, '\u0441')
+        .replace(/p/g, '\u0440')
+        .replace(/s/g, '\u0455')
+        .replace(/x/g, '\u0445');
+
+    const toSmallCaps = (w: string): string =>
+      w
+        .replace(/a/g, '\u1d00')
+        .replace(/c/g, '\u1d04')
+        .replace(/e/g, '\u1d07')
+        .replace(/h/g, '\u029c')
+        .replace(/i/g, '\u026a')
+        .replace(/k/g, '\u1d0b')
+        .replace(/n/g, '\u0274')
+        .replace(/o/g, '\u1d0f')
+        .replace(/s/g, '\ua731')
+        .replace(/t/g, '\u1d1b')
+        .replace(/u/g, '\u1d1c');
+
+    const elongate = (w: string): string => w.slice(0, 1) + w.charAt(1).repeat(3) + w.slice(2);
+
+    const blockedSet = new Set<string>();
+    for (const w of strongRoots) {
+      blockedSet.add(w);
+      blockedSet.add(w.toUpperCase());
+      blockedSet.add(toLeet(w));
+      blockedSet.add(Array.from(w).join(' '));
+      blockedSet.add(Array.from(w).join('.'));
+      blockedSet.add(Array.from(w).join('_'));
+      blockedSet.add(elongate(w));
+      blockedSet.add(`Mega${w.charAt(0).toUpperCase()}${w.slice(1)}`);
+      blockedSet.add(toCyrillicGreek(w));
+      blockedSet.add(toSmallCaps(w));
+      blockedSet.add(fullwidth(w));
+    }
+    for (const w of weakRoots) {
+      blockedSet.add(w);
+      blockedSet.add(`${w}s`);
+      blockedSet.add(toLeet(w));
+      blockedSet.add(Array.from(w).join(' '));
+      blockedSet.add(elongate(w));
+      blockedSet.add(`xX${w}Xx`);
+      blockedSet.add(`Big${w.charAt(0).toUpperCase()}${w.slice(1)}`);
+      blockedSet.add(toCyrillicGreek(w));
+      blockedSet.add(toSmallCaps(w));
+    }
+
+    const blockedVariants = [...blockedSet];
+    expect(blockedVariants.length).toBeGreaterThanOrEqual(200);
+
+    const missedNames: string[] = [];
+    const missedChat: string[] = [];
+    for (let idx = 0; idx < blockedVariants.length; idx++) {
+      const variant = blockedVariants[idx] as string;
+      if (!isBlockedName(variant)) missedNames.push(rot13(variant));
+      if (!isBlockedText(`hey ${variant} now`)) missedChat.push(rot13(variant));
+      // Verify blocked name resolves to "Student NN"
+      const resolved = resolveDisplayName(variant, (idx % 99) + 1);
+      if (!/^Student \d{2}$/.test(resolved)) missedNames.push(`fallback:${resolved}`);
+    }
+    expect(missedNames).toEqual([]);
+    expect(missedChat).toEqual([]);
+
+    // 2. Build >= 200 distinct clean campus & everyday words (explicitly including Hillenbrand,
+    //    Scunthorpe, Cary, Whittler Hall, Ana Lucía, and stand-in/real campus names from data/names.json)
+    const namesJsonPath = fileURLToPath(new URL('../../../../data/names.json', import.meta.url));
+    const namesDoc = JSON.parse(readFileSync(namesJsonPath, 'utf8')) as {
+      entries: { folk: string; real: string }[];
+    };
+
+    const cleanSet = new Set<string>([
+      'Hillenbrand',
+      'Scunthorpe',
+      'Cary',
+      'Whittler Hall',
+      'Whittler',
+      'Ana Luc\u00eda',
+      'Hovde',
+      'Krannert',
+      'Pfendler',
+      'Wetherill',
+      'Niswonger',
+      'Chauncey',
+      'Slayter',
+      'Mackey',
+      'Ross-Ade',
+      'Bechtel',
+      'Bittinger',
+      'Winifred',
+      'McCutcheon',
+      'Tarkington',
+      'Earhart',
+      'Shreve',
+      'Hawkins',
+      'Meredith',
+      'Windsor',
+      'Armstrong',
+      'Grissom',
+      'Knoy',
+      'Lawson',
+      'Rawls',
+      'Elliott',
+      'Stewart',
+      'Wabash',
+      'Tippecanoe',
+      ...PASSING,
+    ]);
+
+    for (const entry of namesDoc.entries) {
+      for (const candidate of [entry.folk, entry.real]) {
+        const cleaned = cleanName(candidate);
+        if (Array.from(cleaned).length >= 2) cleanSet.add(cleaned);
+        for (const token of cleaned.split(/[\s(),/-]+/)) {
+          if (Array.from(token).length >= 3) cleanSet.add(token);
+        }
+      }
+    }
+
+    const cleanWords = [...cleanSet];
+    expect(cleanWords.length).toBeGreaterThanOrEqual(200);
+    expect(cleanWords).toContain('Hillenbrand');
+    expect(cleanWords).toContain('Scunthorpe');
+    expect(cleanWords).toContain('Cary');
+
+    const falseBlocks: string[] = [];
+    for (const word of cleanWords) {
+      if (isBlockedName(word) || isBlockedText(word)) {
+        falseBlocks.push(word);
+      }
+    }
+    expect(falseBlocks).toEqual([]);
   });
 });

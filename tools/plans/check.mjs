@@ -322,9 +322,12 @@ for (const id of IDS) {
       o = toW(...P.P(d.s, c, -4)),
       a = toW(...P.P(d.s, c, -0.3)),
       b = toW(...P.P(d.s, c, d.reach - 0.4));
-    const pos = new THREE.Vector3(o[0], T.heightAt(o[0], o[1]) + 0.3, o[1]),
+    // an exit's approach (world points, e.g. the foot of a porch flight along the face) replaces the straight-in start
+    const ap = d.approach || [],
+      st = ap[0] || o;
+    const pos = new THREE.Vector3(st[0], (st[2] ?? T.heightAt(st[0], st[1])) + 0.3, st[1]),
       vel = new THREE.Vector3();
-    walk(pos, vel, [a]);
+    walk(pos, vel, [...ap.slice(1), a]);
     if (VERBOSE)
       console.log(
         `    entrance ${i + 1}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
@@ -334,7 +337,7 @@ for (const id of IDS) {
       Math.hypot(pos.x - b[0], pos.z - b[1]) < 0.3 && Math.abs(pos.y - FY) < 0.08 && res.onGround;
     check(
       got,
-      `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from 4 m outside to ${f2(d.reach - 0.4)} m inside${got ? '' : ` (stopped ${f2(Math.hypot(pos.x - b[0], pos.z - b[1]))} m short at ${f2(pos.x)}, ${f2(pos.z)}, ground ${res.onGround})`}, feet ${f2(pos.y - FY)} m above the floor`,
+      `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from ${ap.length ? 'its approach' : '4 m outside'} to ${f2(d.reach - 0.4)} m inside${got ? '' : ` (stopped ${f2(Math.hypot(pos.x - b[0], pos.z - b[1]))} m short at ${f2(pos.x)}, ${f2(pos.z)}, ground ${res.onGround})`}, feet ${f2(pos.y - FY)} m above the floor`,
     );
     if (POSES && i === 0) {
       const far = toW(...P.P(d.s, c, -7)),

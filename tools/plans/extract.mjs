@@ -754,7 +754,9 @@ function extract(B) {
     doors.push({ c: mid, w: L, axis, ext });
     if (ext) exits.push({ c: mid, w: L, axis });
   }
-  // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base):
+  // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base;
+  // optional approach = world [x, z (, feet y)] or a list of them: check.mjs walks from there (e.g. the foot of a porch flight along
+  // the face) through the list to the door instead of straight in from 4 m out):
   // FMS sheets often draw entrance leaves the detector misses. A list replaces the detected exits (their carving stays).
   if (B.exits) exits.length = 0;
   for (const e of B.exits || []) {
@@ -775,6 +777,14 @@ function extract(B) {
       ...(e.g != null ? { g: e.g } : {}),
       ...(e.cut != null ? { cut: e.cut } : {}),
       ...(e.stoop != null ? { stoop: e.stoop } : {}),
+      ...(e.approach
+        ? {
+            approach: (typeof e.approach[0] === 'number' ? [e.approach] : e.approach).map((q) => [
+              ...W2L(q),
+              ...q.slice(2),
+            ]),
+          }
+        : {}),
     });
   }
   const fallback = connectRooms(G, rooms);
@@ -898,6 +908,7 @@ function extract(B) {
         ...(e.g != null ? { g: e.g } : {}),
         ...(e.cut != null ? { cut: e.cut } : {}),
         ...(e.stoop != null ? { stoop: e.stoop } : {}),
+        ...(e.approach ? { approach: e.approach.map((q) => [...L2(q), ...q.slice(2)]) } : {}),
       })),
     },
   };

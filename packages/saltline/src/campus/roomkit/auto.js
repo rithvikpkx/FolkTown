@@ -30,6 +30,9 @@ export function exitsFromLayout(L, toW, FY, CY, minW = 1.0) {
       ...(e.g != null ? { g: e.g } : {}),
       ...(e.cut != null ? { cut: e.cut } : {}),
       ...(e.stoop != null ? { stoop: e.stoop } : {}),
+      ...(e.approach
+        ? { approach: e.approach.map((q) => [...toW(q[0], q[1]), ...q.slice(2)]) }
+        : {}),
     };
   });
 }

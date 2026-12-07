@@ -3,14 +3,60 @@
 // module build time, so keep it cheap (a few ms for a large building).
 import { backedBy, dressDoors, dressRooms, rectIndex, trimDress } from './dress.js';
 import { furnish } from './furniture.js';
-import { hash, rarea, rgrow, rhit, rinside, rmerge, rng, rsubAll, segOutside } from './geom.js';
+import {
+  clipConvex,
+  clipRing,
+  hash,
+  rarea,
+  rgrow,
+  rhit,
+  rinside,
+  rmerge,
+  rng,
+  rsubAll,
+  segOutside,
+  stripQuads,
+} from './geom.js';
 
 /** whole-interior triangle target for the dress trim (V-INT allows 30k; the rest is margin) */
 export const DRESS_CAP = 28500;
 
-/** the shell, paint, floors, troffers and core: about 1.5k + 17 a wall rect drawn as a box + 4 a face of the outline
- * (measured over the committed layouts); door sets and furniture get what is left under DRESS_CAP */
-export const shellTris = (boxes, faces) => 1500 + 17 * boxes + 4 * faces;
+/** the shell, paint, troffers and core: about SHELL_BASE + 17 a wall rect drawn as a box + 4 a face of the outline
+ * (measured over the committed layouts) + the room floors and ceiling exactly (`flat`, prep's count); door sets and
+ * furniture get what is left under DRESS_CAP */
+export const SHELL_BASE = 1500;
+export const shellTris = (boxes, faces, flat = 0) => SHELL_BASE + 17 * boxes + 4 * faces + flat;
+
+/**
+ * Room floor finishes and the ground ceiling as plan.js draws them: raster strip runs merged into quads (stripQuads),
+ * the ceiling = the plan mass clipped to the shell rings, the core shaft left open.
+ * Sets rm.flat on each room; returns { ceil: rings, tris }.
+ */
+export function flats(L, rooms, core) {
+  let tris = 0;
+  for (const rm of rooms) {
+    rm.flat = stripQuads(rm.rects);
+    tris += 2 * (rm.flat.quads.length + rm.flat.rest.length);
+  }
+  const mass = L.mass.map((m) => m.slice(0, 4)),
+    shaft = core ? core.rect : null,
+    cut = shaft ? mass.filter((r) => rhit(r, shaft)) : [],
+    M = stripQuads(mass.filter((r) => !cut.includes(r))),
+    rects = [...M.rest, ...(shaft ? rsubAll(cut, [shaft]) : [])];
+  const ceil = [];
+  for (const ring of L.shell) {
+    for (const r of rects) {
+      const c = clipRing(ring, r);
+      if (c.length >= 3) ceil.push(c);
+    }
+    for (const q of M.quads) {
+      const c = clipConvex(ring, q);
+      if (c.length >= 3) ceil.push(c);
+    }
+  }
+  for (const c of ceil) tris += c.length - 2;
+  return { ceil, tris };
+}
 
 /**
  * How the plan walls are drawn. Layouts with ground.outline (the extractor's simplified wall/space boundary, wall on
@@ -370,13 +416,20 @@ export function prep(L, rec) {
       // corridors come as many rects: fit out every long one (one drinking fountain a corridor, in the biggest)
       rm.furn = rm.rects
         .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
-        .flatMap((r) => furnish(r, 'corridor', R, near(r), { backed, fountain: r === rm.big }));
+        .flatMap((r) =>
+          furnish(r, 'corridor', R, near(r), { backed, fountain: r === rm.big, ch: F0.ceil }),
+        );
     else if (rm.t !== 'stair' && rm.t !== 'lift')
-      rm.furn = furnish(rm.big, rm.t, R, near(rm.big), { backed });
+      rm.furn = furnish(rm.big, rm.t, R, near(rm.big), { backed, ch: F0.ceil });
   // triangle budget (V-INT 30k, the gate counting every chair instance): the shell, paint, floors, troffers and core
-  // run about 1.5k + 17 a wall rect (measured over the committed layouts); door sets and furniture get what is left
+  // run about SHELL_BASE + 17 a wall rect + the floors and ceiling (counted); door sets and furniture get what is left
   // under DRESS_CAP, trimmed least-missed first
-  const trim = trimDress(rooms, doors, DRESS_CAP - shellTris(boxWalls.length, wallFaces.length));
+  const flat = flats(L, rooms, core);
+  const trim = trimDress(
+    rooms,
+    doors,
+    DRESS_CAP - shellTris(boxWalls.length, wallFaces.length, flat.tris),
+  );
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')
@@ -405,6 +458,8 @@ export function prep(L, rec) {
     outside,
     P,
     roomAt: at,
+    ceil: flat.ceil,
+    flatTris: flat.tris,
     dress: { doors, tris: trim.tris, trimmed: trim.dropped },
   };
 }

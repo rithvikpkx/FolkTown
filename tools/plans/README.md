@@ -20,7 +20,7 @@ budget, determinism, capsule walks through every entrance, flood reachability, s
 
 The plans carry occupant names, room numbers and department labels. Only these leave `extract.mjs`:
 wall rectangles, doorways, stair/lift rooms, exits and one coarse **type** per room (`stair lift restroom corridor
-lobby service storage kitchen meeting lecture classroom complab lab office lounge`, from `lib/plan.mjs roomType()`),
+lobby service storage kitchen dorm meeting lecture classroom complab lab office lounge`, from `lib/plan.mjs roomType()`),
 all in metres in the layout frame. No names, numbers, labels or areas. `roomkit.test.ts` fails if a layout gains any
 other room field or type.
 

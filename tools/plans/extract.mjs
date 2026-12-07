@@ -1014,6 +1014,7 @@ const TINT = {
   meeting: [150, 220, 200],
   lounge: [250, 220, 230],
   kitchen: [210, 240, 170],
+  dorm: [200, 230, 250],
   void: [90, 90, 90],
 };
 function plot(id, G, rooms) {

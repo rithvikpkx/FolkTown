@@ -2,9 +2,10 @@
 // is { b: [x0, z0, x1, z1], y0, y1, col, c, s?, f? } in the layout's local frame (y above the room floor): `b` is its
 // footprint (and collider when `c`: tall, solid furniture: desks, benches, shelves, counters, stalls, sofas, lockers),
 // `s` a shape for dress.js drawPiece (desk, table, chair, sofa, lockers, board, ...; none = a plain box) and `f` the
-// piece's front ([fx, fz], unit, axis-aligned). Pieces never land on a keep-out rect (doorways + 0.9 m, entrance
-// passages, the stair core); wall-mounted ones (lockers, boards, fountains) only where a wall stands behind them
-// (ctx.backed). A room holds at most MAXP pieces. No text anywhere: boards and signs are blank.
+// piece's front ([fx, fz], unit, axis-aligned), `k` its trim tier (0 kept longest .. 3 first to go; none = 1) and `g` a
+// group (a table and its chairs, a row of tablet desks) that trims as one. Pieces never land on a keep-out rect (doorways
+// + 0.9 m, entrance passages, the stair core); wall-mounted ones (lockers, boards, fountains, signs) only where a wall
+// stands behind them (ctx.backed). A room holds at most MAXP pieces. No text anywhere: boards and signs are blank.
 
 import { lin } from './dress.js';
 import { rhit } from './geom.js';
@@ -33,32 +34,50 @@ const C = {
   locker2: lin(0xb59a5a),
   sign: lin(0x34383d),
   monitor: lin(0x1d1f22),
+  hood: lin(0xc9ccc8),
+  bin: lin(0x4a5560),
+  bin2: lin(0x3d6b8f),
+  screen: [0.9, 0.9, 0.89],
+  clock: [0.12, 0.12, 0.13],
+  bedwood: lin(0x8a6a4c),
+  ward: lin(0xb08a62),
+  ward2: lin(0xc8c2b4),
 };
+const BLANKETS = [0x2f4466, 0xb08d3e, 0x6e7378, 0x6b2f34, 0x3f5a45, 0x5a4a6e].map(lin);
 
 /**
  * @param r     room rect (the room's biggest)
  * @param type  coarse room type
  * @param R     seeded rng
  * @param keep  keep-out rects
- * @param ctx   { backed(b, f): a wall stands right behind footprint b facing f; fountain: false = no drinking fountain }
+ * @param ctx   { backed(b, f): a wall stands right behind footprint b facing f; fountain: false = no drinking fountain;
+ *                ch: ceiling height above the floor (wall clocks, projector screens) }
  */
 export function furnish(r, type, R, keep, ctx = {}) {
   const out = [],
     W = r[2] - r[0],
     D = r[3] - r[1];
   if (W < 1.2 || D < 1.2) return out;
-  const backed = ctx.backed || (() => true);
-  /** o: { c (collider; default y1 >= 0.7), s (shape), f (front), wall (needs a wall behind) } */
+  const backed = ctx.backed || (() => true),
+    ch = ctx.ch ?? 3;
+  let gid = 0;
+  const group = () => ++gid;
+  /** o: { c (collider; default y1 >= 0.7), s (shape), f (front), wall (needs a wall behind), k (trim tier), g (group),
+   *  free (must not overlap another piece) } */
   const put = (x0, z0, x1, z1, y0, y1, col, o = {}) => {
     if (out.length >= MAXP) return false;
     const b = [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)];
     if (b[0] < r[0] - 1e-6 || b[2] > r[2] + 1e-6 || b[1] < r[1] - 1e-6 || b[3] > r[3] + 1e-6)
       return false;
     if (keep.some((k) => rhit(b, k))) return false;
+    if (o.free && out.some((q) => rhit(b, q.b) && q.y0 < y1 - 0.01 && q.y1 > y0 + 0.01))
+      return false;
     if (o.wall && !backed(b, o.f)) return false;
     const p = { b, y0, y1, col, c: o.c ?? y1 >= 0.7 };
     if (o.s) p.s = o.s;
     if (o.f) p.f = o.f;
+    if (o.k !== undefined && o.k !== 1) p.k = o.k;
+    if (o.g) p.g = o.g;
     out.push(p);
     return true;
   };
@@ -66,122 +85,224 @@ export function furnish(r, type, R, keep, ctx = {}) {
   const alongX = W >= D,
     L = alongX ? W : D,
     S = alongX ? D : W;
-  /** room-frame direction across (+v) as a local [fx, fz] */
-  const dirV = (d) => (alongX ? [0, d] : [d, 0]);
+  /** room-frame direction across (+v) / along (+u) as a local [fx, fz] */
+  const dirV = (d) => (alongX ? [0, d] : [d, 0]),
+    dirU = (d) => (alongX ? [d, 0] : [0, d]);
   const at = (u0, v0, u1, v1, y0, y1, col, o) =>
     alongX
       ? put(r[0] + u0, r[1] + v0, r[0] + u1, r[1] + v1, y0, y1, col, o)
       : put(r[0] + v0, r[1] + u0, r[0] + v1, r[1] + u1, y0, y1, col, o);
   /** chair centred at u, v; its back toward +v (face 1) or -v (face -1), so it faces the other way */
-  const chair = (u, v, face, col = C.chair) =>
+  const chair = (u, v, face, col = C.chair, o = {}) =>
     at(u - 0.23, v - 0.23, u + 0.23, v + 0.23, 0, 0.9, col, {
       c: false,
       s: 'chair',
       f: dirV(-face),
+      ...o,
     });
   /** desk centred at u, v; the sitter's side toward +v (face 1) or -v */
-  const desk = (u, v, w, d, col = C.wood, face = 1) =>
+  const desk = (u, v, w, d, col = C.wood, face = 1, o = {}) =>
     at(u - w / 2, v - d / 2, u + w / 2, v + d / 2, 0, 0.75, col, {
       c: true,
       s: 'desk',
       f: dirV(face),
+      ...o,
     });
   const monitor = (u, v, face = 1) =>
     at(u - 0.27, v - 0.02, u + 0.27, v + 0.02, 0.75, 1.13, C.monitor, {
       c: false,
       s: 'monitor',
       f: dirV(face),
+      k: 3,
     });
-  const table = (u0, v0, u1, v1, col = C.lam, face = 1) =>
-    at(u0, v0, u1, v1, 0, 0.75, col, { c: true, s: 'table', f: dirV(face) });
+  const table = (u0, v0, u1, v1, col = C.lam, face = 1, o = {}) =>
+    at(u0, v0, u1, v1, 0, 0.75, col, { c: true, s: 'table', f: dirV(face), ...o });
+  /** steel / laminate storage shelving (plain boxes) */
   const shelfRun = (v0, v1, u0, u1, h = 2.0) => {
     for (let u = u0; u + 0.9 <= u1 + 1e-6; u += 0.95)
       at(u, v0, u + 0.9, v1, 0, h, R() < 0.5 ? C.steel : C.cab, { c: true });
   };
+  /** one open bookcase (shelves of books) on the v = 0 (side 0) or v = S wall, u0..u1 */
+  const bookcase = (side, u0, u1, h = 1.9) =>
+    u1 - u0 >= 0.6 &&
+    onWall(side, u0, u1, 0.36, 0, h, R() < 0.5 ? C.oak : C.cab, 'shelf', true, { k: 1 });
   /** wall piece on the v = 0 wall (side 0, facing +v) or the v = S wall (side 1, facing -v), depth d from the wall */
-  const onWall = (side, u0, u1, d, y0, y1, col, s, c = false) =>
+  const onWall = (side, u0, u1, d, y0, y1, col, s, c = false, o = {}) =>
     side
-      ? at(u0, S - d, u1, S, y0, y1, col, { c, s, f: dirV(-1), wall: true })
-      : at(u0, 0, u1, d, y0, y1, col, { c, s, f: dirV(1), wall: true });
-  const plant = (u, v) =>
-    at(u - 0.3, v - 0.3, u + 0.3, v + 0.3, 0, 1.5, C.pot, { c: false, s: 'plant' });
+      ? at(u0, S - d, u1, S, y0, y1, col, { c, s, f: dirV(-1), wall: true, ...o })
+      : at(u0, 0, u1, d, y0, y1, col, { c, s, f: dirV(1), wall: true, ...o });
+  /** wall piece on an end wall: u = 0 (end 0, facing +u) or u = L (end 1, facing -u), v0..v1 */
+  const onEnd = (end, v0, v1, d, y0, y1, col, s, c = false, o = {}) =>
+    end
+      ? at(L - d, v0, L, v1, y0, y1, col, { c, s, f: dirU(-1), wall: true, ...o })
+      : at(0, v0, d, v1, y0, y1, col, { c, s, f: dirU(1), wall: true, ...o });
+  const plant = (u, v, k = 3) =>
+    at(u - 0.3, v - 0.3, u + 0.3, v + 0.3, 0, 1.5, C.pot, { c: false, s: 'plant', k });
+  /** a waste bin (and a blue recycling one beside it when there is room), free-standing at u, v */
+  const bins = (u, v, two = true) => {
+    const a = at(u - 0.18, v - 0.18, u + 0.18, v + 0.18, 0, 0.7, C.bin, {
+      c: false,
+      s: 'bin',
+      k: 2,
+      free: true,
+    });
+    if (a && two)
+      at(u + 0.22, v - 0.18, u + 0.58, v + 0.18, 0, 0.7, C.bin2, {
+        c: false,
+        s: 'bin',
+        k: 3,
+        free: true,
+      });
+    return a;
+  };
+  /** blank wayfinding panel (arrows and pale bars, no text) on a wall, first spot that fits */
+  const wayfind = (spots, k = 1) => {
+    for (const [side, u] of spots)
+      if (
+        u > 0.3 &&
+        u + 0.9 < L - 0.3 &&
+        onWall(side, u, u + 0.9, 0.04, 1.35, 2.05, C.sign, 'wayfind', false, { k, free: true })
+      )
+        return true;
+    return false;
+  };
+  /** wall clock high on a wall, centred at u */
+  const clock = (side, u) =>
+    ch >= 2.6 &&
+    onWall(side, u - 0.16, u + 0.16, 0.05, 2.18, 2.5, C.clock, 'clock', false, { k: 2 });
 
   switch (type) {
     case 'office': {
       if (L * S < 26) {
-        if (desk(L / 2, 0.45, Math.min(1.6, L - 0.6), 0.75)) monitor(L / 2, 0.18);
+        if (desk(L / 2, 0.45, Math.min(1.6, L - 0.6), 0.75, C.wood, 1, { k: 0 }))
+          monitor(L / 2, 0.18);
         chair(L / 2, 1.15, 1);
-        shelfRun(S - 0.4, S - 0.05, 0.3, Math.min(L - 0.3, 2.3));
-        at(L - 0.6, 0.1, L - 0.1, 0.6, 0, 1.3, C.steel, { c: true }); // filing cabinet
+        if (!bookcase(1, 0.3, Math.min(L - 0.3, 2.1)))
+          shelfRun(S - 0.4, S - 0.05, 0.3, Math.min(L - 0.3, 2.3));
+        at(L - 0.6, 0.1, L - 0.1, 0.6, 0, 1.3, C.steel, { c: true, k: 2, free: true }); // filing cabinet
         if (S > 2.6 && L > 2.4) plant(0.45, S - 0.85);
       } else {
         for (let u = 1.3; u + 0.9 < L; u += 2.6)
           for (let v = 1.2; v + 1.0 < S; v += 2.4) {
-            if (desk(u, v, 1.6, 0.8, C.lam)) monitor(u, v - 0.25);
+            if (desk(u, v, 1.6, 0.8, C.lam, 1, { k: 0 })) monitor(u, v - 0.25);
             chair(u, v + 0.65, 1);
           }
-        shelfRun(0.05, 0.45, 0.4, Math.min(L - 0.4, 3.5));
+        if (!bookcase(0, 0.4, Math.min(L - 0.4, 2.2)))
+          shelfRun(0.05, 0.45, 0.4, Math.min(L - 0.4, 3.5));
       }
       break;
     }
     case 'lecture':
     case 'classroom':
     case 'complab': {
+      // front wall (v = 0): whiteboard, a projector screen (beside it in a long room, else pulled half down over it);
+      // a clock on the back wall; the instructor's desk; then seats facing the front: tablet-arm desks in rows (lecture
+      // rooms, half the classrooms) or tables with a chair at every place
       const lab = type === 'complab';
-      onWall(0, L / 2 - 1.6, L / 2 + 1.6, 0.05, 0.9, 2.1, C.board, 'wboard'); // whiteboard on the front wall
-      desk(L / 2, 1.0, 1.4, 0.7, C.wood, -1); // instructor, facing the room
+      onWall(0, L / 2 - 1.6, L / 2 + 1.6, 0.05, 0.9, 2.1, C.board, 'wboard', false, { k: 0 });
+      const sy1 = Math.min(ch - 0.06, 2.62);
+      if (L >= 8)
+        onWall(0, L / 2 + 1.8, L / 2 + 3.6, 0.14, sy1 - 1.45, sy1, C.screen, 'screen', false, {
+          k: 1,
+        });
+      else if (L >= 4.5)
+        onWall(0, L / 2 - 0.9, L / 2 + 0.9, 0.14, sy1 - 0.95, sy1, C.screen, 'screen', false, {
+          k: 1,
+        });
+      if (!clock(1, L / 2)) clock(0, L / 2 - 2.2);
+      desk(L / 2, 1.0, 1.4, 0.7, C.wood, -1, { k: 0 }); // instructor, facing the room
       const pitch = lab ? 1.5 : 1.15,
-        col = R() < 0.5 ? C.chair : C.chair2;
-      for (let v = 2.3; v + 0.9 < S; v += pitch)
-        for (let u = 0.8; u + 1.8 < L - 0.6; u += 2.2) {
-          if (table(u, v, u + 1.8, v + (lab ? 0.75 : 0.5), lab ? C.lam : C.oak) && lab) {
-            monitor(u + 0.45, v + 0.2);
-            monitor(u + 1.35, v + 0.2);
+        col = R() < 0.5 ? C.chair : C.chair2,
+        tablets = !lab && (type === 'lecture' || R() < 0.5);
+      if (tablets)
+        for (let v = 2.3; v + 0.62 < S - 0.2; v += 0.95) {
+          const g = group();
+          for (let u = 0.7; u + 0.6 < L - 0.5; u += 0.8) {
+            if (L > 7 && Math.abs(u + 0.3 - L / 2) < 0.5) continue; // centre aisle
+            at(u, v, u + 0.6, v + 0.62, 0, 0.9, col, { c: false, s: 'tablet', f: dirV(-1), g });
           }
-          const cv = v + (lab ? 1.0 : 0.75);
-          chair(u + 0.45, cv, 1, col);
-          chair(u + 1.35, cv, 1, col);
         }
+      else
+        for (let v = 2.3; v + 0.9 < S; v += pitch)
+          for (let u = 0.8; u + 1.8 < L - 0.6; u += 2.2) {
+            const g = group(),
+              n0 = out.length;
+            if (!table(u, v, u + 1.8, v + (lab ? 0.75 : 0.5), lab ? C.lam : C.oak, 1, { g }))
+              continue;
+            const cv = v + (lab ? 1.0 : 0.75);
+            const a = chair(u + 0.45, cv, 1, col, { g }),
+              b = chair(u + 1.35, cv, 1, col, { g });
+            if (!a && !b) {
+              out.length = n0; // no table without a seat at it
+              continue;
+            }
+            if (lab) {
+              monitor(u + 0.45, v + 0.2);
+              monitor(u + 1.35, v + 0.2);
+            }
+          }
       break;
     }
     case 'lab': {
-      const bench = (u0, u1, v0, v1) =>
-        at(u0, v0, u1, v1, 0, 0.88, C.cab, { c: true }) &&
-        at(u0, v0, u1, v1, 0.88, 0.93, C.epoxy, { c: false });
-      for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85) bench(u, u + 1.8, 0.02, 0.77); // perimeter run on the long wall
+      // perimeter benches (a stool at each) on the long walls, an island with stools in a wide room, a fume hood on an
+      // end wall (else a tall cabinet)
+      const bench = (u0, u1, v0, v1, k = 0) => {
+        const g = group();
+        return (
+          at(u0, v0, u1, v1, 0, 0.88, C.cab, { c: true, k, g, free: true }) &&
+          at(u0, v0, u1, v1, 0.88, 0.93, C.epoxy, { c: false, k, g })
+        );
+      };
+      const stool = (u, v) =>
+        at(u - 0.17, v - 0.17, u + 0.17, v + 0.17, 0, 0.66, C.stool, {
+          c: false,
+          s: 'stool',
+          k: 2,
+          free: true,
+        });
+      const hw = Math.min(0.75, S / 2 - 0.3);
+      let hood = false;
+      if (hw >= 0.55 && L > 3)
+        for (const e of [1, 0])
+          if (
+            onEnd(e, S / 2 - hw, S / 2 + hw, 0.8, 0, 2.35, C.hood, 'hood', true, {
+              k: 0,
+              free: true,
+            })
+          ) {
+            hood = true;
+            break;
+          }
+      const stools = S > 3.0;
+      for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
+        if (bench(u, u + 1.8, 0.02, 0.77) && stools) stool(u + 0.9, 1.07); // perimeter run on the long wall
       if (S > 4.2)
-        for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85) bench(u, u + 1.8, S - 0.77, S - 0.02);
+        for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
+          if (bench(u, u + 1.8, S - 0.77, S - 0.02)) stool(u + 0.9, S - 1.07);
       if (S > 5.4 && L > 4.5)
-        for (let u = 1.4; u + 2.6 <= L - 1.2; u += 3.6) {
-          bench(u, u + 2.6, S / 2 - 0.75, S / 2 + 0.75);
-          for (const k of [0.5, 1.3, 2.1])
-            for (const sv of [-1, 1])
-              at(
-                u + k - 0.17,
-                S / 2 + sv * 1.05 - 0.17,
-                u + k + 0.17,
-                S / 2 + sv * 1.05 + 0.17,
-                0,
-                0.66,
-                C.stool,
-                {
-                  c: false,
-                  s: 'stool',
-                },
-              );
-        }
-      if (L > 3) at(L - 0.95, S / 2 - 0.6, L - 0.05, S / 2 + 0.6, 0, 2.0, C.steel, { c: true }); // fume hood / tall cabinet
+        for (let u = 1.4; u + 2.6 <= L - 1.2; u += 3.6)
+          if (bench(u, u + 2.6, S / 2 - 0.75, S / 2 + 0.75, 1))
+            for (const k of [0.5, 1.3, 2.1])
+              for (const sv of [-1, 1]) stool(u + k, S / 2 + sv * 1.05);
+      if (!hood && L > 3)
+        at(L - 0.95, S / 2 - 0.6, L - 0.05, S / 2 + 0.6, 0, 2.0, C.steel, { c: true, free: true }); // tall cabinet
       break;
     }
     case 'meeting': {
       const tw = Math.max(1.2, L - 2.4),
-        td = Math.max(0.9, Math.min(1.4, S - 2.2));
-      if (table(L / 2 - tw / 2, S / 2 - td / 2, L / 2 + tw / 2, S / 2 + td / 2, C.wood))
+        td = Math.max(0.9, Math.min(1.4, S - 2.2)),
+        g = group();
+      if (
+        table(L / 2 - tw / 2, S / 2 - td / 2, L / 2 + tw / 2, S / 2 + td / 2, C.wood, 1, {
+          k: 0,
+          g,
+        })
+      )
         for (let u = L / 2 - tw / 2 + 0.4; u < L / 2 + tw / 2 - 0.2; u += 0.8) {
-          chair(u, S / 2 - td / 2 - 0.35, -1, C.chair2);
-          chair(u, S / 2 + td / 2 + 0.35, 1, C.chair2);
+          chair(u, S / 2 - td / 2 - 0.35, -1, C.chair2, { g });
+          chair(u, S / 2 + td / 2 + 0.35, 1, C.chair2, { g });
         }
-      onWall(1, L / 2 - 1, L / 2 + 1, 0.05, 0.9, 2.0, C.board, 'wboard');
+      onWall(1, L / 2 - 1, L / 2 + 1, 0.05, 0.9, 2.0, C.board, 'wboard', false, { k: 1 });
       if (L > 4) plant(0.45, 0.45);
       break;
     }
@@ -191,40 +312,106 @@ export function furnish(r, type, R, keep, ctx = {}) {
         cv = S / 2,
         sc = R() < 0.5 ? C.sofa : C.sofa2;
       if (S > 3.4) {
+        const g = group();
         at(cu - 1.0, cv - 1.6, cu + 1.0, cv - 0.75, 0, 0.82, sc, {
           c: true,
           s: 'sofa',
           f: dirV(1),
+          k: 0,
+          g,
         });
         at(cu - 1.0, cv + 0.75, cu + 1.0, cv + 1.6, 0, 0.82, sc, {
           c: true,
           s: 'sofa',
           f: dirV(-1),
+          k: 0,
+          g,
         });
         at(cu - 0.6, cv - 0.35, cu + 0.6, cv + 0.35, 0, 0.42, C.wood, {
           c: false,
           s: 'ctable',
           f: dirV(1),
+          k: 2,
         });
       } else
         at(cu - 1.0, 0.1, cu + 1.0, 0.55, 0, 0.46, C.wood, { c: false, s: 'bench', f: dirV(1) });
-      for (const u of [0.45, L - 0.45]) plant(u, 0.45);
+      for (const u of [0.45, L - 0.45]) plant(u, 0.45, 2);
       if (L > 5) onWall(1, cu - 0.9, cu + 0.9, 0.03, 0.95, 1.95, C.wood, 'board');
       if (type === 'lobby' && L > 6)
         at(L - 2.6, S - 1.0, L - 0.6, S - 0.4, 0, 1.08, C.gold, {
           c: true,
           s: 'counter',
           f: dirV(-1),
+          k: 0,
         }); // reception / notice counter
+      if (type === 'lobby') {
+        // a bench against a wall with bins beside it, and a blank wayfinding panel
+        if (S > 3.4)
+          for (const side of [0, 1])
+            if (onWall(side, 1.0, 2.6, 0.45, 0, 0.46, C.wood, 'bench', false, { free: true })) {
+              bins(2.95, side ? S - 0.3 : 0.3);
+              break;
+            }
+        wayfind([
+          [0, L - 2.0],
+          [1, 1.2],
+          [0, 1.2],
+          [1, L - 2.2],
+        ]);
+      } else bins(L - 1.1, S - 0.3, false);
+      break;
+    }
+    case 'dorm': {
+      // residence-hall room: per occupant a bed along a long wall (heads to one end), a desk and chair and a wardrobe
+      // at the other end of that wall; doubles get the mirror set on the opposite wall
+      const dbl = L * S >= 13.5 && S >= 2.6,
+        sides = dbl ? [0, 1] : [R() < 0.5 ? 0 : 1],
+        blanket = BLANKETS[Math.floor(R() * BLANKETS.length)],
+        wc = R() < 0.5 ? C.ward : C.ward2,
+        first = R() < 0.5 ? 1 : 0;
+      for (const sd of sides) {
+        const vb = sd ? [S - 0.98, S - 0.03] : [0.03, 0.98],
+          vd = sd ? [S - 0.63, S - 0.03] : [0.03, 0.63],
+          fv = dirV(sd ? -1 : 1);
+        let end = -1;
+        for (const e of [first, 1 - first]) {
+          const u0 = e ? L - 2.05 : 0.05;
+          if (
+            at(u0, vb[0], u0 + 2.0, vb[1], 0, 0.6, blanket, {
+              c: true,
+              s: 'bed',
+              f: dirU(e ? -1 : 1),
+              k: 0,
+              free: true,
+            })
+          ) {
+            end = e;
+            break;
+          }
+        }
+        if (end < 0) continue;
+        const span = (w, off) => (end ? [off, off + w] : [L - off - w, L - off]);
+        for (const off of [0.05, 0.4, 0.75]) {
+          const [a, b] = span(1.0, off);
+          if (!at(a, vd[0], b, vd[1], 0, 0.76, C.oak, { c: true, s: 'ddesk', f: fv, free: true }))
+            continue;
+          chair((a + b) / 2, sd ? S - 0.9 : 0.9, sd ? -1 : 1, C.chair, { k: 2, free: true });
+          const [c0, c1] = span(0.9, off + 1.05);
+          at(c0, vd[0], c1, vd[1], 0, 2.0, wc, { c: true, s: 'wardrobe', f: fv, free: true });
+          break;
+        }
+      }
       break;
     }
     case 'kitchen': {
-      at(0.1, 0.02, Math.min(L - 1.0, 3.5), 0.62, 0, 0.9, C.cab, { c: true });
-      at(L - 0.9, 0.05, L - 0.1, 0.75, 0, 1.8, C.white, { c: true });
+      at(0.1, 0.02, Math.min(L - 1.0, 3.5), 0.62, 0, 0.9, C.cab, { c: true, k: 0 });
+      at(L - 0.9, 0.05, L - 0.1, 0.75, 0, 1.8, C.white, { c: true, k: 0 });
       if (S > 2.6) {
-        table(L / 2 - 0.6, S - 1.4, L / 2 + 0.6, S - 0.6, C.lam);
-        chair(L / 2 - 0.3, S - 0.3, 1, C.chair2);
-        chair(L / 2 + 0.3, S - 0.3, 1, C.chair2);
+        const g = group();
+        if (table(L / 2 - 0.6, S - 1.4, L / 2 + 0.6, S - 0.6, C.lam, 1, { g })) {
+          chair(L / 2 - 0.3, S - 0.3, 1, C.chair2, { g });
+          chair(L / 2 + 0.3, S - 0.3, 1, C.chair2, { g });
+        }
       }
       break;
     }
@@ -232,11 +419,12 @@ export function furnish(r, type, R, keep, ctx = {}) {
       const n = Math.min(4, Math.floor((L - 0.4) / 0.95));
       for (let i = 0; i < n; i++) {
         const u = 0.2 + i * 0.95;
-        at(u, 0, u + 0.04, 1.5, 0.15, 1.95, C.stall, { c: true });
-        at(u + 0.3, 0.1, u + 0.7, 0.65, 0, 0.42, C.white, { c: false });
+        at(u, 0, u + 0.04, 1.5, 0.15, 1.95, C.stall, { c: true, k: 0 });
+        at(u + 0.3, 0.1, u + 0.7, 0.65, 0, 0.42, C.white, { c: false, k: 0 });
       }
-      if (n) at(0.2 + n * 0.95, 0, 0.24 + n * 0.95, 1.5, 0.15, 1.95, C.stall, { c: true });
-      if (S > 2.6) at(0.4, S - 0.58, Math.min(L - 0.3, 2.6), S - 0.02, 0, 0.86, C.lam, { c: true });
+      if (n) at(0.2 + n * 0.95, 0, 0.24 + n * 0.95, 1.5, 0.15, 1.95, C.stall, { c: true, k: 0 });
+      if (S > 2.6)
+        at(0.4, S - 0.58, Math.min(L - 0.3, 2.6), S - 0.02, 0, 0.86, C.lam, { c: true, k: 0 });
       break;
     }
     case 'storage':
@@ -247,12 +435,13 @@ export function furnish(r, type, R, keep, ctx = {}) {
     }
     case 'mechanical': {
       for (let u = 0.4; u + 1.4 < L; u += 2.0)
-        at(u, 0.4, u + 1.4, 1.3, 0, 1.6, C.unit, { c: true });
+        at(u, 0.4, u + 1.4, 1.3, 0, 1.6, C.unit, { c: true, k: 0 });
       break;
     }
     case 'corridor': {
-      // a walk of wall fittings, alternating sides: locker banks (wide corridors), notice boards, benches, one drinking
-      // fountain near the middle, and blank projecting signs up high; each only where a wall backs it and no door is near
+      // a walk of wall fittings, alternating sides: locker banks (wide corridors), notice boards, benches with a bin
+      // beside them, one drinking fountain near the middle, blank projecting signs up high and a blank wayfinding
+      // panel near an end; each only where a wall backs it and no door is near
       const lockers = S >= 2.4,
         lc = R() < 0.6 ? C.locker : C.locker2;
       let side = R() < 0.5 ? 0 : 1,
@@ -261,8 +450,10 @@ export function furnish(r, type, R, keep, ctx = {}) {
       for (const du of ctx.fountain === false ? [] : [0, -1.4, 1.4, -2.8, 2.8, -4.2, 4.2]) {
         const u = mid + du;
         if (u < 0.6 || u > L - 0.6) continue;
-        if (onWall(0, u - 0.25, u + 0.25, 0.34, 0.6, 1.25, C.steel, 'fountain')) fountain = true;
-        else if (onWall(1, u - 0.25, u + 0.25, 0.34, 0.6, 1.25, C.steel, 'fountain'))
+        const o = { k: 0 };
+        if (onWall(0, u - 0.25, u + 0.25, 0.34, 0.6, 1.25, C.steel, 'fountain', false, o))
+          fountain = true;
+        else if (onWall(1, u - 0.25, u + 0.25, 0.34, 0.6, 1.25, C.steel, 'fountain', false, o))
           fountain = true;
         if (fountain) break;
       }
@@ -270,13 +461,25 @@ export function furnish(r, type, R, keep, ctx = {}) {
         if (Math.abs(u + 1.2 - mid) < 1.6 && fountain) continue;
         const kind = k % 3,
           sd = (side + k) % 2;
-        if (kind === 0 && lockers) onWall(sd, u, u + 2.4, 0.4, 0, 1.85, lc, 'lockers', true);
+        if (kind === 0 && lockers)
+          onWall(sd, u, u + 2.4, 0.4, 0, 1.85, lc, 'lockers', true, { k: 0 });
         else if (kind !== 2) onWall(sd, u + 0.4, u + 2.0, 0.03, 0.95, 1.95, C.wood, 'board');
-        else if (S > 1.9) onWall(sd, u + 0.4, u + 2.0, 0.42, 0, 0.46, C.wood, 'bench');
+        else if (S > 1.9 && onWall(sd, u + 0.4, u + 2.0, 0.42, 0, 0.46, C.wood, 'bench'))
+          bins(u + 2.25, sd ? S - 0.22 : 0.22, false);
       }
       side = 1 - side;
       for (let u = 3; u < L - 1; u += 7.5, side = 1 - side)
-        onWall(side, u - 0.02, u + 0.02, 0.32, 2.02, 2.28, C.sign, 'flag');
+        onWall(side, u - 0.02, u + 0.02, 0.32, 2.02, 2.28, C.sign, 'flag', false, { k: 2 });
+      if (L > 6)
+        wayfind(
+          [
+            [side, 0.6],
+            [1 - side, 0.6],
+            [side, L - 1.5],
+            [1 - side, L - 1.5],
+          ],
+          2,
+        );
       break;
     }
     default:

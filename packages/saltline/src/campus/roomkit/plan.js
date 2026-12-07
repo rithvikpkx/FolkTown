@@ -3,7 +3,7 @@
 // colliders) and a meshOnly kit (geometry: the lazy pass). Local metres in the layout frame, y above the module base.
 //
 // Draws (one merged buffer each): wall, floor (vinyl tile), floor (wood), floor (carpet), ceiling, furniture, light panels,
-// clear glass, light pools, chairs (one InstancedMesh) = 10 per building at most.
+// clear glass, light pools, chairs and tablet-arm desks (an InstancedMesh each) = 11 per building at most.
 // Dress (dress.js): walls painted per room (warm corridors, an accent wall), a dark base band on every wall (the wall map),
 // steel corner guards on corridor corners, door sets in the plan doorways (frames, open leaves, blank plaques), shaped
 // furniture. Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a
@@ -12,7 +12,7 @@ import { fillPoly } from '../hotspots/lib/common.js';
 import {
   ALL,
   aab,
-  chairMesh,
+  chairMeshes,
   drawDoor,
   drawPiece,
   FRAME,
@@ -23,7 +23,7 @@ import {
   rectIndex,
   WALL_DEFAULT,
 } from './dress.js';
-import { clipRing, rgrow, rhit, rpoly, rsubAll } from './geom.js';
+import { rgrow, rhit, rpoly } from './geom.js';
 import { BAND } from './materials.js';
 
 const SKIN = lin(0xe6dfd2),
@@ -399,20 +399,11 @@ export function* plan(K, P, o = {}) {
     K.collide(ring, bot, FY, NN);
     if (!dry) fill(FL, ring, FY - 0.006, FSCALE.vct, FLOOR.shell);
   }
-  const ceil = core
-    ? rsubAll(
-        P.L.mass.map((m) => m.slice(0, 4)),
-        [core.rect],
-      )
-    : P.L.mass.map((m) => m.slice(0, 4));
-  yield;
+  // the ceiling pieces come from prep (flats: the plan mass clipped to the shell, the shaft open)
   if (!dry)
-    for (let i = 0; i < ceil.length; i++) {
-      for (const ring of P.L.shell) {
-        const c = clipRing(ring, ceil[i]);
-        if (c.length >= 3) fill(CE, c, CY, 1 / 1.2, undefined, true);
-      }
-      if (i % 8 === 7) yield;
+    for (let i = 0; i < P.ceil.length; i++) {
+      fill(CE, P.ceil[i], CY, 1 / 1.2, undefined, true);
+      if (i % 24 === 23) yield;
     }
   yield;
 
@@ -472,16 +463,18 @@ export function* plan(K, P, o = {}) {
     if (!dry) {
       const fl = rm.floor || { m: 'vct', col: FLOOR.shell },
         FB1 = FB[fl.m] || FL;
-      // planks run along the room's long side
-      for (const r of rm.rects)
-        quadUp(
+      // planks run along the room's long side; strip runs (prep flats) are drawn as one quad each
+      const swap = fl.m === 'wood' && rm.big[3] - rm.big[1] > rm.big[2] - rm.big[0],
+        fs = FSCALE[fl.m] || 1,
+        flat = rm.flat || { quads: [], rest: rm.rects };
+      for (const r of flat.rest) quadUp(FB1, r, FY + 0.004, fl.col, fs, 1, swap);
+      for (const c of flat.quads)
+        qn(
           FB1,
-          r,
-          FY + 0.004,
+          ...c.map((p) => [p[0], FY + 0.004, p[1]]),
+          [0, 1, 0],
           fl.col,
-          FSCALE[fl.m] || 1,
-          1,
-          fl.m === 'wood' && rm.big[3] - rm.big[1] > rm.big[2] - rm.big[0],
+          c.map((p) => (swap ? [p[1] * fs, p[0] * fs] : [p[0] * fs, p[1] * fs])),
         );
       const b = rm.big,
         w = b[2] - b[0],
@@ -590,9 +583,8 @@ export function* plan(K, P, o = {}) {
       B.mesh = Object.assign(() => m, { merged: true });
       yield;
     }
-    // every chair of the building: one instanced draw
-    const cm = chairMesh(M.furn || FU.mat, chairs);
-    if (cm) K.group.add(cm);
+    // every chair of the building: one instanced draw (tablet-arm desks: one more)
+    for (const cm of chairMeshes(M.furn || FU.mat, chairs)) K.group.add(cm);
   }
 
   /** closed leaf in a frame, r: the 5 cm deep door zone on the core wall (inside the core), at landing height y */

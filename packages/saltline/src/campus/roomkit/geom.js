@@ -162,3 +162,135 @@ export const rng = (seed) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+
+/**
+ * Diagonal edges come out of the extractor's raster as runs of thin parallel strips (a 45-degree room is hundreds of
+ * 0.1 m columns): merge each run whose ends move linearly into one convex quad, so a floor or ceiling over it is two
+ * triangles, not two a strip. Strips narrower than `thin` (and at least twice as long), touching end to end, overlapping
+ * along their length, with both long ends within `tol` of the line through the run's first and last strip centres.
+ * The quad follows those lines (half a step in or out of the stair-steps, under the walls).
+ * @returns {{ quads: number[][][], rest: number[][] }} quads as 4 [x, z] corners wound like [x0,z0] [x1,z0] [x1,z1] [x0,z1]
+ */
+export function stripQuads(rects, thin = 0.35, tol = 0.06) {
+  const used = new Set(),
+    quads = [];
+  for (const ax of [0, 1]) {
+    // thin-axis [a0, a1], long-axis [b0, b1]
+    const A = (r) => (ax === 0 ? [r[0], r[2]] : [r[1], r[3]]),
+      B = (r) => (ax === 0 ? [r[1], r[3]] : [r[0], r[2]]);
+    const cand = rects.filter((r) => {
+      if (used.has(r)) return false;
+      const [a0, a1] = A(r),
+        [b0, b1] = B(r);
+      return a1 - a0 <= thin && b1 - b0 >= 2 * (a1 - a0);
+    });
+    const byStart = new Map(),
+      key = (v) => Math.round(v * 50);
+    for (const r of cand) {
+      const k = key(A(r)[0]);
+      if (!byStart.has(k)) byStart.set(k, []);
+      byStart.get(k).push(r);
+    }
+    cand.sort((p, q) => A(p)[0] - A(q)[0] || B(p)[0] - B(q)[0]);
+    const mid = (r) => (A(r)[0] + A(r)[1]) / 2;
+    const linear = (run) => {
+      const f = run[0],
+        l = run[run.length - 1],
+        cf = mid(f),
+        span = mid(l) - cf;
+      for (const e of [0, 1]) {
+        const k = (B(l)[e] - B(f)[e]) / span;
+        // no steeper than 1.5 (a steeper edge is a jump, not a diagonal)
+        if (Math.abs(k) > 1.5) return false;
+        for (const r of run)
+          if (Math.abs(B(f)[e] + k * (mid(r) - cf) - B(r)[e]) > tol) return false;
+      }
+      return true;
+    };
+    for (const s of cand) {
+      if (used.has(s)) continue;
+      const run = [s];
+      used.add(s);
+      for (;;) {
+        const cur = run[run.length - 1],
+          [c0, c1] = B(cur),
+          end = A(cur)[1];
+        let best = null,
+          bo = 0;
+        for (const k of [key(end) - 1, key(end), key(end) + 1])
+          for (const n of byStart.get(k) || []) {
+            if (used.has(n) || Math.abs(A(n)[0] - end) > 0.01) continue;
+            const [n0, n1] = B(n),
+              o = Math.min(c1, n1) - Math.max(c0, n0);
+            if (o > 0.5 * Math.min(c1 - c0, n1 - n0) && o > bo) {
+              best = n;
+              bo = o;
+            }
+          }
+        if (!best) break;
+        run.push(best);
+        if (!linear(run)) {
+          run.pop();
+          break;
+        }
+        used.add(best);
+      }
+      if (run.length < 2) {
+        used.delete(s);
+        continue;
+      }
+      const f = run[0],
+        l = run[run.length - 1],
+        cf = mid(f),
+        span = mid(l) - cf,
+        a0 = A(f)[0],
+        a1 = A(l)[1];
+      const at = (e, a) => B(f)[e] + ((B(l)[e] - B(f)[e]) / span) * (a - cf);
+      const c = [
+        [a0, at(0, a0)],
+        [a1, at(0, a1)],
+        [a1, at(1, a1)],
+        [a0, at(1, a0)],
+      ];
+      // and the quad covers the strips (within 8 %): no long thin wedge out past them
+      const sum = run.reduce((t, r) => t + (A(r)[1] - A(r)[0]) * (B(r)[1] - B(r)[0]), 0);
+      if (
+        c[3][1] - c[0][1] < 0.05 ||
+        c[2][1] - c[1][1] < 0.05 ||
+        Math.abs(Math.abs(ringArea(c)) - sum) > 0.08 * sum + 0.01
+      ) {
+        for (const r of run) used.delete(r);
+        continue;
+      }
+      // [thin, long] -> [x, z]; rows (ax 1) flip the winding back
+      quads.push(ax === 0 ? c : c.map(([a, b]) => [b, a]).reverse());
+    }
+  }
+  return { quads, rest: rects.filter((r) => !used.has(r)) };
+}
+
+/** clip a ring (any shape) to a convex polygon window (Sutherland-Hodgman; either winding) */
+export function clipConvex(ring, win) {
+  const sg = ringArea(win) > 0 ? 1 : -1;
+  let pts = ring;
+  for (let i = 0; i < win.length; i++) {
+    const a = win[i],
+      b = win[(i + 1) % win.length],
+      side = (p) => sg * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+    const out = [];
+    for (let j = 0; j < pts.length; j++) {
+      const p = pts[j],
+        q = pts[(j + 1) % pts.length],
+        sp = side(p),
+        sq = side(q);
+      if (sp >= 0) out.push(p);
+      if (sp >= 0 !== sq >= 0) {
+        const t = sp / (sp - sq);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    pts = out;
+    if (pts.length < 3) return [];
+  }
+  return pts;
+}

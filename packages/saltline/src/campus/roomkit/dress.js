@@ -32,6 +32,32 @@ const PAINT = {
   mechanical: 0xd2cec4,
   stair: 0xe0d8c8,
   lift: 0xe0d8c8,
+  dorm: 0xece6da,
+};
+// per-building scheme (no interior photos exist for these buildings, so a seeded one): the circulation paint
+// (corridor / lobby / lounge), which accents lead, and the wood or painted door leaves
+const CIRC_PAINTS = [
+  [0xe8d7b6, 0xecdfc4, 0xeadcc4], // warm cream
+  [0xe3e0d6, 0xe7e4db, 0xe5e1d6], // light grey
+  [0xdfe3e2, 0xe4e7e4, 0xe2e4df], // pale blue-grey
+  [0xeee6d6, 0xf0e9dc, 0xede5d6], // warm white
+  [0xe2d2bd, 0xe7d9c5, 0xe5d6c2], // beige
+];
+const DOOR_SETS = [
+  [0xa47448, 0x936541, 0xb08259], // oak
+  [0x6b4a33, 0x5e4130, 0x75523a], // walnut
+  [0x4e6277, 0x48596b, 0x56697c], // slate, painted
+  [0xc9a676, 0xbf9b6a, 0xd1b083], // maple
+  [0x8a8f94, 0x7f858a, 0x939799], // grey, painted
+];
+/** the building's scheme from its id: { circ: [corridor, lobby, lounge] hex, acc0: accent offset, doors: [hex] } */
+export const scheme = (id) => {
+  const h = hash(`scheme:${id}`);
+  return {
+    circ: CIRC_PAINTS[h % CIRC_PAINTS.length],
+    acc0: (h >>> 4) % ACCENTS.length,
+    doors: DOOR_SETS[(h >>> 8) % DOOR_SETS.length],
+  };
 };
 const ACCENT_T = new Set(['lobby', 'lounge', 'meeting', 'lecture', 'classroom', 'complab']);
 // old gold, brick, slate blue, sage, Purdue black
@@ -46,6 +72,8 @@ const floorOf = (t, h) => {
       return ['vct', 0xd2c2a2];
     case 'lounge':
       return ['wood', 0xf2e6da];
+    case 'dorm':
+      return h % 3 ? ['vct', 0xd8cdb6] : ['carpet', CARPETS[(h >> 2) % CARPETS.length]];
     case 'office':
       return h % 10 < 3 ? ['wood', 0xe6d8ca] : ['carpet', CARPETS[h % CARPETS.length]];
     case 'meeting':
@@ -76,13 +104,15 @@ const GLASS = lin(0x2c3a44);
 
 /** set paint, accent wall (side of the big rect: 0 x0, 1 x1, 2 z0, 3 z1; -1 none) and floor on each prepared room */
 export function dressRooms(rooms, id) {
+  const sc = scheme(id),
+    CI = { corridor: 0, lobby: 1, lounge: 2 };
   rooms.forEach((rm, i) => {
     const h = hash(`${id}:${i}`),
       b = rm.big,
       area = (b[2] - b[0]) * (b[3] - b[1]);
-    rm.paint = lin(PAINT[rm.t] ?? 0xe9e4da);
+    rm.paint = lin(rm.t in CI ? sc.circ[CI[rm.t]] : (PAINT[rm.t] ?? 0xe9e4da));
     rm.acc = ACCENT_T.has(rm.t) && area >= 9 ? h % 4 : -1;
-    rm.accCol = lin(ACCENTS[(h >>> 3) % ACCENTS.length]);
+    rm.accCol = lin(ACCENTS[(sc.acc0 + ((h >>> 3) % 3)) % ACCENTS.length]); // three of the five per building
     const [m, col] = floorOf(rm.t, h >>> 5);
     rm.floor = { m, col: lin(col) };
   });
@@ -167,7 +197,6 @@ export function backedBy(walls) {
 const CIRC = new Set(['corridor', 'lobby', 'lounge', 'stair', 'lift']);
 const METAL_DOOR = new Set(['service', 'storage', 'mechanical', 'restroom']);
 const LITE = new Set(['office', 'meeting', 'classroom', 'lecture', 'complab', 'lab', 'kitchen']);
-const OAK = [0xa47448, 0x936541, 0xb08259];
 
 /**
  * Door sets for the plan doorways: frame casings on both faces, leaves standing open at 90 degrees into the enclosed room
@@ -180,7 +209,8 @@ export function dressDoors({ doorRects, walls, at, avoid, id }) {
   const W = rectIndex(walls),
     D = rectIndex(doorRects),
     placed = [];
-  const out = [];
+  const out = [],
+    OAK = scheme(id).doors;
   doorRects.forEach((r, di) => {
     const ax = r[2] - r[0] >= r[3] - r[1] ? 0 : 1,
       A = (q) => (ax === 0 ? [q[0], q[2]] : [q[1], q[3]]),
@@ -415,6 +445,9 @@ export function drawDoor(B, d, FY, CY) {
 // ------------------------------------------------------------------ furniture shapes
 const mix = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const PAPERS = [0xf4f1e8, 0xf3e7a6, 0xcfe0ee, 0xf2cbd2, 0xd8ecc9];
+const BOOKS = [0x7a2e2a, 0x2f4a6b, 0x3e5b3a, 0xb08d3e, 0x5b4a6b, 0x8c6d4f, 0x2b2d30, 0xa8a196].map(
+  lin,
+);
 
 /**
  * one furnish() piece: { b, y0, y1, col, s?: shape, f?: [fx, fz] front }; chairs go to `chairs` (instanced) instead
@@ -435,8 +468,8 @@ export function drawPiece(B, p, FY, chairs) {
     cz = (z0 + z1) / 2,
     hw = (fx !== 0 ? z1 - z0 : x1 - x0) / 2,
     hd = (fx !== 0 ? x1 - x0 : z1 - z0) / 2;
-  if (p.s === 'chair') {
-    chairs.push({ x: cx, z: cz, y: FY, f, col });
+  if (p.s === 'chair' || p.s === 'tablet') {
+    chairs.push({ x: cx, z: cz, y: FY, f, col, kind: p.s });
     return;
   }
   // piece-local box: s across (-hw..hw), q front (-hd back .. hd front), y above the floor
@@ -642,6 +675,172 @@ export function drawPiece(B, p, FY, chairs) {
       );
       break;
     }
+    case 'shelf': {
+      // open bookcase: carcass (top, outer sides, the side boards' front edges and inner faces), a dark back, shelf
+      // boards and runs of book spines (seeded widths, heights and colours; no titles)
+      const h = p.y1,
+        t = 0.02;
+      sub(-hw, hw, -hd, hd, 0, h, col, PY | sides);
+      for (const s of [-1, 1])
+        sub(
+          s > 0 ? hw - t : -hw,
+          s > 0 ? hw : -hw + t,
+          -hd,
+          hd,
+          0,
+          h,
+          col,
+          front | bit(-s * sx, -s * sz),
+        );
+      sub(-hw + t, hw - t, -hd, -hd + 0.015, 0, h, mix(col, 0.5), front);
+      const rows = Math.max(2, Math.min(4, Math.floor(h / 0.45)));
+      let sd = hash(`${x0.toFixed(2)}:${z0.toFixed(2)}`);
+      for (let i = 0; i < rows; i++) {
+        const y = 0.06 + (i * (h - 0.1)) / rows;
+        sub(-hw + t, hw - t, -hd + 0.015, hd, y - 0.025, y, col, PY | front);
+        if (y + 0.3 > h) continue;
+        let s0 = -hw + t + 0.01;
+        for (let j = 0; j < 2 && s0 < hw - t - 0.15; j++) {
+          sd = (Math.imul(sd, 1103515245) + 12345) >>> 0;
+          const w = Math.min(hw - t - 0.01 - s0, 0.2 + (((sd >>> 8) % 100) / 100) * 0.4),
+            bh = 0.2 + ((sd >>> 16) % 10) / 100;
+          sub(
+            s0,
+            s0 + w,
+            -hd + 0.04,
+            hd - 0.05,
+            y,
+            y + bh,
+            BOOKS[sd % BOOKS.length],
+            y < 1.2 ? front | PY : front,
+          );
+          s0 += w + 0.04 + ((sd >>> 20) % 3) * 0.05;
+        }
+      }
+      break;
+    }
+    case 'screen': {
+      // pull-down projector screen: case, white sheet with a dark top border, weighted bottom bar
+      const top = p.y1 - 0.1;
+      sub(
+        -hw - 0.06,
+        hw + 0.06,
+        -hd,
+        -hd + 0.12,
+        top,
+        p.y1,
+        lin(0x3a3c40),
+        front | PY | NY | sides,
+      );
+      sub(-hw, hw, -hd + 0.06, -hd + 0.065, p.y0, top, col, front);
+      sub(-hw, hw, -hd + 0.065, -hd + 0.066, top - 0.12, top, DARK, front);
+      sub(-hw, hw, -hd + 0.055, -hd + 0.075, p.y0 - 0.025, p.y0, DARK, front | PY | NY);
+      break;
+    }
+    case 'clock': {
+      // round wall clock (an octagon): body, dark rim, white dial, two hands
+      const yc = (p.y0 + p.y1) / 2,
+        r = hw,
+        nrm = [fx, 0, fz];
+      const pt = (s, y, q) => [cx + sx * s + fx * q, FY + yc + y, cz + sz * s + fz * q];
+      const ngon = (q, rr, c) => {
+        for (let i = 0; i < 8; i++) {
+          const a0 = (i * Math.PI) / 4 + Math.PI / 8,
+            a1 = a0 + Math.PI / 4;
+          tri(
+            B,
+            pt(0, 0, q),
+            pt(Math.cos(a0) * rr, Math.sin(a0) * rr, q),
+            pt(Math.cos(a1) * rr, Math.sin(a1) * rr, q),
+            nrm,
+            c,
+          );
+        }
+      };
+      sub(-r * 0.75, r * 0.75, -hd, hd - 0.004, yc - r * 0.75, yc + r * 0.75, col, sides | PY | NY);
+      ngon(hd, r, col);
+      ngon(hd + 0.003, r * 0.84, lin(0xf3f1ea));
+      sub(-0.007, 0.007, hd + 0.004, hd + 0.006, yc, yc + r * 0.7, col, front);
+      sub(0, r * 0.5, hd + 0.004, hd + 0.006, yc - 0.007, yc + 0.007, col, front);
+      break;
+    }
+    case 'hood': {
+      // fume hood: base cabinet, epoxy worktop, side posts, dark lined chamber, glass sash with a steel pull, header
+      sub(-hw, hw, -hd, hd - 0.03, 0, 0.88, lin(0xd9d2c2), front | sides);
+      sub(-hw, hw, -hd, hd, 0.88, 0.93, [0.11, 0.11, 0.12], PY | front | sides);
+      for (const s of [-1, 1])
+        sub(s > 0 ? hw - 0.1 : -hw, s > 0 ? hw : -hw + 0.1, -hd, hd, 0.93, 2.0, col, front | sides);
+      sub(-hw + 0.1, hw - 0.1, -hd, -hd + 0.03, 0.93, 2.0, mix(col, 0.45), front);
+      sub(-hw + 0.1, hw - 0.1, -hd + 0.03, hd - 0.1, 1.97, 2.0, mix(col, 0.55), NY);
+      sub(-hw + 0.1, hw - 0.1, hd - 0.06, hd - 0.05, 1.3, 1.95, GLASS, front);
+      sub(-hw + 0.1, hw - 0.1, hd - 0.07, hd - 0.03, 1.26, 1.3, STEEL, front | PY | NY);
+      sub(-hw, hw, -hd, hd, 2.0, p.y1, col, front | PY | sides);
+      break;
+    }
+    case 'bin': {
+      sub(-hw, hw, -hd, hd, 0, p.y1, col, VERT);
+      sub(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0, p.y1 - 0.05, mix(col, 0.3), PY);
+      break;
+    }
+    case 'wayfind': {
+      // blank wayfinding / directory panel: dark plate, an old-gold top band, pale bars each led by an arrow
+      const pale = lin(0xe9e4d8),
+        nrm = [fx, 0, fz],
+        q = hd + 0.002,
+        pt = (s, y) => [cx + sx * s + fx * q, FY + y, cz + sz * s + fz * q];
+      sub(-hw, hw, -hd, hd, p.y0, p.y1, col, front | PY | NY | sides);
+      sub(-hw, hw, hd, hd + 0.002, p.y1 - 0.09, p.y1 - 0.04, lin(0xc9a65a), front);
+      const n = 3,
+        step = (p.y1 - p.y0 - 0.22) / n;
+      for (let i = 0; i < n; i++) {
+        const yb = p.y0 + 0.08 + i * step,
+          ym = yb + step * 0.5,
+          ah = step * 0.32,
+          dir = (hash(`${x0.toFixed(2)}:${i}`) & 1) * 2 - 1;
+        sub(-hw + 0.26, hw - 0.08, hd, hd + 0.002, ym - step * 0.14, ym + step * 0.14, pale, front);
+        const sa = -hw + 0.08,
+          sb = -hw + 0.2;
+        if (dir > 0) tri(B, pt(sa, ym - ah), pt(sa, ym + ah), pt(sb, ym), nrm, pale);
+        else tri(B, pt(sb, ym - ah), pt(sb, ym + ah), pt(sa, ym), nrm, pale);
+      }
+      break;
+    }
+    case 'bed': {
+      // residence-hall bed (head at the back, -f): wood base, blanket over the mattress, sheet fold, pillow
+      const wood = lin(0x8a6a4c),
+        sheet = [0.9, 0.89, 0.86];
+      sub(-hw, hw, -hd, hd, 0, 0.3, wood, front | sides);
+      sub(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.01, 0.3, 0.52, col, PY | front | sides);
+      sub(-hw + 0.02, hw - 0.02, -hd + 0.45, -hd + 0.62, 0.52, 0.524, sheet, PY);
+      sub(-hw + 0.08, hw - 0.08, -hd + 0.06, -hd + 0.42, 0.52, 0.61, sheet, PY | front | sides);
+      break;
+    }
+    case 'ddesk': {
+      // residence-hall desk: top, a drawer pedestal on one side (with a pull), a panel leg on the other
+      sub(-hw, hw, -hd, hd, 0.72, 0.76, col, PY | front | sides);
+      sub(
+        hw - 0.42,
+        hw - 0.02,
+        -hd + 0.02,
+        hd - 0.04,
+        0,
+        0.72,
+        mix(col, 0.85),
+        front | bit(-sx, -sz),
+      );
+      sub(-hw + 0.01, -hw + 0.04, -hd + 0.04, hd - 0.04, 0, 0.72, mix(col, 0.7), sides);
+      sub(hw - 0.3, hw - 0.14, hd - 0.04, hd - 0.035, 0.55, 0.57, STEEL, front);
+      break;
+    }
+    case 'wardrobe': {
+      // two-door wardrobe: carcass, plinth, door seam, two pulls
+      sub(-hw, hw, -hd, hd, 0, p.y1, col, front | PY | sides);
+      sub(-hw, hw, hd, hd + 0.002, 0, 0.08, mix(col, 0.6), front);
+      sub(-0.005, 0.005, hd, hd + 0.003, 0.1, p.y1 - 0.05, mix(col, 0.45), front);
+      for (const s of [-1, 1])
+        sub(s * 0.03 - 0.012, s * 0.03 + 0.012, hd, hd + 0.015, 0.95, 1.15, STEEL, front);
+      break;
+    }
     case 'monitor': {
       sub(-hw, hw, -hd, hd, p.y0 + 0.06, p.y1, col, ALL & ~NY);
       sub(-0.04, 0.04, -hd - 0.03, -hd, p.y0, p.y0 + 0.08, col, VERT);
@@ -677,9 +876,27 @@ function chairParts(B) {
   ])
     aab(B, [x, z, x + 0.03, z + 0.03], 0, 0.43, D, (x < 0 ? NX : PX) | (z < 0 ? NZ : PZ));
 }
-function chairGeometry(mat) {
+/** tablet-arm desk (front +z): seat and back in the seat colour `W` (baked: its instances stay untinted), dark legs,
+ *  a laminate writing tablet on the right arm. 46 tris */
+function tabletParts(B, W = [1, 1, 1]) {
+  const D = [0.18, 0.18, 0.19],
+    T = [0.82, 0.8, 0.75];
+  aab(B, [-0.21, -0.2, 0.21, 0.2], 0.42, 0.46, W, ALL & ~NY);
+  aab(B, [-0.2, -0.23, 0.2, -0.2], 0.46, 0.84, W, ALL & ~NY);
+  for (const [x, z] of [
+    [-0.19, -0.19],
+    [0.16, -0.19],
+    [-0.19, 0.16],
+    [0.16, 0.16],
+  ])
+    aab(B, [x, z, x + 0.03, z + 0.03], 0, 0.42, D, (x < 0 ? NX : PX) | (z < 0 ? NZ : PZ));
+  aab(B, [0.19, 0.0, 0.22, 0.03], 0.46, 0.7, D, PX | PZ);
+  aab(B, [0.02, -0.02, 0.32, 0.36], 0.7, 0.72, T, PY | NY | PZ);
+}
+function chairGeometry(mat, kind = 'chair', col) {
   const B = new Buf(mat, true);
-  chairParts(B);
+  if (kind === 'tablet') tabletParts(B, col);
+  else chairParts(B);
   return B.mesh().geometry;
 }
 
@@ -695,16 +912,18 @@ const counter = () => ({
     this.n += 1;
   },
 });
-let chairTris = 0;
-/** triangles one piece adds to the building (an instanced chair counts its template, as the budget gate does) */
+const instTris = {};
+/** triangles one piece adds to the building (an instanced chair / tablet desk counts its template, as the budget gate
+ *  counts every instance) */
 export function pieceTris(p) {
-  if (p.s === 'chair') {
-    if (!chairTris) {
+  if (p.s === 'chair' || p.s === 'tablet') {
+    if (!instTris[p.s]) {
       const C = counter();
-      chairParts(C);
-      chairTris = C.n;
+      if (p.s === 'tablet') tabletParts(C);
+      else chairParts(C);
+      instTris[p.s] = C.n;
     }
-    return chairTris;
+    return instTris[p.s];
   }
   const C = counter();
   drawPiece(C, p, 0, []);
@@ -717,28 +936,11 @@ export function doorTris(d) {
   return C.n;
 }
 
-const TRIM = [
-  // what goes first when a building is over its dress budget: office plants, monitors, wall signs, half the lab
-  // stools, the rest of the plants, plaques, chairs, desks and tables, then any remaining loose furniture
-  { s: 'plant', rooms: (t) => t !== 'lobby' && t !== 'lounge' },
-  { s: 'monitor' },
-  { s: 'flag' },
-  { s: 'stool', every: 2 },
-  { s: 'plant' },
-  { plaque: true },
-  { s: 'chair' },
-  { s: 'stool' },
-  { s: 'desk' },
-  { s: 'table' },
-  { s: 'board' },
-  { s: 'sofa' },
-  { s: 'ctable' },
-  { s: 'bench' },
-];
-
 /**
- * trims the dress (rooms[].furn, door sets) to `budget` triangles, in the TRIM order, deterministic. Leaves and
- * frames stay (they are what makes a doorway read). Returns { tris, dropped }.
+ * trims the dress (rooms[].furn, door sets) to `budget` triangles, deterministic: by tier (piece `k`, default 1; 3 goes
+ * first), plaques after tier 2, each tier spread over the building in a seeded order rather than room by room, and a
+ * piece's group (`g`: a table and its chairs, a row of tablet desks) going with it. Leaves and frames stay (they are
+ * what makes a doorway read). Returns { tris, dropped }.
  */
 export function trimDress(rooms, doors, budget) {
   const cost = new Map();
@@ -755,9 +957,9 @@ export function trimDress(rooms, doors, budget) {
   for (const rm of rooms) for (const p of rm.furn) tris += tp(p);
   if (tris <= budget) return { tris, dropped: 0 };
   let dropped = 0;
-  for (const st of TRIM) {
+  for (const tier of [3, 2, 'plaque', 1, 0]) {
     if (tris <= budget) break;
-    if (st.plaque) {
+    if (tier === 'plaque') {
       for (const d of doors)
         if (d.plaque && tris > budget) {
           const t0 = doorTris(d);
@@ -767,36 +969,53 @@ export function trimDress(rooms, doors, budget) {
         }
       continue;
     }
-    for (const rm of rooms) {
-      if (st.rooms && !st.rooms(rm.t)) continue;
-      let k = 0;
-      rm.furn = rm.furn.filter((p) => {
-        if (tris <= budget || p.s !== st.s || (st.every && k++ % st.every)) return true;
-        tris -= tp(p);
-        dropped++;
-        return false;
+    const cand = [];
+    rooms.forEach((rm, ri) => {
+      rm.furn.forEach((p, pi) => {
+        if ((p.k ?? 1) === tier) cand.push([hash(`${ri}:${pi}`), ri, pi, p]);
       });
+    });
+    cand.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    const gone = new Set();
+    for (const [, ri, , p] of cand) {
+      if (tris <= budget) break;
+      if (gone.has(p)) continue;
+      const grp = p.g
+        ? rooms[ri].furn.filter((q) => q.g === p.g && (q.k ?? 1) >= tier && !gone.has(q))
+        : [p];
+      for (const q of grp) {
+        gone.add(q);
+        tris -= tp(q);
+        dropped++;
+      }
     }
+    if (gone.size) for (const rm of rooms) rm.furn = rm.furn.filter((p) => !gone.has(p));
   }
   return { tris, dropped };
 }
 
-/** every chair of a building as one InstancedMesh (local frame, like the kit group) */
-export function chairMesh(mat, chairs) {
-  if (!chairs.length) return null;
-  const m = new InstancedMesh(chairGeometry(mat), mat, chairs.length),
+/** every chair (kind 'chair', tinted per instance) or tablet-arm desk (kind 'tablet', its seat colour baked into the
+ *  template) of a building as one InstancedMesh (local frame, like the kit group) */
+export function chairMesh(mat, chairs, kind = 'chair') {
+  const list = chairs.filter((ch) => (ch.kind || 'chair') === kind);
+  if (!list.length) return null;
+  const tint = kind === 'chair',
+    m = new InstancedMesh(chairGeometry(mat, kind, list[0].col), mat, list.length),
     M = new Matrix4(),
     c = new Color();
-  chairs.forEach((ch, i) => {
+  list.forEach((ch, i) => {
     const a = Math.atan2(ch.f[0], ch.f[1]); // rotate +z onto f
     M.makeRotationY(a).setPosition(ch.x, ch.y, ch.z);
     m.setMatrixAt(i, M);
-    m.setColorAt(i, c.setRGB(ch.col[0], ch.col[1], ch.col[2]));
+    if (tint) m.setColorAt(i, c.setRGB(ch.col[0], ch.col[1], ch.col[2]));
   });
   m.instanceMatrix.needsUpdate = true;
   if (m.instanceColor) m.instanceColor.needsUpdate = true;
   m.computeBoundingSphere();
-  m.name = 'interior_roomkit_chairs';
+  m.name = tint ? 'interior_roomkit_chairs' : 'interior_roomkit_tablets';
   m.castShadow = m.receiveShadow = false;
   return m;
 }
+/** the instanced seating of a building: chairs and tablet-arm desks, one draw each (none when absent) */
+export const chairMeshes = (mat, chairs) =>
+  ['chair', 'tablet'].map((k) => chairMesh(mat, chairs, k)).filter(Boolean);

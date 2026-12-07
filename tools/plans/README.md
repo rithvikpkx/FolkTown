@@ -81,6 +81,9 @@ search (off by default: Matthews registered mirrored by mistake).
 | fst-west        | FSTW | 90°    | .856 | .991 / .985 | 496   | 65    | 767       |
 | fst-central     | FSTC | 0°     | .865 | .995 / .980 | 498   | 56    | 684       |
 | hagle           | HAGL | 0°     | .767 | .901 / .938 | 289   | 23    | 442       |
+| world-univ-church | 1663 | −1.5° | .792 | .961 / .954 | 263 | 35  | 509       |
+| hort-greenhouse | HGRH | 90°    | .853 | .995 / .994 | 283   | 45    | 618       |
+| schwartz-tennis | SCHW | −0.5°  | .972 | .994 / 1.011 | 163  | 27    | 344       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a
@@ -99,6 +102,14 @@ the plan's inner vestibule, and the community base's colliders were cut back so 
 hagle opens the 3rd St entry, the NW and SW slot doors and the south service door. The fake drum-room floor, ceiling and
 back wall are gone; the World's Largest Drum stays, now in the plan's drum display. The plan's drum is bigger than the
 modelled one (IoU .767, scale .90 / .94).
+world-univ-church opens only the portico's second bay. The third bay's door is behind a portico column and the first
+sits off the portico floor; the east wing has windows only. Its CROSS footprint ring's east edge was moved onto the EAST
+ring's west edge (≤0.2 m): the 0.1 m sliver between their floor slabs cut the east wing off (flood 59 % → 100 %).
+hort-greenhouse registers against the brick parts only; the five glass ranges are `register` rings, so they keep their
+benches and module solids (the module's solids are split per part so `dropCovered` drops only the brick ones). It opens
+the double door and French door on the north front and the west service door. schwartz-tennis opens the south-east lobby
+storefront and three north doors onto the courts (the two south doors have the court fence 3.6 m out). Its tennis hall is
+the one `gym` room: empty, default paint.
 
 Skipped: kozuch (KFPC). Its ground floor is a corridor-and-rooms strip about 140 × 30 m with a weight room about 50 m
 deep at one end, but the module's office block is 71 m deep along its whole length. The best registration (that block

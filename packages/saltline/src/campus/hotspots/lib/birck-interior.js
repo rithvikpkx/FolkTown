@@ -150,11 +150,13 @@ function hexTex() { // 0.5 m of black hex-perforated metal (alpha)
     g.globalCompositeOperation = 'source-over';
   });
 }
-const AW = 2048, AH = 512;
-const A = { hexg: [0, 0, 1536, 320], exit: [1536, 0, 1792, 96], sign: [0, 320, 1536, 448] };
+// laid out in a 1536×768 logical frame, painted at 2/3 scale into a 1024×512 canvas (V-INT-023: own textures ≤1024 px)
+const AW = 1536, AH = 768, AS = 2 / 3;
+const A = { hexg: [0, 0, 1536, 320], sign: [0, 320, 1536, 448], exit: [0, 448, 256, 544] };
 const UV = (r) => { const u0 = r[0] / AW, u1 = r[2] / AW, v0 = 1 - r[1] / AH, v1 = 1 - r[3] / AH; return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]; };
 function atlasTex() { // hexagon graphic band (ref fl-52297650885), EXIT sign, the centre's name plate (map = emissiveMap)
-  return canvasTex(AW, AH, (g) => {
+  return canvasTex(AW * AS, AH * AS, (g) => {
+    g.scale(AS, AS);
     const R = rng(209);
     g.fillStyle = '#f1f0eb'; g.fillRect(0, 0, 1536, 320);
     const pal = ['#5b2c83', '#00828c', '#f29a2e', '#cfb991', '#1f5fa8', '#7ab648', '#d5452f', '#2f2f33', '#9ec9e2'];
@@ -168,7 +170,7 @@ function atlasTex() { // hexagon graphic band (ref fl-52297650885), EXIT sign, t
     }
     g.globalAlpha = 1;
     const t = (s, x, y, px, c, f = 'bold') => { g.font = `${f} ${px}px Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); };
-    g.fillStyle = '#e8eae6'; g.fillRect(1536, 0, 256, 96); g.fillStyle = '#c4161c'; g.fillRect(1546, 10, 236, 76); t('EXIT', 1664, 50, 58, '#ffffff');
+    g.fillStyle = '#e8eae6'; g.fillRect(0, 448, 256, 96); g.fillStyle = '#c4161c'; g.fillRect(10, 458, 236, 76); t('EXIT', 128, 498, 58, '#ffffff');
     g.fillStyle = '#3a2418'; g.fillRect(0, 320, 1536, 128);
     t('MICHAEL AND KATHERINE', 768, 352, 30, '#d9c9a8', '600'); t('BIRCK NANOTECHNOLOGY CENTER', 768, 405, 62, '#ece2c8');
   }, { repeat: false });

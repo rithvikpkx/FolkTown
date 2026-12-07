@@ -7,9 +7,9 @@ vision: [V-PERF-024]
 needs_gpu: true
 touches: [packages/saltline/src/campus/vegetation.js, packages/saltline/src/campus/hotspots/slayter.js, packages/saltline/src/campus/hotspots/bechtel.js, tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-budget.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T08:13:11Z
+heartbeat: 2026-12-07T08:13:11Z
 attempts: 0
 branch: 
 sha: 
@@ -54,3 +54,6 @@ In `packages/saltline/src/campus/vegetation.js`, `packages/saltline/src/campus/h
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm exec vitest run --maxWorkers=1 tools/pose-budget.test.ts` -> PASS.
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/net/collision-bake-node.mjs --check` -> PASS (colliders unchanged).
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm --filter @folktown/saltline build && MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/cpu-check.mjs` -> `28/28` PASS.
+
+## Notes / handoff
+- 2026-12-07T08:13:11Z ft-worker-1: claimed

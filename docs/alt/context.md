@@ -1106,11 +1106,28 @@ at x -1294.8 to -1294.2, z 1219.1 to 1219.9 (1.86 m); drums (r 0.29, 0.88 m) at 
 lanes and doors, and of collision-fixes #24 to #26.
 
 Gaps: there are no people, offices or classrooms. The lobby floor still goes dark at night
-away from the door. The module's exterior strips are steel sash now too (4 by 10 panes with a
-heavier transom, painted on one texture), and the interior's sash glazing is front-faced, so from
-outside the exterior strip shows. By night those strips stay dark. The old rolling stair keeps its plain yellow rails. The module's sash bars are front-faced only,
-so from inside the lobby the mullions show just their sides. The hangar's big apron door stays
-closed and solid.
+away from the door. From outside, the glass-block strips stay dark at night. The old rolling
+stair keeps its plain yellow rails. The hangar's big apron door stays closed and solid.
+
+**W3 (glass block and plan partition).** By owner decision (board #34), the hangar's south and west strips are **glass
+block inside and out**. The interior uses a glass-block texture whose glow follows the time of day (`currentTod`). Only the
+north wall on the atrium-brick side keeps its steel sash. The exterior is dev's glass block again.
+
+The south end of the bay is now laid out from the NISW space plan (floor 1, internal, at about 0.0374 m/px):
+- **Partition:** a wall between hangar 115 and the room strip 120/121/122/1S01/124 at z 1238.3, with six door leaves
+  (PDOORS) and an exit sign.
+- **Room strip:** solid from 1238.3 to 1245.45.
+- **Moved:** the trusses, the aircraft (Seminole to z 1219.06, Cirrus to z 1229.46) and the clutter move north to suit.
+
+`reference/hifi-v2/interiors/airport-niswonger/layout-spec.md` marks each element photo-based, plan-based or inferred, and
+lists the deviations: the hangar is 28.8 m wide against a real ~32 m, the atrium is narrower on the plan, the real west side
+has sliding hangar doors, and the plan's racetrack outline is ignored.
+
+Numbers: 22 meshes, 22.5k triangles and 6 lights. Inside: 151 fps; approach run: 132 fps, worst 13.1 ms, 0 new programs.
+saltline-check day and night: ready, with 0 console errors. Shots: `int-niswonger-w3-day.jpg` and
+`int-niswonger-w3-night.jpg`.
+
+Colliders: **changed**, so the lander must re-bake. The hangar rect is x -1316.5 to -1287, z 1212.2 to 1245.8.
 
 ## Interiors: Holleman-Niswonger Simulator Center (`hotspots/airport-hangars.js`, `hotspots/lib/simcenter-interior.js`)
 
@@ -1191,6 +1208,55 @@ no longer receive shadows. The haze boxes now set `fog` (bay 0.5, wing 0); unset
 
 Gaps: there are no people and no instructor stations. The shed's east side abuts the link to 6W,
 so its outside face can't be reached. The wing exterior and entrance are assumed, since there is no photo.
+
+## Interiors: Hangar 6 propulsion lab (`hotspots/airport-hangars.js`, `hotspots/lib/h6-propulsion-interior.js`)
+
+The east block of Hangar 6 (W3) is fitted out as a propulsion lab, with an engine test cell. The layout of room 100
+(Aircraft Hangar, 6,086 SF) comes from the official space plan, HGR6-1083, 1st floor. The plan is internal: it is not
+committed, and no occupant names are used. The plan supplies:
+- the bay between the west room strip (x 0 to 6.25) and the east strip (x 29.9 to 36.29), both closed solids with their
+  doors drawn shut;
+- the 100A CMU box;
+- the L screen wall;
+- the portal-frame lines;
+- the north doors: a personnel door with an exit sign, and a 3 m coiling door;
+- the six-leaf apron door with its wicket.
+
+Two placements are inferred: the test cell in room 110 behind the west partition (with the observation window and the
+control desk outside it), and the lab's use as a whole. The real Powerplant Lab is in the Terminal Hangar 2 complex, and
+the real test cells are NISW 108/110.
+
+The look comes from `reference/hifi-v2/interiors/airport-h6/photos/` (Polytechnic Powerplant Lab, 4 photos,
+needs-clearance) and from `reference/alt/airport-hangars/`. It has:
+- a white epoxy floor with walk lines;
+- block walls with a blue stripe;
+- a ribbed deck with red sprinkler mains;
+- a small turbofan on a blue stand with a work platform, and a big turbofan;
+- flat-fours on orange stands;
+- tool cabinets and posters, red roll cabinets, run booths and a rotor blade;
+- in the cell, a turboprop on a black frame with baffles and a red prop line.
+
+`reference/hifi-v2/interiors/airport-h6/layout-spec.md` marks each element photo-based, plan-based or inferred.
+
+`airport-hangars.js`: the H6 shed doors move to u 8.92 to 15.69 (2 leaves) and u 17.29 to 27.45 (3 leaves), to match the
+apron door's pier. The "6" sign moves over the pier (u 15.64 to 17.34). The SIM and H6 interiors go to the loader as one,
+through `mergeInteriors`.
+
+The build is lazy and sliced, like the SimCenter's. Colliders, lights and `navOpen` come from a dry run at load. There are
+7 lights, served from the hotspot light pool.
+
+Numbers:
+- **H6 alone:** about 12 meshes and 13.7k triangles. The merged SIM+H6 group is 28 meshes and 27.1k triangles, with
+  15 lights pooled (8 + 7). That is within the 40 / 150k / 8 budget per interior.
+- **interior-perf** (viewpoint at SimCenter):
+  - inside: 87 fps (worst 33 ms)
+  - approach run (25.4 s): 86 fps, worst 34.9 ms, no frame over 50 ms, 0 new programs
+- **saltline-check** with `?at=airport-hangars&interiors=eager`: day and night both ready, with 0 console errors.
+
+Shots: `docs/alt/shots/context/int-h6-day.jpg` and `int-h6-night.jpg`. They show the cell, the desk and window, the
+east wall, the exterior, the north wall, the big turbofan, and the bay from the south-east and south-west.
+
+Colliders: **changed**, so the lander must re-bake. The H6 rect is x ≈ -1707 to -1667, z ≈ 1185 to 1214.
 
 ## Look rounds
 

@@ -512,6 +512,7 @@ Reference photographs are not shipped. They are only used for modelling and the 
 | Terminal reference photos (Flickr) | flickr.com/photos/144923468@N08, flickr.com/photos/nina_pix; listed in `sources.txt` | Danielator36, Nina Haghighi | All Rights Reserved (needs-clearance) |
 | Tower reference photos (`reference/alt/airport-tower/`, 9 files) | purdue.edu airport pages + Flickr; listed in `sources.txt` | Purdue University; Danielator36 | unknown / All Rights Reserved (needs-clearance) |
 | Niswonger, SimCenter, hangar reference photos (`reference/alt/airport-*/`) | listed per file in each `sources.txt` | Purdue University and others | mostly needs-clearance |
+| Powerplant Lab reference photos for the H6 propulsion lab (`reference/hifi-v2/interiors/airport-h6/photos/`: `powerplant-lab-featured.jpg`, `powerplant-lab-1/2/3.jpg`) | https://polytechnic.purdue.edu/facilities/powerplant-lab (image URLs per file in `sources.txt`) | Purdue Polytechnic Institute | unknown (needs-clearance) |
 | `airport-aircraft/archer-purdue*.glb`, `seminole-purdue.glb` (PA-28 base) | https://gitlab.com/flightgear/fgdata/-/tree/next/AI/Aircraft/pa-28 | David Megginson; AI model by Brett Harrison | GPL-2.0 |
 | `airport-aircraft/cirrus-sr20.glb` (Cirrus SR22 AI model) | https://svn.code.sf.net/p/flightgear/fgaddon/trunk/Aircraft/Cirrus-SR22/AI/Aircraft/Cirrus-SR22/Models/ | Emmanuel Baranger, 2013 | GPL-2.0 |
 | `airport-aircraft/citation-bravo.glb` | fgdata `AI/Aircraft/Citation-Bravo` | FlightGear contributors | GPL-2.0 |

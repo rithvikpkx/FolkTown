@@ -25,11 +25,11 @@
 // meshOnly kit on first approach; interior.warm paints the canvases and makes the materials ahead of it. Deterministic.
 // Frame: origin the shed's north-west corner, local +x east along the north wall (0..L), local +z south (0..D) to the
 // apron door face; y above the interior floor F (world).
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { createInterior, runPlan } from './interior-kit.js';
+import { DoubleSide, Group, MeshStandardMaterial } from 'three';
+import { rng } from './common.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { clearArchGlassMaterial } from './glass.js';
-import { rng } from './common.js';
+import { createInterior, runPlan } from './interior-kit.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
 function lazyMats(defs) {
@@ -170,13 +170,13 @@ function atlasPaint(g, w, h) {
     };
     gauge(x0 + 70, y0 + 80, 'TQ %', '62.4', 0.62); gauge(x0 + 190, y0 + 80, 'ITT \u00b0C', '645', 0.7); gauge(x0 + 310, y0 + 80, 'NG %', '91.8', 0.9); gauge(x0 + 430, y0 + 80, 'NP RPM', '1900', 0.86);
     g.fillStyle = '#10161c'; g.fillRect(x0 + 10, y0 + 170, 492, 76);
-    ['OIL P 92 PSI   OIL T 68 C   FF 310 PPH', 'VIB 0.21 IPS   T AMB 12 C   RUN 00:14:37'].forEach((s, k) => txt(g, s, x0 + 24, y0 + 194 + k * 30, FONT('600', 20, MONO), '#9ff09f', 'left', 470)); }
+    for (const [k, s] of ['OIL P 92 PSI   OIL T 68 C   FF 310 PPH', 'VIB 0.21 IPS   T AMB 12 C   RUN 00:14:37'].entries()) txt(g, s, x0 + 24, y0 + 194 + k * 30, FONT('600', 20, MONO), '#9ff09f', 'left', 470); }
   // hazard stripes, chest badge, TEST CELL 1, NO SMOKING, exit, printer screen, extinguisher, tag, ear protection, blade tip
   { const [x0, y0, x1, y1] = A.stripes; box(A.stripes, '#f2c21a'); g.fillStyle = '#141414';
     for (let x = x0 - 64; x < x1; x += 64) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + 32, y1); g.lineTo(x + 96, y0); g.lineTo(x + 64, y0); g.fill(); } }
   { const [x0, y0, x1, y1] = A.badge; box(A.badge, '#b8b8b4'); txt(g, 'SNAP-ON', (x0 + x1) / 2, (y0 + y1) / 2, FONT('bold italic', 40), '#c4161c'); }
   { const [x0, y0, x1, y1] = A.cell; box(A.cell, '#1f6fd1'); txt(g, 'TEST CELL 1', (x0 + x1) / 2, (y0 + y1) / 2 + 1, FONT('bold', 44), '#ffffff'); }
-  { const [x0, y0, x1, y1] = A.smoke; box(A.smoke, '#ffffff'); g.strokeStyle = '#d4202a'; g.lineWidth = 6; g.beginPath(); g.arc(x0 + 34, (y0 + y1) / 2, 24, 0, Math.PI * 2); g.moveTo(x0 + 17, y0 + 15); g.lineTo(x0 + 51, y1 - 15); g.stroke();
+  { const [x0, y0, , y1] = A.smoke; box(A.smoke, '#ffffff'); g.strokeStyle = '#d4202a'; g.lineWidth = 6; g.beginPath(); g.arc(x0 + 34, (y0 + y1) / 2, 24, 0, Math.PI * 2); g.moveTo(x0 + 17, y0 + 15); g.lineTo(x0 + 51, y1 - 15); g.stroke();
     txt(g, 'NO SMOKING', x0 + 150, (y0 + y1) / 2, FONT('bold', 30), '#d4202a', 'center', 180); }
   { const [x0, y0, x1, y1] = A.exit; box(A.exit, '#101010'); txt(g, 'EXIT', (x0 + x1) / 2, (y0 + y1) / 2 + 2, FONT('bold', 44), '#ff3a2a'); }
   { const [x0, y0, x1, y1] = A.printer; box(A.printer, '#0d1d33'); g.fillStyle = '#2f8cff'; g.fillRect(x0 + 10, y0 + 60, (x1 - x0 - 20) * 0.64, 10);
@@ -558,11 +558,10 @@ function* plan(K, live, G) {
   yield;
 
   // ================================================================ east partition red roll cabinets; south: carts, blade, toolbox, tyre
-  { rollCab('z', XE, -1, 5.0, 6.2, 1.05, C.red, C.redD); rollCab('z', XE, -1, 6.3, 7.5, 1.05, C.red, C.redD); rollCab('z', XE, -1, 7.6, 8.5, 1.4, C.red, C.redD);
+  rollCab('z', XE, -1, 5.0, 6.2, 1.05, C.red, C.redD); rollCab('z', XE, -1, 6.3, 7.5, 1.05, C.red, C.redD); rollCab('z', XE, -1, 7.6, 8.5, 1.4, C.red, C.redD);
     rollCab('z', XE, -1, 9.6, 11.0, 1.05, C.red, C.redD);
     for (const z of [5.6, 6.9, 10.3]) panel('z', XE - 0.64, -1, z - 0.2, z + 0.2, 0.98, 1.03, A.badge);
     solid(XE - 0.7, 4.95, XE, 8.55, 0, 1.45, 'metal'); solid(XE - 0.7, 9.55, XE, 11.05, 0, 1.1, 'metal');
-  }
   { // orange carts (frame, two shelves, castors), one with a grey tool box and drawings on top
     const cart = (x0, z0, x1, z1) => { const Bm = B('metal', true);
       for (const x of [x0, x1]) for (const z of [z0, z1]) { K.beam(Bm, [x, 0.12, z], [x, 0.9, z], 0.04, C.orange); cylY('metal', x, z, 0, 0.12, 0.05, 8, C.black); }
@@ -655,7 +654,7 @@ function* plan(K, live, G) {
   }
   // steel-grid workbench tables along the north wall (featured photo) with parts on them, and three flat-four engines on
   // orange stands in front of them
-  { const zc = Z0, Bm = B('metal', true);
+  { const zc = Z0;
     for (const x0 of [23.25, 24.75]) { const x1 = x0 + 1.5, z0 = zc + 0.25, z1 = zc + 1.15;
       for (const x of [x0 + 0.03, x1 - 0.03]) for (const z of [z0 + 0.03, z1 - 0.03]) box('metal', x - 0.025, 0, z - 0.025, x + 0.025, 0.9, z + 0.025, C.grey);
       for (const yy of [0.3, 0.88]) { box('metal', x0, yy, z0, x1, yy + 0.03, z0 + 0.04, C.grey); box('metal', x0, yy, z1 - 0.04, x1, yy + 0.03, z1, C.grey);
@@ -716,8 +715,8 @@ export function h6Interior({ h, q, b0, eave }) {
   const O = q[3], yaw = Math.atan2(q[0][0] - q[3][0], q[0][1] - q[3][1]), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const toW = (x, z) => [O[0] + x * cy + z * sy, O[1] - x * sy + z * cy];
   let top = -Infinity;
-  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) { const [wx, wz] = toW(0.2 + (L - 0.4) * i / 12, 0.2 + (D - 0.4) * j / 8), v = h(wx, wz); if (isFinite(v)) top = Math.max(top, v); }
-  const F = Math.max(b0 + 0.02, isFinite(top) ? top + 0.03 : b0 + 0.02);
+  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) { const [wx, wz] = toW(0.2 + (L - 0.4) * i / 12, 0.2 + (D - 0.4) * j / 8), v = h(wx, wz); if (Number.isFinite(v)) top = Math.max(top, v); }
+  const F = Math.max(b0 + 0.02, Number.isFinite(top) ? top + 0.03 : b0 + 0.02);
   const eW = b0 + eave, G = { SC: eW - F - 0.12, dB: b0 - F };
   const name = 'h6-propulsion-interior', M = mats();
   const D0 = createInterior({ dry: true, baseY: F, origin: O, yaw, name });
@@ -759,7 +758,7 @@ export function h6Interior({ h, q, b0, eave }) {
       return { group: K.group };
     })()),
   };
-  out.isShown = () => { let g = out.group; if (!g || !g.parent) return false; for (; g; g = g.parent) if (!g.visible) return false; return true; };
+  out.isShown = () => { let g = out.group; if (!g?.parent) return false; for (; g; g = g.parent) if (!g.visible) return false; return true; };
   out.noGrass = [[[0, 0], [L, 0], [L, D], [0, D]].map(([x, z]) => toW(x, z))];
   return out;
 }
@@ -782,7 +781,7 @@ export function mergeInteriors(parts) {
     group: undefined,
     build: () => (building ??= (async () => {
       let tris = 0;
-      for (const i of I) { const r = await i.build(); const g = r && r.isObject3D ? r : r && r.group; if (g) { group.add(g); tris += g.userData.tris || 0; } }
+      for (const i of I) { const r = await i.build(); const g = r?.isObject3D ? r : r?.group; if (g) { group.add(g); tris += g.userData.tris || 0; } }
       group.userData.tris = tris;
       return { group };
     })()),

@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**5 / 880 VERIFIED** · 21 merged · 113 in progress · 0 regressed · 741 open
+**6 / 880 VERIFIED** · 20 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -119,7 +119,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-013 | P0 | Look input | IN_PROGRESS | T-0047 | 2026-12-07 |  |
 | V-GAME-014 | P1 | Camera feel | OPEN |  | 2026-12-07 |  |
 | V-GAME-015 | P0 | Collision integrity | IN_PROGRESS | T-0045 | 2026-12-07 |  |
-| V-GAME-016 | P0 | Out-of-world rescue | MERGED | T-0004 | 2026-12-07 |  |
+| V-GAME-016 | P0 | Out-of-world rescue | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): player teleported 5 m under flat ground and under heightfield terrain is back on walkable ground within 2.1 s with 88/100 health; bounds/stuck rescue with 12 damage; T-0004 done; dep V-GAME-015 IN_PROGRESS, not regressed; verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-017 | P0 | Interaction key | IN_PROGRESS | T-0044 | 2026-12-07 |  |
 | V-GAME-018 | P0 | Health and regeneration | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-019 | P1 | Armour | OPEN |  | 2026-12-07 |  |

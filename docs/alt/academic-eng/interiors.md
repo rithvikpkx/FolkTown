@@ -15,24 +15,35 @@ Plan-based layout (December 7, from the FMS floor plans LWSN floors 1 and 2; the
   the game footprint, so the plan is aligned to the S (storefront) end.
 - Entry (1H04) behind the silver storefront on the chamfer: two pairs of glass doors (navOpen through both), 3.75 m
   soffit, maple walls, one bench.
-- Cafe 1114 (plan): quarter-round wall, centre (-249.75, -19.0), r 5.6, glazed on its N three segments, E wall at
+- Cafe 1114: quarter-round wall, centre (-249.75, -19.0), r 5.6, glazed on its N three segments, E wall at
   x -244.15 with the door from the entry. Counter along x -249.6, cooler, menu boards, two tables.
-- Lobby 1H01 under 2H01 (plan): the 1122/1124 restroom block (x -242.4..-233.6, z -38.3..-25.9) is a closed solid with
+- Lobby 1H01 under 2H01: the 1122/1124 restroom block (x -242.4..-233.6, z -38.3..-25.9) is a closed solid with
   the curved maple SW corner (centre (-236.7, -31.27), r 5.67) and closed doors (1118, 1120, two on the W face). The W wall
   has bulletin boards, maple doors and the 1123 office glass.
-- Stair (plan): a U. Run 1 (x -247.15..-245.45) climbs N from z -34.7 to the half-round landing (centre (-245.1, -38.9),
+- Stair: a U. Run 1 (x -247.15..-245.45) climbs N from z -34.7 to the half-round landing (centre (-245.1, -38.9),
   R 2.2, y 2.05 on a steel column); run 2 (x -244.75..-243.05) climbs S back to z -34.7 at the 2nd floor (4.1). Ten
   0.205 m steps per run, open treads, maple stringers, glass guard round the landing.
-- CS Commons (plan): double height (ceiling 8.35) N of the stair, between the W gallery and the curtain wall. Brushed
+- CS Commons: double height (ceiling 8.35) N of the stair, between the W gallery and the curtain wall. Brushed
   stainless columns at x -247.6 (z -34.5, -42.8, -52.0) carry the gallery edge. The dropped S-curve soffit (7.85) with the
   blue backlit cove runs N of z = -45.6 + 2.6 sin(2pi(x + 247.3)/13.5). Pebble carpet set in terrazzo, four blue lounge
   groups, round cafe tables along the curtain wall, meeting room 1142's doors (closed) in the N wall.
-- 2nd floor (plan): lobby 2H01 over the 1H01 lobby (x -251.0..-242.4, z -34.7..-25.6, ceiling 7.1, maple fascia along the
+- 2nd floor: lobby 2H01 over the 1H01 lobby (x -251.0..-242.4, z -34.7..-25.6, ceiling 7.1, maple fascia along the
   void), with doors to 2121, the 2116 suite, 2122 and 2123 (closed). The W gallery (x -251.0..-247.3) runs N to the
   commons N wall in front of the 2133 lab glass (x -250.45), with the glass guard and wood rail at x -247.33.
 - Ways through: storefront -> entry -> cafe door; entry -> lobby -> run 1 -> landing -> run 2 -> 2H01 -> gallery; lobby ->
   W aisle under 2H01 and the gallery -> commons -> curtain wall.
 - Lights (8): entry, cafe, lobby, stair void, commons S, two under the dropped soffit, 2H01. 9 interiorBoxes, 3 navDiscs.
+
+Sources by element
+
+| Element | Source |
+|---|---|
+| Registration, W / E / N walls, cafe 1114 wall, 1H01 lobby and restroom block, 2H01, W gallery, 2133 glass, room numbers | plan (LWSN 1, 2) |
+| U stair: runs, half-round landing, levels | plan (layout); photos (open treads, glass guard) |
+| Commons columns, double-height extent | plan |
+| S-curve soffit and blue cove, pebble carpet, maple, boards, band | photos (`local-lawson-commons-atrium.jpg`, lobby notes) |
+| Furniture (lounge groups, cafe tables, counter, benches) | photos, placement inferred |
+| Entry 1H04 | game storefront kept (the plan's diamond vestibule is not used) |
 
 Exterior changes (`lawson.js`)
 - The storefront and curtain-wall glass are in a veil group that hides while the interior is shown.
@@ -110,6 +121,17 @@ photos and the exits sketch.
   glass to within about 0.3 m.
 - The plan is about 1 m narrower than the module (inner faces -104.0 / -63.2 against -105.0 / -62.5). Internal walls keep
   their plan positions, and walls that meet the exterior are snapped to the module's inner faces.
+
+Sources by element
+
+| Element | Source |
+|---|---|
+| Vestibules 1H03 / 1H04, concourse 1H02, alcove, arms, stairs and wells, offices / room numbers | plan (CL50 1, 2) |
+| Hall 224 polygon, rake (tread / rise), aisles, cross-aisle, upper lobby, alcoves, booth 224A | plan |
+| Vestibule outer faces, piers, door-bank arcs | module storefront (`cl50.js`), not the plan |
+| Seat rows (468 vs the real 474), tablet desks | plan rake; row layout inferred |
+| Finishes: CMU, walnut, navy seats, brick, space panels, stage, signs | photo `local-cl50-lecture-hall-224.jpg`, lobby notes |
+| Basement, north rooms, custodial closet | not modelled (closed masses) |
 
 Spaces (plan room codes)
 - Floor 1: two vestibules (1H03 / 1H04) inside the glass door banks, each closed by a bronze and glass inner screen with
@@ -325,6 +347,17 @@ Plan source
   x = plan x + 236.60, z = 423.13 − plan y.
 - The KRAN plan has an empty columns layer (S-COLS), so there are no columns. The maple pillars at the island ends come
   from the photos.
+
+Sources by element
+
+| Element | Source |
+|---|---|
+| Commons outline, east bulge, vestibule 1H02, rooms 116 / 117, corridor stub, block BK, island with 105A / 105B, stair hall | plan (KRAN 1) |
+| Helical stair and landing stub | plan (position, landing on floor 2); photos (form, white finish, glass guards) |
+| Lift position | inferred from photos |
+| Maple pillars, lounges, booths, cafe end, swirl carpet (blue-grey) and blue runners, terrazzo, coffers | photos (`reference/alt/krannert/interior/`) |
+| Donor wall, mural, lattice screen, posters | photos (content redrawn) |
+| Facade glazing | module windows (`krannert.js`, academic-core), not the plan |
 
 Plan and heights
 - Ground floor, floor 0.02 (FL), ceiling 3.7 (CE), ceiling board / plenum top 3.95 (CB). The window wall is at z 383.4
@@ -621,6 +654,17 @@ Plan source (December 2026 rework)
   corridor 6.05, studio / lounge / collaboration 7.2 (open deck), HKN 6.95, stair hall 10.6.
 - No occupant names anywhere: room numbers on plaques only (129, 130, 126, 122, 136, 134, 138, 141, 142, 140, 1S02).
 
+Sources by element
+
+| Element | Source |
+|---|---|
+| Room outlines: stair hall 1S01, corridor 1H01, studio 130, 1H02, HKN 138, lounge 141, collaboration area, light well, room numbers | plan (BHEE 1, scaled by 1.036) |
+| Stair hall flights (central, outer, upper) and landings | plan (layout); levels and riser counts estimated |
+| Ground floor -0.81, collaboration area 3.69, ceiling heights | inferred (the plan gives no heights) |
+| HKN, lounge (gold cloud, carpets, sectional), corridor finishes | photos (MSKTD, `reference/alt/bhee/interior/`) |
+| Studio 130 and collaboration area look | photo 3 (its location is uncertain) |
+| Room 126 contents, stair hall wall graphics | inferred |
+
 Rooms as the plan has them (the old inferred layout put the stair, corridor, lounge and HKN in the wrong places)
 - Stair hall 1S01 (bays 8 to 10, b 30.32 to 39.08, a 49.6 to 56.4): vestibule (a 54.98 to 56.4) behind the three doors
   with a glazed inner screen in line with the door pairs (centre pair swung open, side pairs closed). From the entry
@@ -739,6 +783,17 @@ Plan source (7 Dec, replaces the inferred layout)
   | 4 | 298.73 | 423.44 |
 
 - Levels as before: floor 0.04, floors 2 to 5 at 4.9 / 8.82 / 12.74 / 16.66, roof slab 20.58, under the wave-roof vault.
+
+Sources by element
+
+| Element | Source |
+|---|---|
+| Floor-1 loop (vestibule, strip, east and ring corridors, classroom block, lobby), elevator, room plates | plan (RAWL 1) |
+| Stairs 1S04 / 2S04 and 2S05, floor-2 deck, reception, Q1 / Q3, floor-3 balcony and curve FA | plan (RAWL 2, 3) |
+| Floor 4, bridge, east block, columns | plan (RAWL 4) |
+| Floor 5 | inferred (repeats floor 4) |
+| Barrel vault, pilasters, cherry, cove bands, finishes, signs | photos and renderings (`reference/alt/rawls/interior/`) |
+| Strip ramp | modelled level (not the plan's ramp) |
 
 Layout (plan rooms; room-number plates only, no occupant names)
 - Floor 1 is a loop. The Grant St vestibule (x 332.2 to 337) has the glass screen at x 337 with four leaves. The State St

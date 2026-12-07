@@ -9,7 +9,7 @@ touches: [tools/net/collision-bake-node.mjs, tools/net/collision-bake-node.test.
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T06:31:29Z
-heartbeat: 2026-12-07T06:31:29Z
+heartbeat: 2026-12-07T06:48:05Z
 attempts: 0
 branch: 
 sha: 

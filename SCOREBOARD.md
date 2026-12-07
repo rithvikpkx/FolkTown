@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 113 in progress · 0 regressed · 741 open
+**1 / 880 VERIFIED** · 25 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DONE-005 | P0 | Every requirement VERIFIED at one commit | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-006 | P0 | The vision document is well-formed | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-007 | P0 | All suites green on the right machines | MERGED | T-0017 | 2026-12-07 |  |
-| V-DONE-008 | P0 | Decisions written in as fact | MERGED | T-0001 | 2026-12-07 |  |
+| V-DONE-008 | P0 | Decisions written in as fact | VERIFIED | T-0001 | 2026-12-07 | dev 2fc31d23 (atharv-m5pro): node tools/swarm/vision-lint.mjs docs/final-vision.md --release exits 0; 880 requirements, 0 DECISION NEEDED, 0 errors (4 human-only warnings); T-0001 done; verify/2026-12-07-atharv-m5pro.md |
 | V-DONE-009 | P0 | No open gaps | OPEN |  | 2026-12-07 |  |
 | V-DONE-010 | P0 | Released | OPEN |  | 2026-12-07 |  |
 | V-DONE-011 | P0 | A sixteen-player night | OPEN |  | 2026-12-07 |  |

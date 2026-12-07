@@ -40,6 +40,10 @@ node tools/swarm/swarm.mjs status
 
 `.swarm/` is a separate worktree: never commit it to `dev`, never run game builds inside it.
 
+Environment variables don't persist between your shell commands, so prefix every `swarm.mjs` call with
+`SWARM_AGENT=<name> SWARM_ROLE=<role>`. If Node 22+ or the pnpm version in `package.json` is missing (data has only
+Node 18), install them in your home directory without sudo (for example fnm plus corepack), and say so in your handoff.
+
 ## Task lifecycle
 
 ```

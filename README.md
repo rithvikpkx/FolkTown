@@ -44,6 +44,7 @@ Every push to any branch builds a Vercel deployment, and the free plan allows 10
 ## Docs
 
 - [`docs/final-vision.md`](docs/final-vision.md): what the finished game is, requirement by requirement.
+- [`docs/swarm-quickstart.md`](docs/swarm-quickstart.md): how the three of us run the agent swarm that builds towards it.
 - [`docs/build-status.md`](docs/build-status.md): where things stand. Start here.
 - [`docs/multiplayer.md`](docs/multiplayer.md): online play, the game server and deploying it.
 - [`docs/hifi-map.md`](docs/hifi-map.md) and [`docs/alt/HANDOFF.md`](docs/alt/HANDOFF.md): the campus map.

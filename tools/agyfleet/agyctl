@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# agyctl - drive persistent agy "cloud sessions" running on a remote host (default: data).
+# Each session is one long-lived agy TUI in tmux on the host, working in a git branch with
+# a .agyfleet/ context dir (TASK.md, MESSAGES.md, PROGRESS.md) so it survives reboots.
+#
+#   agyctl new NAME [--repo OWNER/REPO] [--branch B] [--base B] [--cwd DIR] [--model M] TASK...
+#   agyctl send NAME [--wait] MESSAGE...   type a message into the session ('-' = stdin)
+#   agyctl ls                              all sessions: state, task status, last reply
+#   agyctl wait NAME [--timeout S]         block until the turn ends, print the reply
+#   agyctl last NAME | log NAME [-n N] [-f] | screen NAME | progress NAME
+#   agyctl attach NAME                     open the live TUI (detach: Ctrl-b d)
+#   agyctl interrupt NAME | keys NAME KEY...
+#   agyctl stop|start NAME|all | restart NAME [--fresh] | rm NAME [--purge]
+#   agyctl doctor | deploy | ssh
+set -euo pipefail
+
+HOST="${AGYCTL_HOST:-rpravee@data.cs.purdue.edu}"
+REMOTE="${AGYCTL_REMOTE:-~/agyfleet/agyfleet}"
+SRC_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+SSH_OPTS=(-o LogLevel=ERROR -o BatchMode=yes -o ConnectTimeout=15
+          -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/agyctl-%r@%h:%p" -o ControlPersist=10m)
+
+remote_cmd() {
+  local q=""
+  for arg in "$@"; do
+    # the local shell expands ~ to the Mac's home; map it back to the remote home
+    [[ "$arg" == "$HOME" || "$arg" == "$HOME/"* ]] && arg="~${arg#"$HOME"}"
+    [[ "$arg" == --cwd="$HOME"* ]] && arg="--cwd=~${arg#--cwd="$HOME"}"
+    q+=" $(printf '%q' "$arg")"
+  done
+  echo "$REMOTE$q"
+}
+
+reads_stdin() { for a in "$@"; do [[ "$a" == "-" ]] && return 0; done; return 1; }
+
+case "${1:-}" in
+  ""|-h|--help|help)
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  ssh)
+    shift; exec ssh "${SSH_OPTS[@]/BatchMode=yes/BatchMode=no}" -t "$HOST" "$@"
+    ;;
+  deploy)
+    ssh "${SSH_OPTS[@]}" "$HOST" 'mkdir -p ~/agyfleet'
+    scp -q "${SSH_OPTS[@]}" "$SRC_DIR/agyfleet" "$HOST:agyfleet/agyfleet"
+    ssh "${SSH_OPTS[@]}" "$HOST" 'chmod +x ~/agyfleet/agyfleet && ~/agyfleet/agyfleet install-cron && ~/agyfleet/agyfleet doctor'
+    ;;
+  attach)
+    exec ssh "${SSH_OPTS[@]}" -t "$HOST" "$(remote_cmd "$@")"
+    ;;
+  log)
+    if reads_stdin "$@" || [[ " $* " == *" -f "* || " $* " == *" --follow "* ]]; then
+      exec ssh "${SSH_OPTS[@]}" -t "$HOST" "$(remote_cmd "$@")"
+    fi
+    exec ssh "${SSH_OPTS[@]}" "$HOST" "$(remote_cmd "$@")" </dev/null
+    ;;
+  send|new)
+    if reads_stdin "${@:3}"; then
+      exec ssh "${SSH_OPTS[@]}" "$HOST" "$(remote_cmd "$@")"
+    fi
+    exec ssh "${SSH_OPTS[@]}" "$HOST" "$(remote_cmd "$@")" </dev/null
+    ;;
+  *)
+    exec ssh "${SSH_OPTS[@]}" "$HOST" "$(remote_cmd "$@")" </dev/null
+    ;;
+esac

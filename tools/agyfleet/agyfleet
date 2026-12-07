@@ -1,0 +1,1086 @@
+#!/usr/bin/env python3
+"""agyfleet - persistent agy "cloud sessions" on this host.
+
+Each session is ONE long-lived, real agy TUI running inside tmux (socket: agyfleet).
+Messages are typed into the TUI; replies are read from agy's own conversation
+transcript. Every session works in a git workspace with a .agyfleet/ context dir
+(TASK.md, MESSAGES.md, PROGRESS.md) so it can pick up where it left off after a
+server reboot - by resuming the same conversation, or as a fresh agent.
+
+  agyfleet new NAME [--repo OWNER/REPO|URL] [--branch B] [--base B] [--cwd DIR]
+                    [--model M] [--effort E] [--loop] [--fresh-every N]
+                    TASK...                               ('-' reads stdin)
+  agyfleet loop NAME on|off [--fresh-every N]  (loop: re-prompt after every turn)
+  agyfleet keepawake on|off                     (macOS: caffeinate while sessions run)
+  agyfleet send NAME [--wait] MESSAGE...                  ('-' reads stdin)
+  agyfleet ls | last NAME | log NAME [-n N] [-f] | screen NAME [-n N]
+  agyfleet progress NAME | wait NAME [--timeout S] | attach NAME
+  agyfleet keys NAME KEY... | interrupt NAME
+  agyfleet stop NAME|all | start NAME|all | restart NAME [--fresh]
+  agyfleet rm NAME [--purge] | watchdog | install-cron [--remove] | doctor
+"""
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+ROOT = HOME / "agyfleet"
+SESS = ROOT / "sessions"
+WORK = (ROOT / "work").resolve()  # resolve symlinks: agy flags realpaths outside a symlinked workspace
+CONF = ROOT / "config.json"
+TMUXCONF = ROOT / "tmux.conf"
+WDLOG = ROOT / "watchdog.log"
+BRAIN = HOME / ".gemini" / "antigravity-cli" / "brain"
+SOCK = "agyfleet"
+CTX = ".agyfleet"
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,30}$")
+CRON_TAG = "# agyfleet-watchdog"
+
+DEFAULTS = {
+    "agy": str(HOME / ".local" / "bin" / "agy"),
+    "max_sessions": 4,
+    "nice": 10,
+    "default_model": None,
+    "default_effort": None,
+    "restart_limit": 3,          # restarts allowed within restart_window_min ...
+    "restart_window_min": 30,    # ... before a session is marked failing
+    "stall_minutes": 8,          # resubmit a message the model never started on
+    # loop mode (sessions created with --loop are re-prompted after every finished turn)
+    "loop_idle_minutes": 3,      # idle this long after a finished turn before the nudge
+    "loop_max_per_hour": 12,     # safety cap on nudges per session per hour
+    "loop_backoff_minutes": 60,  # pause after a quota / rate-limit message
+}
+
+IS_MAC = sys.platform == "darwin"
+LOOP_STOP = ("DONE", "WAITING_FOR_USER", "BLOCKED")
+LOOP_TEXT = ("[agyfleet loop] Your previous turn ended. Continue: re-read .agyfleet/TASK.md "
+             "and .agyfleet/PROGRESS.md, then take the next step of the task. End your turn "
+             "after each meaningful step; you will be prompted again. Set Status: "
+             "WAITING_FOR_USER / BLOCKED / DONE in PROGRESS.md only if you truly cannot or need not continue.")
+QUOTA_RE = re.compile(r"(quota|rate.?limit|RESOURCE_EXHAUSTED|too many requests|usage limit|\b429\b)", re.I)
+
+TMUX_CONF_TEXT = """\
+set -g history-limit 50000
+set -g remain-on-exit on
+set -g default-terminal "screen-256color"
+set -g window-size latest
+setw -g aggressive-resize on
+set -g status-left "[agyfleet:#S] "
+set -g status-left-length 40
+set -g status-right "detach: C-b d"
+"""
+
+
+# ----------------------------------------------------------------- basics
+def now():
+    return time.time()
+
+
+def iso(t=None):
+    return dt.datetime.fromtimestamp(t or now()).astimezone().isoformat(timespec="seconds")
+
+
+def ago(t):
+    if not t:
+        return "-"
+    s = int(now() - t)
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if s >= n:
+            return f"{s // n}{unit}"
+    return f"{s}s"
+
+
+def die(msg, code=1):
+    print(f"agyfleet: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def cfg():
+    c = dict(DEFAULTS)
+    if CONF.exists():
+        try:
+            c.update(json.loads(CONF.read_text()))
+        except Exception:
+            pass
+    return c
+
+
+def wlog(msg):
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with open(WDLOG, "a") as f:
+        f.write(f"{iso()} {msg}\n")
+
+
+def sdir(name):
+    return SESS / name
+
+
+def load(name, must=True):
+    p = sdir(name) / "meta.json"
+    if not p.exists():
+        if must:
+            die(f"no session named '{name}' (see: agyfleet ls)")
+        return None
+    return json.loads(p.read_text())
+
+
+def save(m):
+    d = sdir(m["name"])
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = d / "meta.json.tmp"
+    tmp.write_text(json.dumps(m, indent=2))
+    tmp.replace(d / "meta.json")
+
+
+def all_names():
+    if not SESS.exists():
+        return []
+    return sorted(p.name for p in SESS.iterdir() if (p / "meta.json").exists())
+
+
+class Lock:
+    """flock on a file; blocking by default."""
+    def __init__(self, path, block=True):
+        self.path, self.block, self.f = Path(path), block, None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(self.path, "a")
+        flags = fcntl.LOCK_EX | (0 if self.block else fcntl.LOCK_NB)
+        try:
+            fcntl.flock(self.f, flags)
+        except BlockingIOError:
+            self.f.close()
+            self.f = None
+        return self.f is not None
+
+    def __exit__(self, *a):
+        if self.f:
+            fcntl.flock(self.f, fcntl.LOCK_UN)
+            self.f.close()
+
+
+def sh(cmd, cwd=None, input=None):
+    return subprocess.run(cmd, cwd=cwd, input=input, capture_output=True, text=True)
+
+
+# ------------------------------------------------------------------ tmux
+def tmux(*args, input=None):
+    if not TMUXCONF.exists() or TMUXCONF.read_text() != TMUX_CONF_TEXT:
+        ROOT.mkdir(parents=True, exist_ok=True)
+        TMUXCONF.write_text(TMUX_CONF_TEXT)
+    return sh(["tmux", "-L", SOCK, "-f", str(TMUXCONF), *args], input=input)
+
+
+def tgt(name):
+    return f"={name}:"
+
+
+def alive(name):
+    """True if the tmux session exists and agy is still running in it."""
+    if tmux("has-session", "-t", f"={name}").returncode != 0:
+        return False
+    r = tmux("display-message", "-p", "-t", tgt(name), "#{pane_dead}")
+    return r.stdout.strip() == "0"
+
+
+def screen(name, lines=0):
+    args = ["capture-pane", "-p", "-J", "-t", tgt(name)]
+    if lines:
+        args += ["-S", f"-{lines}"]
+    r = tmux(*args)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def pane_state(name):
+    """Classify the TUI from its footer: working / idle / trust / dialog / starting / dead."""
+    if not alive(name):
+        return "dead"
+    txt = screen(name)
+    lines = [l for l in txt.splitlines() if l.strip()]
+    tail = "\n".join(lines[-6:])
+    if "trust this folder" in txt:
+        return "trust"
+    if "enter Confirm" in tail or "Navigate" in tail:
+        return "dialog"
+    if "esc to cancel" in tail or "edit queued messages" in tail:
+        return "working"
+    if "? for shortcuts" in tail:
+        return "idle"
+    return "starting"
+
+
+def type_text(name, text):
+    """Paste text into the TUI input (bracketed paste keeps newlines) and submit."""
+    text = text.strip("\n")
+    buf = f"agyf-{name}"
+    tmux("load-buffer", "-b", buf, "-", input=text)
+    tmux("paste-buffer", "-p", "-d", "-b", buf, "-t", tgt(name))
+    time.sleep(0.8)
+    tmux("send-keys", "-t", tgt(name), "Enter")
+
+
+# ------------------------------------------------------------ transcripts
+def tpath(m):
+    cid = m.get("conversation_id")
+    if not cid:
+        return None
+    logs = BRAIN / cid / ".system_generated" / "logs"
+    for fn in ("transcript_full.jsonl", "transcript.jsonl"):
+        if (logs / fn).exists():
+            return logs / fn
+    return None
+
+
+def steps(m):
+    p = tpath(m)
+    if not p:
+        return []
+    out = []
+    with open(p, errors="replace") as f:
+        for line in f:
+            try:
+                out.append(json.loads(line))
+            except Exception:
+                pass
+    return out
+
+
+def user_text(content):
+    mt = re.search(r"<USER_REQUEST>\n?(.*?)\n?</USER_REQUEST>", content or "", re.S)
+    return mt.group(1) if mt else (content or "")
+
+
+def last_reply(st):
+    for s in reversed(st):
+        if s.get("type") == "PLANNER_RESPONSE" and (s.get("content") or "").strip():
+            return s["content"]
+    return None
+
+
+def turn_done(st):
+    """True if the conversation's last step is a finished, final model reply."""
+    for s in reversed(st):
+        t = s.get("type")
+        if t in ("SYSTEM_MESSAGE", "CHECKPOINT", "EPHEMERAL_MESSAGE"):
+            continue
+        return (t == "PLANNER_RESPONSE" and not s.get("tool_calls")
+                and bool((s.get("content") or "").strip()) and s.get("status") == "DONE")
+    return True  # empty conversation
+
+
+def find_conversation(marker, since):
+    if not BRAIN.exists():
+        return None
+    cands = sorted((p for p in BRAIN.iterdir() if p.is_dir() and p.stat().st_mtime >= since - 5),
+                   key=lambda p: p.stat().st_mtime, reverse=True)
+    for p in cands:
+        f = p / ".system_generated" / "logs" / "transcript.jsonl"
+        try:
+            with open(f, errors="replace") as fh:
+                if marker in fh.readline():
+                    return p.name
+        except OSError:
+            continue
+    return None
+
+
+def last_activity(m):
+    p = tpath(m)
+    return p.stat().st_mtime if p else m.get("launched_at")
+
+
+# --------------------------------------------------------- context files
+def readme_text(m):
+    remote = m.get("remote")
+    push = (f"Push to `origin {m['branch']}` after each commit." if remote
+            else "There is no git remote; commit locally.")
+    return f"""# agyfleet session protocol - read this first
+
+You are session `{m['name']}`: a persistent, unattended agy session running in tmux on a
+shared Linux server. The user is not watching live; they check in occasionally and send
+messages asynchronously. Your process can be killed at any moment (the server reboots
+periodically). You will then be restarted - either in this same conversation or as a
+FRESH agent that only has this directory and the git history. So everything needed to
+continue must always be on disk and in git.
+
+Workspace: {m['workdir']}
+Branch:    {m['branch']}
+
+## Files in .agyfleet/
+- TASK.md      the task (written by the user's tooling; follow-ups appended). Don't edit.
+- MESSAGES.md  every message the user sent this session, oldest first. Don't edit.
+- PROGRESS.md  YOUR handoff notes. Keep them current.
+
+## Rules
+1. Keep PROGRESS.md current: update it after every meaningful step and before any
+   long-running command. Its first two lines must be:
+       Status: IN_PROGRESS | WAITING_FOR_USER | BLOCKED | DONE
+       Updated: <ISO timestamp>
+   followed by: what is done, the exact next steps, decisions made, gotchas, and how
+   to build/run/test. Write it so a fresh agent could continue with no other context.
+2. Commit early and often on branch `{m['branch']}` (include .agyfleet/). {push}
+   Never commit to or push the default branch, never force-push, never rewrite pushed
+   history. If a push fails (e.g. missing credentials), keep committing locally and
+   note it in PROGRESS.md.
+3. Stay inside the workspace unless the task says otherwise.
+4. Shared university server: no heavy CPU/memory jobs, only a few parallel processes,
+   run long jobs with `nice`, never use sudo, leave no background processes behind.
+5. Make long work resumable (write outputs to files, checkpoint) so a kill loses little.
+6. Need a decision from the user? Write the question in PROGRESS.md, set
+   Status: WAITING_FOR_USER, commit/push, and end your turn with the question.
+7. Finished? Set Status: DONE, final commit/push, and end your turn with a short summary
+   (what changed, branch, how to verify).
+"""
+
+
+PROGRESS_TEMPLATE = """Status: IN_PROGRESS
+Updated: {ts}
+
+## Done
+(nothing yet)
+
+## Next steps
+- Read TASK.md and start.
+
+## Decisions & gotchas
+
+## How to build / run / test
+"""
+
+
+def write_context(m, task, resumed):
+    ctx = Path(m["workdir"]) / CTX
+    ctx.mkdir(parents=True, exist_ok=True)
+    (ctx / "README.md").write_text(readme_text(m))
+    tf = ctx / "TASK.md"
+    if not tf.exists():
+        tf.write_text(f"# Task (session {m['name']}, {iso()})\n\n{task}\n")
+    elif task:
+        with open(tf, "a") as f:
+            f.write(f"\n## Follow-up task (session {m['name']}, {iso()})\n\n{task}\n")
+    pf = ctx / "PROGRESS.md"
+    if not pf.exists():
+        pf.write_text(PROGRESS_TEMPLATE.format(ts=iso()))
+    if task:
+        log_message(m, task, kind="task")
+
+
+def log_message(m, text, kind="message"):
+    ctx = Path(m["workdir"]) / CTX
+    if not ctx.exists():
+        return
+    with open(ctx / "MESSAGES.md", "a") as f:
+        f.write(f"\n### {kind} - {iso()}\n\n{text.strip()}\n")
+
+
+def progress_status(m):
+    try:
+        with open(Path(m["workdir"]) / CTX / "PROGRESS.md") as f:
+            for line in f.readlines()[:5]:
+                mt = re.match(r"\s*\**Status:?\**\s*:?\s*([A-Z_]+)", line)
+                if mt:
+                    return mt.group(1)
+    except OSError:
+        pass
+    return "-"
+
+
+def bootstrap_text(m, resumed, fresh_restart=False):
+    note = ""
+    if resumed or fresh_restart:
+        note = ("\nThis workspace already contains work from an earlier session of this task. "
+                "Do NOT start over: continue from PROGRESS.md, MESSAGES.md and the git log.")
+    remote = f"origin ({m['remote']})" if m.get("remote") else "none (commit locally)"
+    return (f"[agyfleet session {m['name']} #{m['token']}]\n"
+            f"You are a long-running, unattended agy cloud session on a shared server. The user "
+            f"is not watching; they check in occasionally and message you asynchronously.\n\n"
+            f"Workspace: {m['workdir']}\nGit branch: {m['branch']}   Remote: {remote}\n\n"
+            f"First read .agyfleet/README.md (the session protocol - follow it exactly), then "
+            f".agyfleet/TASK.md, .agyfleet/MESSAGES.md and .agyfleet/PROGRESS.md.{note}\n"
+            f"Then work on the task.{loop_note(m)}")
+
+
+def loop_note(m):
+    if not m.get("loop"):
+        return ""
+    return ("\n\nLOOP MODE: this session never finishes on its own. End your turn after each "
+            "meaningful step (with PROGRESS.md updated and work pushed); agyfleet will prompt "
+            "you to continue. Periodically you are restarted as a fresh conversation, so keep "
+            "all state on disk / in git.")
+
+
+RESUME_TEXT = ("[agyfleet] Your agy process was killed (server reboot or crash) and was just "
+               "restarted ({ts}). Anything that was running was interrupted. Re-read "
+               ".agyfleet/PROGRESS.md and .agyfleet/MESSAGES.md, check `git status` and "
+               "`git log --oneline -5`, then continue the task from where you left off, "
+               "following .agyfleet/README.md.")
+
+
+# ------------------------------------------------------------- lifecycle
+def wait_ready(name, timeout=60):
+    """Wait for the TUI to come up; auto-accept the folder-trust prompt."""
+    end = now() + timeout
+    while now() < end:
+        st = pane_state(name)
+        if st == "trust":
+            tmux("send-keys", "-t", tgt(name), "Enter")
+            time.sleep(2)
+            continue
+        if st in ("idle", "working", "dialog"):
+            return st
+        if st == "dead":
+            return st
+        time.sleep(1)
+    return pane_state(name)
+
+
+def launch(m, resume=True):
+    """(Re)start the agy TUI for session m inside tmux. Returns TUI state."""
+    c = cfg()
+    name = m["name"]
+    argv = ["nice", "-n", str(c["nice"]), c["agy"], "--dangerously-skip-permissions"]
+    model = m.get("model") or c.get("default_model")
+    effort = m.get("effort") or c.get("default_effort")
+    if model:
+        argv += ["--model", model]
+    if effort:
+        argv += ["--effort", effort]
+    if resume and m.get("conversation_id"):
+        argv += ["--conversation", m["conversation_id"]]
+    loc = "en_US.UTF-8" if IS_MAC else "C.UTF-8"
+    envs = {"TERM": "screen-256color", "LANG": loc, "LC_ALL": loc,
+            "PATH": f"{HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+            # shared-server thread caps (512 threads/user): runtime + numeric libs + video renders
+            "GOMAXPROCS": "4", "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
+            "VF_JOBS": "4", "VF_FFMPEG_THREADS": "2", "VF_SLOTS": "6", "VF_THREAD_CEIL": "440", "AGYFLEET_NAME": name}
+    envs.update(c.get("extra_env") or {})
+    cmd = (f"cd {shlex.quote(m['workdir'])} && exec env "
+           + " ".join(f"{k}={shlex.quote(v)}" for k, v in envs.items()) + " "
+           + " ".join(shlex.quote(a) for a in argv))
+    tmux("kill-session", "-t", f"={name}")
+    r = tmux("new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c", m["workdir"], cmd)
+    if r.returncode != 0:
+        die(f"tmux failed: {r.stderr.strip()}")
+    m["launched_at"] = now()
+    m.pop("stopped", None)
+    save(m)
+    st = wait_ready(name)
+    if st == "dead":
+        m["last_error"] = screen(name, 60).strip()[-1500:]
+        save(m)
+    return st
+
+
+def ensure_running(m, quiet=False):
+    """Make sure the TUI is up; resume the conversation (and nudge it) if it had died."""
+    if alive(m["name"]):
+        return pane_state(m["name"])
+    st_before = steps(m)
+    mid_turn = bool(st_before) and not turn_done(st_before)
+    st = launch(m, resume=True)
+    if st == "dead" and m.get("conversation_id"):
+        # resuming the old conversation failed - fall back to a fresh one + context files
+        if not quiet:
+            print("  resume failed; starting a fresh conversation from .agyfleet/ context")
+        return fresh_start(m)
+    if mid_turn and progress_status(m) not in ("DONE", "WAITING_FOR_USER"):
+        type_text(m["name"], RESUME_TEXT.format(ts=iso()))
+    return st
+
+
+def fresh_start(m):
+    m["conversation_id"] = None
+    m["token"] = secrets.token_hex(3)
+    st = launch(m, resume=False)
+    if st == "dead":
+        return st
+    send_bootstrap(m, resumed=True)
+    return pane_state(m["name"])
+
+
+def send_bootstrap(m, resumed):
+    t0 = now()
+    type_text(m["name"], bootstrap_text(m, resumed))
+    marker = f"[agyfleet session {m['name']} #{m['token']}]"
+    for _ in range(60):
+        cid = find_conversation(marker, t0)
+        if cid:
+            m["conversation_id"] = cid
+            save(m)
+            return cid
+        time.sleep(1)
+    print("  warning: could not determine the conversation id yet (watchdog will retry)")
+    m["pending_marker"] = marker
+    m["pending_since"] = t0
+    save(m)
+    return None
+
+
+def active_count():
+    n = 0
+    for nm in all_names():
+        mm = load(nm, must=False)
+        if mm and not mm.get("stopped") and not mm.get("failing"):
+            n += 1
+    return n
+
+
+def norm_repo(r):
+    if re.match(r"^[\w.-]+/[\w.-]+$", r):
+        return f"git@github.com:{r}.git"
+    return r
+
+
+def git(wd, *args):
+    return sh(["git", *args], cwd=wd)
+
+
+def setup_workspace(a, name):
+    """Returns (workdir, branch, remote, resumed)."""
+    branch = a.branch or f"agy/{name}"
+    if a.repo:
+        url = norm_repo(a.repo)
+        wd = Path(os.path.expanduser(a.cwd)) if a.cwd else WORK / name
+        if not (wd / ".git").exists():
+            if wd.exists() and any(wd.iterdir()):
+                die(f"{wd} exists and is not a git checkout")
+            wd.parent.mkdir(parents=True, exist_ok=True)
+            print(f"  cloning {url} ...")
+            r = sh(["git", "clone", "-q", url, str(wd)])
+            if r.returncode != 0:
+                die(f"git clone failed:\n{r.stderr.strip()}")
+        git(wd, "fetch", "-q", "origin")
+        resumed = False
+        if git(wd, "ls-remote", "--exit-code", "--heads", "origin", branch).returncode == 0:
+            git(wd, "checkout", "-q", "-B", branch, f"origin/{branch}")
+            resumed = True
+        elif git(wd, "rev-parse", "--verify", "-q", branch).returncode == 0:
+            git(wd, "checkout", "-q", branch)
+        else:
+            base = f"origin/{a.base}" if a.base else "HEAD"
+            r = git(wd, "checkout", "-q", "-b", branch, base)
+            if r.returncode != 0:
+                die(f"could not create branch {branch} from {base}: {r.stderr.strip()}")
+        return str(wd), branch, url, resumed
+    wd = Path(os.path.expanduser(a.cwd)) if a.cwd else WORK / name
+    wd.mkdir(parents=True, exist_ok=True)
+    if not (wd / ".git").exists() and git(wd, "rev-parse", "--git-dir").returncode != 0:
+        git(wd, "init", "-q", "-b", branch)
+    else:
+        cur = git(wd, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        if cur in ("main", "master"):
+            git(wd, "checkout", "-q", "-b", branch)
+        branch = git(wd, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or branch
+    remote = git(wd, "remote", "get-url", "origin").stdout.strip() or None
+    return str(wd), branch, remote, (wd / CTX / "PROGRESS.md").exists()
+
+
+def read_text_arg(words):
+    if words == ["-"]:
+        return sys.stdin.read()
+    return " ".join(words)
+
+
+# --------------------------------------------------------------- commands
+def cmd_new(a, extra):
+    name = a.name
+    if not NAME_RE.match(name):
+        die("name must be lowercase letters/digits/-/_ (max 31 chars)")
+    if load(name, must=False):
+        die(f"session '{name}' already exists")
+    c = cfg()
+    if active_count() >= c["max_sessions"]:
+        die(f"max_sessions={c['max_sessions']} reached (shared server); stop or rm one first")
+    task = read_text_arg(a.task + extra).strip()
+    if not task:
+        die("give the session a task (or '-' to read it from stdin)")
+    wd, branch, remote, resumed = setup_workspace(a, name)
+    m = {"name": name, "workdir": wd, "branch": branch, "remote": remote,
+         "model": a.model, "effort": a.effort, "created": now(),
+         "token": secrets.token_hex(3), "conversation_id": None, "restarts": []}
+    if a.loop:
+        m.update(loop=True, fresh_every=a.fresh_every or 0, loop_turns=0, nudges=[])
+    save(m)
+    write_context(m, task, resumed)
+    print(f"  workspace {wd}  (branch {branch}{', resuming existing work' if resumed else ''})")
+    st = launch(m, resume=False)
+    if st == "dead":
+        die("agy exited immediately:\n" + (m.get("last_error") or ""))
+    cid = send_bootstrap(m, resumed)
+    print(f"started '{name}'  conversation {cid or '?'}")
+    print(f"  watch: agyctl attach {name}   status: agyctl ls   reply: agyctl wait {name}")
+
+
+def cmd_send(a, extra):
+    m = load(a.name)
+    text = read_text_arg(a.message + extra).strip()
+    if not text:
+        die("empty message")
+    if m.get("failing"):
+        die(f"session is failing ({m.get('last_error', '')[:200]!r}); fix it, then: agyctl start {a.name}")
+    with Lock(sdir(a.name) / "send.lock"):
+        if m.get("stopped"):
+            print("  session was stopped; starting it")
+            m.pop("stopped", None)
+        st = ensure_running(m)
+        if st == "dialog":
+            print("  note: the TUI is showing a dialog; message typed anyway. Check: agyctl screen", a.name)
+        before = len(steps(m))
+        log_message(m, text)
+        type_text(a.name, text)
+        # confirm it was accepted (submitted or queued); retry Enter once if not
+        for i in range(10):
+            time.sleep(1)
+            if len(steps(m)) > before or pane_state(a.name) == "working":
+                break
+            if i == 5:
+                tmux("send-keys", "-t", tgt(a.name), "Enter")
+    print(f"sent to '{a.name}'" + ("" if st != "working" else " (queued: agent is busy; it runs after the current turn)"))
+    if a.wait:
+        a.timeout = a.timeout or 3600
+        cmd_wait(a, [])
+
+
+def cmd_wait(a, extra):
+    m = load(a.name)
+    end = now() + (a.timeout or 3600)
+    time.sleep(3)
+    idle_streak = 0
+    while now() < end:
+        st = pane_state(a.name)
+        if st == "dead":
+            die("session is not running (agyctl start NAME)", 3)
+        if st == "dialog":
+            print(screen(a.name)[-1500:])
+            die("waiting on a dialog in the TUI - answer it with: agyctl keys NAME ... or attach", 4)
+        if st == "idle" and turn_done(steps(m)):
+            idle_streak += 1
+            if idle_streak >= 2:
+                print(last_reply(steps(m)) or "(no reply text)")
+                return
+        else:
+            idle_streak = 0
+        time.sleep(3)
+    die(f"timed out; still {pane_state(a.name)}", 2)
+
+
+def state_of(m):
+    if m.get("failing"):
+        return "failing"
+    if m.get("stopped"):
+        return "stopped"
+    st = pane_state(m["name"])
+    return {"trust": "starting", "dialog": "needs-input"}.get(st, st)
+
+
+def cmd_ls(a, extra):
+    names = all_names()
+    if not names:
+        print("no sessions. start one: agyctl new NAME [--repo OWNER/REPO] \"task...\"")
+        return
+    rows = [("NAME", "STATE", "TASK", "BRANCH", "ACTIVE", "LAST REPLY")]
+    for nm in names:
+        m = load(nm)
+        st = steps(m)
+        rep = (last_reply(st) or "").strip().splitlines()
+        loop = ("+loop" if m.get("loop") else "") + ("(paused)" if m.get("backoff_until", 0) > now() else "")
+        rows.append((nm, state_of(m) + loop, progress_status(m), m.get("branch", "-"),
+                     ago(last_activity(m)), (rep[0] if rep else "")[:70]))
+    w = [max(len(r[i]) for r in rows) for i in range(5)]
+    for r in rows:
+        print("  ".join(r[i].ljust(w[i]) for i in range(5)) + "  " + r[5])
+
+
+def cmd_last(a, extra):
+    m = load(a.name)
+    print(last_reply(steps(m)) or "(no reply yet)")
+
+
+def fmt_step(s):
+    t = s.get("type")
+    ts = (s.get("created_at") or "")[11:19]
+    if t == "USER_INPUT":
+        return f"\n[{ts}] >>> USER\n{user_text(s.get('content'))}\n"
+    if t == "PLANNER_RESPONSE":
+        out = []
+        if (s.get("content") or "").strip():
+            out.append(f"\n[{ts}] <<< AGENT\n{s['content']}\n")
+        for tc in s.get("tool_calls") or []:
+            args = tc.get("args") or {}
+            summ = args.get("toolSummary") or ""
+            detail = args.get("CommandLine") or args.get("Path") or args.get("AbsolutePath") or ""
+            out.append(f"[{ts}]   - {tc.get('name')}: {str(summ).strip(chr(34))} {str(detail)[:160]}")
+        return "\n".join(out) if out else None
+    return None
+
+
+def cmd_log(a, extra):
+    m = load(a.name)
+    st = steps(m)
+    shown = [x for x in (fmt_step(s) for s in st) if x]
+    for x in shown[-a.n:] if a.n else shown:
+        print(x)
+    if a.follow:
+        seen = len(st)
+        try:
+            while True:
+                time.sleep(2)
+                st = steps(m) if m.get("conversation_id") else []
+                for s in st[seen:]:
+                    x = fmt_step(s)
+                    if x:
+                        print(x, flush=True)
+                seen = len(st)
+        except KeyboardInterrupt:
+            pass
+
+
+def cmd_screen(a, extra):
+    load(a.name)
+    txt = screen(a.name, a.n)
+    print("\n".join(l.rstrip() for l in txt.splitlines()).strip("\n") or "(no screen: session not running)")
+
+
+def cmd_progress(a, extra):
+    m = load(a.name)
+    wd = m["workdir"]
+    p = Path(wd) / CTX / "PROGRESS.md"
+    print(p.read_text() if p.exists() else "(no PROGRESS.md)")
+    print("---- git log ----")
+    print(git(wd, "log", "--oneline", "-8").stdout.rstrip() or "(no commits)")
+    stt = git(wd, "status", "-s").stdout.rstrip()
+    if stt:
+        print("---- uncommitted ----\n" + stt)
+    if m.get("remote"):
+        ahead = git(wd, "rev-list", "--count", f"origin/{m['branch']}..HEAD")
+        if ahead.returncode == 0:
+            print(f"---- {ahead.stdout.strip()} commit(s) not pushed ----")
+        else:
+            print("---- branch not pushed to origin yet ----")
+
+
+def cmd_attach(a, extra):
+    m = load(a.name)
+    if not m.get("stopped"):
+        ensure_running(m)
+    if not alive(a.name):
+        die("session is not running")
+    os.execvp("tmux", ["tmux", "-L", SOCK, "-f", str(TMUXCONF), "attach", "-t", f"={a.name}"])
+
+
+def cmd_keys(a, extra):
+    load(a.name)
+    tmux("send-keys", "-t", tgt(a.name), *(a.keys + extra))
+    time.sleep(1)
+    print(screen(a.name)[-1200:])
+
+
+def cmd_interrupt(a, extra):
+    load(a.name)
+    tmux("send-keys", "-t", tgt(a.name), "Escape")
+    print(f"sent Esc to '{a.name}' (cancels the current turn)")
+
+
+def targets(name):
+    return all_names() if name == "all" else [load(name)["name"]]
+
+
+def cmd_stop(a, extra):
+    for nm in targets(a.name):
+        m = load(nm)
+        tmux("kill-session", "-t", f"={nm}")
+        m["stopped"] = True
+        save(m)
+        print(f"stopped '{nm}' (conversation kept; resume with: agyctl start {nm})")
+
+
+def cmd_start(a, extra):
+    c = cfg()
+    for nm in targets(a.name):
+        m = load(nm)
+        if alive(nm):
+            print(f"'{nm}' already running")
+            continue
+        if (m.get("stopped") or m.get("failing")) and active_count() >= c["max_sessions"]:
+            die(f"max_sessions={c['max_sessions']} reached")
+        m.pop("stopped", None)
+        m.pop("failing", None)
+        m["restarts"] = []
+        save(m)
+        st = ensure_running(m)
+        print(f"started '{nm}': {st}")
+
+
+def cmd_restart(a, extra):
+    m = load(a.name)
+    tmux("kill-session", "-t", f"={a.name}")
+    m.pop("stopped", None)
+    m.pop("failing", None)
+    save(m)
+    if a.fresh:
+        st = fresh_start(m)
+        print(f"restarted '{a.name}' in a NEW conversation (context from .agyfleet/): {st}")
+    else:
+        st = launch(m, resume=True)
+        print(f"restarted '{a.name}' (same conversation): {st}")
+
+
+def cmd_rm(a, extra):
+    m = load(a.name)
+    tmux("kill-session", "-t", f"={a.name}")
+    shutil.rmtree(sdir(a.name), ignore_errors=True)
+    wd = Path(m["workdir"])
+    if a.purge and WORK in wd.parents:
+        shutil.rmtree(wd, ignore_errors=True)
+        print(f"removed '{a.name}' and its workspace {wd}")
+    else:
+        print(f"removed '{a.name}' (workspace kept: {wd})")
+
+
+def cmd_watchdog(a, extra):
+    with Lock(ROOT / ".watchdog.lock", block=False) as got:
+        if not got:
+            return
+        c = cfg()
+        for nm in all_names():
+            m = load(nm, must=False)
+            if not m or m.get("stopped") or m.get("failing"):
+                continue
+            try:
+                with Lock(sdir(nm) / "send.lock", block=False) as ok:
+                    if not ok:
+                        continue  # a send is in progress
+                    watch_one(m, c)
+            except Exception as e:  # never let one session break the others
+                wlog(f"{nm}: watchdog error {e!r}")
+
+
+def watch_one(m, c):
+    nm = m["name"]
+    if m.get("pending_marker") and not m.get("conversation_id"):
+        cid = find_conversation(m["pending_marker"], m.get("pending_since", 0))
+        if cid:
+            m["conversation_id"] = cid
+            m.pop("pending_marker", None)
+            save(m)
+    st = pane_state(nm)
+    if st == "trust":
+        tmux("send-keys", "-t", tgt(nm), "Enter")
+        wlog(f"{nm}: accepted folder-trust prompt")
+        return
+    if st == "dialog":
+        wlog(f"{nm}: needs input (dialog on screen)")
+        return
+    if st == "working":
+        unstick(m, c)
+        return
+    if st == "idle":
+        loop_tick(m, c)
+        return
+    if st != "dead":
+        return
+    if tmux("has-session", "-t", f"={nm}").returncode == 0:
+        m["last_error"] = screen(nm, 60).strip()[-1500:]
+    window = c["restart_window_min"] * 60
+    m["restarts"] = [t for t in m.get("restarts", []) if now() - t < window]
+    if len(m["restarts"]) >= c["restart_limit"]:
+        m["failing"] = True
+        save(m)
+        wlog(f"{nm}: FAILING - died {len(m['restarts'])}x in {c['restart_window_min']}m; "
+             f"last screen: {m.get('last_error', '')[-300:]!r}")
+        return
+    m["restarts"].append(now())
+    save(m)
+    wlog(f"{nm}: agy not running - restarting (conversation {m.get('conversation_id')})")
+    st = ensure_running(m, quiet=True)
+    wlog(f"{nm}: restarted -> {st}")
+
+
+def unstick(m, c):
+    """agy occasionally hangs before the model's first step. If the newest step is a
+    user message older than stall_minutes with nothing after it, cancel and resubmit once."""
+    st = steps(m)
+    if not st or st[-1].get("type") != "USER_INPUT":
+        return
+    try:
+        t = dt.datetime.fromisoformat(st[-1]["created_at"].replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return
+    idx = st[-1].get("step_index")
+    if now() - t < c.get("stall_minutes", 8) * 60 or m.get("unstuck_step") == idx:
+        return
+    m["unstuck_step"] = idx
+    save(m)
+    text = user_text(st[-1].get("content"))
+    tmux("send-keys", "-t", tgt(m["name"]), "Escape")
+    time.sleep(3)
+    type_text(m["name"], text)
+    wlog(f"{m['name']}: turn stalled >{c.get('stall_minutes', 8)}m with no model step - cancelled and resubmitted")
+
+
+def loop_tick(m, c):
+    """Loop mode: the TUI is idle after a finished turn - prompt the next one (or, every
+    fresh_every turns, restart as a fresh conversation, which re-reads the context files)."""
+    nm = m["name"]
+    if not m.get("loop") or m.get("backoff_until", 0) > now():
+        return
+    if progress_status(m) in LOOP_STOP:
+        return
+    st = steps(m)
+    if not turn_done(st):
+        return
+    last = last_activity(m) or 0
+    if now() - last < c.get("loop_idle_minutes", 3) * 60:
+        return
+    tail = "\n".join([l for l in screen(nm).splitlines() if l.strip()][-12:])
+    if QUOTA_RE.search(tail):
+        mins = c.get("loop_backoff_minutes", 60)
+        m["backoff_until"] = now() + mins * 60
+        save(m)
+        wlog(f"{nm}: loop paused {mins}m (quota/rate-limit text on screen)")
+        return
+    m["nudges"] = [t for t in m.get("nudges", []) if now() - t < 3600]
+    if len(m["nudges"]) >= c.get("loop_max_per_hour", 12):
+        return
+    m["nudges"].append(now())
+    m["loop_turns"] = m.get("loop_turns", 0) + 1
+    save(m)
+    fe = m.get("fresh_every") or 0
+    if fe and m["loop_turns"] % fe == 0:
+        wlog(f"{nm}: loop turn {m['loop_turns']} - fresh conversation (every {fe})")
+        tmux("kill-session", "-t", f"={nm}")
+        fresh_start(m)
+        return
+    type_text(nm, LOOP_TEXT)
+    wlog(f"{nm}: loop nudge (turn {m['loop_turns']})")
+
+
+def cmd_loop(a, extra):
+    m = load(a.name)
+    m["loop"] = a.state == "on"
+    if a.fresh_every is not None:
+        m["fresh_every"] = a.fresh_every
+    m.pop("backoff_until", None)
+    m.setdefault("loop_turns", 0)
+    m.setdefault("nudges", [])
+    save(m)
+    print(f"loop {'on' if m['loop'] else 'off'} for '{a.name}'"
+          + (f" (fresh conversation every {m['fresh_every']} turns)" if m["loop"] and m.get("fresh_every") else ""))
+
+
+def cmd_keepawake(a, extra):
+    if not IS_MAC:
+        die("keepawake is only needed on macOS")
+    tmux("kill-session", "-t", "=_caffeinate")
+    if a.state == "on":
+        r = tmux("new-session", "-d", "-s", "_caffeinate", "caffeinate -dims")
+        if r.returncode != 0:
+            die(r.stderr.strip())
+        print("keeping the Mac awake (caffeinate -dims in tmux session _caffeinate); keep it plugged in")
+    else:
+        print("keepawake off")
+
+
+def cmd_install_cron(a, extra):
+    cur = sh(["crontab", "-l"]).stdout
+    keep = [l for l in cur.splitlines() if CRON_TAG not in l]
+    if not a.remove:
+        py = shutil.which("python3") or "/usr/bin/python3"
+        me = str(Path(__file__).resolve())
+        job = f"{py} {me} watchdog >> {WDLOG} 2>&1"
+        if not any(l.startswith("PATH=") for l in keep):
+            keep.insert(0, f"PATH={HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin")
+        keep += [f"@reboot sleep 60 && {job} {CRON_TAG}", f"*/3 * * * * {job} {CRON_TAG}"]
+    r = sh(["crontab", "-"], input="\n".join(keep) + "\n")
+    if r.returncode != 0:
+        die(r.stderr)
+    print("watchdog cron removed" if a.remove else "watchdog cron installed (@reboot + every 3 min)")
+
+
+def cmd_doctor(a, extra):
+    c = cfg()
+    ok = lambda b: "ok " if b else "!! "
+    agy = Path(c["agy"])
+    print(f"{ok(agy.exists())}agy: {c['agy']} {sh([c['agy'], '--version']).stdout.strip() if agy.exists() else 'MISSING'}")
+    print(f"{ok(bool(shutil.which('tmux')))}tmux: {sh(['tmux', '-V']).stdout.strip()}")
+    gn = sh(["git", "config", "--global", "user.name"]).stdout.strip()
+    ge = sh(["git", "config", "--global", "user.email"]).stdout.strip()
+    print(f"{ok(gn and ge)}git identity: {gn or '?'} <{ge or '?'}>")
+    gh = sh(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-T", "git@github.com"])
+    gok = "successfully authenticated" in (gh.stderr + gh.stdout)
+    print(f"{ok(gok)}github ssh: {'authenticated' if gok else 'NOT authenticated (sessions can commit but not push)'}")
+    cron = sh(["crontab", "-l"]).stdout
+    print(f"{ok(CRON_TAG in cron)}watchdog cron: {'installed' if CRON_TAG in cron else 'missing (agyfleet install-cron)'}")
+    log = HOME / ".gemini" / "antigravity-cli" / "cli.log"
+    print(f"    sessions: {len(all_names())} total, {active_count()} active (max {c['max_sessions']})")
+    print(f"    ulimit -u: {sh(['bash', '-c', 'ulimit -u']).stdout.strip()}   load: {os.getloadavg()[0]:.1f}")
+    if WDLOG.exists():
+        tail = WDLOG.read_text().splitlines()[-3:]
+        if tail:
+            print("    watchdog log:\n      " + "\n      ".join(tail))
+    _ = log
+
+
+# ------------------------------------------------------------------ main
+def main():
+    p = argparse.ArgumentParser(prog="agyfleet", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = p.add_subparsers(dest="cmd", required=True)
+
+    s = sp.add_parser("new"); s.add_argument("name")
+    s.add_argument("--repo"); s.add_argument("--branch"); s.add_argument("--base")
+    s.add_argument("--cwd"); s.add_argument("--model"); s.add_argument("--effort")
+    s.add_argument("--loop", action="store_true"); s.add_argument("--fresh-every", type=int, default=0)
+    s.add_argument("task", nargs="*"); s.set_defaults(fn=cmd_new)
+
+    s = sp.add_parser("loop"); s.add_argument("name"); s.add_argument("state", choices=["on", "off"])
+    s.add_argument("--fresh-every", type=int); s.set_defaults(fn=cmd_loop)
+    s = sp.add_parser("keepawake"); s.add_argument("state", choices=["on", "off"])
+    s.set_defaults(fn=cmd_keepawake)
+
+    s = sp.add_parser("send"); s.add_argument("name"); s.add_argument("--wait", action="store_true")
+    s.add_argument("--timeout", type=int, default=0)
+    s.add_argument("message", nargs="*"); s.set_defaults(fn=cmd_send)
+
+    s = sp.add_parser("wait"); s.add_argument("name"); s.add_argument("--timeout", type=int, default=3600)
+    s.set_defaults(fn=cmd_wait)
+
+    sp.add_parser("ls").set_defaults(fn=cmd_ls)
+    for nm, fn in (("last", cmd_last), ("progress", cmd_progress), ("attach", cmd_attach),
+                   ("interrupt", cmd_interrupt)):
+        s = sp.add_parser(nm); s.add_argument("name"); s.set_defaults(fn=fn)
+    s = sp.add_parser("log"); s.add_argument("name"); s.add_argument("-n", type=int, default=0)
+    s.add_argument("-f", "--follow", action="store_true"); s.set_defaults(fn=cmd_log)
+    s = sp.add_parser("screen"); s.add_argument("name"); s.add_argument("-n", type=int, default=0)
+    s.set_defaults(fn=cmd_screen)
+    s = sp.add_parser("keys"); s.add_argument("name"); s.add_argument("keys", nargs="+")
+    s.set_defaults(fn=cmd_keys)
+    for nm, fn in (("stop", cmd_stop), ("start", cmd_start)):
+        s = sp.add_parser(nm); s.add_argument("name"); s.set_defaults(fn=fn)
+    s = sp.add_parser("restart"); s.add_argument("name"); s.add_argument("--fresh", action="store_true")
+    s.set_defaults(fn=cmd_restart)
+    s = sp.add_parser("rm"); s.add_argument("name"); s.add_argument("--purge", action="store_true")
+    s.set_defaults(fn=cmd_rm)
+    sp.add_parser("watchdog").set_defaults(fn=cmd_watchdog)
+    s = sp.add_parser("install-cron"); s.add_argument("--remove", action="store_true")
+    s.set_defaults(fn=cmd_install_cron)
+    sp.add_parser("doctor").set_defaults(fn=cmd_doctor)
+
+    a, extra = p.parse_known_args()
+    SESS.mkdir(parents=True, exist_ok=True)
+    a.fn(a, extra)
+
+
+if __name__ == "__main__":
+    main()

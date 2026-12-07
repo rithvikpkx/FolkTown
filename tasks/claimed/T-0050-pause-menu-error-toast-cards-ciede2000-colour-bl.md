@@ -7,9 +7,9 @@ vision: [V-UI-037, V-UI-038, V-UI-040, V-UI-041, V-UI-043]
 needs_gpu: false
 touches: [packages/saltline/src/ui/accessibility-and-menus.js, packages/saltline/src/ui/accessibility-and-menus.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T13:36:51Z
+heartbeat: 2026-12-07T13:36:51Z
 attempts: 0
 branch: 
 sha: 
@@ -75,3 +75,6 @@ Build the FolkTown Esc pause menu (`V-UI-037`), unified failure cards & 3-slot 4
 ## Out of scope
 
 - Editing `hud-overlays.js` (`T-0049`), `settings.js` (`T-0043`), or full-app `axe-core` contrast/focus audit (`V-UI-042`, `V-UI-044` — queued once UI screens merge).
+
+## Notes / handoff
+- 2026-12-07T13:36:51Z ft-worker-1: claimed

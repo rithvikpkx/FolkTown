@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 82 in progress · 0 regressed · 772 open
+**0 / 880 VERIFIED** · 26 merged · 87 in progress · 0 regressed · 767 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -749,13 +749,13 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-UI-034 | P0 | Big campus map | OPEN |  | 2026-12-07 |  |
 | V-UI-035 | P1 | Fast travel menu | OPEN |  | 2026-12-07 |  |
 | V-UI-036 | P1 | Waypoints and pings | OPEN |  | 2026-12-07 |  |
-| V-UI-037 | P0 | Pause menu | OPEN |  | 2026-12-07 |  |
-| V-UI-038 | P0 | Error cards and toasts | OPEN |  | 2026-12-07 |  |
+| V-UI-037 | P0 | Pause menu | IN_PROGRESS | T-0050 | 2026-12-07 |  |
+| V-UI-038 | P0 | Error cards and toasts | IN_PROGRESS | T-0050 | 2026-12-07 |  |
 | V-UI-039 | P1 | Credits screen | OPEN |  | 2026-12-07 |  |
-| V-UI-040 | P0 | Colour independence | OPEN |  | 2026-12-07 |  |
-| V-UI-041 | P0 | Subtitles and sound captions | OPEN |  | 2026-12-07 |  |
+| V-UI-040 | P0 | Colour independence | IN_PROGRESS | T-0050 | 2026-12-07 |  |
+| V-UI-041 | P0 | Subtitles and sound captions | IN_PROGRESS | T-0050 | 2026-12-07 |  |
 | V-UI-042 | P0 | Text size and contrast | OPEN |  | 2026-12-07 |  |
-| V-UI-043 | P0 | Motion and flashing | OPEN |  | 2026-12-07 |  |
+| V-UI-043 | P0 | Motion and flashing | IN_PROGRESS | T-0050 | 2026-12-07 |  |
 | V-UI-044 | P0 | Input accessibility and menu navigation | OPEN |  | 2026-12-07 |  |
 | V-UI-045 | P0 | Stand-in names in every UI string | OPEN |  | 2026-12-07 |  |
 | V-VEH-001 | P1 | Civilian cars | OPEN |  | 2026-12-07 |  |

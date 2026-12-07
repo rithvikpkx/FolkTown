@@ -9,6 +9,8 @@ import { building, brick, flat } from './lib/ctx-apt-kit.js';
 import { canvasTex } from './lib/g7-extras-kit.js';
 import { std } from './lib/common.js';
 import { withExtras } from './lib/world-extras.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/world-marriott.json';
 
 const PAV = [[-261.7, 292.4], [-229.3, 292.4], [-229.3, 332.5], [-261.7, 332.5]];
 const NORTH = [[-261.8, 267], [-249.3, 266.9], [-249.4, 263.6], [-243.3, 263.5], [-243.3, 262.8], [-238.1, 262.8], [-238.1, 266.5],
@@ -61,7 +63,7 @@ export async function build() {
     replaces: ['way/159752224'],
   });
 
-  return withExtras(h, 'world-marriott', M, (K) => {
+  const r = withExtras(h, 'world-marriott', M, (K) => {
     const { B } = K;
     const pier = (f, s, w = 1.6) => { // brick pier proud of the glass, limestone base, two bands and a capital
       const a = s - w / 2, b = s + w / 2;
@@ -82,4 +84,6 @@ export async function build() {
     // flat white membrane roof of the brick wing: some rooftop units (aerial)
     K.box(B.cream, -253, 8.1, 273, -250, 9.6, 276); K.box(B.cream, -247, 8.1, 277, -244, 9.4, 279);
   });
+  // ground floor from the FMS plan (room kit, auto mode): the corner and State St doors under the canopies open
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

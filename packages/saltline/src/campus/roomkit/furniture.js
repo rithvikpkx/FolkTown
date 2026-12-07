@@ -237,7 +237,8 @@ export function furnish(r, type, R, keep, ctx = {}) {
         uc = L / 2;
       }
       const sy1 = Math.min(ch - 0.06, 2.62),
-        scr = (u0, u1, h) => onWall(0, u0, u1, 0.14, sy1 - h, sy1, C.screen, 'screen', false, { k: 1 });
+        scr = (u0, u1, h) =>
+          onWall(0, u0, u1, 0.14, sy1 - h, sy1, C.screen, 'screen', false, { k: 1 });
       if (L < 8 || !(scr(uc + 1.8, uc + 3.6, 1.45) || scr(uc - 3.6, uc - 1.8, 1.45)))
         if (L >= 4.5) scr(uc - 0.9, uc + 0.9, 0.95);
       if (!clock(1, uc)) clock(0, uc - 2.2);
@@ -307,10 +308,12 @@ export function furnish(r, type, R, keep, ctx = {}) {
       const stools = S > 3.0;
       let perim = 0;
       for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
-        if (bench(u, u + 1.8, 0.02, 0.77, 0, { wall: true, f: dirV(1) }) && ++perim && stools) stool(u + 0.9, 1.07); // perimeter run, only against a real wall (an L-shaped lab's long edge can be open floor)
+        if (bench(u, u + 1.8, 0.02, 0.77, 0, { wall: true, f: dirV(1) }) && ++perim && stools)
+          stool(u + 0.9, 1.07); // perimeter run, only against a real wall (an L-shaped lab's long edge can be open floor)
       if (S > 4.2)
         for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
-          if (bench(u, u + 1.8, S - 0.77, S - 0.02, 0, { wall: true, f: dirV(-1) }) && ++perim) stool(u + 0.9, S - 1.07);
+          if (bench(u, u + 1.8, S - 0.77, S - 0.02, 0, { wall: true, f: dirV(-1) }) && ++perim)
+            stool(u + 0.9, S - 1.07);
       // island benches down the middle: in a big lab, or in any lab whose long sides are open floor (no perimeter run)
       const isl = perim ? S > 5.4 && L > 4.5 : S >= 3.0 && L >= 3.0,
         m0 = perim ? 1.4 : 0.9,

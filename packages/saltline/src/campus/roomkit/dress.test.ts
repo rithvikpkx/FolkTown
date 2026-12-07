@@ -135,9 +135,9 @@ describe('room-kit dress pass', () => {
             // largest rect inscribed in the union, which may span several)
             const g = 0.05;
             const out = rsubAll([[b[0] + g, b[1] + g, b[2] - g, b[3] - g]], rm.rects, 0.01);
-            expect(out.reduce((a: number, r: Rect) => a + (r[2] - r[0]) * (r[3] - r[1]), 0)).toBeLessThan(
-              0.01,
-            );
+            expect(
+              out.reduce((a: number, r: Rect) => a + (r[2] - r[0]) * (r[3] - r[1]), 0),
+            ).toBeLessThan(0.01);
             if (P.core) expect(hit(P.core.rect, b)).toBe(false);
           }
       });

@@ -124,18 +124,31 @@ export function roomkit(K, L, o = {}) {
       runPlan(plan(D, P, { dry: true }));
       const out = D.finish();
       for (const l of out.lights) l.position.y -= baseY; // light descriptors: module-local y
-      // outside entrance flights
+      // outside entrance flights. A landing another flight's landing already covers (same face, depth and height) is
+      // trimmed to the uncovered spans: two overlapping slabs would put coplanar faces in the colliders (a ray tie)
+      const landings = [];
       for (const [f, s0, s1, land, nR, rise, run] of steps) {
         const H = nR * rise,
-          poly = (o0, o1) =>
-            [f.P(s0, 0, o0), f.P(s1, 0, o0), f.P(s1, 0, o1), f.P(s0, 0, o1)].map(xz);
-        out.solids.push({
-          poly: poly(-0.05, land),
-          baseY: baseY - 0.4,
-          topY: baseY + H,
-          surface: 'concrete',
-          noProxy: true,
-        });
+          poly = (o0, o1, a = s0, b = s1) =>
+            [f.P(a, 0, o0), f.P(b, 0, o0), f.P(b, 0, o1), f.P(a, 0, o1)].map(xz);
+        let spans = [[s0, s1]];
+        for (const g of landings)
+          if (g.f === f && Math.abs(g.land - land) < 1e-6 && Math.abs(g.H - H) < 1e-6)
+            spans = spans.flatMap(([a, b]) =>
+              [
+                [a, Math.min(b, g.s0)],
+                [Math.max(a, g.s1), b],
+              ].filter(([p, q]) => q - p > 0.01),
+            );
+        landings.push({ f, s0, s1, land, H });
+        for (const [a, b] of spans)
+          out.solids.push({
+            poly: poly(-0.05, land, a, b),
+            baseY: baseY - 0.4,
+            topY: baseY + H,
+            surface: 'concrete',
+            noProxy: true,
+          });
         for (let i = 1; i < nR; i++)
           out.solids.push({
             poly: poly(land + (i - 1) * run, land + i * run),
@@ -261,7 +274,8 @@ export function roomkit(K, L, o = {}) {
           // later can flatten its larger pad over it and leave the site and the entrances' steps hanging (potr: Lambertus'
           // pad at -1.58 under Potter's east wing and plaza, base -0.77): level them back when the ground sits 0.2 m+ below
           for (const r of opts.relevel || [])
-            if (terrainOver(T, [r]).min < groundW - 0.2) T.flattenPoly(r, groundW, opts.relevelBlend ?? 4);
+            if (terrainOver(T, [r]).min < groundW - 0.2)
+              T.flattenPoly(r, groundW, opts.relevelBlend ?? 4);
           if (terrainOver(T, rings).max <= groundW + FY - 0.06) return;
           // out by one grid cell: heightAt (and the ground mesh) interpolate across the ring from the first point outside
           const g = T.levels?.[0],

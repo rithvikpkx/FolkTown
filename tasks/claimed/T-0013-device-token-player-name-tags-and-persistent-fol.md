@@ -59,3 +59,4 @@ Implement the persistent device identity token, deterministic `#NNNN` player tag
 
 ## Notes / handoff
 - 2026-12-07T12:24:58Z ft-worker-1: claimed
+- 2026-12-07T12:38:30Z ft-worker-1: Implemented V-ID-001, V-ID-002, V-ID-006, and V-ID-007 in packages/saltline/src/ui/{device-token.js,idcard.js,idcard.test.ts}: 43-char base64url device token persisted under folktown.device, sync FIPS 180-4 SHA-256 64-char hex hashing, deterministic #NNNN tags and immutable 10-digit 00XXXXXXXX student numbers, persistent editable Folk University ID card in folktown.idcard with @folktown/shared/net checkName validation (accepting Ana Lucía, blocking 1-char, 17-char, and lookalike profanity), inline card editor UI, and all 21 DORMS matching data/names.json with zero real-campus terms. Verified biome, vitest (7/7), typecheck, saltline build, and cpu-check (28/28) @ 4085d9f9d652b02b13804b4b79ab97f1b576de9b.

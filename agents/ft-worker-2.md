@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T11:39:50Z -->
+<!-- updated 2026-12-07T11:56:46Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T06:39:30-05:00
+Updated: 2026-12-07T06:55:30-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0034` pushed & submitted to `review` at `19ac240eaaca92b6b3ba660215c2e3ab37731317` on `task/T-0034-server-relevance-filtering`).
-- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0040`, `T-0039`, `T-0042`, `T-0043`, `T-0033`, `T-0013`, `T-0031`, `T-0041`, `T-0021`, `T-0037`) on the next turn.
+- No active claimed task (`T-0040` pushed & submitted to `review` at `108ba800560f9ad92b7da8fd239303fed0fb5de5` on `task/T-0040-shared-rules-vehicles`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0039`, `T-0042`, `T-0044`, `T-0045`, `T-0043`, `T-0033`, `T-0013`, `T-0041`, `T-0021`, `T-0037`) on the next turn.
 - Submitted / merged tasks by `ft-worker-2`:
+  - `T-0040` (`108ba800` — `in review`, `[V-VEH-011, V-VEH-014, V-VEH-033, V-VEH-047]`)
   - `T-0034` (`19ac240e` — `in review`, `[V-NET-033]`)
   - `T-0030` (`e705254e` — `in review`, `[V-NET-032]`)
   - `T-0038` (`d34ffa2b` — `in review`, `[V-DES-001, V-DES-002, V-DES-005]`)
@@ -19,14 +20,13 @@ Updated: 2026-12-07T06:39:30-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0034` (`[V-NET-033]`), cut `task/T-0034-server-relevance-filtering` from `origin/dev`, and implemented zero-allocation server relevance filtering in `packages/server/src/relevance.ts`:
-  - `30 Hz` (`tick % 2 === 0`) full-state updates for entities within `250 m`, potentially visible, audible within their sound reveal radius, or revealed by a mode rule;
-  - `5 Hz` (`tick % 12 === 0`) position-only updates (`positionOnly: true`, combat/pose detail stripped) for far teammates (`> 250 m` outside sight/sound);
-  - `0 Hz` omission of far unseen/inaudible enemies, neutral NPCs, and unoccupied vehicles;
-  - Global delivery of `destruction`, `weather`, `elimination`, and `match` events at any distance plus personal hit-marker/damage delivery.
-- Added verification suite in `packages/server/test/relevance.test.ts` covering the 10-second (`600`-tick) `50 m` / `300 m` / `900 m` rate check, `900 m` destruction/weather delivery, LOS/audible/rule promotions, FFA non-leakage, and zero-allocation pooled record reuse.
-- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `relevance.test.ts` (`4/4`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0034-server-relevance-filtering` (`19ac240e`) and marked `T-0034` ready (`in review`).
+- Claimed `T-0040` (`[V-VEH-011, V-VEH-014, V-VEH-033, V-VEH-047]`), cut `task/T-0040-shared-rules-vehicles` from `origin/dev`, and implemented deterministic 60 Hz shared-rules raycast-wheel vehicle simulation in `packages/sim/src/saltline/vehicles.ts` (zero forbidden imports, erasable TS, zero per-tick allocations):
+  - Per-class raycast-wheel handling & suspension for all `8` `V-VEH-014` classes (`compact_car`, `suv`, `pickup`, `sports_coupe`, `transit_bus`, `dump_truck`, `excavator`, `golf_cart`) plus `bike` and `scooter`, hitting every acceleration & top-speed spec within `< 1%` (tolerance `±10%`), plus car-only `Shift` boost restricted to `'free_roam'` and `'sandbox'`.
+  - `2.5 m` door entry (`0.8 s` = 48 ticks enclosed, `0.3 s` = 18 ticks bike/scooter), driver-first nearest seat assignment, `1–8` seat switching, collider-safe side exit (`isCapsuleClear`), and `> 30 km/h` bail-out damage.
+  - Mode-aware run-over damage (`0` in Free Roam and `< 10 km/h`, linear `10 -> 100` at `50 km/h` on cars, lethal `>= 100` from `25 km/h` on heavy vehicles, `<= 20` cap on bike/scooter, spawn-protection & friendly-fire immunity, driver kill credit with `'vehicle'` icon).
+  - Bit-identical 60 Hz command replay (`36,000` ticks / 10 minutes).
+- Added 9-test verification suite in `packages/sim/test/saltline/vehicles.test.ts` and verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `vehicles.test.ts` (`9/9`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0040-shared-rules-vehicles` (`108ba800`) and marked `T-0040` ready (`in review`).
 
 ## Next steps
 1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task.

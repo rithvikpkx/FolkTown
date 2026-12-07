@@ -97,7 +97,8 @@ export function roomkit(K, L, o = {}) {
      * h: the module's K.finish result (or any module result); opts.covers: the old footprint rings (street furniture
      * keeps off them). opts.auto: no facade hooks were used (K may be null): the plan's exits are the entrances, the
      * module's solids/boxes inside the shell are dropped (they become the covers), and the entrances are cut into the
-     * module's meshes (auto.js).
+     * module's meshes (auto.js). opts.relevel: world polygons of the module's site, levelled back to its base after every
+     * module's lift if a neighbour's pad left them 0.2 m+ lower (opts.relevelBlend, default 4 m).
      */
     finish(h, opts = {}) {
       const F = frameOf(L);
@@ -255,7 +256,13 @@ export function roomkit(K, L, o = {}) {
         T = a.terrain;
         groundW = (a.baseY || 0) + baseY;
         queueMicrotask(() => {
-          if (!T?.flattenPoly || terrainOver(T, rings).max <= groundW + FY - 0.06) return;
+          if (!T?.flattenPoly) return;
+          // opts.relevel: the module's own site (world polygons drawn on its base: plaza, ramps, stoops). A neighbour lifted
+          // later can flatten its larger pad over it and leave the site and the entrances' steps hanging (potr: Lambertus'
+          // pad at -1.58 under Potter's east wing and plaza, base -0.77): level them back when the ground sits 0.2 m+ below
+          for (const r of opts.relevel || [])
+            if (terrainOver(T, [r]).min < groundW - 0.2) T.flattenPoly(r, groundW, opts.relevelBlend ?? 4);
+          if (terrainOver(T, rings).max <= groundW + FY - 0.06) return;
           // out by one grid cell: heightAt (and the ground mesh) interpolate across the ring from the first point outside
           const g = T.levels?.[0],
             d = Math.min(6, (g ? Math.max(g.dx, g.dz) : 2) + 0.3);
@@ -334,12 +341,14 @@ export function inflate(r, d) {
   });
 }
 
-/** highest terrain over the union of world rings ([[x, z]...]), on a 1.5 m grid (cell centres) plus every vertex */
+/** highest (and lowest) terrain over the union of world rings ([[x, z]...]), on a 1.5 m grid (cell centres) plus every vertex */
 export function terrainOver(T, rings, step = 1.5) {
   let max = -Infinity,
+    min = Infinity,
     at = [0, 0];
   const take = (x, z) => {
     const y = T.heightAt(x, z);
+    if (y < min) min = y;
     if (y > max) {
       max = y;
       at = [x, z];
@@ -370,5 +379,5 @@ export function terrainOver(T, rings, step = 1.5) {
     for (let x = x0 + step / 2; x < x1; x += step)
       for (let z = z0 + step / 2; z < z1; z += step) if (inside(r, x, z)) take(x, z);
   }
-  return { max, at };
+  return { max, min, at };
 }

@@ -20,7 +20,7 @@ budget, determinism, capsule walks through every entrance, flood reachability, s
 
 The plans carry occupant names, room numbers and department labels. Only these leave `extract.mjs`:
 wall rectangles, doorways, stair/lift rooms, exits and one coarse **type** per room (`stair lift restroom corridor
-lobby service storage kitchen meeting lecture classroom complab lab office lounge`, from `lib/plan.mjs roomType()`),
+lobby service storage kitchen dorm meeting lecture classroom complab lab office lounge`, from `lib/plan.mjs roomType()`),
 all in metres in the layout frame. No names, numbers, labels or areas. `roomkit.test.ts` fails if a layout gains any
 other room field or type.
 
@@ -46,20 +46,45 @@ search (off by default: Matthews registered mirrored by mistake).
 
 `--debug` writes a PNG per building to `$FT_PLAN_DEBUG`.
 
-| building   | FMS  | θ      | IoU  | scale x/z   | walls | rooms | colliders |
-| ---------- | ---- | ------ | ---- | ----------- | ----- | ----- | --------- |
-| peirce     | 1158 | 359.5° | .850 | .981 / .971 | 177   | 54    | 357       |
-| stone-hall | STON | −1.5°  | .872 | .980 / .982 | 605   | 96    | 878       |
-| matthews   | MTHW | 269.5° | .766 | .964 / .856 | 295   | 63    | 570       |
-| young-hall | YONG | 269.9° | .828 | .991 / 1.08 | 472   | 90    | 784       |
-| grissom    | GRIS | 270°   | .793 | .976 / .966 | 322   | 48    | 513       |
-| pao-hall   | PAO  | 1.5°   | .803 | .993 / .962 | 937   | 80    | 1525      |
-| shreve     | SHRV | −0.3°  | .831 | .991 / .983 | 1043  | 129   | 1433      |
-| harrison   | HARR | 269.5° | .826 | .987 / .981 | 967   | 138   | 1374      |
-| mccutcheon | MCUT | 90.4°  | .840 | .987 / .983 | 915   | 143   | 1417      |
-| potr       | POTR | −1°    | .792 | .929 / .982 | 540   | 70    | 956       |
+| building        | FMS  | θ      | IoU  | scale x/z   | walls | rooms | colliders |
+| --------------- | ---- | ------ | ---- | ----------- | ----- | ----- | --------- |
+| peirce          | 1158 | 359.5° | .850 | .981 / .971 | 177   | 54    | 357       |
+| stone-hall      | STON | −1.5°  | .872 | .980 / .982 | 605   | 96    | 878       |
+| matthews        | MTHW | 269.5° | .766 | .964 / .856 | 295   | 63    | 570       |
+| young-hall      | YONG | 269.9° | .828 | .991 / 1.08 | 472   | 90    | 784       |
+| grissom         | GRIS | 270°   | .793 | .976 / .966 | 322   | 48    | 513       |
+| pao-hall        | PAO  | 1.5°   | .803 | .993 / .962 | 937   | 80    | 1525      |
+| shreve          | SHRV | −0.3°  | .831 | .991 / .983 | 1043  | 129   | 1433      |
+| harrison        | HARR | 269.5° | .826 | .987 / .981 | 967   | 138   | 1374      |
+| mccutcheon      | MCUT | 90.4°  | .840 | .987 / .983 | 915   | 143   | 1417      |
+| potr            | POTR | −1°    | .792 | .929 / .982 | 540   | 70    | 956       |
+| owen            | OWEN | 0°     | .855 | .978 / .995 | 963   | 173   | 1487      |
+| tarkington      | TARK | 0°     | .864 | .966 / .902 | 999   | 173   | 1526      |
+| hamp            | HAMP | 51°    | .764 | .983 / .984 | 1294  | 135   | 1935      |
+| bindley         | BIND | 0°     | .870 | .974 / .958 | 540   | 112   | 964       |
+| brees           | BRES | 357.4° | .935 | .987 / 1    | 417   | 62    | 608       |
+| meredith        | MRDH | −0.2°  | .852 | .985 / .977 | 2746  | 97    | 2586      |
+| hawkins         | HAWK | 269.5° | .840 | .990 / .971 | 520   | 68    | 697       |
+| hull-band       | 1818 | 272°   | .833 | .946 / .865 | 16    | 6     | 56        |
+| frieda-parker   | PKRF | 270°   | .844 | .983 / .936 | 399   | 62    | 635       |
+| cov-haas        | HAAS | 266°   | .720 | .891 / .839 | 447   | 60    | 767       |
+| world-psych-sci | PSYC | 358.6° | .825 | .982 / .984 | 641   | 128   | 999       |
+| cov-tel         | TEL  | 0.4°   | .826 | .972 / .990 | 184   | 24    | 341       |
+| cov-chas        | CHAS | 46°    | .733 | .878 / .924 | 580   | 45    | 844       |
+| world-marriott  | MRRT | 270°   | .814 | .913 / .978 | 501   | 60    | 724       |
+| world-lambertus | LMBS | 0°     | .889 | .977 / .997 | 265   | 31    | 348       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
+cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a
+plan office. world-psych-sci's north-east stair tower is not on the plan, so it stays mass and its door stays shut.
+cov-chas' modelled door moved to the plan's corner vestibule, 3 m from the inner corner; the old spot opened into sealed
+rooms. world-marriott's two doors are cut through the curtain glass under the canopies. Its west-wing rooms have no
+doorway on the plan to the rest of the floor and stay shut (flood 80 %).
+
+Skipped: kozuch (KFPC). Its ground floor is a corridor-and-rooms strip about 140 × 30 m with a weight room about 50 m
+deep at one end, but the module's office block is 71 m deep along its whole length. The best registration (that block
+only, either hand) is IoU .52 at scale 1.07 / .72, which would leave about a third of the shell as solid mass.
+Registering against the whole L reaches only .29. It needs the module's massing narrowed first.
 
 ## Wiring a module
 
@@ -100,6 +125,9 @@ FMS sheets often miss entrance leaves, so list the module's real doors in `build
 `"exits": [{ "a": [x, z], "b": [x, z], "g": 0.45, "cut": 4.3 }]`: world door endpoints, optional grade above the module base
 (stoop bottom), optional aperture depth (a deep glazed lobby). The list replaces the detected exits and is carved 1.5 m
 each way through the plan's walls.
+`"exitSeeds": true` makes the connectivity pass also flood from the rooms the exits open into, not only from the largest
+circulation room. Use it where an outdoor breezeway splits the plan into blocks that the main flood can't reach
+(frieda-parker). It is off by default, so turning it on is the only way it changes a layout.
 Where the module already draws entrance steps, give the exit `"stoop": { "land", "run", "rise", "pad", "mesh": false }`
 (landing depth, tread run, riser, half-width beyond the door): colliders matching the drawn steps, no mesh (players
 could not climb drawn steps before: they had no colliders). `"stoop": false` builds none.

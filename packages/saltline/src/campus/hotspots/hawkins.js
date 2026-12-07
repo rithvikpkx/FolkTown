@@ -20,6 +20,8 @@ import {
   siteMats, membraneMat, brickTex, textTex, signQuad, terrainOf, drapeRibbon, drapePoly, campusLamp, trashCan, bench, bikeRow,
   condenser, car, dumpster, shrubLine, vCyl, rect,
 } from './lib/alt-dorms-north-kit.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hawkins.json';
 
 export const ID = 'hawkins';
 const VIEW = { x: 186, z: 556, yaw: -0.42 };
@@ -250,5 +252,6 @@ export async function build(G = {}) {
   const solids = VOLS.map((v) => Sd(v.ring, v.top));
   const disc = ring(DC, DR + DW / 2 + 0.5, 24);
   const clear = [disc, rect(ARM[0][0] - 3.5, 521, ARM[0][0] + 3.5, 563), YARD, CANOPY, ...beds];
-  return { id: ID, group, solids, boxes, terrainAware: true, view: VIEW, clear, update() {}, stats: { ...res.stats, trees: trees.length, baseY: +baseY.toFixed(2) } };
+  // room-kit ground floor from the plan (auto mode): the vestibule and the two slab-end doors open
+  return roomkit(null, LAYOUT, { baseY }).finish({ id: ID, group, solids, boxes, terrainAware: true, view: VIEW, clear, update() {}, stats: { ...res.stats, trees: trees.length, baseY: +baseY.toFixed(2) } }, { auto: true, stoops: false });
 }

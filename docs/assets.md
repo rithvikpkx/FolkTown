@@ -301,6 +301,8 @@ This section gathers the asset ledgers from every hifi team doc into one place: 
 | Limestone (brightened) | hifi/stewart/stone.jpg | stewart (G2) | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
 | Concrete paving | hifi/stewart/conc.jpg, hifi/hicks/conc.jpg | stewart, hicks (G2) | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
 | Brick pavers (tinted) | hifi/stewart/pavers.jpg | stewart (G2) | https://polyhaven.com/a/herringbone_pavement_03 | Poly Haven | CC0 |
+| Eugene Savage lobby mural (photo texture; source not recorded when it was added in c41c3190, 1 Dec) and its 1024 x 256 downscale for the hero interior (7 Dec, PIL Lanczos) | hifi/stewart/mural.jpg, hifi/stewart/mural-1k.jpg | stewart interior (lib/stewart-interior.js uses mural-1k.jpg) | unknown | unknown; artwork by Eugene Savage | **needs-clearance** |
+| Travertine009, 1K colour map resized to 1024², saturation -30 %, brightness +4 %, faint slab joints drawn on (7 Dec, PIL) | hifi/stewart/travertine-1k.jpg | stewart interior, lobby walls (lib/stewart-interior.js) | https://ambientcg.com/view?id=Travertine009 | ambientCG (Lennart Demes) | CC0 |
 | Brick (Hicks, low contrast) | hifi/hicks/brick.jpg | hicks (G2) | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
 | Grey pavers (cycleway) | hifi/hicks/pavers.jpg | hicks (G2) | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
 | Grass | hifi/hicks/grass.jpg | hicks (G2) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
@@ -424,6 +426,8 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Knoy: shared `academic-core/brick` tinted, parallax glass, canvas flag, far walls | as above / generated in code | Poly Haven / FolkTown | CC0 / n/a |
 | Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
+| Stewart interior reference photos (not shipped) `reference/hifi-v2/interiors/stewart/photo-fowler-hall-from-rear.jpg`, `photo-lobby.jpg` | https://commons.wikimedia.org/wiki/File:20190402-OSEC-TC-0215_(47580842761).jpg, https://commons.wikimedia.org/wiki/File:Secretary_Perdue_visits_Purdue_University_College_of_Agriculture_(20190402-OSEC-TC-0252).jpg (listed in `reference/hifi-v2/interiors/stewart/sources.txt`) | USDA, Tom Campbell | needs-clearance (Commons: US government work) |
+| Stewart interior canvas textures (terrazzo, theatre carpet, wood panel, sign atlas with the book-spine tile) | generated in code (lib/stewart-interior.js) | FolkTown | n/a |
 | Elliott interior terrazzo `hifi/elliott/terrazzo.jpg` | https://polyhaven.com/a/terrazzo_tiles | Poly Haven | CC0 |
 | Elliott stage deck `hifi/elliott/stage-planks.jpg` | https://polyhaven.com/a/dark_wooden_planks | Poly Haven | CC0 |
 | Elliott curtain velour `hifi/elliott/velour.jpg` (red-toned) | https://polyhaven.com/a/velour_velvet | Poly Haven | CC0 |
@@ -469,7 +473,9 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
 | interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
-| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench, doors, lectern; tinted dark for the lecture hall's walnut tables and acoustic panels) | see the rows above | ambientCG | CC0 |
+| interior canvas textures (drawn roller blinds, Hohmann-transfer lecture slide; the slide canvas also carries the corridor prints: wayfinding sign strips, restroom plaque, display-case label, notice-board flyers) | arms interior (lecture hall, corridor) | generated in code | n/a | n/a |
+| Armstrong Hall interior reference photos (not shipped) `reference/alt/arms/interior/` | `reference/alt/arms/interior/sources.txt` (new: planetkushal on Flickr, the capsule; Lokyam on Commons, the lunar sample display) | various | planetkushal CC BY-NC-SA 2.0 (needs-clearance); Lokyam CC BY-SA 4.0; others as listed there |
 | `public/campus/hotspots/academic-eng/granite-tile.jpg` (1024², 1.8 m per tile) | msee interior floor and stair treads | https://polyhaven.com/a/granite_tile_03 | Charlotte Baglioni (Poly Haven) | CC0 |
 | `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |

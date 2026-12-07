@@ -8,6 +8,8 @@
 //    areaway at the south end);
 //  - an east annex 11 x 24.5 m with its own lower hip roof.
 import { covModule, rect, panel } from './lib/alt-academic-core-cov.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/cov-haas.json';
 
 const XW = -209.5, XE = -181.2, ZN = 25.2, ZS = 77.9, EAVE = 10.4;
 const FP = [[-209.7, 25.3], [-209.6, 34.7], [-209.6, 36.9], [-209.6, 42], [-209.3, 78], [-199.6, 77.9], [-198.7, 77.9], [-184.1, 77.8], [-181, 77.8], [-181.1, 60.7], [-180.4, 60.7], [-180.4, 63.8], [-170.1, 63.7], [-170.2, 62.1], [-170.2, 51.3], [-170.3, 40.6], [-170.3, 39.3], [-180.6, 39.3], [-180.5, 42], [-181.2, 42], [-181.3, 25.1], [-199.8, 25.2], [-206.1, 25.3]];
@@ -52,5 +54,6 @@ export async function build() {
       }
     },
   });
-  return r;
+  // ground floor from the FMS plan (room kit, auto mode): the south door opens; colliders for the drawn flight
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true });
 }

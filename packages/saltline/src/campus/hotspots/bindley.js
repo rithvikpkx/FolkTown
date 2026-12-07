@@ -16,6 +16,8 @@ import { nightPaneGlass } from './lib/glass.js';
 import { std } from './lib/common.js';
 import { agwMats } from './lib/alt-dorms-w-ag-west.js';
 import { NOTREES, discoMats, silverTex, skin, glassWall, poleLamp, signWall, letterMat, walkIn, replantD } from './lib/alt-dorms-w-disco.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/bindley.json';
 
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const arc = (cx, cz, r, a0, a1, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
@@ -195,5 +197,6 @@ export async function build() {
   const h = K.finish({ solids, centre: [-792, 502], trees, stats: {} });
   h.treeBounds = 'real'; // world: canopies would stretch the loader flatten over the south slope (trec.js precedent)
   const vx = -745, vz = 430, tx = -790, tz = 480;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752220'] };
+  // room-kit ground floor from the plan (auto mode): the east vestibule, the south-east vestibule at the covered walk and the west door open
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752220'] }, { auto: true, stoops: false });
 }

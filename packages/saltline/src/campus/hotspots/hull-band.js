@@ -18,6 +18,8 @@ import { ribMat } from './lib/alt-fields-corec-metal.js';
 import * as SP from './lib/alt-fields-corec-sports.js';
 import { CanvasTexture, SRGBColorSpace, RepeatWrapping } from 'three';
 import data from './data/corec-west.json';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hull-band.json';
 
 const PO = (n) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n });
 const PS = [1 / 1.2, 1 / 1.2];
@@ -255,5 +257,6 @@ export async function build(G = {}) {
   // team world: the near-camera grass tufts stay off the asphalt, walks, courts, sand and apron (they speckled the field white)
   const noGrass = [FR, ...blocks.map(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), [[-980.5, -143.5], [-963.2, -143.5], [-963.2, -98.6], [-980.5, -98.6]],
     [[-982.5, -97.6], [-865.6, -97.6], [-865.6, -92.2], [-982.5, -92.2]], [[-983.5, -97.6], [-977.8, -97.6], [-977.8, -39.3], [-983.5, -39.3]], [[-868.4, -77.6], [-853.6, -77.6], [-853.6, -71.8], [-868.4, -71.8]]];
-  return { ...out, terrainAware: true, replaces: ['way/1167600633', 'way/301911805'], clear: [SITE], noGrass, view };
+  // room-kit ground floor of the band building from the plan (auto mode): the west, east and north doors open
+  return roomkit(null, LAYOUT, { baseY }).finish({ ...out, terrainAware: true, replaces: ['way/1167600633', 'way/301911805'], clear: [SITE], noGrass, view }, { auto: true, stoops: false });
 }

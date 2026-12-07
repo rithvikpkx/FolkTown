@@ -7,16 +7,18 @@
 //   raised auditorium box 20.2 m), Street View 2023 (west lobby: 3 tall chamfered limestone portals with 4-light glazing and white
 //   grille band, broad granite stair with rails, flanking small stone-framed windows, limestone planters, corner pilaster, carved
 //   figural relief; NW block west face: stone plinth, two stone-framed doors on stair landings, belt course, 5 square windows).
-//   Interior plan: reference/hifi-v2/interiors/stewart-hicks/layout-spec.md (West Lobby with the Eugene Savage mural, Loeb Playhouse
-//   doors, HSSE Library rotunda desk, Welcome Center glazed drum, the South Grand Corridor out to Hicks, east doors to the PMU court).
-// Walk-in: Memorial Mall -> 6 granite risers -> the three open portals -> West Lobby (floor +0.95) -> Grand Corridor -> east foyer
-//   stair -> PMU courtyard doors (landing, steps, ADA ramp); two south foyers (stair down to grade) open toward Hicks.
-// LOD: near = full detail; far (> FAR m from the centre) = one quad per wall + window strips; roofs, ground and interiors always drawn.
-import { Group, MeshStandardMaterial } from 'three';
+//   Interior: lib/stewart-interior.js, from the official plans + photos (reference/hifi-v2/interiors/stewart/layout-spec.md): West
+//   Lobby (vestibules, the Eugene Savage mural, Loeb Playhouse doors), Grand Corridor, Fowler Hall (raked house, rear soffit with the
+//   control-room window, proscenium, apron, stage), HSSE Library rotunda, Welcome Center drum, east foyer, south foyers to Hicks.
+// Walk-in: Memorial Mall -> 6 granite risers -> the three open portals -> vestibules -> West Lobby (floor +0.95) -> Grand Corridor ->
+//   Fowler Hall (rear doors) / east foyer stair -> PMU courtyard doors (landing, steps, ADA ramp); two south foyers open toward Hicks.
+// LOD: near = full detail; far (> FAR m from the centre) = one quad per wall + window strips; roofs and ground always drawn; the
+//   interior meshes are built lazily on approach (colliders, nav and lights are eager).
+import { Group } from 'three';
 import { Kit, assemble, frame, mats, orient, P } from './lib/g2-southeast-sh-kit.js';
 import { fillPoly } from './lib/common.js';
 import { clearArchGlassMaterial, parallaxGlassMaterial } from './lib/glass.js';
-import { createInterior } from './lib/interior-kit.js';
+import { stewartInterior } from './lib/stewart-interior.js';
 
 const FAR = 250, C = [117, 245];
 const EAVE = 12.6, DEP = 4.8, SLOPE = 0.625; // 32 deg
@@ -37,9 +39,9 @@ const PAD = [[40.5, 198.8], [182.1, 198.8], [182.1, 291.0], [40.5, 291.0]]; // g
 // closed (not enterable) masses: [x0, z0, x1, z1, height]
 const CLOSED = [[47.6, 203.8, 83, 234.4, 15.6], [83, 198.8, 97.4, 234.4, 23], [97.4, 203.8, 107.4, 234.4, 9], [107.4, 220.5, 129.2, 226.6, 5.6],
   [66, 234.4, 134.9, 237.9, 15.6], [107.4, 226.6, 134.9, 234.4, 15.6], [112.1, 237.9, 134.9, 268, 20.2], [134.9, 258.4, 173.3, 268, 15.6], [173.3, 260.6, 182, 268, 15.6],
-  [79, 274.8, 82.3, 291.1, 15.6], [89.7, 274.8, 93.2, 291, 15.6], [93.2, 274.8, 146.6, 287.6, 15.6], [146.6, 274.8, 150.3, 290.9, 15.6], [157.7, 274.8, 162, 290.8, 15.6],
-  [51.1, 275, 79, 289.6, 9.4]];
-const std = (color, rough = 0.85, metal = 0) => new MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+  [89.7, 274.8, 93.2, 291, 15.6], [93.2, 274.8, 146.6, 287.6, 15.6], [146.6, 274.8, 150.3, 290.9, 15.6], [157.7, 274.8, 162, 290.8, 15.6]];
+// grass / tree / massing cover = the masses as they were before Fowler Hall was hollowed out (lib/stewart-interior.js closes its shell)
+const COVER_RECTS = [...CLOSED, [79, 274.8, 82.3, 291.1], [51.1, 275, 79, 289.6]];
 const rectXZ = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 // quad with an explicit facing normal (Buf normals follow the winding)
 const qn = (B, a, b, c, d, n, uvs) => {
@@ -81,7 +83,6 @@ export async function build(G = {}, zone = {}) {
     banner: { color: 0x17181b, rough: 0.8 },
     gold: { color: 0xc5a052, rough: 0.6 },
     relief: { map: 'relief.jpg', fb: 0xc9bfa8, rough: 0.9 },
-    mural: { map: 'mural.jpg', fb: 0x8a7a5a, rough: 0.85 },
   });
   M.pglass = clearArchGlassMaterial(); // ground-floor portals, lobby windows, Welcome Center windows: see-through into the real rooms
   M.glass = parallaxGlassMaterial({ room: [3.0, 3.9, 5.0], seed: 3 }); // upper office / classroom floors
@@ -89,14 +90,6 @@ export async function build(G = {}, zone = {}) {
   const N = new Kit(M, S), F = new Kit(M, S), R = new Kit(M, S);
   const boxes = [], solids = [];
   const wbox = (x0, y0, z0, x1, y1, z1, surface = 'concrete') => boxes.push({ min: [Math.min(x0, x1), y0, Math.min(z0, z1)], max: [Math.max(x0, x1), y1, Math.max(z0, z1)], surface });
-
-  // interiors: K0 = foyers at grade (module base), K1 = main floor (+0.95)
-  const IM = {
-    wall: std(0xe6dfd2, 0.9), floor: std(0xb9b2a6, 0.35), trim: std(0xd8cbb0, 0.7), wood: std(0x6b4a32, 0.55), ceiling: std(0xf1ede4, 0.95),
-    carpet: std(0x6a3b33, 0.97), fabric: std(0x2f3e55, 0.95), gold: std(0xcfb991, 0.5, 0.3), dark: std(0x2a2724, 0.8),
-  };
-  const K0 = createInterior({ baseY: BY, name: 'stewart-foyers', materials: IM });
-  const K1 = createInterior({ baseY: BY + FL, name: 'stewart-main', materials: IM });
 
   // ---------- helpers ----------
   const win = (u0, u1, y0, y1, o = {}) => ({ u0, u1, y0, y1, frame: true, fw: 0.16, fp: 0.06, dep: 0.22, ...o });
@@ -144,7 +137,7 @@ export async function build(G = {}, zone = {}) {
   for (let i = 0; i < U.length; i++) {
     const W = frame(U[i], U[(i + 1) % U.length]), kind = kindOf(W), mx = W.ax + (W.dx * W.L) / 2, mz = W.az + (W.dz * W.L) / 2;
     if (kind === 'skip') continue;
-    if (kind === 'inL') { // below 8.95 these faces are inside the lobby (interior walls drawn by K1); exterior bits stay brick
+    if (kind === 'inL') { // below 8.95 these faces are inside the lobby (interior walls drawn by lib/stewart-interior.js); exterior bits stay brick
       N.wq('brick', W, 0, W.L, 8.95, 11.9); F.wq('brick', W, 0, W.L, 8.95, 11.9);
       const ex = Math.abs(mz - 234.4) < 0.5 ? [[47.6, 234.4], [50.9, 234.4]] : Math.abs(mx - 79) < 0.5 ? [[79, 289.6], [79, 291.1]] : null;
       if (ex) { const a = u4(W, ...ex[0]), b = u4(W, ...ex[1]), ua = Math.max(0, Math.min(a, b)), ub = Math.min(W.L, Math.max(a, b)); N.wq('brick', W, ua, ub, 0.5, 8.95); F.wq('brick', W, ua, ub, 0, 8.95); plinth(W, ua, ub); }
@@ -345,186 +338,24 @@ export async function build(G = {}, zone = {}) {
     N.box('stone', 182.0, 3.55, 269.3, 183.7, 3.8, 274.7); // limestone canopy over the courtyard doors
   }
 
-  // ======================= walk-in interior =======================
-  // ---------- floors and foyer stairs ----------
-  K1.slab({ x0: 51.0, z0: 234.4, x1: 66.0, z1: 268.0 }, 0, { thick: FL }); // West Lobby (terrazzo)
-  K1.slab({ x0: 51.0, z0: 268.0, x1: 175.8, z1: 274.8 }, 0, { thick: FL }); // Grand Corridor
-  K1.slab({ x0: 66.0, z0: 237.9, x1: 112.1, z1: 268.0 }, 0, { thick: FL, mat: 'carpet' }); // HSSE Library
-  K1.slab({ x0: 162.0, z0: 274.8, x1: 181.75, z1: 287.3 }, 0, { thick: FL }); // Welcome Center
-  K1.slab({ x0: 82.3, z0: 274.8, x1: 89.7, z1: 280.5 }, 0, { thick: FL }); // south passages
-  K1.slab({ x0: 150.3, z0: 274.8, x1: 157.7, z1: 280.5 }, 0, { thick: FL });
-  K0.slab({ x0: 175.8, z0: 268.0, x1: 182.0, z1: 274.8 }, 0, { thick: 0.15 }); // east foyer
-  K0.slab({ x0: 82.3, z0: 280.5, x1: 89.7, z1: 291.0 }, 0, { thick: 0.15 }); // south foyers
-  K0.slab({ x0: 150.3, z0: 280.5, x1: 157.7, z1: 290.8 }, 0, { thick: 0.15 });
-  const stairE = K0.stairs({ x: 177.3, z: 271.5, dir: [-1, 0], width: 5.8, rise: FL, mat: 'floor', riserMat: 'trim', railMat: 'gold' });
-  const stairS1 = K0.stairs({ x: 86, z: 282, dir: [0, -1], width: 5.6, rise: FL, mat: 'floor', riserMat: 'trim', railMat: 'gold' });
-  const stairS2 = K0.stairs({ x: 154, z: 282, dir: [0, -1], width: 5.6, rise: FL, mat: 'floor', riserMat: 'trim', railMat: 'gold' });
-
-  // ---------- West Lobby ----------
-  {
-    const xl = (z) => xw(z) + 0.75, LA = [xl(234.75), 234.75], LB = [xl(274.5), 274.5], pu = (zc) => zc - 234.75;
-    // west lining behind the portals: open double glass doors under clear transoms, small clear windows
-    K1.wallWithOpenings(LA, LB, {
-      y0: 0, y1: 2.15, thick: 0.16, mat: 'trim',
-      doors: PORTALS.map((zc) => ({ u0: pu(zc) - 1.8, u1: pu(zc) + 1.8, y1: 2.15, glass: true })),
-      windows: [236.1, 237.75, 239.4, 261.7, 263.35, 265.0].map((zc) => ({ u0: pu(zc) - 0.5, u1: pu(zc) + 0.5, y0: 0.4, y1: 1.8 })),
-    });
-    K1.wallWithOpenings(LA, LB, { y0: 2.15, y1: 7.15, thick: 0.16, mat: 'trim', windows: PORTALS.map((zc) => ({ u0: pu(zc) - 1.8, u1: pu(zc) + 1.8, y0: 2.15, y1: 5.85 })) });
-    // north wall: Loeb Playhouse doors (walnut pairs under a gold name band)
-    K1.wallWithOpenings([66.0, 234.6], [xw(234.6) + 0.05, 234.6], { y1: 7.15, thick: 0.3 });
-    const WD = K1.buf('wood'), GD = K1.buf('gold'), TR = K1.buf('trim'), DK = K1.buf('dark');
-    for (const xc of [55.8, 61.2]) {
-      K1.box(TR, xc, 1.55, 234.8, 3.8, 3.1, 0.06);
-      K1.box(WD, xc - 0.83, 1.4, 234.85, 1.6, 2.8, 0.06); K1.box(WD, xc + 0.83, 1.4, 234.85, 1.6, 2.8, 0.06);
-      for (const s of [-0.12, 0.12]) K1.box(GD, xc + s, 1.15, 234.9, 0.04, 0.7, 0.04);
-    }
-    K1.box(GD, 58.5, 3.55, 234.82, 8.6, 0.4, 0.05); K1.box(DK, 58.5, 3.55, 234.85, 6.4, 0.16, 0.02); // LOEB PLAYHOUSE lettering band
-    // east: one 0.6 m wall shared with the HSSE Library (glass doors), the Eugene Savage mural on its lobby face
-    K1.wallWithOpenings([66.0, 268.0], [66.0, 234.75], { y1: 7.15, thick: 0.6, doors: [{ u0: 7.5, u1: 9.5, y1: 2.4, glass: true }] });
-    qn(K1.buf(M.mural), [65.69, 2.65, 240.5], [65.69, 2.65, 258.0], [65.69, 6.95, 258.0], [65.69, 6.95, 240.5], [-1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    K1.box(TR, 65.64, 2.5, 249.25, 0.12, 0.3, 17.9); K1.box(TR, 65.64, 7.08, 249.25, 0.12, 0.26, 17.9); // travertine frame
-    K1.box(TR, 65.64, 4.8, 240.35, 0.12, 4.6, 0.3); K1.box(TR, 65.64, 4.8, 258.15, 0.12, 4.6, 0.3);
-    K1.box(GD, 65.6, 2.3, 249.25, 0.03, 0.12, 3.0); // name plate
-    // coffered ceiling, gold pendant lights
-    qn(K1.buf('ceiling'), [51.0, 7.15, 234.75], [66.0, 7.15, 234.75], [66.0, 7.15, 268.0], [51.0, 7.15, 268.0], [0, -1, 0]);
-    for (let x = 53.5; x < 65.8; x += 2.5) K1.box(TR, x, 6.97, 251.4, 0.22, 0.36, 33.2);
-    for (let z = 237.2; z < 267.9; z += 2.5) K1.box(TR, 58.6, 6.97, z, 14.8, 0.36, 0.22);
-    K1.box(K1.buf('wall'), 58.8, 5.675, 268.05, 14.4, 2.95, 0.3); // bulkhead down to the corridor ceiling
-    for (const zc of [242.0, 251.0, 260.0]) {
-      K1.box(K1.buf('light'), 58.5, 6.05, zc, 1.1, 0.06, 1.1); K1.box(GD, 58.5, 6.1, zc, 1.3, 0.1, 1.3);
-      for (const [dx, dz] of [[-0.6, -0.6], [0.6, 0.6]]) K1.beam(GD, [58.5 + dx, 6.15, zc + dz], [58.5 + dx, 7.15, zc + dz], 0.025);
-      K1.light(58.5, 5.7, zc, { intensity: 14, distance: 18, color: 0xffeccc });
-    }
-    K1.loungeSeating(55.6, 240.4, { yaw: 0 }); K1.loungeSeating(55.6, 262.3, { yaw: Math.PI });
-    K1.interior({ x0: 51.0, z0: 234.4, x1: 66.0, z1: 268.0 }, 0, 7.15);
-  }
-
-  // ---------- South Grand Corridor (x 51.8..175.8, z 268..274.8) ----------
-  {
-    const TR = K1.buf('trim'), GD = K1.buf('gold'), WD = K1.buf('wood'), DK = K1.buf('dark');
-    const north = [[99.0, 101.4]], south = [[82.6, 89.4], [150.6, 157.4], [163.0, 175.0]];
-    K1.wallWithOpenings([175.8, 268.2], [66.3, 268.2], { y1: 4.2, thick: 0.3, doors: [{ u0: 175.8 - 101.4, u1: 175.8 - 99.0, y1: 2.6, glass: true }] });
-    K1.wallWithOpenings([51.8, 274.65], [175.8, 274.65], {
-      y1: 4.2, thick: 0.3,
-      doors: south.map(([a, b]) => ({ u0: a - 51.8, u1: b - 51.8, y1: 3.6 })),
-      windows: [{ u0: 132 - 51.8, u1: 146 - 51.8, y0: 0.6, y1: 2.8 }],
-    });
-    K1.ceilingGrid({ x0: 51.86, z0: 268.35, x1: 175.8, z1: 274.5 }, 4.2, { maxLights: 4, intensity: 11, distance: 18 });
-    // travertine pilasters every 7.2 m (skipping openings), gold-leaf frieze line
-    for (let x = 69.6; x < 175; x += 7.2) {
-      if (!north.some(([a, b]) => x > a - 0.9 && x < b + 0.9)) K1.box(TR, x, 2.1, 268.42, 0.75, 4.2, 0.14);
-      if (!south.some(([a, b]) => x > a - 0.9 && x < b + 0.9) && !(x > 131.2 && x < 146.8)) K1.box(TR, x, 2.1, 274.43, 0.75, 4.2, 0.14);
-    }
-    for (const z of [268.37, 274.48]) K1.box(GD, 113.8, 3.6, z, 124, 0.06, 0.02);
-    // Fowler Hall doors (decorative) on the south wall, Team Store window display
-    for (const xc of [60.5, 66.5]) { K1.box(TR, xc, 1.5, 274.47, 3.4, 3.0, 0.05); K1.box(WD, xc - 0.73, 1.35, 274.43, 1.42, 2.7, 0.05); K1.box(WD, xc + 0.73, 1.35, 274.43, 1.42, 2.7, 0.05); }
-    K1.box(GD, 63.5, 3.35, 274.45, 6.0, 0.3, 0.04);
-    K1.box(DK, 139, 1.7, 275.6, 14, 3.4, 0.05);
-    for (const y of [0.6, 1.3, 2.0]) K1.box(TR, 139, y, 275.3, 13.8, 0.04, 0.5);
-    for (let k = 0; k < 18; k++) { const x = 132.6 + k * 0.75, y = [0.62, 1.32, 2.02][k % 3]; K1.box(k % 2 ? GD : DK, x, y + 0.2, 275.25, 0.42, 0.36 + (k % 3) * 0.04, 0.3); }
-    K1.box(GD, 139, 3.15, 274.47, 6, 0.3, 0.04); // TEAM STORE sign
-    K1.interior({ x0: 51.0, z0: 268.0, x1: 175.8, z1: 274.8 }, 0, 4.2);
-  }
-
-  // ---------- east foyer (grade) + PMU courtyard doors ----------
-  K0.wallWithOpenings([175.8, 268.2], [181.75, 268.2], { y1: 5.15, thick: 0.3 });
-  K0.wallWithOpenings([175.8, 274.65], [181.6, 274.65], { y1: 5.15, thick: 0.3 });
-  K0.wallWithOpenings([181.75, 274.8], [181.75, 268.0], { y1: 5.15, thick: 0.3, doors: [{ u0: 0.8, u1: 4.8, y1: 3.2, glass: true }] });
-  K0.ceilingGrid({ x0: 175.8, z0: 268.35, x1: 181.6, z1: 274.5 }, 5.15, { lights: false });
-  K0.interior({ x0: 175.8, z0: 268.0, x1: 182.0, z1: 274.8 }, 0, 5.15);
-
-  // ---------- south passages + foyers toward Hicks ----------
-  for (const [xa, xb, zL, xc] of [[82.45, 89.55, 290.85, 86], [150.45, 157.55, 290.6, 154]]) {
-    K0.wallWithOpenings([xa, 274.8], [xa, zL - 0.15], { y1: 5.15, thick: 0.3 });
-    K0.wallWithOpenings([xb, zL - 0.15], [xb, 274.8], { y1: 5.15, thick: 0.3 });
-    K0.wallWithOpenings([xa - 0.15, zL], [xb + 0.15, zL], { y1: 5.15, thick: 0.3, doors: [{ u0: xc - 1.8 - (xa - 0.15), u1: xc + 1.8 - (xa - 0.15), y1: 3.1, glass: true }] });
-    K0.ceilingGrid({ x0: xa + 0.15, z0: 274.8, x1: xb - 0.15, z1: zL - 0.15 }, 5.15, { lights: false });
-    K0.box(K0.buf('gold'), xc, 4.05, 274.95, 3.2, 0.28, 0.04); // HICKS -> sign over the passage
-    K0.interior({ x0: xa - 0.15, z0: 274.8, x1: xb + 0.15, z1: zL + 0.15 }, 0, 5.15);
-  }
-
-  // ---------- Welcome Center with the glazed drum ----------
-  {
-    K1.wallWithOpenings([162.15, 274.8], [162.15, 287.15], { y1: 4.2, thick: 0.3 });
-    K1.wallWithOpenings([181.75, 287.0], [162.3, 287.0], { y1: 4.2, thick: 0.3 });
-    K1.wallWithOpenings([181.75, 274.8], [181.75, 287.0], { y1: 4.2, thick: 0.3, windows: eastWins.map(([za, zb]) => ({ u0: za - 274.8, u1: zb - 274.8, y0: 0.15, y1: 2.15 })) });
-    K1.ceilingGrid({ x0: 162.3, z0: 274.8, x1: 181.6, z1: 286.85 }, 4.2, { lights: false });
-    const [cx, cz, r] = [172, 281, 1.6], GL = K1.buf('glass'), BR = K1.buf('gold'), n = 16;
-    for (let i = 0; i < n; i++) {
-      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, am = (a0 + a1) / 2;
-      const p0 = [cx + r * Math.cos(a0), cz + r * Math.sin(a0)], p1 = [cx + r * Math.cos(a1), cz + r * Math.sin(a1)];
-      qn(GL, [p0[0], 0.12, p0[1]], [p1[0], 0.12, p1[1]], [p1[0], 2.5, p1[1]], [p0[0], 2.5, p0[1]], [Math.cos(am), 0, Math.sin(am)]);
-      K1.beam(BR, [p0[0], 0.06, p0[1]], [p1[0], 0.06, p1[1]], 0.12); K1.beam(BR, [p0[0], 2.56, p0[1]], [p1[0], 2.56, p1[1]], 0.12);
-      if (i % 4 === 0) K1.beam(BR, [p0[0], 0.1, p0[1]], [p0[0], 2.52, p0[1]], 0.05);
-    }
-    K1.box(K1.buf('dark'), cx, 0.5, cz, 1.2, 1.0, 1.2); K1.box(BR, cx, 1.35, cz, 0.7, 0.7, 0.12); // display plinth + gold block-P plaque
-    K1.collide(rectXZ(cx - r, cz - r, cx + r, cz + r), 0, 2.6, { surface: 'glass' });
-    K1.box(K1.buf('wood'), 166.5, 0.52, 285.4, 3.4, 1.04, 0.75); K1.box(K1.buf('trim'), 166.5, 1.06, 285.4, 3.6, 0.05, 0.9);
-    K1.collide(rectXZ(164.7, 284.9, 168.3, 285.9), 0, 1.1, { surface: 'wood' });
-    K1.loungeSeating(177.5, 283.5, { yaw: Math.PI, n: 2 });
-    K1.light(cx, 3.7, cz, { intensity: 11, distance: 15 });
-    K1.interior({ x0: 162.0, z0: 274.8, x1: 181.9, z1: 287.3 }, 0, 4.2);
-  }
-
-  // ---------- HSSE Library: rotunda with a circular desk, stacks, study tables ----------
-  {
-    const TR = K1.buf('trim'), WD = K1.buf('wood'), CB = K1.buf('ceiling'), LT = K1.buf('light');
-    K1.wallWithOpenings([66.3, 238.05], [111.95, 238.05], { y1: 4.25, thick: 0.3 });
-    K1.wallWithOpenings([111.95, 238.05], [111.95, 268.05], { y1: 4.25, thick: 0.3 });
-    const [rx, rz] = [100.5, 251], RQ = 6.6, CH = 4.25, DH = 5.6;
-    K1.ceilingGrid({ x0: 66.3, z0: 238.2, x1: 111.8, z1: rz - RQ }, CH, { lights: false });
-    K1.ceilingGrid({ x0: 66.3, z0: rz + RQ, x1: 111.8, z1: 268.05 }, CH, { lights: false });
-    K1.ceilingGrid({ x0: 66.3, z0: rz - RQ, x1: rx - RQ, z1: rz + RQ }, CH, { lights: false });
-    K1.ceilingGrid({ x0: rx + RQ, z0: rz - RQ, x1: 111.8, z1: rz + RQ }, CH, { lights: false });
-    const n = 32, cp = (a, rr) => [rx + rr * Math.cos(a), rz + rr * Math.sin(a)];
-    for (let i = 0; i < n; i++) { // square-to-circle ceiling, drum wall, shallow dome disc with an oculus light
-      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2, am = (a0 + a1) / 2;
-      const s0 = RQ / Math.max(Math.abs(Math.cos(a0)), Math.abs(Math.sin(a0))), s1 = RQ / Math.max(Math.abs(Math.cos(a1)), Math.abs(Math.sin(a1)));
-      const c0 = cp(a0, RQ), c1 = cp(a1, RQ), q0 = cp(a0, s0), q1 = cp(a1, s1), d0 = cp(a0, 1.4), d1 = cp(a1, 1.4);
-      qn(CB, [c0[0], CH, c0[1]], [c1[0], CH, c1[1]], [q1[0], CH, q1[1]], [q0[0], CH, q0[1]], [0, -1, 0]);
-      qn(CB, [c0[0], CH, c0[1]], [c1[0], CH, c1[1]], [c1[0], DH, c1[1]], [c0[0], DH, c0[1]], [-Math.cos(am), 0, -Math.sin(am)]);
-      qn(CB, [c0[0], DH, c0[1]], [c1[0], DH, c1[1]], [d1[0], DH, d1[1]], [d0[0], DH, d0[1]], [0, -1, 0]);
-      qn(LT, [d0[0], DH - 0.01, d0[1]], [d1[0], DH - 0.01, d1[1]], [rx, DH - 0.01, rz], [rx, DH - 0.01, rz], [0, -1, 0]);
-      K1.beam(TR, [c0[0], CH - 0.12, c0[1]], [c1[0], CH - 0.12, c1[1]], 0.24); // ring beam
-    }
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2 + Math.PI / 12, p = cp(a, 6.2); K1.column(p[0], p[1], { r: 0.32, y1: CH, mat: 'trim', seg: 10 }); }
-    // circular service desk r 2.4 (opening to the east for the staff)
-    const nd = 20;
-    for (let i = 0; i < nd; i++) {
-      if (i === 0 || i === nd - 1) continue;
-      const a0 = (i / nd) * Math.PI * 2, a1 = ((i + 1) / nd) * Math.PI * 2, am = (a0 + a1) / 2, len = 2 * 2.4 * Math.sin(Math.PI / nd) + 0.02;
-      const p = cp(am, 2.4), ry = Math.atan2(-Math.cos(am), -Math.sin(am));
-      K1.box(WD, p[0], 0.5, p[1], len, 1.0, 0.5, ry); K1.box(TR, p[0], 1.03, p[1], len + 0.04, 0.06, 0.62, ry);
-      const o0 = cp(a0, 2.7), o1 = cp(a1, 2.7), i0 = cp(a0, 2.1), i1 = cp(a1, 2.1);
-      K1.collide([i0, o0, o1, i1], 0, 1.06, { surface: 'wood' });
-    }
-    // stacks: three double-faced rows + a north wall run
-    for (const z of [242.0, 246.0, 250.0]) { K1.bookshelves([69.5, z], [75.5, z], { shelves: 4 }); K1.bookshelves([75.5, z], [69.5, z], { shelves: 4 }); }
-    K1.bookshelves([78.0, 238.22], [91.0, 238.22], { shelves: 4 });
-    K1.studyTables({ x0: 79.0, z0: 242.5, x1: 91.5, z1: 254.5 });
-    K1.loungeSeating(75.0, 264.6, { yaw: 0 });
-    K1.box(K1.buf('gold'), 100.5, 3.6, 267.88, 5.0, 0.3, 0.04); // HSSE LIBRARY sign over the corridor door
-    K1.light(rx, 4.9, rz, { intensity: 14, distance: 16 });
-    K1.light(72.5, 3.8, 246.0, { intensity: 10, distance: 14 });
-    K1.light(85.2, 3.8, 248.5, { intensity: 10, distance: 14 });
-    K1.interior({ x0: 66.0, z0: 237.9, x1: 112.1, z1: 268.0 }, 0, DH);
-  }
-  void stairE; void stairS1; void stairS2;
 
   // ---------- closed masses (colliders) ----------
   for (const [x0, z0, x1, z1, h] of CLOSED) solids.push({ poly: rectXZ(x0, z0, x1, z1), baseY: BY - 2, topY: BY + h, surface: 'brick' });
   solids.push({ poly: NE.map((p) => [p[0], p[1]]), baseY: BY - 2, topY: BY + 15.4, surface: 'brick' });
 
-  const ext = assemble('stewart-ext', R, N, F, C, FAR), I0 = K0.finish(), I1 = K1.finish();
+  // walk-in interior (lib/stewart-interior.js): colliders, nav and lights now, meshes on approach
+  const I = stewartInterior({ BY, xw, portals: PORTALS, eastWins });
+
+  const ext = assemble('stewart-ext', R, N, F, C, FAR);
   ext.group.position.y = BY;
-  const group = new Group(); group.name = 'stewart'; group.add(ext.group, K0.group, K1.group);
-  const trisI = I0.tris + I1.tris;
-  const stats = { ...ext.stats, tris: ext.stats.tris + trisI, trisInterior: trisI, lights: I0.lights.length + I1.lights.length };
+  const group = new Group(); group.name = 'stewart'; group.add(ext.group);
+  const stats = { ...ext.stats, lights: I.lights.length };
   group.userData.stats = stats;
   return {
     id: 'stewart', group, footprints: [FP], replaces: ['way/117146484'], terrainAware: true,
     clear: [FP.map((p) => p.slice()), rectXZ(40.5, 199, 51, 291.5), rectXZ(182, 266, 187, 290)],
-    solids: [...solids, ...I0.solids, ...I1.solids], boxes: [...boxes, ...I0.boxes, ...I1.boxes],
-    interiorBoxes: [...I0.interiorBoxes, ...I1.interiorBoxes], lights: [...I0.lights, ...I1.lights], navOpen: [...I0.navOpen, ...I1.navOpen], stats,
+    solids: [...solids, ...I.solids], boxes: [...boxes, ...I.boxes],
+    interiorBoxes: I.interiorBoxes, lights: I.lights, navOpen: I.navOpen, noGrass: I.noGrass, interior: I.interior, stats,
+    covers: [...COVER_RECTS.map(([x0, z0, x1, z1]) => rectXZ(x0, z0, x1, z1)), NE.map((p) => [p[0], p[1]]), ...I.solids.map((s) => s.poly)],
   };
 }

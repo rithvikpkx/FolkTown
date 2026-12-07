@@ -318,6 +318,32 @@ G3's module (1903 brick block with two Ionic east porches and the west balcony p
 
 R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to 8.4, third 9.4 to 12.35; bays 2.0 to 2.2 m wide) with light painted muntins (0xe6e2d6, lifted) inside a lighter olive-bronze outer frame (0x948e74) with a meeting rail and centre mullion, so they read as white multi-pane sash as in window-bays-corbels-frieze; fewer blinds; the far texture uses the same light muntins. Porch door leaves now have two columns of lites each and a white "Recitation Building" decal on the right leaf. The porch, base, belts and trim limestone is a warm cream (0xfaeedb, lifted gain 1.45; frieze lifted too) instead of the grey-green it read at noon. Shots `recitation-sbs-porch`, `-east`, new `-win` (window-bays-corbels-frieze); `hicks-sbs-ent` and `knoy-sbs-tower` (conifers) re-taken. Gaps: no door pull hardware; the cream still greys slightly in full shade.
 
+### Recitation (Schleman Hall) ground-floor interior (7 Dec, lazy)
+
+The ground floor can be walked into through both east porch doors. The plan is in `hotspots/lib/alt-academic-core-recitation-interior.js` (`recPlan`, `recInteriorMats`, `recShellSolids`, `REC`); the layout spec, with photo / plan / inferred tags and the deviations, is `reference/hifi-v2/interiors/recitation/layout-spec.md`. A dry pass gives the colliders, 8 lights, the nav carves and the interior boxes at load. The meshes are built on first approach (meshOnly kit in about 3 ms slices, per-room yields, castShadow false; the canvases are painted in five per-texture `interior.warm` steps): 21 draws, 31,040 tris, 6 own canvas textures plus the shared University Hall oak.
+
+What is built:
+- the vestibules behind the porch doors, with bronze glazed screens into the cross corridors;
+- the spine corridor (terrazzo with brass strips, oak-capped wainscot, plaster, fixture strips);
+- classrooms 103 / 108 (east) and 113 / 122 (the end pavilions): VCT, slate boards, teacher desks, tablet-arm chairs, clocks;
+- two stone stairs up to an F2 corridor slice with closed doors.
+Other rooms are closed oak doors with number plaques.
+
+Exterior changes:
+- The footprint prism solid is replaced by shell solids: the ring minus the rooms, with full-height walls, the floor, the slabs and the roof mass (`proxyFrom 0`).
+- The east porches get stoop and landing solids.
+- While the interior is shown (`update()`), the closed east door leaves (E buckets) hide, since the interior draws them standing open, and the ground-floor windows into built rooms (glassG) and the door transoms (glassT) swap to clear glass.
+- Exterior near draws: 17 to 23 (tris 41,968 to 42,022).
+- **The collider changes need a re-bake.** There are no recitation entries in `collision-fixes.json`.
+
+Checks:
+- Capsule walks (real physics) pass: in through each porch door, across both screens and corridors, into all four classrooms, up both stairs to F2 (y +4.65) and back down, and out the other door. The 108/spine wall holds.
+- STRICT interior-budget gate: ok (slice 6.3 ms, build 76 ms, first show worst 34 ms). After the slicing follow-up: slices sync 3.2 / later 3.1 / tail 3.0 / warm 1.5 ms (were 6.3 / 2.5 / 2.7 / 4.3), build 92 ms.
+- The raw collision audit over -115,135..-75,195 flags no recitation collider.
+
+Shots: `shots/academic-core/recitation-int-*.jpg`.
+
+
 ## R8 (coordinator notes after 5004fab)
 
 - Recitation porch door: a bronze double door with 2 × 4 lites per leaf (heavier stiles, 0.3 m bottom rail, top rail) under a 0.16 m transom bar and a tall four-light glazed transom (about 0.8 m, the transom-to-leaf ratio of east-porch-closeup); door glass now uses the windows' reflective sky tint (parallax glass 0x7d8a92, no blinds) instead of the dark storefront glass; brushed metal vertical pulls on the meeting stiles. Shot `recitation-sbs-porch`.
@@ -468,7 +494,7 @@ State at the end of the resume pass (branch `ojas/academic-core`, merged into `o
 - Knoy: NE link to Nuclear Engineering not built (position unpinned); court wall line from the photo, not surveyed; the small court trees are the shared walk-tree pear (round crowns), the photo shows sparser redbuds.
 - Hicks: no photos of the sunken-garden curtain wall or skylights; the State St foreground walk / brick paver strip is outside the module.
 - Math: west wing facades from the ortho only; no board-form texture on the undercroft columns.
-- Recitation: interiors are parallax glass only; the west porch door keeps the R2 proportions.
+- Recitation: the ground floor is enterable through the east porches (7 Dec); the west porch door stays closed and keeps the R2 proportions; upper floors are parallax glass.
 - Stanley Coulter: memorial-mall summer canopies (another team's) hide the front in the winter photo pose.
 - Teal cutout spruces from shared `env/trees.js`: routed to the coordinator (context team).
 - Assets: see the Assets section; anything marked `needs-clearance` there still needs the owner's follow-up.

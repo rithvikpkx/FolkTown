@@ -4,7 +4,7 @@ import { MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Buf } from '../hotspots/lib/common.js';
 import { chairMesh, doorTris, drawDoor, drawPiece, pieceTris, rectIndex } from './dress.js';
-import { DRESS_CAP, prep } from './prep.js';
+import { DRESS_CAP, prep, shellTris } from './prep.js';
 
 // the dress pass (dress.js, furniture.js, prep.js rooms): door sets, paint / floors and furniture stay geometry-only,
 // never block a way through, and come out the same on every build
@@ -34,6 +34,16 @@ const SHAPES = new Set([
   'flag',
   'wboard',
   'counter',
+  'tablet',
+  'shelf',
+  'screen',
+  'clock',
+  'hood',
+  'bin',
+  'wayfind',
+  'bed',
+  'ddesk',
+  'wardrobe',
 ]);
 const isRect = (r: unknown) =>
   Array.isArray(r) && r.length === 4 && r.every((v) => Number.isFinite(v));
@@ -107,7 +117,7 @@ describe('room-kit dress pass', () => {
           expect(['vct', 'wood', 'carpet']).toContain(rm.floor.m);
           for (const p of rm.furn) {
             for (const k of Object.keys(p))
-              expect(['b', 'y0', 'y1', 'col', 'c', 's', 'f']).toContain(k);
+              expect(['b', 'y0', 'y1', 'col', 'c', 's', 'f', 'k', 'g']).toContain(k);
             expect(isRect(p.b)).toBe(true);
             expect(p.y1).toBeGreaterThan(p.y0);
             if (p.col) expect(isCol(p.col)).toBe(true);
@@ -145,19 +155,39 @@ describe('room-kit dress pass', () => {
         for (const rm of P.rooms)
           for (const p of rm.furn) {
             drawPiece(B, p, 0, chairs);
-            if (p.s !== 'chair') est += pieceTris(p);
+            if (p.s !== 'chair' && p.s !== 'tablet') est += pieceTris(p);
           }
         expect(B.tris).toBe(est);
-        if (chairs.length) {
-          const m = chairMesh(mat, chairs);
-          const g = m.geometry;
+        for (const kind of ['chair', 'tablet']) {
+          const some = (chairs as { kind?: string }[]).filter((c) => (c.kind || 'chair') === kind);
+          if (!some.length) continue;
+          const g = chairMesh(mat, some, kind).geometry;
           const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
-          expect(n).toBe(pieceTris({ s: 'chair' }));
-          est += n * chairs.length;
+          expect(n).toBe(pieceTris({ s: kind }));
+          est += n * some.length;
         }
         expect(P.dress.tris).toBe(est);
         if (P.dress.trimmed)
-          expect(est).toBeLessThanOrEqual(DRESS_CAP - (1500 + 17 * P.walls.length));
+          expect(est).toBeLessThanOrEqual(
+            DRESS_CAP - shellTris(P.boxWalls.length, P.wallFaces.length),
+          );
+      });
+
+      it('draws the plan walls from the outline: faces look into the rooms, never into a wall', () => {
+        if (!L.ground.outline) return;
+        expect(P.wallFaces.length).toBeGreaterThan(0);
+        const W = rectIndex(P.walls);
+        let bad = 0;
+        for (const s of P.wallFaces) {
+          expect(Math.hypot(s.u[0], s.u[1])).toBeCloseTo(1, 6);
+          expect(s.u[0] * s.n[0] + s.u[1] * s.n[1]).toBeCloseTo(0, 6);
+          const m = s.len / 2,
+            x = s.a[0] + s.u[0] * m + s.n[0] * 0.15,
+            z = s.a[1] + s.u[1] * m + s.n[1] * 0.15;
+          if (W.has(x, z)) bad++;
+        }
+        // a handful of slivers between walls 0.1 m apart
+        expect(bad).toBeLessThanOrEqual(Math.ceil(P.wallFaces.length * 0.01));
       });
 
       it('is deterministic', () => {

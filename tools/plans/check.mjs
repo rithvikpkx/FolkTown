@@ -8,7 +8,7 @@
 //     passage; from the ground landing up every flight of the stair core to every landing (V-INT-013)
 //   - flood fill at the capsule's radius from the entrances over the ground floor: the share of plan rooms reached
 // Usage: node tools/plans/check.mjs [id,id,...] [-v]  (default: every layout)      exit 1 on a failure
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadShim } from './lib/shim.mjs';
@@ -217,6 +217,50 @@ for (const id of IDS) {
     l2 && sig(l) === sig(l2),
     `deterministic: identical colliders on a second build (${l.solids.length} solids, ${l.boxes.length} boxes, ${l.interiorBoxes.length} interiorBoxes, ${l.navOpen.length} navOpen)`,
   );
+  // coincident faces: two solids whose faces overlap in one plane (collinear footprint edges with the solids on the
+  // same side, over a common height) make a ray's first hit a libm tie (the collision bake's live vs port check flips)
+  {
+    const lines = new Map(),
+      pairs = [];
+    l.solids.forEach((s, i) => {
+      const n = s.poly.length,
+        cx = s.poly.reduce((t, p) => t + p[0], 0) / n,
+        cz = s.poly.reduce((t, p) => t + p[1], 0) / n;
+      for (let k = 0; k < n; k++) {
+        const a = s.poly[k],
+          b = s.poly[(k + 1) % n];
+        let dx = b[0] - a[0],
+          dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 1e-4) continue;
+        dx /= len;
+        dz /= len;
+        if (dx < -1e-9 || (Math.abs(dx) <= 1e-9 && dz < 0)) {
+          dx = -dx;
+          dz = -dz;
+        }
+        const off = -dz * a[0] + dx * a[1], // signed distance of the line from the origin
+          side = Math.sign(-dz * cx + dx * cz - off),
+          t0 = dx * a[0] + dz * a[1],
+          t1 = dx * b[0] + dz * b[1],
+          e = `${Math.atan2(dz, dx).toFixed(5)}|${off.toFixed(3)}`,
+          me = { i, side, lo: Math.min(t0, t1), hi: Math.max(t0, t1) };
+        for (const o of lines.get(e) || []) {
+          if (o.side !== side || o.i === i) continue;
+          if (Math.min(o.hi, me.hi) - Math.max(o.lo, me.lo) < 1e-3) continue;
+          const t = l.solids[o.i];
+          if (Math.min(s.top, t.top) > Math.max(s.base, t.base) + 1e-6) pairs.push([o.i, i]);
+        }
+        if (!lines.has(e)) lines.set(e, []);
+        lines.get(e).push(me);
+      }
+    });
+    const u = [...new Set(pairs.map((p) => p.join(',')))].map((p) => p.split(',').map(Number));
+    // interior walls must be clean; the shell skin's corner overlaps are reported (a follow-up), not yet failed
+    (u.length === 0 ? ok : (m) => results.push(`  ! ${m}`))(
+      `no coincident collider faces: ${u.length} solid pairs share a face${u.length ? ` (first ${JSON.stringify(u.slice(0, 2).map(([a, b]) => [a, b].map((k) => [l.solids[k].poly.map((p) => p.map((v) => +v.toFixed(2))), +l.solids[k].base.toFixed(2), +l.solids[k].top.toFixed(2), l.solids[k].surface])))})` : ''}`,
+    );
+  }
   check(
     l.lights.length <= 2 && l.lights.every((q) => !q.castShadow),
     `${l.lights.length} light descriptors (<= 2), no shadow casters`,
@@ -330,7 +374,7 @@ for (const id of IDS) {
     walk(pos, vel, [...ap.slice(1), a]);
     if (VERBOSE)
       console.log(
-        `    entrance ${i + 1}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
+        `    entrance ${i + 1} at ${f2(a[0])},${f2(a[1])}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
       );
     const res = walk(pos, vel, [b]);
     const got =

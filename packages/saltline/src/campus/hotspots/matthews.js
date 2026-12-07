@@ -372,19 +372,21 @@ export async function build(G = {}, zone = {}) {
       fBox(B.lime, f, ce - 3.78, ce + 3.78, -0.02, 0.16, H.BELT1 - 0.08, H.BELT1, 1 / 2.5);
       for (const s of [cs[3] + 2.25, cs[8] + 2.25]) downspout(K, f, s, H.COR1, 0.12, B.leader);
     }
-    // west side (University Street): twelve plain bays
+    // west side (University Street): twelve plain bays, a side door in bay 6 (the FMS plan's west exit, z 294.7)
     {
       const f = fW,
         cs = bayC(f.L / 2, 4.5, [-5.5, -4.5, -3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5]),
         holes = [];
-      cs.forEach((c) => {
+      holes.push(sideDoor(f, cs[5]));
+      cs.forEach((c, i) => {
         for (const r of ['g', '2', '3']) {
+          if (i === 5 && r === 'g') continue;
           holes.push([c - WW / 2, ROWS[r][0], c + WW / 2, ROWS[r][1]]);
           win(f, c, r);
         }
       });
       K.wall(B.brick, f, 0, f.L, 0, H.TOPW, holes, { bands: BANDS });
-      belts(f, 0, f.L);
+      belts(f, 0, f.L, { gaps: [[cs[5] - 1.35, cs[5] + 1.35]] });
       for (const s of [cs[2] + 2.25, cs[8] + 2.25]) downspout(K, f, s, H.COR1, 0.12, B.leader);
     }
     // north end: the annex covers x -204..-187.7 up to its parapet
@@ -452,12 +454,14 @@ export async function build(G = {}, zone = {}) {
     {
       const AB = BANDS.filter((b) => b[0] < 9).concat([[H.ANNEX - 0.35, H.ANNEX, B.lime]]);
       const door = 244.4 - 244.4 + 2.5; // OSM entrance x -201.6 -> s 2.5 on the north face
-      for (const [f, cs, dS] of [
-        [aN, bayC(aN.L / 2, 4.5, [-1, 0, 1]), door],
-        [aE, bayC(aE.L / 2, 4.5, [-1, 0, 1]), null],
-        [aW, bayC(aW.L / 2, 4.5, [-1, 0, 1]), null],
+      // sd: a narrow side door between bays (the FMS plan's annex east exit, z 251.4 -> s 7.1)
+      for (const [f, cs, dS, sd] of [
+        [aN, bayC(aN.L / 2, 4.5, [-1, 0, 1]), door, null],
+        [aE, bayC(aE.L / 2, 4.5, [-1, 0, 1]), null, 7.1],
+        [aW, bayC(aW.L / 2, 4.5, [-1, 0, 1]), null, null],
       ]) {
         const holes = [];
+        if (sd != null) holes.push(sideDoor(f, sd, 0, 1.0));
         if (dS != null) {
           stairs(K, f, dS - 1.5, dS + 1.5, 1.4, 3, { rails: [dS - 1.3, dS + 1.3] });
           RK.steps(f, dS - 1.5, dS + 1.5, 1.4, 3, 0.16, 0.32);
@@ -471,7 +475,10 @@ export async function build(G = {}, zone = {}) {
           }
         });
         K.wall(B.brick, f, 0, f.L, 0, H.ANNEX, holes, { bands: AB });
-        belts(f, 0, f.L, { top: false, gaps: dS != null ? [[dS - 1.4, dS + 2.0]] : [] });
+        belts(f, 0, f.L, {
+          top: false,
+          gaps: [...(dS != null ? [[dS - 1.4, dS + 2.0]] : []), ...(sd != null ? [[sd - 0.9, sd + 0.9]] : [])],
+        });
         fBox(B.lime, f, -0.05, f.L + 0.05, -0.02, 0.1, H.ANNEX - 0.05, H.ANNEX + 0.08, 1 / 2.5);
       }
       K.roof(ANNEX, H.ANNEX - 0.5, { ph: 0.5, cope: B.lime, wallBuf: B.brick });

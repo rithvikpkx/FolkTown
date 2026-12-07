@@ -484,8 +484,9 @@ export async function build(G, zone) {
   group.add(near, far, pump, trees);
   const tris = sumTris(B), trisFar = sumTris(F);
   const solids = [MAIN, ANNEX, LIB, rect(138.6, 3.1, 145.9, 6.9)].map((r) => r.map(([x, z]) => [x, z]));
+  solids.push({ poly: PU, baseY: -0.4, topY: UP, surface: 'concrete', noProxy: true }); // the SE plaza walks at UP (its curved steps are boxes)
   const clear = [[[104, -70], [178.8, -70], [178.8, 14], [104, 14]]];
   // room-kit interior from the FMS plan (auto mode: plan exits cut through the facade, stoops up to the 0.9 m floor)
   return roomkit(null, LAYOUT, { baseY: 0 }).finish({ id: ID, group, solids, clear, boxes, update() {}, view: { x: 176, z: 16, yaw: Math.atan2(-(141 - 176), -(-26 - 16)) },
-    stats: { tris, trisFar, draws: near.children.length - 1 + props.children.length, drawsFar: far.children.length, trees: T.length } }, { auto: true });
+    stats: { tris, trisFar, draws: near.children.length - 1 + props.children.length, drawsFar: far.children.length, trees: T.length } }, { auto: true, relevel: clear });
 }

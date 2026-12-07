@@ -56,3 +56,4 @@ Replaces real-person donor, president, and faculty names on 3D building signage,
 
 ## Notes / handoff
 - 2026-12-07T12:18:04Z ft-planner: Bake 4 (59e26882) wired roomkit into pao-hall.js and docs/alt/HANDOFF.md notes Ojas's Bake 5 is actively editing ARMS (arms.js): cut from latest origin/dev (59e26882+) so pao-hall.js keeps roomkit intact, and leave arms.js + lib/alt-academic-eng-arms-statue.js untouched until Bake 5 lands (note it when ready).
+- 2026-12-07T14:10:28Z ft-planner: Bake 5 (2fc31d23, world 666f6c1a) landed ARMS on origin/dev: cut branch from >= 2fc31d23 (arms.js and lib/alt-academic-eng-arms-statue.js are now safe to clean), and leave lib/alt-academic-core-hovde-interior.js untouched until Ojas's Bake 6 (HOVD) lands.

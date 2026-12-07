@@ -7,9 +7,9 @@ vision: [V-GAME-037, V-GAME-038]
 needs_gpu: false
 touches: [packages/sim/src/saltline/bots.ts, packages/sim/test/saltline/bots.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T10:48:35Z
+heartbeat: 2026-12-07T10:48:35Z
 attempts: 0
 branch: 
 sha: 
@@ -50,3 +50,6 @@ In `packages/sim/src/saltline/bots.ts` and `packages/sim/test/saltline/bots.test
   - `[cpu]` (`V-GAME-038`) Samples `1,000` bot reactions per preset (`normal`, `hard`, `brutal`) and verifies median reaction times are within `0.02 s` of `0.45 s`, `0.38 s`, and `0.30 s` respectively, plus preset health (`100/115/130`) and player regen (`4/5.5/7 s` at `25/16/10 hp/s`).
   - `[cpu]` (`V-GAME-038`) Simulates a `10-minute` (`36,000`-tick) Brutal soak with multiple bots engaging a single target and verifies no more than `4` bots hold firing tokens against the same target on any tick.
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/sim/src/saltline/bots.ts packages/sim/test/saltline/bots.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T10:48:35Z ft-worker-1: claimed

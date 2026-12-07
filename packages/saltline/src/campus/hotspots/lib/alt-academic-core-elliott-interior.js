@@ -100,7 +100,11 @@ export const ELLIOTT_ROOMS = [
 ];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const crs = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const rng = (seed) => {
   let s = seed;
@@ -297,7 +301,8 @@ const tex = (k, mk) => {
 const lazyMats = (defs) => {
   const o = {},
     c = {};
-  for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k]()) });
+  for (const k of Object.keys(defs))
+    Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k]()) });
   return o;
 };
 
@@ -324,19 +329,33 @@ export function elliottInteriorMats() {
     // lobbies (photo: rose-brown marble with horizontal veining, cream terrazzo, white tile)
     marble: () => img('hifi/univ/marble.jpg', 1 / 1.8, 0xc49a8a, 0.3, { envMapIntensity: 0.6 }),
     ashlar: () => img('hifi/univ/marble.jpg', 1 / 1.8, 0xe6dcc6, 0.6),
-    terrazzo: () => img('hifi/elliott/terrazzo.jpg', 0.25, 0xf6efe0, 0.35, { envMapIntensity: 0.5 }),
-    band: () => m(0x9a6670, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    inset: () => m(0x4a4a4c, 0.4, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    terrazzo: () =>
+      img('hifi/elliott/terrazzo.jpg', 0.25, 0xf6efe0, 0.35, { envMapIntensity: 0.5 }),
+    band: () =>
+      m(0x9a6670, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    inset: () =>
+      m(0x4a4a4c, 0.4, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     tile: () => {
       const t = hasDOM ? tex('tile', tileCanvas) : null;
-      const s = m(t ? 0xffffff : 0xeceae4, 0.95, { emissive: 0xfff6ea, emissiveIntensity: 0.08, envMapIntensity: 0.1 });
+      const s = m(t ? 0xffffff : 0xeceae4, 0.95, {
+        emissive: 0xfff6ea,
+        emissiveIntensity: 0.08,
+        envMapIntensity: 0.1,
+      });
       if (t) s.map = t;
       return s;
     },
     plaster: () => m(0xe9e1cf, 0.9),
     light: () => emi(0xfff4e2, 1.8),
     bronze: () => m(0x6b5234, 0.35, { metalness: 0.7 }),
-    glass: () => m(0x9fb4b8, 0.08, { transparent: true, opacity: 0.28, metalness: 0.2, envMapIntensity: 1.0, depthWrite: false }),
+    glass: () =>
+      m(0x9fb4b8, 0.08, {
+        transparent: true,
+        opacity: 0.28,
+        metalness: 0.2,
+        envMapIntensity: 1.0,
+        depthWrite: false,
+      }),
     tint: () => m(0x1e2a30, 0.1, { metalness: 0.4, envMapIntensity: 0.9 }),
     wood: () => m(0x6a4228, 0.55),
     // house (photos: dark teal upper walls with cream fins, dark panelled base, red seats, tan under-balcony soffit)
@@ -356,7 +375,11 @@ export function elliottInteriorMats() {
     blueLT: () => emi(0x6f9bff, 2.6),
     atlas: () => {
       const t = hasDOM ? tex('atlas', finish('atlas', atlasSteps)) : null;
-      const s = m(t ? 0xffffff : 0x2a2e34, 0.6, t ? { emissive: 0xffffff, emissiveIntensity: 0.55, emissiveMap: t } : {});
+      const s = m(
+        t ? 0xffffff : 0x2a2e34,
+        0.6,
+        t ? { emissive: 0xffffff, emissiveIntensity: 0.55, emissiveMap: t } : {},
+      );
       if (t) s.map = t;
       return s;
     },
@@ -395,26 +418,51 @@ export function* elliottPlan(K, dry = false) {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]),
       [a0, b0] = Array.isArray(y0) ? y0 : [y0, y0],
       [a1, b1] = Array.isArray(y1) ? y1 : [y1, y1];
-    Q(k, [p[0], a0, p[1]], [q[0], b0, q[1]], [q[0], b1, q[1]], [p[0], a1, p[1]], [n[0], 0, n[1]], [
-      [0, a0],
-      [L, b0],
-      [L, b1],
-      [0, a1],
-    ]);
+    Q(
+      k,
+      [p[0], a0, p[1]],
+      [q[0], b0, q[1]],
+      [q[0], b1, q[1]],
+      [p[0], a1, p[1]],
+      [n[0], 0, n[1]],
+      [
+        [0, a0],
+        [L, b0],
+        [L, b1],
+        [0, a1],
+      ],
+    );
   };
   /** horizontal quad over four [x, z] points at y, facing up (1) or down (-1) */
   const Hq = (k, a, b, c, d, y, up) =>
-    Q(k, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], [0, up, 0], [a, b, c, d]);
+    Q(
+      k,
+      [a[0], y, a[1]],
+      [b[0], y, b[1]],
+      [c[0], y, c[1]],
+      [d[0], y, d[1]],
+      [0, up, 0],
+      [a, b, c, d],
+    );
   const Hr = (k, x0, z0, x1, z1, y, up) => Hq(k, [x0, z0], [x1, z0], [x1, z1], [x0, z1], y, up);
   const bx = (k, x0, y0, z0, x1, y1, z1) => {
     if (!dry)
-      K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
+      K.box(
+        B(k),
+        (x0 + x1) / 2,
+        (y0 + y1) / 2,
+        (z0 + z1) / 2,
+        Math.abs(x1 - x0),
+        Math.abs(y1 - y0),
+        Math.abs(z1 - z0),
+      );
   };
   const rb = (k, cx, cy, cz, sx, sy, sz, ry = 0) => {
     if (!dry) K.box(B(k), cx, cy, cz, sx, sy, sz, ry);
   };
   const col = (x0, z0, x1, z1, y0, y1, o = {}) => K.collide(rect(x0, z0, x1, z1), y0, y1, o);
-  const floorC = (x0, z0, x1, z1, y) => col(x0, z0, x1, z1, y - 0.3, y, { noNav: true, noProxy: true });
+  const floorC = (x0, z0, x1, z1, y) =>
+    col(x0, z0, x1, z1, y - 0.3, y, { noNav: true, noProxy: true });
   const disc = (k, x, z, y, r, seg = 8, up = -1) => {
     for (let i = 0; i < seg; i++) {
       const a0 = (i / seg) * Math.PI * 2,
@@ -424,7 +472,8 @@ export function* elliottPlan(K, dry = false) {
       if (!dry) {
         const Bf = B(k),
           c = [x, y, z];
-        if (dot(crs(sub(p, c), sub(q, c)), [0, up, 0]) >= 0) Bf.tri(c, p, q, [x, z], [p[0], p[2]], [q[0], q[2]]);
+        if (dot(crs(sub(p, c), sub(q, c)), [0, up, 0]) >= 0)
+          Bf.tri(c, p, q, [x, z], [p[0], p[2]], [q[0], q[2]]);
         else Bf.tri(c, q, p, [x, z], [q[0], q[2]], [p[0], p[2]]);
       }
     }
@@ -466,7 +515,15 @@ export function* elliottPlan(K, dry = false) {
     Q('atlas', P(-hw, -hh), P(hw, -hh), P(hw, hh), P(-hw, hh), [n[0], 0, n[1]], cellUV(cl));
   };
   const exitSign = (x, y, z, n) => {
-    rb('black', x - n[0] * 0.03, y, z - n[1] * 0.03, Math.abs(n[1]) * 0.66 + 0.06, 0.28, Math.abs(n[0]) * 0.66 + 0.06);
+    rb(
+      'black',
+      x - n[0] * 0.03,
+      y,
+      z - n[1] * 0.03,
+      Math.abs(n[1]) * 0.66 + 0.06,
+      0.28,
+      Math.abs(n[0]) * 0.66 + 0.06,
+    );
     cell([x + n[0] * 0.01, y, z + n[1] * 0.01], 0.6, 0.24, n, ELLIOTT_ATLAS.exit);
   };
   /** wall runs along an axis line between openings: f(a, b) per solid run; a, b: [x, z]; cuts: [[c0, c1]] along the axis */
@@ -494,7 +551,8 @@ export function* elliottPlan(K, dry = false) {
       const s = x < AX ? 1 : -1;
       Vq('marble', [x, EI.ZO], [x, 0.0], GY, GC, [s, 0]);
     }
-    for (let z = -4.2; z < 0; z += 1.6) K.fixtureStrip([vx0 + 1.2, z], [vx1 - 1.2, z], GC, { w: 0.14, mat: 'light', housing: false });
+    for (let z = -4.2; z < 0; z += 1.6)
+      K.fixtureStrip([vx0 + 1.2, z], [vx1 - 1.2, z], GC, { w: 0.14, mat: 'light', housing: false });
     if (!dry) K.lightPool(AX, -2.4, 3.2, { y: GY + 0.012, color: WARM, intensity: 0.3, sx: 1.2 });
     // mauve band and a dark inset square (the GH01 floor family)
     Hr('band', vx0 + 0.5, EI.ZO + 0.6, vx1 - 0.5, EI.ZO + 0.9, GY + 0.002, 1);
@@ -506,7 +564,8 @@ export function* elliottPlan(K, dry = false) {
     col(AX - 1.6, EI.ZO - 0.06, AX + 1.6, EI.ZO + 0.06, 2.45, GC, { noNav: true });
     // inner doors (z 0.25): bronze frames, closed side leaves, two open centre leaves, a glass transom
     const ZI = EI.ZI;
-    for (const x of [vx0, AX - 1.6, AX, AX + 1.6, vx1]) bx('bronze', x - 0.05, GY, ZI - 0.06, x + 0.05, 2.45, ZI + 0.06);
+    for (const x of [vx0, AX - 1.6, AX, AX + 1.6, vx1])
+      bx('bronze', x - 0.05, GY, ZI - 0.06, x + 0.05, 2.45, ZI + 0.06);
     bx('bronze', vx0, 2.4, ZI - 0.07, vx1, 2.5, ZI + 0.07);
     bx('bronze', vx0, GC - 0.06, ZI - 0.07, vx1, GC, ZI + 0.07);
     for (const [a, b] of [
@@ -526,7 +585,15 @@ export function* elliottPlan(K, dry = false) {
       const p = [hx + s * 0.05, ZI + 0.06],
         q = [hx + s * 0.08, ZI + 1.5];
       Vq('glass', p, q, GY + 0.12, 2.4, [s, 0]);
-      bx('bronze', Math.min(p[0], q[0]) - 0.03, GY, p[1], Math.max(p[0], q[0]) + 0.03, GY + 0.12, q[1]);
+      bx(
+        'bronze',
+        Math.min(p[0], q[0]) - 0.03,
+        GY,
+        p[1],
+        Math.max(p[0], q[0]) + 0.03,
+        GY + 0.12,
+        q[1],
+      );
       bx('bronze', Math.min(p[0], q[0]) - 0.03, 2.36, p[1], Math.max(p[0], q[0]) + 0.03, 2.4, q[1]);
     }
     col(vx0, ZI - 0.06, AX - 1.6, ZI + 0.06, 0, GC);
@@ -557,14 +624,22 @@ export function* elliottPlan(K, dry = false) {
     floorC(G.x0, G.z0, G.x1, G.z1, GY);
     if (!dry) {
       // mauve bands along both long walls, two thin centre lines with dark square insets every 1.8 m (photo)
-      for (const z of [G.z0 + 0.5, G.z1 - 0.8]) Hr('band', G.x0 + 0.5, z, G.x1 - 0.5, z + 0.3, GY + 0.002, 1);
+      for (const z of [G.z0 + 0.5, G.z1 - 0.8])
+        Hr('band', G.x0 + 0.5, z, G.x1 - 0.5, z + 0.3, GY + 0.002, 1);
       const zc = (G.z0 + G.z1) / 2;
-      for (const z of [zc - 0.75, zc + 0.69]) Hr('band', G.x0 + 1.2, z, G.x1 - 1.2, z + 0.06, GY + 0.002, 1);
-      for (let x = G.x0 + 1.5; x < G.x1 - 1.2; x += 1.8) Hr('inset', x - 0.25, zc - 0.25, x + 0.25, zc + 0.25, GY + 0.002, 1);
+      for (const z of [zc - 0.75, zc + 0.69])
+        Hr('band', G.x0 + 1.2, z, G.x1 - 1.2, z + 0.06, GY + 0.002, 1);
+      for (let x = G.x0 + 1.5; x < G.x1 - 1.2; x += 1.8)
+        Hr('inset', x - 0.25, zc - 0.25, x + 0.25, zc + 0.25, GY + 0.002, 1);
     }
     // acoustic tile ceiling with two continuous light lines
     Hr('tile', G.x0, G.z0, G.x1, G.z1, GC, -1);
-    for (const z of [2.3, 5.6]) K.fixtureStrip([G.x0 + 0.5, z], [G.x1 - 0.5, z], GC, { w: 0.16, mat: 'light', housing: false });
+    for (const z of [2.3, 5.6])
+      K.fixtureStrip([G.x0 + 0.5, z], [G.x1 - 0.5, z], GC, {
+        w: 0.16,
+        mat: 'light',
+        housing: false,
+      });
     // NE wall (z 0.5): marble between the stair-hall and vestibule openings; piers; dark base
     runs([G.x0, G.z0], [G.x1, G.z0], NE_CUTS, (a, b) => {
       Vq('marble', a, b, GY, GC, [0, 1]);
@@ -585,10 +660,12 @@ export function* elliottPlan(K, dry = false) {
     for (const xc of [11.0, 47.9]) {
       bx('tint', xc - 1.7, GY, G.z0 - 0.42, xc + 1.7, 2.45, G.z0 - 0.4);
       Vq('light', [xc - 1.7, G.z0 - 0.41], [xc + 1.7, G.z0 - 0.41], GY + 0.3, 2.3, [0, 1]);
-      for (const x of [xc - 1.6, xc, xc + 1.6]) bx('bronze', x - 0.05, GY, G.z0 - 0.06, x + 0.05, 2.45, G.z0 + 0.04);
+      for (const x of [xc - 1.6, xc, xc + 1.6])
+        bx('bronze', x - 0.05, GY, G.z0 - 0.06, x + 0.05, 2.45, G.z0 + 0.04);
       bx('bronze', xc - 1.65, 2.4, G.z0 - 0.06, xc + 1.65, 2.5, G.z0 + 0.04);
       Vq('glass', [xc - 1.6, G.z0 - 0.01], [xc + 1.6, G.z0 - 0.01], GY, 2.4, [0, 1]);
-      for (const s of [-1, 1]) bx('bronze', xc + s * 0.15 - 0.02, 0.9, G.z0, xc + s * 0.15 + 0.02, 1.6, G.z0 + 0.06);
+      for (const s of [-1, 1])
+        bx('bronze', xc + s * 0.15 - 0.02, 0.9, G.z0, xc + s * 0.15 + 0.02, 1.6, G.z0 + 0.06);
       exitSign(xc, 2.75, G.z0 + 0.04, [0, 1]);
     }
     // SW wall (z 7.4): marble, paired wood doors (closed)
@@ -604,7 +681,16 @@ export function* elliottPlan(K, dry = false) {
       bx('bronze', x - 0.95, GY, G.z1 - 0.06, x + 0.95, 2.45, G.z1);
       bx('wood', x - 0.9, GY, G.z1 - 0.09, x - 0.02, 2.35, G.z1 - 0.04);
       bx('wood', x + 0.02, GY, G.z1 - 0.09, x + 0.9, 2.35, G.z1 - 0.04);
-      for (const s of [-1, 1]) bx('bronze', x + s * 0.12 - 0.02, 0.95, G.z1 - 0.13, x + s * 0.12 + 0.02, 1.25, G.z1 - 0.09);
+      for (const s of [-1, 1])
+        bx(
+          'bronze',
+          x + s * 0.12 - 0.02,
+          0.95,
+          G.z1 - 0.13,
+          x + s * 0.12 + 0.02,
+          1.25,
+          G.z1 - 0.09,
+        );
     }
     bx('inset', G.x0, GY, G.z1 - 0.012, G.x1, GY + 0.1, G.z1);
     col(G.x0, G.z1, G.x1, G.z1 + 0.3, 0, F1);
@@ -632,9 +718,12 @@ export function* elliottPlan(K, dry = false) {
     ]) {
       rb('bronze', x, 2.86, 3.9, 0.02, 0.28, 0.02);
       rb('light', x, 2.55, 3.9, 1.5, 0.34, 0.1);
-      for (const s of [-1, 1]) cell([x, 2.55, 3.9 + s * 0.055], 1.42, 0.27, [0, s], ELLIOTT_ATLAS[k]);
+      for (const s of [-1, 1])
+        cell([x, 2.55, 3.9 + s * 0.055], 1.42, 0.27, [0, s], ELLIOTT_ATLAS[k]);
     }
-    if (!dry) for (let x = 9; x < 52; x += 5.5) K.lightPool(x, 4.0, 3.0, { y: GY + 0.012, color: WARM, intensity: 0.22, sx: 1.3 });
+    if (!dry)
+      for (let x = 9; x < 52; x += 5.5)
+        K.lightPool(x, 4.0, 3.0, { y: GY + 0.012, color: WARM, intensity: 0.22, sx: 1.3 });
   }
   yield;
 
@@ -654,8 +743,15 @@ export function* elliottPlan(K, dry = false) {
     Vq('marble', [hx0, zu], [hx1, zu], F1 - 0.3, F1, [0, -1]);
     col(hx0, zu, hx1, 0.5, F1 - 0.3, F1, { noNav: true, noProxy: true });
     // side flights (up towards -z) and the central flight (up towards +z), terrazzo treads, dark risers, bronze rails
-    const SM = { mat: 'terrazzo', riserMat: 'inset', stringerMat: 'marble', railMat: 'bronze', surface: 'stone' };
-    for (const x of [hx0 + 0.7, hx1 - 0.7]) K.stairs({ x, z: zu, dir: Math.PI, width: 1.4, y0: GY, rise: LY - GY, tread: 0.28, ...SM });
+    const SM = {
+      mat: 'terrazzo',
+      riserMat: 'inset',
+      stringerMat: 'marble',
+      railMat: 'bronze',
+      surface: 'stone',
+    };
+    for (const x of [hx0 + 0.7, hx1 - 0.7])
+      K.stairs({ x, z: zu, dir: Math.PI, width: 1.4, y0: GY, rise: LY - GY, tread: 0.28, ...SM });
     K.stairs({ x: xc, z: zl, dir: 0, width: 6.6, y0: LY, rise: F1 - LY, tread: 0.28, ...SM });
     Vq('marble', [xc - 3.3, zu], [xc + 3.3, zu], GY, LY, [0, 1]);
     col(xc - 3.3, zl, xc + 3.3, zu, 0, LY, { noNav: true });
@@ -666,7 +762,8 @@ export function* elliottPlan(K, dry = false) {
     ]) {
       const t0 = LY + 1.0,
         t1 = F1 + 1.0;
-      for (const x of [a, b]) Vq('marble', [x, zl], [x, zu], [GY, GY], [t0, t1], [x === a ? -1 : 1, 0]);
+      for (const x of [a, b])
+        Vq('marble', [x, zl], [x, zu], [GY, GY], [t0, t1], [x === a ? -1 : 1, 0]);
       Q('bronze', [a, t0, zl], [b, t0, zl], [b, t1, zu], [a, t1, zu], [0, 1, 0]);
       Vq('marble', [a, zl], [b, zl], LY, t0, [0, -1]);
       for (let i = 0; i < 3; i++) {
@@ -713,12 +810,19 @@ export function* elliottPlan(K, dry = false) {
     Hr('terrazzo', U.x0, U.z0, U.x1, U.z1, F1, 1);
     col(U.x0, U.z0, U.x1, U.z1, GC, F1, { noNav: true, noProxy: true });
     if (!dry) {
-      for (const z of [U.z0 + 0.5, U.z1 - 0.8]) Hr('band', U.x0 + 0.5, z, U.x1 - 0.5, z + 0.3, F1 + 0.002, 1);
+      for (const z of [U.z0 + 0.5, U.z1 - 0.8])
+        Hr('band', U.x0 + 0.5, z, U.x1 - 0.5, z + 0.3, F1 + 0.002, 1);
       const zc = (U.z0 + U.z1) / 2;
-      for (let x = U.x0 + 1.6; x < U.x1 - 1.2; x += 2.4) Hr('inset', x - 0.3, zc - 0.3, x + 0.3, zc + 0.3, F1 + 0.002, 1);
+      for (let x = U.x0 + 1.6; x < U.x1 - 1.2; x += 2.4)
+        Hr('inset', x - 0.3, zc - 0.3, x + 0.3, zc + 0.3, F1 + 0.002, 1);
     }
     Hr('tile', U.x0, U.z0, U.x1, U.z1, C1, -1);
-    for (const z of [2.4, 5.8]) K.fixtureStrip([U.x0 + 0.5, z], [U.x1 - 0.5, z], C1, { w: 0.16, mat: 'light', housing: false });
+    for (const z of [2.4, 5.8])
+      K.fixtureStrip([U.x0 + 0.5, z], [U.x1 - 0.5, z], C1, {
+        w: 0.16,
+        mat: 'light',
+        housing: false,
+      });
     // NE wall: openings to the two upper landings and the bridge bay; marble dado, cream ashlar above
     const UC = [
       [EI.HALLS[0][0] + 0.4, EI.HALLS[0][1] - 0.4],
@@ -733,7 +837,8 @@ export function* elliottPlan(K, dry = false) {
     runs([U.x0, U.z0], [U.x1, U.z0], UC, (a, b) => face(a, b, [0, 1]));
     for (const [c0, c1] of UC) {
       Vq('ashlar', [c0, U.z0], [c1, U.z0], C1 - 0.3, C1, [0, 1]);
-      for (const x of [c0, c1]) Vq('marble', [x, 0.0], [x, U.z0], F1, C1 - 0.3, [x === c0 ? -1 : 1, 0]);
+      for (const x of [c0, c1])
+        Vq('marble', [x, 0.0], [x, U.z0], F1, C1 - 0.3, [x === c0 ? -1 : 1, 0]);
     }
     col(U.x0, 0.0, EI.HALLS[0][0], U.z0, F1, C1);
     col(EI.HALLS[1][1], 0.0, U.x1, U.z0, F1, C1);
@@ -761,7 +866,9 @@ export function* elliottPlan(K, dry = false) {
       bx('bronze', x + 1.0, F1, U.z1 - 0.04, x + 1.06, F1 + 2.46, U.z1);
       bx('bronze', x - 1.06, F1 + 2.4, U.z1 - 0.04, x + 1.06, F1 + 2.46, U.z1);
     }
-    if (!dry) for (let x = 8.5; x < 52; x += 6) K.lightPool(x, 4.1, 3.2, { y: F1 + 0.012, color: WARM, intensity: 0.2, sx: 1.3 });
+    if (!dry)
+      for (let x = 8.5; x < 52; x += 6)
+        K.lightPool(x, 4.1, 3.2, { y: F1 + 0.012, color: WARM, intensity: 0.2, sx: 1.3 });
     // bridge bay 1H06 (to the Hovde bridge: closed doors at z -7.0)
     Hr('terrazzo', vx0, -7.0, vx1, U.z0, F1, 1);
     Hr('tile', vx0, -7.0, vx1, 0.0, C1, -1);
@@ -771,8 +878,10 @@ export function* elliottPlan(K, dry = false) {
       face([x, -7.0], [x, 0.0], [s, 0]);
     }
     face([vx0, -7.0], [vx1, -7.0], [0, 1]);
-    for (const x of [AX - 1.0, AX + 1.0]) bx('tint', x - 0.95, F1, -6.99, x + 0.95, F1 + 2.4, -6.95);
-    for (const x of [AX - 1.95, AX, AX + 1.95]) bx('bronze', x - 0.05, F1, -6.99, x + 0.05, F1 + 2.45, -6.92);
+    for (const x of [AX - 1.0, AX + 1.0])
+      bx('tint', x - 0.95, F1, -6.99, x + 0.95, F1 + 2.4, -6.95);
+    for (const x of [AX - 1.95, AX, AX + 1.95])
+      bx('bronze', x - 0.05, F1, -6.99, x + 0.05, F1 + 2.45, -6.92);
     bx('bronze', AX - 2.0, F1 + 2.4, -6.99, AX + 2.0, F1 + 2.5, -6.92);
     exitSign(AX, F1 + 2.8, -6.94, [0, 1]);
     K.fixtureStrip([AX, -6.2], [AX, -0.6], C1, { w: 0.16, mat: 'light', housing: false });
@@ -815,7 +924,14 @@ export function* elliottPlan(K, dry = false) {
   const HOUSE = [...SIDE, ...SIDE.map(mir).reverse()];
   {
     // rear cross aisle (flat), the rake in 0.95 m strips (smooth visual surface, stepped colliders), the flat front
-    Q('carpet', [3.1, F1, zh], [55.5, F1, zh], [xR(12.2), F1, 12.2], [xL(12.2), F1, 12.2], [0, 1, 0]);
+    Q(
+      'carpet',
+      [3.1, F1, zh],
+      [55.5, F1, zh],
+      [xR(12.2), F1, 12.2],
+      [xL(12.2), F1, 12.2],
+      [0, 1, 0],
+    );
     const ZR = [];
     for (let z = 12.2; z < 48.5 - 1e-6; z += 0.95) ZR.push(z);
     ZR.push(48.5);
@@ -824,12 +940,20 @@ export function* elliottPlan(K, dry = false) {
         zb = ZR[i + 1],
         ya = yR(za),
         yb = yR(zb);
-      Q('carpet', [xL(za), ya, za], [xR(za), ya, za], [xR(zb), yb, zb], [xL(zb), yb, zb], [0, 1, 0], [
-        [xL(za), za],
-        [xR(za), za],
-        [xR(zb), zb],
-        [xL(zb), zb],
-      ]);
+      Q(
+        'carpet',
+        [xL(za), ya, za],
+        [xR(za), ya, za],
+        [xR(zb), yb, zb],
+        [xL(zb), yb, zb],
+        [0, 1, 0],
+        [
+          [xL(za), za],
+          [xR(za), za],
+          [xR(zb), zb],
+          [xL(zb), zb],
+        ],
+      );
       const ym = yR((za + zb) / 2);
       K.collide(
         [
@@ -843,7 +967,14 @@ export function* elliottPlan(K, dry = false) {
         { noNav: true, noProxy: true },
       );
     }
-    const FR = [[xL(48.5), 48.5], ...SIDE.filter(([, z]) => z > 48.5), ...SIDE.filter(([, z]) => z > 48.5).map(mir).reverse(), [xR(48.5), 48.5]];
+    const FR = [
+      [xL(48.5), 48.5],
+      ...SIDE.filter(([, z]) => z > 48.5),
+      ...SIDE.filter(([, z]) => z > 48.5)
+        .map(mir)
+        .reverse(),
+      [xR(48.5), 48.5],
+    ];
     fan('carpet', FR, HF, 1);
     K.collide(FR, HF - 0.3, HF, { noNav: true, noProxy: true });
     yield;
@@ -875,7 +1006,16 @@ export function* elliottPlan(K, dry = false) {
             const p = [a[0] + t[0] * u, a[1] + t[1] * u],
               y0 = p[1] < zh ? BS : yF(p[1]) + 3.2,
               ry = Math.atan2(t[0], t[1]) - Math.PI / 2;
-            rb('fin', p[0] + n[0] * 0.12, (y0 + 15.0) / 2, p[1] + n[1] * 0.12, 0.9, 15.0 - y0, 0.25, ry);
+            rb(
+              'fin',
+              p[0] + n[0] * 0.12,
+              (y0 + 15.0) / 2,
+              p[1] + n[1] * 0.12,
+              0.9,
+              15.0 - y0,
+              0.25,
+              ry,
+            );
           }
           // base panel joints (thin dark verticals every 1.2 m)
           for (let u = 0.6; u < L - 0.2; u += 1.2) {
@@ -897,7 +1037,14 @@ export function* elliottPlan(K, dry = false) {
           xb = s > 0 ? xL(z1) : xR(z1),
           y0 = yF(z),
           d = s * 0.05;
-        Q('wood', [xa + d, y0, z0], [xb + d, yF(z1), z1], [xb + d, y0 + 2.3, z1], [xa + d, y0 + 2.3, z0], [s, 0, 0]);
+        Q(
+          'wood',
+          [xa + d, y0, z0],
+          [xb + d, yF(z1), z1],
+          [xb + d, y0 + 2.3, z1],
+          [xa + d, y0 + 2.3, z0],
+          [s, 0, 0],
+        );
         exitSign(x + s * 0.08, y0 + 2.7, z, [s, 0]);
       }
     }
@@ -906,8 +1053,10 @@ export function* elliottPlan(K, dry = false) {
     fan('ceil', [[3.1, 7.9], ...HOUSE, [55.5, 7.9]], HC, -1);
     Vq('wallD', [3.1, 7.9], [55.5, 7.9], BS, HC, [0, 1]);
     if (!dry) {
-      for (const z of [14, 20, 26, 32, 38, 44, 50]) bx('beam', xL(z) + 0.1, HC - 0.6, z - 0.3, xR(z) - 0.1, HC, z + 0.3);
-      for (const z of [17, 23, 29, 35, 41, 47]) for (let x = xL(z) + 3; x < xR(z) - 2; x += 5.2) disc('blueLT', x, z, HC - 0.02, 0.3, 8);
+      for (const z of [14, 20, 26, 32, 38, 44, 50])
+        bx('beam', xL(z) + 0.1, HC - 0.6, z - 0.3, xR(z) - 0.1, HC, z + 0.3);
+      for (const z of [17, 23, 29, 35, 41, 47])
+        for (let x = xL(z) + 3; x < xR(z) - 2; x += 5.2) disc('blueLT', x, z, HC - 0.02, 0.3, 8);
     }
     yield;
     // proscenium face above the opening, the black frame
@@ -920,7 +1069,9 @@ export function* elliottPlan(K, dry = false) {
     col(14.2, ZP, 44.4, ZP + 0.6, 14.4, HC, { noNav: true });
     if (!dry) {
       yield;
-      for (const z of [13.0, 16.5, 20.0]) for (let x = 7; x < 52; x += 6) K.lightPool(x, z, 3.0, { y: yR(z) + 0.02, color: 0xffd8a8, intensity: 0.16 });
+      for (const z of [13.0, 16.5, 20.0])
+        for (let x = 7; x < 52; x += 6)
+          K.lightPool(x, z, 3.0, { y: yR(z) + 0.02, color: 0xffd8a8, intensity: 0.16 });
     }
   }
   yield;
@@ -960,10 +1111,38 @@ export function* elliottPlan(K, dry = false) {
       tz = -fx,
       hw = 0.24;
     const P = (u, v, yy) => [x + tx * u + fx * v, yy, z + tz * u + fz * v];
-    Q('seat', P(-hw, -0.18, y + 0.45), P(hw, -0.18, y + 0.45), P(hw, 0.24, y + 0.45), P(-hw, 0.24, y + 0.45), [0, 1, 0]);
-    Q('seat', P(-hw, -0.2, y + 0.42), P(hw, -0.2, y + 0.42), P(hw, -0.25, y + 0.98), P(-hw, -0.25, y + 0.98), [fx, 0.1, fz]);
-    Q('shell', P(-hw, -0.28, y + 0.3), P(hw, -0.28, y + 0.3), P(hw, -0.31, y + 1.0), P(-hw, -0.31, y + 1.0), [-fx, 0, -fz]);
-    Q('seat', P(-hw, -0.31, y + 1.0), P(hw, -0.31, y + 1.0), P(hw, -0.25, y + 0.98), P(-hw, -0.25, y + 0.98), [0, 1, 0]);
+    Q(
+      'seat',
+      P(-hw, -0.18, y + 0.45),
+      P(hw, -0.18, y + 0.45),
+      P(hw, 0.24, y + 0.45),
+      P(-hw, 0.24, y + 0.45),
+      [0, 1, 0],
+    );
+    Q(
+      'seat',
+      P(-hw, -0.2, y + 0.42),
+      P(hw, -0.2, y + 0.42),
+      P(hw, -0.25, y + 0.98),
+      P(-hw, -0.25, y + 0.98),
+      [fx, 0.1, fz],
+    );
+    Q(
+      'shell',
+      P(-hw, -0.28, y + 0.3),
+      P(hw, -0.28, y + 0.3),
+      P(hw, -0.31, y + 1.0),
+      P(-hw, -0.31, y + 1.0),
+      [-fx, 0, -fz],
+    );
+    Q(
+      'seat',
+      P(-hw, -0.31, y + 1.0),
+      P(hw, -0.31, y + 1.0),
+      P(hw, -0.25, y + 0.98),
+      P(-hw, -0.25, y + 0.98),
+      [0, 1, 0],
+    );
   };
   const ROWS = [];
   for (let r = 24.6; CZ - r >= 12.4; r += 0.95) ROWS.push(r);
@@ -1003,7 +1182,8 @@ export function* elliottPlan(K, dry = false) {
         const rs = [];
         for (let i = i0; i < Math.min(ROWS.length, i0 + 4); i++) {
           const ru = runsOf[i].filter(([sec]) => sec === s);
-          if (ru.length) rs.push([ROWS[i], Math.min(...ru.map((q) => q[1])), Math.max(...ru.map((q) => q[2]))]);
+          if (ru.length)
+            rs.push([ROWS[i], Math.min(...ru.map((q) => q[1])), Math.max(...ru.map((q) => q[2]))]);
         }
         if (!rs.length) continue;
         const [ri, ai, bi] = rs[0],
@@ -1031,7 +1211,11 @@ export function* elliottPlan(K, dry = false) {
           pts.push([CX + rOut * Math.sin(th), CZ - rOut * Math.cos(th)]);
         }
         const zs = pts.map((p) => p[1]);
-        K.collide(pts, yR(Math.max(...zs)) - 0.2, yR(Math.min(...zs)) + 0.85, { noNav: true, noProxy: true, surface: 'wood' });
+        K.collide(pts, yR(Math.max(...zs)) - 0.2, yR(Math.min(...zs)) + 0.85, {
+          noNav: true,
+          noProxy: true,
+          surface: 'wood',
+        });
       }
     }
   }
@@ -1054,11 +1238,30 @@ export function* elliottPlan(K, dry = false) {
         [m2, m3],
       ],
     ])
-      K.railing(a, b, { y0: ym, h: 1.0 + yR(Math.min(a[1], b[1])) - ym, mat: 'bronze', every: 1.6 });
-    Q('carpet', [m0, yR(m1) + 0.01, m1], [m2, yR(m1) + 0.01, m1], [m2, ym + 0.01, m3], [m0, ym + 0.01, m3], [0, 1, 0]);
+      K.railing(a, b, {
+        y0: ym,
+        h: 1.0 + yR(Math.min(a[1], b[1])) - ym,
+        mat: 'bronze',
+        every: 1.6,
+      });
+    Q(
+      'carpet',
+      [m0, yR(m1) + 0.01, m1],
+      [m2, yR(m1) + 0.01, m1],
+      [m2, ym + 0.01, m3],
+      [m0, ym + 0.01, m3],
+      [0, 1, 0],
+    );
     const yc = yR(15.6);
     bx('panel', m0 + 1.5, yc, 15.0, m2 - 1.5, yc + 0.9, 16.0);
-    Q('tint', [m0 + 1.5, yc + 0.92, 16.0], [m2 - 1.5, yc + 0.92, 16.0], [m2 - 1.5, yc + 1.05, 15.1], [m0 + 1.5, yc + 1.05, 15.1], [0, 1, -0.3]);
+    Q(
+      'tint',
+      [m0 + 1.5, yc + 0.92, 16.0],
+      [m2 - 1.5, yc + 0.92, 16.0],
+      [m2 - 1.5, yc + 1.05, 15.1],
+      [m0 + 1.5, yc + 1.05, 15.1],
+      [0, 1, -0.3],
+    );
     col(m0 + 1.5, 15.0, m2 - 1.5, 16.0, yc - 0.3, yc + 1.05);
   }
   yield;
@@ -1093,7 +1296,14 @@ export function* elliottPlan(K, dry = false) {
       Vq('prosc', p, q, BS, 7.7, nm);
       Hq('bronze', p, q, qb, pb, 7.7, 1);
       Hq('prosc', p, q, qb, pb, BS, -1);
-      Vq('cove', [p[0] + nm[0] * 0.01, p[1] + nm[1] * 0.01], [q[0] + nm[0] * 0.01, q[1] + nm[1] * 0.01], BS + 0.04, BS + 0.16, nm);
+      Vq(
+        'cove',
+        [p[0] + nm[0] * 0.01, p[1] + nm[1] * 0.01],
+        [q[0] + nm[0] * 0.01, q[1] + nm[1] * 0.01],
+        BS + 0.04,
+        BS + 0.16,
+        nm,
+      );
     }
     yield;
     // soffit (tan) in strips from the back wall to the fascia; concentric light coves (photo: under-balcony ceiling)
@@ -1116,10 +1326,20 @@ export function* elliottPlan(K, dry = false) {
         const a = -te + (2 * te * k) / N,
           b = -te + (2 * te * (k + 1)) / N;
         if (zIn(rc, a) < zh + 0.3 || zIn(rc, b) < zh + 0.3) continue;
-        Hq('cove', [xIn(rc, a), zIn(rc, a)], [xIn(rc, b), zIn(rc, b)], [xIn(rc + 0.35, b), zIn(rc + 0.35, b)], [xIn(rc + 0.35, a), zIn(rc + 0.35, a)], BS - 0.01, -1);
+        Hq(
+          'cove',
+          [xIn(rc, a), zIn(rc, a)],
+          [xIn(rc, b), zIn(rc, b)],
+          [xIn(rc + 0.35, b), zIn(rc + 0.35, b)],
+          [xIn(rc + 0.35, a), zIn(rc + 0.35, a)],
+          BS - 0.01,
+          -1,
+        );
       }
     }
-    if (!dry) for (let x = 8; x < 52; x += 5.5) K.lightPool(x, 18.5, 2.6, { y: yR(18.5) + 0.02, color: 0xffd8a8, intensity: 0.2 });
+    if (!dry)
+      for (let x = 8; x < 52; x += 5.5)
+        K.lightPool(x, 18.5, 2.6, { y: yR(18.5) + 0.02, color: 0xffd8a8, intensity: 0.2 });
     yield;
     // rising rows: tread + riser bands, seats on each tier
     if (!dry) {
@@ -1171,7 +1391,19 @@ export function* elliottPlan(K, dry = false) {
     }
     K.collide(deck, HF, SY, { noNav: true, surface: 'wood' });
     for (const x of [14.8, 43.8])
-      K.stairs({ x, z: 49.22, dir: 0, width: 1.4, y0: HF, rise: SY - HF, tread: 0.28, mat: 'planks', riserMat: 'black', stringerMat: 'prosc', railMat: 'bronze' });
+      K.stairs({
+        x,
+        z: 49.22,
+        dir: 0,
+        width: 1.4,
+        y0: HF,
+        rise: SY - HF,
+        tread: 0.28,
+        mat: 'planks',
+        riserMat: 'black',
+        stringerMat: 'prosc',
+        railMat: 'bronze',
+      });
     // stage deck and the black stage house (x 13.7 .. 44.9, z 54.8 .. 62)
     Hr('planks', 13.7, ZP + 0.6, 44.9, ZS, SY, 1);
     col(13.7, ZP + 0.6, 44.9, ZS, HF, SY, { noNav: true, surface: 'wood' });
@@ -1200,14 +1432,18 @@ export function* elliottPlan(K, dry = false) {
       }
       pleat(14.0, 44.6, 55.4, 12.2, 14.4);
       for (const z of [56.0, 58.8]) {
-        for (const dy of [0, 0.5]) bx('bronze', 16.0, 10.0 + dy, z - 0.25, 42.6, 10.06 + dy, z - 0.19), bx('bronze', 16.0, 10.0 + dy, z + 0.19, 42.6, 10.06 + dy, z + 0.25);
+        for (const dy of [0, 0.5]) {
+          bx('bronze', 16.0, 10.0 + dy, z - 0.25, 42.6, 10.06 + dy, z - 0.19);
+          bx('bronze', 16.0, 10.0 + dy, z + 0.19, 42.6, 10.06 + dy, z + 0.25);
+        }
         for (let x = 16.5; x < 42.6; x += 2.2) {
           K.beam(B('bronze'), [x, 10.0, z - 0.22], [x + 1.1, 10.5, z + 0.22], 0.03);
           rb('black', x, 9.75, z, 0.3, 0.4, 0.3);
           disc('light', x, z, 9.54, 0.11, 6);
         }
       }
-      for (const x of [16.0, 42.6]) for (const z of [56.0, 58.8]) K.beam(B('black'), [x, 10.5, z], [x, 15.0, z], 0.02);
+      for (const x of [16.0, 42.6])
+        for (const z of [56.0, 58.8]) K.beam(B('black'), [x, 10.5, z], [x, 15.0, z], 0.02);
     }
     yield;
     // band set-up: chairs + music stands on four arcs facing the podium at the front
@@ -1247,9 +1483,27 @@ export function* elliottPlan(K, dry = false) {
       yield;
       bx('wood', cxB - 0.5, SY, czB - 1.2, cxB + 0.5, SY + 0.2, czB - 0.2);
       rb(FRM, cxB, SY + 1.25, czB - 0.45, 0.5, 0.3, 0.03, 0);
-      K.lightPool(cxB, 58.0, 7.0, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.32, sx: 1.6, sz: 0.7 });
-      K.lightPool(cxB, 52.0, 6.0, { y: SY + 0.014, color: 0x4a6cff, intensity: 0.26, sx: 2.2, sz: 0.4 });
-      K.lightPool(cxB, 49.6, 7.0, { y: HF + 0.012, color: 0x3a5cff, intensity: 0.2, sx: 2.6, sz: 0.4 });
+      K.lightPool(cxB, 58.0, 7.0, {
+        y: SY + 0.012,
+        color: 0xffe6c8,
+        intensity: 0.32,
+        sx: 1.6,
+        sz: 0.7,
+      });
+      K.lightPool(cxB, 52.0, 6.0, {
+        y: SY + 0.014,
+        color: 0x4a6cff,
+        intensity: 0.26,
+        sx: 2.2,
+        sz: 0.4,
+      });
+      K.lightPool(cxB, 49.6, 7.0, {
+        y: HF + 0.012,
+        color: 0x3a5cff,
+        intensity: 0.2,
+        sx: 2.6,
+        sz: 0.4,
+      });
       // stage-light beams: additive tapered crossed quads from the trusses down onto the stage and out over the front rows
       const BM = B('beamB');
       const ray = (t, e, w0, w1) => {
@@ -1321,12 +1575,20 @@ export function* elliottPlan(K, dry = false) {
     nw(AX, -6.0, AX, 2, 4); // bridge bay
     for (const x of EI.PASS) nw(x, 4.2, x, 11.6, 1.8); // passages
     nw(4.5, 11.4, 54.1, 11.4, 1.5); // rear cross aisle
-    for (const a of AIS) nw(CX + 26 * Math.sin(a), CZ - 26 * Math.cos(a), CX + 60 * Math.sin(a), CZ - 60 * Math.cos(a), 1.2);
-    for (const s of [1, -1]) for (let i = 0; i + 1 < SIDE.length - 2; i++) {
-      const a = s > 0 ? SIDE[i] : mir(SIDE[i]),
-        b = s > 0 ? SIDE[i + 1] : mir(SIDE[i + 1]);
-      nw(a[0] + s * 0.7, a[1], b[0] + s * 0.7, b[1], 1.1); // side aisles
-    }
+    for (const a of AIS)
+      nw(
+        CX + 26 * Math.sin(a),
+        CZ - 26 * Math.cos(a),
+        CX + 60 * Math.sin(a),
+        CZ - 60 * Math.cos(a),
+        1.2,
+      );
+    for (const s of [1, -1])
+      for (let i = 0; i + 1 < SIDE.length - 2; i++) {
+        const a = s > 0 ? SIDE[i] : mir(SIDE[i]),
+          b = s > 0 ? SIDE[i + 1] : mir(SIDE[i + 1]);
+        nw(a[0] + s * 0.7, a[1], b[0] + s * 0.7, b[1], 1.1); // side aisles
+      }
     nw(10.5, 48.9, 48.1, 48.9, 1.5); // front cross aisle
     for (const x of [14.8, 43.8]) nw(x, 48.6, x, 51.4, 1.4); // forestage stairs
     K.navDisc(XC, 58.0, 6);

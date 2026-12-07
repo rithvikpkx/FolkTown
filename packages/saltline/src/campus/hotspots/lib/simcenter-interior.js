@@ -15,7 +15,7 @@
 //   needs-clearance); everything else is canvas or vertex colour.
 //
 // Lazy (hifi/hotspots.js "Lazy interiors") and SLICED: plan() is a generator with a yield between rooms. It runs whole on
-// a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~6 ms slices on a meshOnly kit on the first
+// a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~3 ms slices on a meshOnly kit on the first
 // approach; interior.warm paints the canvases, starts the two photo loads and makes the materials ahead of it, and
 // build() returns one memoised promise. Deterministic (seeded rng).
 // Frame: the kit's local frame, origin Pn (the SIML shed's north-west corner, airport-hangars.js), yaw so local +z runs
@@ -23,9 +23,10 @@
 // above the interior floor F (world), which simInterior() sets from the terrain under both footprints.
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
-import { canvasTex } from './g7-extras-kit.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { BASE, rng } from './common.js';
+import { composer, flushCanvas, monoSet, premesh, trackBufs } from './niswonger-interior.js';
+import { H6_PACK, atlasPaint as h6AtlasPaint, baffPaint, cmuPaint, epoxyPaint as h6EpoxyPaint } from './h6-propulsion-interior.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
 function lazyMats(defs) {
@@ -62,9 +63,11 @@ const HX = 15, HZ = 31, HRX = 11, HRZ = 24.2; // Hawker pod centre; its rails (x
 export const SIMCENTER_INT = { SX0, SX1, SZ0, SZ1, WX0, WX1, WZ0, WZ1, WC, OZ0, OZ1, OH, P1Z, P2Z, EZ0, EZ1, DZ0, DZ1, B7, HX, HZ, HRX, HRZ };
 
 // ---------------------------------------------------------------- canvas textures (warm / mesh pass only)
+// A / MON are source pixels on the 2048 x 1024 sign canvas; perf (V-INT-023): each is copied, scaled, into one 1024 x
+// 1024 atlas (PACK, below) and UV() maps a source rect through it
 const AW = 2048, AH = 1024;
 const UVr = (r, W, H) => { const u0 = r[0] / W, u1 = r[2] / W, v0 = 1 - r[1] / H, v1 = 1 - r[3] / H; return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]; };
-const UV = (r) => UVr(r, AW, AH), UP = (r) => UVr(r, 1024, 1024);
+const UP = (r) => UVr(r, 1024, 1024);
 const A = {
   lobby: [0, 0, 2048, 320], rb: [0, 320, 704, 640], slide: [704, 320, 1216, 608], board: [1216, 320, 1600, 512],
   poster: [1600, 320, 1856, 704], rbLabel: [1856, 320, 2048, 416], rtd: [1856, 416, 2048, 488], exit: [1856, 488, 1984, 552],
@@ -72,6 +75,19 @@ const A = {
   gauges: [1856, 552, 2048, 616], sw: [1856, 616, 2048, 664], // polish: sim console standby gauges and switch row
 };
 const MON = [0, 1, 2, 3].map((k) => [k * 512, 704, k * 512 + 512, 992]); // radar, track map, schedule, weather
+// [source rect, atlas x, y, scale]: 2 px between items (filled with one pixel of the item's own source neighbourhood)
+const PS = 1024;
+const PACK = [
+  [A.lobby, 0, 0, 0.5], [A.rb, 0, 162, 0.75], [A.slide, 530, 162, 0.75], [MON[0], 530, 380, 0.75], [MON[1], 0, 404, 0.75],
+  [MON[2], 386, 598, 0.75], [MON[3], 0, 622, 0.75], [A.poster, 772, 598, 0.75], [A.board, 386, 816, 0.75], [A.b737, 0, 840, 0.75],
+  [A.caution, 676, 888, 0.75], [A.gauges, 0, 890, 1], [A.rbLabel, 194, 890, 0.75], [A.ops, 676, 938, 0.75], [A.brief, 0, 956, 0.75],
+  [A.sw, 340, 962, 1], [A.rtd, 870, 938, 0.75], [A.frasca, 194, 964, 0.75], [A.exit, 916, 162, 0.75],
+];
+/** atlas uvs (BL, BR, TR, TL) of a source rect: through the PACK item that holds it */
+const UV = (r) => {
+  const [s, x, y, k] = PACK.find(([q]) => r[0] >= q[0] && r[1] >= q[1] && r[2] <= q[2] && r[3] <= q[3]);
+  return UVr([x + (r[0] - s[0]) * k, y + (r[1] - s[1]) * k, x + (r[2] - s[0]) * k, y + (r[3] - s[1]) * k], PS, PS);
+};
 // photo regions (1024 x 1024): simcenter-inst.jpg and simcenter-vis.jpg
 const I = { b737: [0, 0, 1024, 400], over: [0, 400, 1024, 624], pfd: [0, 624, 512, 1024], mfd: [512, 624, 1024, 1024] };
 const V = { cu: [0, 0, 1024, 320], tv: [0, 320, 1024, 896], wide: [0, 540, 1024, 950], third: (k) => [k * 341, 572, k * 341 + 341, 772] };
@@ -79,25 +95,40 @@ const V = { cu: [0, 0, 1024, 320], tv: [0, 320, 1024, 896], wide: [0, 540, 1024,
 const FONT = (w, s, f = '"Helvetica Neue", Arial, sans-serif') => `${w} ${s}px ${f}`;
 const MONO = 'Menlo, "Courier New", monospace';
 function txt(g, s, x, y, font, fill, align = 'center', maxW) { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; if (maxW) g.fillText(s, x, y, maxW); else g.fillText(s, x, y); }
+// perf: the two colours parsed once, the alpha as globalAlpha (was an rgba() string built and parsed per speck); the
+// same rng sequence
 const speckle = (g, w, h, R, n, dark, light, a = 0.25, sz = 1.6) => {
-  for (let k = 0; k < n; k++) { g.fillStyle = R() < 0.5 ? `rgba(${dark},${a * R()})` : `rgba(${light},${a * R()})`; g.fillRect(R() * w, R() * h, 0.8 + R() * sz, 0.8 + R() * sz); }
+  const D = `rgb(${dark})`, L = `rgb(${light})`, ga = g.globalAlpha;
+  let cur = null;
+  for (let k = 0; k < n; k++) {
+    const c = R() < 0.5 ? D : L; if (c !== cur) { g.fillStyle = c; cur = c; }
+    g.globalAlpha = ga * a * R(); g.fillRect(R() * w, R() * h, 0.8 + R() * sz, 0.8 + R() * sz);
+  }
+  g.globalAlpha = ga;
 };
 
-function vinylPaint(g, w, h) { // 512 px = 1.2 m: 4 x 4 VCT tiles of 0.3 m, chips, faint joints
+// perf: vinyl / carpet are generators (monoSet paints them over 2 / 3 warm steps; the speckle split, the same sequence)
+function* vinylPaint(g, w, h) { // 512 px = 1.2 m: 4 x 4 VCT tiles of 0.3 m, chips, faint joints
   const R = rng(41), n = 4, s = w / n;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = 206 + R() * 12; g.fillStyle = `rgb(${v | 0},${(v - 3) | 0},${(v - 9) | 0})`; g.fillRect(i * s, j * s, s, s); }
-  speckle(g, w, h, R, 14000, '112,106,98', '250,248,240', 0.32, 1.8);
+  speckle(g, w, h, R, 7000, '112,106,98', '250,248,240', 0.32, 1.8);
+  yield;
+  speckle(g, w, h, R, 7000, '112,106,98', '250,248,240', 0.32, 1.8);
   g.fillStyle = 'rgba(128,122,112,0.45)';
   for (let k = 0; k <= n; k++) { g.fillRect(k * s - 0.5, 0, 1, h); g.fillRect(0, k * s - 0.5, w, 1); }
 }
-function carpetPaint(g, w, h) { // 512 px = 2 m: 0.5 m carpet tiles laid quarter-turn, charcoal loop pile
+function* carpetPaint(g, w, h) { // 512 px = 2 m: 0.5 m carpet tiles laid quarter-turn, charcoal loop pile
   const R = rng(43), n = 4, s = w / n;
   g.fillStyle = '#3d4148'; g.fillRect(0, 0, w, h);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const vert = (i + j) % 2;
     for (let k = 0; k < 64; k++) { const t = k / 64; g.fillStyle = `rgba(${R() < 0.5 ? '22,24,28' : '96,102,112'},${0.1 + R() * 0.12})`; if (vert) g.fillRect(i * s + t * s, j * s, 2, s); else g.fillRect(i * s, j * s + t * s, s, 2); }
   }
-  speckle(g, w, h, R, 20000, '16,17,21', '124,130,142', 0.3, 1.2);
+  speckle(g, w, h, R, 7000, '16,17,21', '124,130,142', 0.3, 1.2);
+  yield;
+  speckle(g, w, h, R, 7000, '16,17,21', '124,130,142', 0.3, 1.2);
+  yield;
+  speckle(g, w, h, R, 6000, '16,17,21', '124,130,142', 0.3, 1.2);
 }
 function epoxyPaint(g, w, h) { // 512 px = 4 m: light grey epoxy, very soft mottle, fine speckle, saw cuts on a 4 m grid
   const R = rng(45);
@@ -125,15 +156,17 @@ function deckPaint(g, w, h) { // 128 px = 0.6 m: ribbed deck, rib every 0.15 m (
   for (let x = 0; x < w; x++) { const p = (x % 32) / 32, v = p < 0.12 ? 236 : p < 0.26 ? 198 : p < 0.56 ? 246 : p < 0.66 ? 214 : 240; g.fillStyle = `rgb(${v},${v},${v - 3})`; g.fillRect(x, 0, 1, h); }
 }
 
-function atlasPaint(g, w, h) {
+function* atlasPaint(g, w, h) { // perf: a generator, a section a step (warm), the same rng sequence
   g.clearRect(0, 0, w, h);
   const R = rng(61), box = (r, c) => { g.fillStyle = c; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); };
+  yield;
   // lobby wall graphic: black panel, gold rule, lettering
   { const [x0, y0, x1] = A.lobby; box(A.lobby, '#131313');
     txt(g, 'HOLLEMAN-NISWONGER', (x0 + x1) / 2, y0 + 100, FONT('bold', 138), '#f2efe6', 'center', 1900);
     g.fillStyle = '#cfb991'; g.fillRect(x0 + 60, y0 + 176, x1 - x0 - 120, 6);
     txt(g, 'SIMULATOR CENTER', (x0 + x1) / 2, y0 + 232, FONT('600', 64), '#cfb991', 'center', 1800);
     txt(g, 'PURDUE UNIVERSITY  \u00b7  SCHOOL OF AVIATION AND TRANSPORTATION TECHNOLOGY', (x0 + x1) / 2, y0 + 290, FONT('500', 30), '#9a9893', 'center', 1800); }
+  yield;
   // Redbird side panel: white body, black and gold swoosh, REDBIRD XWIND
   { const [x0, y0, x1, y1] = A.rb, W = x1 - x0, H = y1 - y0; box(A.rb, '#f3f3f1');
     g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip();
@@ -143,6 +176,7 @@ function atlasPaint(g, w, h) {
     txt(g, 'REDBIRD', x0 + W * 0.3, y0 + H * 0.3, FONT('italic 900', 70, '"Arial Black", "Helvetica Neue", Arial, sans-serif'), '#151515');
     txt(g, 'XWIND', x0 + W * 0.3, y0 + H * 0.5, FONT('italic 700', 40), '#a8853a');
     g.restore(); }
+  yield;
   // briefing slide
   { const [x0, y0, x1, y1] = A.slide; box(A.slide, '#fbfbf9'); g.fillStyle = '#141414'; g.fillRect(x0, y0, x1 - x0, 46);
     txt(g, 'CROSSWIND LANDINGS', x0 + 16, y0 + 24, FONT('bold', 26), '#cfb991', 'left');
@@ -151,28 +185,38 @@ function atlasPaint(g, w, h) {
     g.strokeStyle = '#2a63b8'; g.lineWidth = 6; g.beginPath(); g.moveTo(x0 + 300, y0 + 110); g.lineTo(x0 + 370, y0 + 140); g.stroke();
     g.fillStyle = '#2a63b8'; g.beginPath(); g.moveTo(x0 + 382, y0 + 145); g.lineTo(x0 + 360, y0 + 148); g.lineTo(x0 + 368, y0 + 128); g.fill();
     txt(g, 'PURDUE AVIATION', x1 - 12, y1 - 14, FONT('bold', 14), '#8e6f2e', 'right'); }
+  yield;
   // whiteboard
   { const [x0, y0] = A.board; box(A.board, '#f6f7f7');
     for (let k = 0; k < 10; k++) { g.fillStyle = `rgba(150,160,170,${0.05 + R() * 0.05})`; g.fillRect(x0 + R() * 340, y0 + R() * 160, 40 + R() * 80, 10 + R() * 20); }
     const lines = [['RWY 10/28  -  WIND 240@12G18', '#1f4fa8'], ['ATIS K  ALT 30.02', '#1f4fa8'], ['STEEP TURNS 45\u00b0', '#b02a2a'], ['V-SPEEDS: VR 55  VY 79', '#1f4fa8'], ['STALLS / SLOW FLIGHT', '#2d2d2d']];
     lines.forEach(([s, c], k) => txt(g, s, x0 + 18, y0 + 26 + k * 34, FONT('italic 600', 22, '"Marker Felt", "Comic Sans MS", cursive'), c, 'left', 350)); }
+  yield;
   // poster
   { const [x0, y0, x1, y1] = A.poster, W = x1 - x0; const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#2c5f9e'); gr.addColorStop(0.65, '#9cc3e6'); gr.addColorStop(1, '#e8d7b0');
     g.fillStyle = gr; g.fillRect(x0, y0, W, y1 - y0);
     g.fillStyle = '#f4f4f4'; g.save(); g.translate(x0 + W / 2, y0 + 170); g.rotate(-0.18); g.fillRect(-90, -9, 180, 18); g.fillRect(-14, -70, 28, 140); g.fillRect(-82, -6, 30, -30); g.restore();
     g.fillStyle = '#141414'; g.fillRect(x0, y1 - 96, W, 96);
     txt(g, 'FLY PURDUE', x0 + W / 2, y1 - 62, FONT('bold', 34), '#cfb991', 'center', W - 20); txt(g, 'SCHOOL OF AVIATION', x0 + W / 2, y1 - 28, FONT('500', 16), '#e6e2d8', 'center', W - 20); }
+  yield;
   // Redbird rear label, RTD, exit
   { const [x0, y0, x1, y1] = A.rbLabel; box(A.rbLabel, '#f3f3f1'); txt(g, 'REDBIRD', (x0 + x1) / 2, y0 + 34, FONT('italic 900', 38, '"Arial Black", Arial, sans-serif'), '#151515', 'center', 180); txt(g, 'XWIND', (x0 + x1) / 2, y1 - 24, FONT('italic 700', 26), '#a8853a'); }
+  yield;
   { const [x0, y0, x1, y1] = A.rtd; box(A.rtd, '#f4f4f2'); txt(g, 'RTD', (x0 + x1) / 2, (y0 + y1) / 2 + 2, FONT('900', 58, '"Arial Black", Arial, sans-serif'), '#111111'); }
+  yield;
   { const [x0, y0, x1, y1] = A.exit; box(A.exit, '#1b1b1b'); txt(g, 'EXIT', (x0 + x1) / 2, (y0 + y1) / 2 + 2, FONT('bold', 46), '#ff2a1c'); }
+  yield;
   // room signs, 737 plate, caution, Frasca
   for (const [r, s] of [[A.ops, 'OPERATIONS'], [A.brief, 'BRIEFING ROOM']]) { box(r, '#3b3d40'); txt(g, s, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 2, FONT('600', 30), '#f0f0ec', 'center', 236); }
+  yield;
   { const r = A.b737; box(r, '#1b2a4a'); txt(g, 'BOEING 737-800  FTD', (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 2, FONT('bold', 40), '#f2f2ee', 'center', 420); }
+  yield;
   { const r = A.caution; box(r, '#f2c414'); g.fillStyle = '#151515';
     for (let x = r[0] - 64; x < r[2]; x += 28) { g.beginPath(); g.moveTo(x, r[1]); g.lineTo(x + 14, r[1]); g.lineTo(x + 14 + 10, r[1] + 10); g.lineTo(x + 10, r[1] + 10); g.fill(); g.beginPath(); g.moveTo(x, r[3] - 10); g.lineTo(x + 14, r[3] - 10); g.lineTo(x + 24, r[3]); g.lineTo(x + 10, r[3]); g.fill(); }
     txt(g, 'CAUTION  -  MOTION SIMULATOR  -  KEEP CLEAR', (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 1, FONT('900', 26), '#151515', 'center', 430); }
+  yield;
   { const r = A.frasca; box(r, '#141414'); txt(g, 'FRASCA', (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 2, FONT('italic 900', 44), '#f2f2ee', 'center', 180); }
+  yield;
   // polish: standby gauges for the RTD / Frasca consoles (airspeed with its arcs, attitude, altimeter) and a switch row
   { const [x0, y0] = A.gauges, P2 = Math.PI * 2; box(A.gauges, '#1b1c1e');
     for (let k = 0; k < 3; k++) {
@@ -193,22 +237,27 @@ function atlasPaint(g, w, h) {
         g.fillStyle = '#888'; g.beginPath(); g.arc(cx, cy, 2.5, 0, P2); g.fill();
       }
     } }
+  yield;
   { const [x0, y0, x1, y1] = A.sw; box(A.sw, '#26282b'); g.fillStyle = '#d8d8d4'; g.fillRect(x0 + 6, y0 + 4, x1 - x0 - 12, 2);
     for (let k = 0; k < 9; k++) { const x = x0 + 14 + k * 20.5, red = k === 0 || k === 8;
       g.fillStyle = '#121314'; g.fillRect(x - 6, y0 + 14, 12, 22); g.fillStyle = red ? '#c4262a' : '#d9dadc'; g.fillRect(x - 3, y0 + 12 + (k % 3 === 1 ? 14 : 4), 6, 10);
       g.fillStyle = '#bfbfba'; g.fillRect(x - 6, y0 + 40, 12, 2); } }
+  yield;
   // monitors: weather radar, track map, sim schedule, METAR
   { const [x0, y0] = MON[0]; box(MON[0], '#050807'); const cx = x0 + 256, cy = y0 + 270;
     for (let k = 0; k < 18; k++) { const x = cx + (R() - 0.5) * 360, y = cy - 60 - R() * 180, r = 14 + R() * 40; for (const [f, c] of [[1, '#1bbf3a'], [0.6, '#e8d21a'], [0.3, '#e0331c']]) { g.fillStyle = c; g.globalAlpha = 0.7; g.beginPath(); g.ellipse(x, y, r * f, r * f * 0.7, R(), 0, Math.PI * 2); g.fill(); } }
     g.globalAlpha = 1; g.strokeStyle = '#38c8c8'; g.lineWidth = 1.5; for (let k = 1; k <= 4; k++) { g.beginPath(); g.arc(cx, cy, k * 62, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
     txt(g, 'WX  40 NM', x0 + 14, y0 + 20, FONT('bold', 18, MONO), '#38c8c8', 'left'); }
+  yield;
   { const [x0, y0, x1, y1] = MON[1]; box(MON[1], '#1c2733'); g.strokeStyle = '#3b4c5e'; g.lineWidth = 2;
     for (let k = 0; k < 14; k++) { g.beginPath(); g.moveTo(x0 + R() * 512, y0); g.lineTo(x0 + R() * 512, y1); g.stroke(); g.beginPath(); g.moveTo(x0, y0 + R() * 288); g.lineTo(x1, y0 + R() * 288); g.stroke(); }
     g.strokeStyle = '#c9ced4'; g.lineWidth = 6; g.beginPath(); g.moveTo(x0 + 200, y0 + 160); g.lineTo(x0 + 300, y0 + 140); g.stroke(); g.beginPath(); g.moveTo(x0 + 230, y0 + 120); g.lineTo(x0 + 260, y0 + 185); g.stroke();
     for (let k = 0; k < 7; k++) { const x = x0 + 40 + R() * 430, y = y0 + 30 + R() * 230; g.fillStyle = '#f2c414'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y + 6); g.lineTo(x - 5, y + 6); g.fill(); txt(g, 'PUR' + (10 + ((R() * 80) | 0)), x + 9, y - 8, FONT('bold', 12, MONO), '#e8eef4', 'left'); } }
+  yield;
   { const [x0, y0, x1] = MON[2]; box(MON[2], '#14213d'); g.fillStyle = '#cfb991'; g.fillRect(x0, y0, x1 - x0, 40); txt(g, 'SIMULATOR SCHEDULE  -  TODAY', x0 + 14, y0 + 21, FONT('bold', 20), '#141414', 'left');
     const dev = ['737 FTD', 'HAWKER 900XP', 'REDBIRD 1', 'REDBIRD 2', 'FRASCA 1', 'RTD LAB']; for (let k = 0; k < 6; k++) { const y = y0 + 64 + k * 36; if (k % 2) { g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x0, y - 16, 512, 34); }
       txt(g, `${8 + k * 2}:00`, x0 + 14, y, FONT('600', 18, MONO), '#e6e9ee', 'left'); txt(g, dev[k], x0 + 100, y, FONT('600', 18), '#e6e9ee', 'left'); txt(g, k === 1 ? 'IN SESSION' : 'BOOKED', x0 + 380, y, FONT('bold', 16), k === 1 ? '#5fd35f' : '#cfb991', 'left'); } }
+  yield;
   { const [x0, y0] = MON[3]; box(MON[3], '#060606'); txt(g, 'KLAF  METAR', x0 + 16, y0 + 24, FONT('bold', 22, MONO), '#5fd35f', 'left');
     ['KLAF 061353Z 24012G18KT 10SM', 'FEW035 BKN060 08/M02 A3002', 'RMK AO2 SLP171', '', 'TAF KLAF 061120Z 0612/0712', '24010KT P6SM SCT040'].forEach((s, k) => txt(g, s, x0 + 16, y0 + 66 + k * 34, FONT('600', 19, MONO), '#9ff09f', 'left', 480)); }
 }
@@ -230,34 +279,72 @@ function podPaint(g, w, h) { // Hawker pod: u around (1 - a / 2 pi), v = (y - 2.
   txt(g, 'Simulation', w * 0.41, Y(2.73), FONT('600', 24), '#3a3f46', 'center', w * 0.095);
 }
 
-const rep = (t, m) => { t.repeat.set(1 / m, 1 / m); return t; };
+// perf (V-INT-023: at most 6 interior textures, none over 1024 px, for the merged airport-hangars interior, this and
+// lib/h6-propulsion-interior.js; there were 10 here, the atlas 2048 x 1024, the pod 2048 x 512, and 5 in H6): the two
+// photos, a 1024 x 1024 atlas, 'pod' (1024 x 1024: the pod's map at 1024 x 512 over H6's sign atlas at half scale) and
+// two 'mono' textures (niswonger-interior.js monoSet: one surface per channel, its luminance, the material colour times
+// its mean tint). HANGAR_TEX hands H6 its share.
+// atlas: the signs are painted on the 2048 x 1024 canvas as before (same painter, same rng sequence; a section a warm
+// step, flushed so each part is rasterised in its own step), then each item is copied
+// scaled into the atlas
+const cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+let atlasGen = null, atlasCv = null;
+const atlasStep = () => {
+  if (atlasCv || TEXC.atlas) return;
+  if (!atlasGen) { const c = cnv(AW, AH); atlasGen = { c, it: atlasPaint(c.getContext('2d'), AW, AH) }; }
+  const done = atlasGen.it.next().done; flushCanvas(atlasGen.c);
+  if (done) { atlasCv = atlasGen.c; atlasGen = null; }
+};
+const ATLAS_C = composer(PS, PS, PACK, () => { while (!atlasCv) atlasStep(); const c = atlasCv; atlasCv = null; return c; }, 4);
+// mono1: vinyl 512 px = 1.2 m, carpet 512 = 2 m, epoxy 512 = 4 m, ceiling tile (alpha) 256 = 1.2 m; mono2: liner (top
+// half) and deck (bottom half; both vary along u only, each read on one row band) 512 px = 3.6 m (its 128 px = 0.9 m
+// pattern four times) and 2.4 m, H6's block 256 px = 0.8 m, baffle 128 px = 0.6 m and epoxy (alpha) 512 px = 4 m
+const linerDeck = (g, w, h) => { linerPaint(g, w, h / 2); g.translate(0, h / 2); deckPaint(g, w, h / 2); };
+const MONO_T = monoSet({
+  mono1: { size: [512, 512], ch: [[vinylPaint, 512, 512, 2], [carpetPaint, 512, 512, 3], [epoxyPaint, 512, 512], [ceilPaint, 256, 256]] },
+  mono2: { size: [512, 512], ch: [[linerDeck, 512, 32], [cmuPaint, 256, 256], [baffPaint, 128, 128], [h6EpoxyPaint, 512, 512]] },
+}, 'Sim');
+const LINER = [3.6, 0, 0.75], DECK = [2.4, 0, 0.25];
+// pod: the pod's map (drawn as at 2048 x 512) on the top half of a 1024 x 1024 canvas, then H6's sign canvas (painted a
+// section a step) copied at half scale under it (H6_PACK, a strip a step)
+let podCv = null, h6Gen = null, h6Cv = null, h6Used = false;
+const podBase = () => {
+  if (!podCv) { podCv = cnv(1024, 1024); const g = podCv.getContext('2d'); g.save(); g.scale(0.5, 1); podPaint(g, 2048, 512); g.restore(); flushCanvas(podCv); }
+  return podCv;
+};
+const h6Step = () => {
+  if (h6Cv || h6Used) return;
+  if (!h6Gen) { const c = cnv(2048, 896); h6Gen = { c, it: h6AtlasPaint(c.getContext('2d'), 2048, 896) }; }
+  const done = h6Gen.it.next().done; flushCanvas(h6Gen.c);
+  if (done) { h6Cv = h6Gen.c; h6Gen = null; }
+};
+const POD_C = composer(1024, 1024, H6_PACK, () => { while (!h6Cv) h6Step(); const c = h6Cv; h6Cv = null; h6Used = true; return c; }, 1, podBase);
 const LOADER = new TextureLoader();
 const photo = (f) => { const t = LOADER.load(BASE + 'hotspots/airport/' + f); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
 const TEXF = {
   inst: () => photo('simcenter-inst.jpg'),
   vis: () => photo('simcenter-vis.jpg'),
-  vinyl: () => rep(canvasTex(512, 512, vinylPaint), 1.2),
-  carpet: () => rep(canvasTex(512, 512, carpetPaint), 2),
-  epoxy: () => rep(canvasTex(512, 512, epoxyPaint), 4),
-  liner: () => rep(canvasTex(128, 128, linerPaint), 0.9),
-  ceil: () => rep(canvasTex(256, 256, ceilPaint), 1.2),
-  deck: () => rep(canvasTex(128, 128, deckPaint), 0.6),
-  atlas: () => canvasTex(AW, AH, atlasPaint, { repeat: false }),
-  pod: () => canvasTex(2048, 512, podPaint, { repeat: false }),
+  atlas: () => ATLAS_C.tex(),
+  pod: () => POD_C.tex(),
 };
 const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
+// warm: the photo loads, one canvas (or part) per step, then the textures
+const TEXW = [() => tx('inst'), () => tx('vis'), ...Array.from({ length: 19 }, () => atlasStep), ...Array.from({ length: ATLAS_C.steps }, () => ATLAS_C.step), () => tx('atlas'), podBase, ...Array.from({ length: 8 }, () => h6Step), ...Array.from({ length: POD_C.steps }, () => POD_C.step), () => tx('pod'), ...MONO_T.steps];
+/** H6's share (lib/h6-propulsion-interior.js mats): mono2 channels, the deck's band, the texture holding its sign atlas */
+export const HANGAR_TEX = { mono: (m, ch, rm) => MONO_T.mat(m, 'mono2', ch, rm), deck: DECK, atlas: () => tx('pod') };
 
 // glass is eager: airport-hangars.js puts it on hidden copies of the wing's window and entrance glazing at load
 const GLASS = clearArchGlassMaterial({ name: 'simcenter_clear_glass' });
 function mats() {
+  const mm = MONO_T.mat;
   const scr = (k, i, name) => () => { const t = tx(k); return S({ name, map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: i, roughness: 0.35 }); };
   return lazyMats({
-    vinyl: () => S({ name: 'simcenter_vinyl', map: tx('vinyl'), roughness: 0.4 }),
-    carpet: () => S({ name: 'simcenter_carpet', map: tx('carpet'), roughness: 0.97 }),
-    epoxy: () => S({ name: 'simcenter_epoxy', map: tx('epoxy'), roughness: 0.32, envMapIntensity: 0.7 }),
-    liner: () => S({ name: 'simcenter_liner', map: tx('liner'), roughness: 0.6 }),
-    ceil: () => S({ name: 'simcenter_ceiling_tile', map: tx('ceil'), roughness: 0.95 }),
-    deck: () => S({ name: 'simcenter_deck', map: tx('deck'), color: 0xf1f0ec, roughness: 0.8 }),
+    vinyl: () => mm(S({ name: 'simcenter_vinyl', roughness: 0.4 }), 'mono1', 0, 1.2),
+    carpet: () => mm(S({ name: 'simcenter_carpet', roughness: 0.97 }), 'mono1', 1, 2),
+    epoxy: () => mm(S({ name: 'simcenter_epoxy', roughness: 0.32, envMapIntensity: 0.7 }), 'mono1', 2, 4),
+    liner: () => mm(S({ name: 'simcenter_liner', roughness: 0.6 }), 'mono2', 0, LINER),
+    ceil: () => mm(S({ name: 'simcenter_ceiling_tile', roughness: 0.95 }), 'mono1', 3, 1.2),
+    deck: () => mm(S({ name: 'simcenter_deck', color: 0xf1f0ec, roughness: 0.8 }), 'mono2', 0, DECK),
     paint: () => S({ name: 'simcenter_paint', vertexColors: true, roughness: 0.62 }),
     metal: () => S({ name: 'simcenter_metal', vertexColors: true, roughness: 0.35, metalness: 0.7 }),
     light: () => S({ name: 'simcenter_light', color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.6 }),
@@ -265,7 +352,8 @@ function mats() {
     screen: function () { const a = this.atlas.map; return S({ name: 'simcenter_screen', map: a, emissiveMap: a, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.3 }); },
     inst: scr('inst', 0.8, 'simcenter_inst_screen'),
     vis: scr('vis', 0.95, 'simcenter_vis_screen'),
-    pod: () => S({ name: 'simcenter_pod', map: tx('pod'), roughness: 0.38, envMapIntensity: 0.8 }),
+    // the top half of the shared texture (a clone: same source, so one upload)
+    pod: () => { const b = tx('pod'), ver = b.source.version, t = b.clone(); t.source.version = ver; t.repeat.set(1, 0.5); t.offset.set(0, 0.5); return S({ name: 'simcenter_pod', map: t, roughness: 0.38, envMapIntensity: 0.8 }); },
     glass: () => GLASS,
   });
 }
@@ -652,7 +740,7 @@ function* plan(K, live, G) {
     solid(4.7, 28.95, 5.3, 29.6, 0, 0.9, 'metal');
     for (const x of [4.25, 5.75]) solid(x - 0.3, 29.15, x + 0.3, 29.8, 0, 1.2, 'fabric');
     solid(7.4, 30.4, 8.3, 32.4, 0, 1.27, 'metal');
-    K.lightPool(5, 31.4, 2.2, { intensity: 0.2 });
+    K.lightPool(5, 31.4, 2.2, { intensity: 0.26 });
   }
   yield;
 
@@ -685,14 +773,13 @@ function* plan(K, live, G) {
   K.lightPool(5, 36.2, 4, { intensity: 0.14 });
   yield;
 
-  // ================================================================ lights (8), interior boxes, nav
-  K.light(-3.1, 2.7, 8.8, { color: 0xfff1dc, intensity: 12, distance: 9 });
-  K.light(-3.1, 2.7, 2.6, { color: 0xfff1dc, intensity: 9, distance: 7 });
-  K.light(-3.1, 2.7, 15.0, { color: 0xfff1dc, intensity: 9, distance: 7 });
+  // ================================================================ lights (5), interior boxes, nav
+  // perf (V-INT-023: 8 lights for SimCenter and H6 together; there were 8 here): the corridor's three lamps as one with
+  // a longer reach, the lobby's low lamp as its floor pool (brighter)
+  K.light(-3.1, 2.7, 8.8, { color: 0xfff1dc, intensity: 16, distance: 12 });
   K.light(9.8, 6.2, 4.6, { color: 0xf4f7ff, intensity: 40, distance: 20 });
   K.light(9.8, 6.2, 17.0, { color: 0xf4f7ff, intensity: 40, distance: 22 });
   K.light(HX, 0.8, HZ, { color: 0x3d6bff, intensity: 22, distance: 12 });
-  K.light(5.0, 2.7, 31.2, { color: 0xfff1dc, intensity: 7, distance: 6 });
   K.light(5.0, 6.0, 36.0, { color: 0xf4f7ff, intensity: 28, distance: 16 });
   const tile = (x0, z0, x1, z1, nx, nz, y0, y1, fog = 0.5) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.interior({ x0: x0 + (x1 - x0) * i / nx, z0: z0 + (z1 - z0) * j / nz, x1: x0 + (x1 - x0) * (i + 1) / nx, z1: z0 + (z1 - z0) * (j + 1) / nz }, y0, y1, { fog }); };
   tile(0, 0, SL, SLZ, 5, 10, -0.3, SC + 1.5);
@@ -766,11 +853,13 @@ export function simInterior({ h, Pn, P3, b0, bw }) {
     anchor: toW(6, 19), radius: 120, show: 8, see: 70,
     entrances: [[...toW(-6.9, 8.79), F + 1.5]],
     // warm (hotspots.js): start the photo loads, paint the canvases one per slice, then make the materials
-    warm: [...Object.keys(TEXF).map((k) => () => tx(k)), M],
-    // sliced build: ~6 ms a frame; one build only (re-entry gets the same promise)
+    warm: [...TEXW, () => Object.values(M)],
+    // sliced build: ~3 ms a frame (+ one step); one build only (re-entry gets the same promise). perf: the merged buffers become meshes
+    // in the slices too (niswonger-interior.js premesh)
     build: () => (building ??= (async () => {
       const K = createInterior({ baseY: F, origin, yaw, materials: M, meshOnly: true, name });
-      await runPlan(plan(K, true, G), 6);
+      const bufs = trackBufs(K);
+      await runPlan((function* () { yield* plan(K, true, G); yield* premesh(bufs); })(), 3);
       const { tris } = K.finish();
       K.group.traverse(mark);
       let t = tris; K.group.traverse((m) => { if (m.name === 'simcenter_hawker_pod') t += m.geometry.index.count / 3; });

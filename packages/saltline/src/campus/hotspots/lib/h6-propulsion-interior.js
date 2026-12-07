@@ -21,15 +21,18 @@
 //   Hangar 6 is an assumption (the photos do not say which hangar). Everything is canvas or vertex colour.
 //
 // Lazy (hifi/hotspots.js "Lazy interiors") and SLICED like lib/simcenter-interior.js: plan() is a generator with a yield
-// between rooms, run whole on a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~6 ms slices on a
-// meshOnly kit on first approach; interior.warm paints the canvases and makes the materials ahead of it. Deterministic.
+// between rooms, run whole on a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~3 ms slices on a
+// meshOnly kit on first approach; interior.warm makes the materials ahead of it. Deterministic.
+// perf (V-INT-022/023, the merged airport-hangars interior: at most 8 lights and 6 textures for SimCenter and H6
+// together): the canvases below are painted into simcenter-interior.js' texture set (the block, baffle and epoxy as
+// 'mono' channels, the deck is SimCenter's, the sign atlas at half scale under the Hawker pod's map), passed in as `tex`.
 // Frame: origin the shed's north-west corner, local +x east along the north wall (0..L), local +z south (0..D) to the
 // apron door face; y above the interior floor F (world).
 import { DoubleSide, Group, MeshStandardMaterial } from 'three';
 import { rng } from './common.js';
-import { canvasTex } from './g7-extras-kit.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { createInterior, runPlan } from './interior-kit.js';
+import { premesh, trackBufs } from './niswonger-interior.js';
 
 const S = (o) => new MeshStandardMaterial({ side: DoubleSide, ...o });
 function lazyMats(defs) {
@@ -65,9 +68,12 @@ const TFX = 24.5, TFY = 1.45, TFZ = 9.0, TPX = 3.9, TPY = 2.0, TPZ = 4.6;
 export const H6LAB = { L, D, X0, X1, Z0, Z1, XW, XE, CX, CZ, CT, CH, CD, PX0, PX1, TFX, TFZ, TPX, TPZ };
 
 // ---------------------------------------------------------------- canvas textures (warm / mesh pass only)
-const AW = 2048, AH = 1024;
+// A are source pixels on the 2048 x 1024 sign canvas (rows 0..896 used); perf: it is copied at half scale into the
+// shared 1024 x 1024 texture at y H6Y, under the pod's map (H6_PACK: four strips, one a warm step), UV() maps through it
+const H6Y = 520;
+export const H6_PACK = [0, 1, 2, 3].map((i) => [[i * 512, 0, i * 512 + 512, 896], i * 256, H6Y, 0.5]);
 const UVr = (r, W, H) => { const u0 = r[0] / W, u1 = r[2] / W, v0 = 1 - r[1] / H, v1 = 1 - r[3] / H; return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]; };
-const UV = (r) => UVr(r, AW, AH);
+const UV = (r) => UVr([r[0] / 2, H6Y + r[1] / 2, r[2] / 2, H6Y + r[3] / 2], 1024, 1024);
 const A = {
   banner: [0, 0, 2048, 256],
   p0: [0, 256, 384, 768], p1: [384, 256, 768, 768], p2: [768, 256, 1152, 768], p3: [1152, 256, 1536, 768],
@@ -79,11 +85,19 @@ const A = {
 const FONT = (w, s, f = '"Helvetica Neue", Arial, sans-serif') => `${w} ${s}px ${f}`;
 const MONO = 'Menlo, "Courier New", monospace';
 function txt(g, s, x, y, font, fill, align = 'center', maxW) { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; if (maxW) g.fillText(s, x, y, maxW); else g.fillText(s, x, y); }
+// perf: the two colours parsed once, the alpha as globalAlpha (was an rgba() string built and parsed per speck); the
+// same rng sequence
 const speckle = (g, w, h, R, n, dark, light, a = 0.25, sz = 1.6) => {
-  for (let k = 0; k < n; k++) { g.fillStyle = R() < 0.5 ? `rgba(${dark},${a * R()})` : `rgba(${light},${a * R()})`; g.fillRect(R() * w, R() * h, 0.8 + R() * sz, 0.8 + R() * sz); }
+  const Dk = `rgb(${dark})`, Lt = `rgb(${light})`, ga = g.globalAlpha;
+  let cur = null;
+  for (let k = 0; k < n; k++) {
+    const c = R() < 0.5 ? Dk : Lt; if (c !== cur) { g.fillStyle = c; cur = c; }
+    g.globalAlpha = ga * a * R(); g.fillRect(R() * w, R() * h, 0.8 + R() * sz, 0.8 + R() * sz);
+  }
+  g.globalAlpha = ga;
 };
 
-function epoxyPaint(g, w, h) { // 512 px = 4 m: glossy white epoxy, a faint mottle, fine speckle, a saw cut on the 4 m grid
+export function epoxyPaint(g, w, h) { // 512 px = 4 m: glossy white epoxy, a faint mottle, fine speckle, a saw cut on the 4 m grid
   const R = rng(71);
   g.fillStyle = '#e4e6e5'; g.fillRect(0, 0, w, h);
   for (let k = 0; k < 18; k++) {
@@ -94,7 +108,7 @@ function epoxyPaint(g, w, h) { // 512 px = 4 m: glossy white epoxy, a faint mott
   speckle(g, w, h, R, 7000, '140,142,142', '255,255,255', 0.18, 1.0);
   g.fillStyle = 'rgba(150,152,152,0.45)'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h);
 }
-function cmuPaint(g, w, h) { // 256 px = 0.8 m: painted concrete block, 0.4 x 0.2 m, running bond, struck joints
+export function cmuPaint(g, w, h) { // 256 px = 0.8 m: painted concrete block, 0.4 x 0.2 m, running bond, struck joints
   const R = rng(73), bw = w / 2, bh = h / 4;
   g.fillStyle = '#ecebe6'; g.fillRect(0, 0, w, h);
   for (let j = 0; j < 4; j++) for (let i = -1; i < 2; i++) {
@@ -107,16 +121,14 @@ function cmuPaint(g, w, h) { // 256 px = 0.8 m: painted concrete block, 0.4 x 0.
   for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) g.fillRect(i * bw + (j % 2 ? bw / 2 : 0) - 1, j * bh, 2, bh);
   g.fillStyle = 'rgba(255,255,255,0.5)'; for (let j = 0; j < 4; j++) g.fillRect(0, j * bh + 2, w, 1);
 }
-function deckPaint(g, w, h) { // 128 px = 0.6 m: ribbed deck, rib every 0.15 m
-  for (let x = 0; x < w; x++) { const p = (x % 32) / 32, v = p < 0.12 ? 236 : p < 0.26 ? 198 : p < 0.56 ? 246 : p < 0.66 ? 214 : 240; g.fillStyle = `rgb(${v},${v},${v - 3})`; g.fillRect(x, 0, 1, h); }
-}
-function baffPaint(g, w, h) { // 128 px = 0.6 m: perforated acoustic panel, grey, 6 mm holes on a 24 mm grid
+export function baffPaint(g, w, h) { // 128 px = 0.6 m: perforated acoustic panel, grey, 6 mm holes on a 24 mm grid
   g.fillStyle = '#9a9ea2'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#4b4f54'; for (let y = 3; y < h; y += 5) for (let x = (y % 10 ? 3 : 5.5); x < w; x += 5) g.fillRect(x, y, 1.6, 1.6);
   g.fillStyle = 'rgba(40,42,46,0.6)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
 }
 
-function atlasPaint(g, w, h) {
+/** perf: a generator, a section a warm step (simcenter-interior.js flushes each), the same rng sequence */
+export function* atlasPaint(g, w, h) {
   g.clearRect(0, 0, w, h);
   const R = rng(79), box = (r, c) => { g.fillStyle = c; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); };
   // wall graphic: white panel, black lettering, gold rule
@@ -125,6 +137,7 @@ function atlasPaint(g, w, h) {
     txt(g, 'PROPULSION LAB', x0 + 90, y0 + 100, FONT('bold', 130), '#141414', 'left', 1700);
     txt(g, 'PURDUE POLYTECHNIC  \u00b7  SCHOOL OF AVIATION AND TRANSPORTATION TECHNOLOGY  \u00b7  POWERPLANT', x0 + 94, y0 + 196, FONT('600', 36), '#5a5a58', 'left', 1900);
     void x1; }
+  yield;
   // teaching posters: black, a blue header stripe, a diagram, captions
   const poster = (r, title, draw) => {
     const [x0, y0, x1, y1] = r, W = x1 - x0; box(r, '#121417');
@@ -138,21 +151,27 @@ function atlasPaint(g, w, h) {
     for (const [c, a, b] of sec) { g.fillStyle = c; g.fillRect(a, 130, b - a - 4, 80); }
     g.fillStyle = '#e8edf2'; g.beginPath(); g.moveTo(14, 170); g.lineTo(40, 140); g.lineTo(40, 200); g.fill();
   });
+  yield;
   poster(A.p1, 'BRAYTON CYCLE', (W) => {
     g.strokeStyle = '#c9d2dc'; g.lineWidth = 2; g.beginPath(); g.moveTo(40, 30); g.lineTo(40, 280); g.lineTo(W - 30, 280); g.stroke();
     g.strokeStyle = '#ffcc33'; g.lineWidth = 4; g.beginPath(); g.moveTo(70, 250); g.quadraticCurveTo(120, 140, 150, 90); g.lineTo(W - 80, 60); g.quadraticCurveTo(W - 90, 200, W - 60, 240); g.closePath(); g.stroke();
     for (const [x, y, s] of [[70, 262, '1'], [150, 78, '2'], [W - 80, 48, '3'], [W - 48, 252, '4']]) txt(g, s, x, y, FONT('bold', 24), '#ffffff');
   });
+  yield;
   poster(A.p2, 'PT6A TURBOPROP', (W) => {
     g.fillStyle = '#3a4048'; g.fillRect(40, 120, W - 80, 90); g.fillStyle = '#8b939c'; g.fillRect(60, 135, W - 160, 60);
     g.fillStyle = '#e8edf2'; g.beginPath(); g.moveTo(W - 40, 120); g.lineTo(W - 10, 165); g.lineTo(W - 40, 210); g.fill();
     g.strokeStyle = '#e8edf2'; g.lineWidth = 8; g.beginPath(); g.moveTo(W - 26, 40); g.lineTo(W - 26, 290); g.stroke();
     g.fillStyle = '#ff7a3a'; for (let k = 0; k < 5; k++) g.fillRect(80 + k * 44, 150, 26, 30);
   });
+  yield;
   poster(A.p3, 'SHOP SAFETY', (W) => {
+    // tick drawn as a path: a U+2713 glyph sends the browser on a font-fallback search (~15 ms on first use)
+    const tick = (x, y) => { g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x - 2, y + 5); g.lineTo(x + 7, y - 6); g.stroke(); g.lineCap = 'butt'; g.lineJoin = 'miter'; };
     const items = ['EYE PROTECTION', 'HEARING PROTECTION', 'NO LOOSE ITEMS', 'TOOL CONTROL', 'FOD WALK'];
-    items.forEach((s, k) => { g.fillStyle = '#1f6fd1'; g.beginPath(); g.arc(46, 46 + k * 50, 16, 0, Math.PI * 2); g.fill(); txt(g, '\u2713', 46, 47 + k * 50, FONT('bold', 20), '#fff'); txt(g, s, 76, 46 + k * 50, FONT('600', 22), '#e6e9ee', 'left', W - 90); });
+    items.forEach((s, k) => { g.fillStyle = '#1f6fd1'; g.beginPath(); g.arc(46, 46 + k * 50, 16, 0, Math.PI * 2); g.fill(); tick(46, 47 + k * 50); txt(g, s, 76, 46 + k * 50, FONT('600', 22), '#e6e9ee', 'left', W - 90); });
   });
+  yield;
   // DANGER sign
   { const [x0, y0, x1, y1] = A.danger, W = x1 - x0; box(A.danger, '#ffffff'); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(x0 + 8, y0 + 8, W - 16, y1 - y0 - 16);
     g.fillStyle = '#111'; g.fillRect(x0 + 16, y0 + 16, W - 32, 78); g.fillStyle = '#d4202a'; g.beginPath(); g.ellipse(x0 + W / 2, y0 + 55, 150, 30, 0, 0, Math.PI * 2); g.fill();
@@ -160,6 +179,7 @@ function atlasPaint(g, w, h) {
     txt(g, 'PROPELLER', x0 + W / 2, y0 + 140, FONT('bold', 58), '#111');
     txt(g, 'STAND CLEAR OF PROP PLANE', x0 + W / 2, y0 + 196, FONT('bold', 30), '#111', 'center', W - 40);
     txt(g, 'HEARING PROTECTION REQUIRED', x0 + W / 2, y0 + 232, FONT('600', 24), '#d4202a', 'center', W - 40); }
+  yield;
   // test cell control screens: N1 / ITT / TQ / NP arcs, digital readouts
   { const [x0, y0] = A.gauges; box(A.gauges, '#06080a');
     const gauge = (cx, cy, lab, val, f) => {
@@ -171,6 +191,7 @@ function atlasPaint(g, w, h) {
     gauge(x0 + 70, y0 + 80, 'TQ %', '62.4', 0.62); gauge(x0 + 190, y0 + 80, 'ITT \u00b0C', '645', 0.7); gauge(x0 + 310, y0 + 80, 'NG %', '91.8', 0.9); gauge(x0 + 430, y0 + 80, 'NP RPM', '1900', 0.86);
     g.fillStyle = '#10161c'; g.fillRect(x0 + 10, y0 + 170, 492, 76);
     for (const [k, s] of ['OIL P 92 PSI   OIL T 68 C   FF 310 PPH', 'VIB 0.21 IPS   T AMB 12 C   RUN 00:14:37'].entries()) txt(g, s, x0 + 24, y0 + 194 + k * 30, FONT('600', 20, MONO), '#9ff09f', 'left', 470); }
+  yield;
   // hazard stripes, chest badge, TEST CELL 1, NO SMOKING, exit, printer screen, extinguisher, tag, ear protection, blade tip
   { const [x0, y0, x1, y1] = A.stripes; box(A.stripes, '#f2c21a'); g.fillStyle = '#141414';
     for (let x = x0 - 64; x < x1; x += 64) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + 32, y1); g.lineTo(x + 96, y0); g.lineTo(x + 64, y0); g.fill(); } }
@@ -188,28 +209,20 @@ function atlasPaint(g, w, h) {
   { const [x0, y0, x1, y1] = A.blade; box(A.blade, '#efefec'); for (const [a, b, c] of [[0.86, 0.9, '#d4202a'], [0.9, 0.94, '#f6f6f6'], [0.94, 1, '#d4202a']]) { g.fillStyle = c; g.fillRect(x0 + (x1 - x0) * a, y0, (x1 - x0) * (b - a), y1 - y0); } }
 }
 
-const rep = (t, m) => { t.repeat.set(1 / m, 1 / m); return t; };
-const TEXF = {
-  epoxy: () => rep(canvasTex(512, 512, epoxyPaint), 4),
-  cmu: () => rep(canvasTex(256, 256, cmuPaint), 0.8),
-  deck: () => rep(canvasTex(128, 128, deckPaint), 0.6),
-  baff: () => rep(canvasTex(128, 128, baffPaint), 0.6),
-  atlas: () => canvasTex(AW, AH, atlasPaint, { repeat: false }),
-};
-const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
-
 const GLASS = clearArchGlassMaterial({ name: 'h6lab_clear_glass' });
-function mats() {
+/** T (simcenter-interior.js HANGAR_TEX): mono(material, channel, metres, ...) on its 'mono2' texture (deck 0, block 1,
+ *  baffle 2, epoxy 3; the same repeats as the old canvases), atlas() the shared texture holding the sign atlas */
+function mats(T) {
   return lazyMats({
-    epoxy: () => S({ name: 'h6lab_epoxy', map: tx('epoxy'), roughness: 0.2, envMapIntensity: 0.9 }),
-    cmu: () => S({ name: 'h6lab_cmu', map: tx('cmu'), roughness: 0.82 }),
-    deck: () => S({ name: 'h6lab_deck', map: tx('deck'), color: 0xf1f0ec, roughness: 0.8 }),
-    baff: () => S({ name: 'h6lab_baffle', map: tx('baff'), roughness: 0.7, metalness: 0.3 }),
+    epoxy: () => T.mono(S({ name: 'h6lab_epoxy', roughness: 0.2, envMapIntensity: 0.9 }), 3, 4),
+    cmu: () => T.mono(S({ name: 'h6lab_cmu', roughness: 0.82 }), 1, 0.8),
+    deck: () => T.mono(S({ name: 'h6lab_deck', color: 0xf1f0ec, roughness: 0.8 }), 0, T.deck),
+    baff: () => T.mono(S({ name: 'h6lab_baffle', roughness: 0.7, metalness: 0.3 }), 2, 0.6),
     paint: () => S({ name: 'h6lab_paint', vertexColors: true, roughness: 0.55 }),
     gloss: () => S({ name: 'h6lab_gloss', vertexColors: true, roughness: 0.3, metalness: 0.15 }),
     metal: () => S({ name: 'h6lab_metal', vertexColors: true, roughness: 0.35, metalness: 0.7 }),
     light: () => S({ name: 'h6lab_light', color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.6 }),
-    atlas: () => S({ name: 'h6lab_atlas', map: tx('atlas'), alphaTest: 0.5, roughness: 0.7 }),
+    atlas: () => S({ name: 'h6lab_atlas', map: T.atlas(), alphaTest: 0.5, roughness: 0.7 }),
     screen: function () { const a = this.atlas.map; return S({ name: 'h6lab_screen', map: a, emissiveMap: a, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.3 }); },
     glass: () => GLASS,
   });
@@ -687,14 +700,14 @@ function* plan(K, live, G) {
   }
   yield;
 
-  // ================================================================ lights (7), interior boxes, nav
-  K.light(12.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(12.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(24.0, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(24.0, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
+  // ================================================================ lights (3), interior boxes, nav
+  // perf (V-INT-023: 8 lights for SimCenter and H6 together; there were 7 here): the four high-bay lights as two on the
+  // bay's mid line (brighter, longer reach), the door and control-desk lamps as floor pools
+  K.light(12.5, SC - 0.6, 11.75, { color: 0xf4f7ff, intensity: 50, distance: 24 });
+  K.light(24.0, SC - 0.6, 11.75, { color: 0xf4f7ff, intensity: 50, distance: 24 });
   K.light(3.1, CH - 0.5, 3.6, { color: 0xf2f6ff, intensity: 14, distance: 8 }); // the test cell
-  K.light(19.8, 2.8, 21.4, { color: 0xfff1dc, intensity: 6, distance: 7 }); // over the personnel door
-  K.light(7.8, 3.0, 4.8, { color: 0xf4f7ff, intensity: 8, distance: 7 }); // the control desk
+  K.lightPool(19.8, 21.4, 2.2, { intensity: 0.14 }); // over the personnel door
+  K.lightPool(7.8, 4.8, 2.0, { intensity: 0.12, color: 0xf4f7ff }); // the control desk
   K.lightPool(TFX - 1.5, TFZ, 3.2, { intensity: 0.12, sx: 1.4 });
   K.lightPool(11.0, 19.4, 4.0, { intensity: 0.1, sx: 1.6 });
   K.lightPool(3.1, 3.6, 3.0, { intensity: 0.1 });
@@ -711,14 +724,14 @@ function* plan(K, live, G) {
  * gap and lintel) and roof bands (world y). Arguments (world): h (terrain height), q (the H6 quad, edge 0 the apron door
  * face from q[0] to q[1], q[3] the north-west corner), b0 (the module's slab datum), eave (above b0).
  */
-export function h6Interior({ h, q, b0, eave }) {
+export function h6Interior({ h, q, b0, eave, tex }) {
   const O = q[3], yaw = Math.atan2(q[0][0] - q[3][0], q[0][1] - q[3][1]), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const toW = (x, z) => [O[0] + x * cy + z * sy, O[1] - x * sy + z * cy];
   let top = -Infinity;
   for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) { const [wx, wz] = toW(0.2 + (L - 0.4) * i / 12, 0.2 + (D - 0.4) * j / 8), v = h(wx, wz); if (Number.isFinite(v)) top = Math.max(top, v); }
   const F = Math.max(b0 + 0.02, Number.isFinite(top) ? top + 0.03 : b0 + 0.02);
   const eW = b0 + eave, G = { SC: eW - F - 0.12, dB: b0 - F };
-  const name = 'h6-propulsion-interior', M = mats();
+  const name = 'h6-propulsion-interior', M = mats(tex);
   const D0 = createInterior({ dry: true, baseY: F, origin: O, yaw, name });
   runPlan(plan(D0, false, G));
   const { solids, boxes, interiorBoxes, lights, navOpen } = D0.finish();
@@ -748,10 +761,13 @@ export function h6Interior({ h, q, b0, eave }) {
   out.interior = {
     anchor: toW(L / 2, D / 2), radius: 120, show: 8, see: 70,
     entrances: [[...toW((PX0 + PX1) / 2, D + 0.6), F + 1.5]],
-    warm: [...Object.keys(TEXF).map((k) => () => tx(k)), M],
+    // warm: the materials (the textures are SimCenter's, warmed by its list ahead of this one)
+    warm: [() => Object.values(M)],
+    // perf: ~3 ms slices, the merged buffers become meshes in the slices too (niswonger-interior.js premesh)
     build: () => (building ??= (async () => {
       const K = createInterior({ baseY: F, origin: O, yaw, materials: M, meshOnly: true, name });
-      await runPlan(plan(K, true, G), 6);
+      const bufs = trackBufs(K);
+      await runPlan((function* () { yield* plan(K, true, G); yield* premesh(bufs); })(), 3);
       const { tris } = K.finish();
       K.group.traverse(mark);
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length; K.group.userData.tris = tris;
@@ -768,6 +784,7 @@ export function h6Interior({ h, q, b0, eave }) {
  * between theirs, whose radius reaches past each of theirs, whose warm lists and entrances are concatenated, and whose
  * build builds each in turn (sliced) into one group. Each part keeps its own group (part.group) for its own stats.
  */
+const frame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 16)));
 export function mergeInteriors(parts) {
   const I = parts.map((p) => p.interior), n = I.length;
   const anchor = [I.reduce((s, i) => s + i.anchor[0], 0) / n, I.reduce((s, i) => s + i.anchor[1], 0) / n];
@@ -781,7 +798,10 @@ export function mergeInteriors(parts) {
     group: undefined,
     build: () => (building ??= (async () => {
       let tris = 0;
-      for (const i of I) { const r = await i.build(); const g = r?.isObject3D ? r : r?.group; if (g) { group.add(g); tris += g.userData.tris || 0; } }
+      for (const [k, i] of I.entries()) {
+        if (k) await frame(); // perf: the next part's first slice in a fresh frame, not after the last one's finish
+        const r = await i.build(); const g = r?.isObject3D ? r : r?.group; if (g) { group.add(g); tris += g.userData.tris || 0; }
+      }
       group.userData.tris = tris;
       return { group };
     })()),

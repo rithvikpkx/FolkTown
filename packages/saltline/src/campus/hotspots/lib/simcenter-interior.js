@@ -779,7 +779,8 @@ export function simInterior({ h, Pn, P3, b0, bw }) {
     })()),
   };
   out.update = () => {};
-  out.isShown = () => !!(out.group && out.group.visible && out.group.parent);
+  // polish: walks the ancestors (the loader toggles the merged wrapper group, lib/h6-propulsion-interior.js mergeInteriors)
+  out.isShown = () => { let g = out.group; if (!g || !g.parent) return false; for (; g; g = g.parent) if (!g.visible) return false; return true; };
   out.noGrass = [[[0, 0], [SL, 0], [SL, SLZ], [0, SLZ]].map(([x, z]) => toW(x, z)), [[WLX, 0], [0, 0], [0, WLZ], [WLX, WLZ]].map(([x, z]) => toW(x, z))];
   return out;
 }

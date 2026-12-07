@@ -108,6 +108,55 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Second combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`614e0f68`) plus four pieces of work, absorbed on `ojas/land` and re-baked once. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Lilly Hall** (`?at=lilly`, `ojas/lilly` up to `21a22dc2`): the interior was rebuilt from the first-floor plan. It has the south vestibule, the lobby with its marble, walnut and the mural, the east and west corridors, and the tiered lecture hall LILY 1105. Lilly's solids are cut on the room grid. The pre-plan backdrop box no longer draws a wall across the east passage. Beering, Elliott, Hovde and Wetherill interior meshes no longer receive the sun's shadow.
+- **Airport** (W3):
+  - The **H6 propulsion lab**: room 100 from the HGR6 plan, with the test cell in room 110, the powerplant kit and the six-leaf apron door with its wicket.
+  - **Niswonger**: hangar 115 partition and room strip from the space plan, glass-block S/W strips inside and out, and steel sash outside.
+  - Colliders on the aircraft's plan rectangles, taxiway direction signs and the centreline clip.
+- **Birck** (W4, `ojas/birck` up to `c154a5f6`): the atrium interior, from the plan. It has the vestibules, the spine, the stair in the slot, the elevator and tower cores, and the floor-2 slab. The hall glass is clear from inside, the floor is lighter terrazzo, and the terrain is sunk under the hall. The sign atlas is 1024×512.
+- **Exterior polish:**
+  - The Bittinger canopy, towers and forecourt, Folk Field and soft field marks.
+  - The alt-dorms-w exterior.
+
+**It changes the colliders: the Collision bake has world id `d828b6a6…`** (sha256 `d828b6a62bd20c9844c5a92b0d122cb80438ee3c0dd0cf973b7131ecebc6182a`; it was `a8e9df6b…`). `collision-fixes.json` was spliced per module from raw rect audits of four areas:
+
+| area | x / z rect |
+|---|---|
+| core | x −448..−64, z 320..704 |
+| Birck | x −1024..−768, z 384..640 |
+| Bittinger | x −2304..−1984, z −1280..−896 |
+| airport | x −3136..−1152, z 1152..2112 |
+
+In each rect the new drops, raises and adds replace the old ones; adds outside the rect are kept. Results by module:
+
+| module | before | after |
+|---|---|---|
+| Birck adds | 70 | 50 (the old Birck fixes are gone) |
+| airport-aircraft drops / raises / adds | 27 / 4 / 257 | 12 / 2 / 12 |
+| pfendler adds | 83 | 31 |
+| whistler adds | 1 | 7 |
+| lilly adds | 7 | 7, re-audited |
+| airport-field adds | 449 | 455 |
+
+The `world`, `trees` and `massing` modules are unchanged. On the bake, capsule walks with the corrections on all pass: Lilly (vestibule → lobby → W corridor and room 1418's recess → E passage and E corridor → LILY 1105, from the stage to the top tier → out), Birck (outside → vestibule → hall → spine), Niswonger and H6, and Wang (the 7 December route).
+
+- **Font-independent airport signs.** The airport-field taxiway and holding signs used to size their panels, and so their colliders, with `measureText`. The pure-Node bake (T-0018) drew 37 of them about 0.5 m narrower and opened 26 nav cells. The panels now take their width from a fixed Arial Narrow Bold advance table that matches Chrome's metrics, so the Chrome bake is unchanged and `collision-bake-node.test.ts` passes.
+- Checks (after rebasing on `dev` `6c38afdd`):
+  - `pnpm test`: 1,592 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev` `6c38afdd` on this Mac: the stewart pose has 2.073M triangles against the 1.765M baseline, all of it in the `trees` layer. It is not from this bake.
+  - Before the rebase, `follow-site` and the `room` cost test failed under load (load average 20) and passed when rerun alone.
+  - `node tools/net/collision-bake-node.mjs --check`: terrain, nav, spawns and arenas are bit-identical, and boxes agree within 2.3e-13 m. One of the 20,000 ground probes differs by libm noise: it is placed exactly on a box top, at x 1762.5, z 2387.5.
+  - `pnpm -r typecheck`.
+  - `cpu-check --hot=lilly,beering,elliott,hovde,wetherill`.
+  - The Collision bake check: 22,500 probes exact.
+  - The golden traces: campus re-recorded.
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` lilly, birck, airport-hangars and airport-niswonger with `interiors=eager`. No console errors.
+
+Not in this bake: Krannert, BHEE, Lawson, Rawls and CL50 from the acad-eng plan pass, the plan-based Wang, Hicks and PMU. They follow in a third bake.
+
 ## Interiors of 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 `ojas/land` is `dev` (`a3431505`) plus the walk-in **Seng-Liang Wang Hall** interior and an academic-eng shadow fix, from `ojas/academic-eng` (`7c072f97`, `0b1de111`; both were also in `ojas/map-refine`). It went to `dev` on 7 December, ahead of the fleet's vex 2.0 flip (DECISIONS.md on `swarm`, 7 Dec: our re-bake first, the flip rebased on top). The Lilly, airport (Niswonger, H6 propulsion lab), Birck and exterior-polish work follows in a second combined re-bake. **When `dev` goes to `main`, the release server must be deployed with it.**

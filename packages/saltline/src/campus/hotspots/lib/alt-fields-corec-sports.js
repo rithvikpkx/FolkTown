@@ -42,6 +42,7 @@ export function sportsMats() {
     clay: nm(std({ map: t('clay-c.jpg'), normalMap: t('clay-n.jpg', false), color: 0xd9a37e, roughness: 0.97, ...POFF(2) }), 0.5),
     track: nm(std({ map: t('gravel-c.jpg'), normalMap: t('gravel-n.jpg', false), color: 0xc98f6c, roughness: 0.97, ...POFF(2) }), 0.5),
     line: std({ color: 0xf2f2ee, roughness: 0.8, ...POFF(4) }),
+    mark: std({ map: markTex(), color: 0xffffff, roughness: 0.8, transparent: true, depthWrite: false, ...POFF(4) }), // soft-edged painted lines, see mark()
     chain: std({ map: t('chain.png'), color: 0x9a9fa3, metalness: 0.5, roughness: 0.5, transparent: true, alphaTest: 0.08, depthWrite: false }),
     chainBlk: std({ map: t('chain.png'), color: 0x2a2c2e, metalness: 0.3, roughness: 0.6, transparent: true, alphaTest: 0.08, depthWrite: false }),
     net: std({ map: t('chain.png'), color: 0x151617, roughness: 0.9, transparent: true, opacity: 0.75, alphaTest: 0.05, depthWrite: false }),
@@ -172,12 +173,25 @@ export function textMat(w, h, text, { font = 'bold 96px Arial', color = '#fff', 
 }
 /** painted line along a polyline (closed: repeat the first point) */
 export const line = (buf, pts, w = 0.1, y = 0.04) => ribbon(buf, pts, w, y, 1);
+// Painted field lines. A bare w-wide ribbon is sub-pixel beyond ~30 m and aliases into white speckles (Hull/Rankin round 3); mark()
+// draws a ribbon MK times wider whose texture holds the line in its centre 1/MK, so the mipmaps fade it to a faint tint instead.
+const MK = 5;
+let MTX = null;
+function markTex() {
+  if (MTX) return MTX;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 160; const g = c.getContext('2d');
+  g.clearRect(0, 0, 4, 160); g.fillStyle = '#f2f2ee'; g.fillRect(0, 64, 4, 32);
+  MTX = new CanvasTexture(c); MTX.colorSpace = SRGBColorSpace; MTX.wrapS = RepeatWrapping; MTX.anisotropy = 16; return MTX;
+}
+export const mark = (K, pts, w = 0.1, y = 0.04) => ribbon(K.B.mark, pts, w * MK, y, 1 / (w * MK));
 export const rectLines = (buf, fr, a0, b0, a1, b1, w = 0.1, y = 0.04) => { const r = rectRing(fr, a0, b0, a1, b1); line(buf, [...r, r[0]], w, y); };
 
 // ---------- field markings ----------
 /** soccer pitch markings + goals. c centre, ax unit along the length, L length (goal line to goal line), W width */
 export function soccer(K, c, ax, L = 109.7, W = 68.6, { y = 0.04, w = 0.12, goals = true, buf } = {}) {
   const b = buf || K.B.line, F = frame(c, ax), hl = L / 2, hw = W / 2;
+  const line = buf ? (bf, pts, ww, yy) => ribbon(bf, pts, ww, yy, 1) : (_bf, pts, ww, yy) => mark(K, pts, ww, yy);
+  const rectLines = (bf, fr, a0, b0, a1, b1, ww, yy) => { const r = rectRing(fr, a0, b0, a1, b1); line(bf, [...r, r[0]], ww, yy); };
   rectLines(b, F, -hl, -hw, hl, hw, w, y);
   line(b, [F.L(0, -hw), F.L(0, hw)], w, y);
   line(b, closed(arc(c, 9.15, 0, 2 * PI, 48)), w, y);
@@ -211,6 +225,8 @@ export function goal(K, c, out, { w = 7.32, h = 2.44, depth = 2.0, r = 0.06 } = 
 /** tennis court markings (doubles 23.77 x 10.97) + net. c centre, ax unit along the length */
 export function tennis(K, c, ax, { y = 0.04, w = 0.05, net = true, buf } = {}) {
   const b = buf || K.B.line, F = frame(c, ax), hl = 11.885, hd = 5.485, hs = 4.115;
+  const line = buf ? (bf, pts, ww, yy) => ribbon(bf, pts, ww, yy, 1) : (_bf, pts, ww, yy) => mark(K, pts, ww, yy);
+  const rectLines = (bf, fr, a0, b0, a1, b1, ww, yy) => { const r = rectRing(fr, a0, b0, a1, b1); line(bf, [...r, r[0]], ww, yy); };
   rectLines(b, F, -hl, -hd, hl, hd, w, y);
   for (const s of [-hs, hs]) line(b, [F.L(-hl, s), F.L(hl, s)], w, y);
   for (const s of [-6.4, 6.4]) line(b, [F.L(s, -hs), F.L(s, hs)], w, y);
@@ -232,6 +248,7 @@ export function tennis(K, c, ax, { y = 0.04, w = 0.05, net = true, buf } = {}) {
  */
 export function diamond(K, home, u1, u3, { base = 27.43, f1 = 100, f3 = 100, mound = 18.44, y = 0.045, w = 0.1, softball = false } = {}) {
   const b = K.B.line, P = (s1, s3) => [home[0] + u1[0] * s1 + u3[0] * s3, home[1] + u1[1] * s1 + u3[1] * s3];
+  const line = (_bf, pts, ww, yy) => mark(K, pts, ww, yy);
   line(b, [P(0.3, 0), P(f1, 0)], w, y); line(b, [P(0, 0.3), P(0, f3)], w, y);
   const d = [(u1[0] + u3[0]) / Math.SQRT2, (u1[1] + u3[1]) / Math.SQRT2], c = [-d[1], d[0]];
   const H = (a, bb) => [home[0] + d[0] * a + c[0] * bb, home[1] + d[1] * a + c[1] * bb]; // a toward the mound, b across

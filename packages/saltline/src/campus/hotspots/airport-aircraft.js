@@ -58,7 +58,64 @@ function bake(scene) {
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (m.map) m.map.anisotropy = 8; }
     parts.push({ geo: o.geometry, mat: o.material, m: o.matrixWorld.clone() });
   });
-  return { parts, box };
+  return { parts, box, rects: planRects(parts, box) };
+}
+
+/**
+ * Colliders that follow what is drawn. The model's triangles are rasterised into a 0.5 m plan grid (model frame: x along
+ * the fuselage, z along the span); each cell keeps the lowest and highest drawn point above the wheels. Cells whose
+ * underside is below 1.3 m (fuselage, low wings, nacelles, gear) stand on the ground; higher ones (a CRJ's wings, rear
+ * engines and T-tail) become raised slabs the player can walk under. Cells with the same rounded span merge into
+ * rectangles: [x0, z0, x1, z1, lo, hi] in model metres, lo/hi above the wheel bottoms.
+ */
+function planRects(parts, box) {
+  const C = 0.5, Q = 0.25, TOL = 2, GROUND = 1.3;
+  const nx = Math.ceil((box.max.x - box.min.x) / C) + 1, nz = Math.ceil((box.max.z - box.min.z) / C) + 1;
+  const lo = new Float32Array(nx * nz).fill(Infinity), hi = new Float32Array(nx * nz).fill(-Infinity);
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const put = (x, y, z) => {
+    const i = Math.floor((x - box.min.x) / C), k = Math.floor((z - box.min.z) / C);
+    if (i < 0 || k < 0 || i >= nx || k >= nz) return;
+    const j = i * nz + k, h = y - box.min.y;
+    if (h < lo[j]) lo[j] = h;
+    if (h > hi[j]) hi[j] = h;
+  };
+  for (const { geo, m } of parts) {
+    const pos = geo.attributes.position, idx = geo.index, n = idx ? idx.count : pos.count;
+    for (let t = 0; t < n; t += 3) {
+      const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(m); b.fromBufferAttribute(pos, i1).applyMatrix4(m); c.fromBufferAttribute(pos, i2).applyMatrix4(m);
+      const e = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), s = Math.max(1, Math.ceil(e / (C * 0.5)));
+      for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) {
+        const wu = u / s, wv = v / s, ww = 1 - wu - wv;
+        put(a.x * ww + b.x * wu + c.x * wv, a.y * ww + b.y * wu + c.y * wv, a.z * ww + b.z * wu + c.z * wv);
+      }
+    }
+  }
+  // rounded span per cell (in Q steps); empty cells L = -1
+  const L = new Int32Array(nx * nz).fill(-1), U = new Int32Array(nx * nz);
+  for (let j = 0; j < L.length; j++) {
+    if (!(hi[j] > -Infinity)) continue;
+    L[j] = lo[j] < GROUND ? 0 : Math.floor(lo[j] / Q); U[j] = Math.max(L[j] + 1, Math.ceil(hi[j] / Q));
+  }
+  // greedy rectangles: a seed cell grows over cells with the same underside and a top at most TOL steps lower (the
+  // rectangle takes the seed's top: about 0.1 m too tall on average), so a 34-aircraft fleet needs ~1k prisms, not ~1.8k
+  const used = new Uint8Array(nx * nz), rects = [];
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const j0 = i * nz + k;
+    if (L[j0] < 0 || used[j0]) continue;
+    const l0 = L[j0], u0 = U[j0], ok = (j) => L[j] === l0 && !used[j] && U[j] <= u0 && U[j] >= u0 - TOL;
+    let k1 = k; while (k1 + 1 < nz && ok(i * nz + k1 + 1)) k1++;
+    let i1 = i;
+    for (;;) {
+      const ii = i1 + 1; if (ii >= nx) break;
+      let g = true; for (let q = k; q <= k1; q++) if (!ok(ii * nz + q)) { g = false; break; }
+      if (!g) break; i1 = ii;
+    }
+    for (let p = i; p <= i1; p++) for (let q = k; q <= k1; q++) used[p * nz + q] = 1;
+    rects.push([box.min.x + i * C, box.min.z + k * C, box.min.x + (i1 + 1) * C, box.min.z + (k1 + 1) * C, l0 * Q, u0 * Q]);
+  }
+  return rects;
 }
 
 export async function build(G, zone) {
@@ -87,9 +144,14 @@ export async function build(G, zone) {
       // place the model's plan centre (not its pivot) at (x, z)
       const off = new Vector3(cx, 0, cz).applyQuaternion(Q);
       P.set(x - off.x, gy - md.box.min.y + 0.02, z - off.z); M4.compose(P, Q, Sc);
-      // solid: fuselage strip along the nose axis (wings and tail stay walk-under / walk-around)
-      const hw = 0.75, ax = [Math.cos(yaw), -Math.sin(yaw)], sx = [-ax[1], ax[0]];
-      solids.push([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + ax[0] * a * L * 0.85 + sx[0] * b * hw, z + ax[1] * a * L * 0.85 + sx[1] * b * hw]));
+      // solids: the model's plan rectangles (planRects), turned and moved like the model; world heights (terrainAware)
+      const V = new Vector3(), y0 = gy + 0.02;
+      for (const [x0, z0, x1, z1, lo, hi] of md.rects) {
+        const poly = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([px, pz]) => { V.set(px, 0, pz).applyQuaternion(Q); return [P.x + V.x, P.z + V.z]; });
+        const s = { poly, topY: y0 + hi, surface: 'metal', noProxy: true };
+        if (lo > 0) s.baseY = y0 + lo;
+        solids.push(s);
+      }
       return M4.clone();
     });
     for (const { geo, mat, m: pm } of md.parts) {
@@ -104,5 +166,5 @@ export async function build(G, zone) {
   // hide the whole fleet beyond 700 m from the ramp centre (a few pixels by then; the far campus never needs them)
   const C = lod.centre;
   group.add(pump((cam) => { const v = Math.hypot(cam.position.x - C[0], cam.position.z - C[1]) < 700; for (const c of group.children) if (c.isInstancedMesh) c.visible = v; }));
-  return { id: ID, group, solids, stats: { tris: Math.round(tris), trisFar: 0, draws, placed, models: Object.keys(models) }, terrainAware: true };
+  return { id: ID, group, solids, stats: { tris: Math.round(tris), trisFar: 0, draws, placed, solids: solids.length, models: Object.keys(models) }, terrainAware: true };
 }

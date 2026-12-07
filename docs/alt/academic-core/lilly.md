@@ -47,13 +47,41 @@ Final shots (in-game renders from `tools/alt-core-world.mjs`, poses `li-8ad`, `l
 4. Round 4: brick toned again (less crimson in shade), far LOD brick matched, ornamental trees swapped from white-blossom pears to lindens and locusts, the forecourt bed replanted as a yew mass plus mixed shrubs of varied size (no more identical row); l-53a pose corrected to the north-east viewpoint of the photo.
 5. Polish round (in-game shots): white multi-pane strip windows with limestone piers and sills over brick spandrels; lawn walks, cycleway, edging, bed and hedge; two in-game rounds, no console errors.
 
+## Lazy interior (W2, Dec 2026): vestibule, lobby, corridors, LILY 1105
+
+Code: `lib/alt-academic-core-lilly-interior.js` (`lillyPlan`, a generator sliced by `runPlan`; `LLI` holds the plan constants and `LL_ROOMS` the walkable rooms, which `lilly.js` uses for its solids, interior boxes and haze boxes; `lillySeats` puts the chairs in one InstancedMesh). The centre bay of the storefront opens onto a vestibule (1H03) and the lobby behind it. Kit frame: origin [−325.1, 397.2], yaw 0, base y 1.4 (local x = world x + 325.1, local z = world z − 397.2). `show: 25`, `see: 60`, `interiorFog` 0.1, no interior shadows. Layout source and photo/plan/inferred tags: [layout-spec.md](../../../reference/hifi-v2/interiors/lilly/layout-spec.md).
+
+- **Vestibule 1H03** (world x −335.3..−314.9, z 397.35..400): storefront doors, inner glazed screen with doors.
+- **Lobby 1D01** (x −339.0..−311.9, z 400..412.7, ceiling 3.6 m with a cove): photo-based on the four OfficeWorks lobby photos. Walnut south wall with the white relief mural (Adolph Wolter), green marble dado and planter ledge, verde marble columns, bench and table units, beige tile with a green/cream checker band.
+- **West corridor** (x −385.1..−339, z 407.15..410.05) with the 1418 recess, plus a south-west stub; **east passage** and **east corridor** (x −315.8..−310.4, z 409.9..437.2): VCT, cream block walls, lay-in ceiling, closed wood doors with room-number signs, cork boards, exit signs.
+- **LILY 1105** (x −305.16..−289.8, z 418.95..436.9, ceiling 7 m), entered from the east corridor at stage level on the west wall: 12 arced tiers, 216 swivel chairs on continuous tables, a lectern, a demo bench, boards and a projection screen, and an acoustic ceiling with troffers (finishes from i01).
+- Upper floors are not modelled; the exterior glass still covers them.
+- **Colliders (changed, so re-bake):** `solids()` index 0 is now the wall ring clipped to west of x −385.4. Index 1 is the pavilion rect (YW..YP). `interiorSolids()` is now grid-based over x −385.4..−288, z 396.5..441:
+  - solid cells are clipped to the wall ring;
+  - room cells get a floor (top BY) plus a ceiling proxy (proxyFrom 0, noNav);
+  - the door cell gets a floor plus a lintel solid (noNav);
+  - the south wing beyond z 441 is covered too.
+
+  The dry pass gives 264 solids, 105 boxes (walls, jambs, furniture, convex tier chunks, rotated table and chair bands) and 6 navOpen lanes. **The lander must re-bake and audit the rect x −386..−288, z 396..441.**
+- **Budgets:** node count 23 draws, 37,442 tris (kit 26,642 + seats 10,800), 8 lights; dry pass 6.1 ms, mesh pass 52.6 ms in slices. interior-perf: 23 meshes, 26.7k tris, 8 lights, lazy; inside 83 fps; approach 90 fps, p95 13.4 ms, worst 33.2 ms, 0 frames over 50 ms, 0 new programs.
+- **Reference:** `reference/hifi-v2/interiors/lilly/` (ow-lobby-0..3 from OfficeWorks, plus copies of i01–i04). The older `reference/alt/lilly/interior/` is still in place.
+- **Shots:** `docs/alt/shots/academic-core/ll-int-{approach,vest,lobby,lobby-e,wcorr,ecorr,1105-front,1105-back}.jpg`, poses in `tools/alt-core-world-poses-lilly-int.json`. The matched pose `ll-int-lobby` against ow-lobby-0 is in `int-ll-sbs-lobby.jpg`.
+
 ## Honest gaps
+
+- **Interior, partly inferred.** The lobby follows photos. Some things are inferred, and layout-spec lists them all:
+  - the corridor finishes;
+  - the frieze text;
+  - the flat back wall of 1105;
+  - 216 seats instead of the Registrar's 446 (to fit the budget);
+  - the 1105 entry position.
+- The interior floor is lower than the module's nominal 1.4 m once lifted (the player walks in level from the landing).
+- The render's walnut is darker than in ow-lobby-0. The planters are simple boxes, and the 1105 rows read nearly straight.
 
 - The north (shaded) brick still renders a little more crimson than the brown-red of the photos; the sunlit faces are close.
 - Only the north front and the north-west wing were checked against photos; the south, east and west wing faces repeat the same ribbon pattern without photo confirmation.
 - Rooftop plant is generic boxes and stacks placed from the ortho.
 - Pilaster flutes are three grooves, not the full carved profile; no lettering over the doors.
-- No interiors beyond the parallax door glass.
 - The street and crossing come from the base campus; the lawn walk layout follows OSM and the ortho, not ground photos of each walk.
 - The lawn is flattened to one height (terrain there varies by only 0.6 m); shrubs and hedges are low-poly.
 - In-game shots include the minimap HUD.
@@ -73,3 +101,11 @@ Final shots (in-game renders from `tools/alt-core-world.mjs`, poses `li-8ad`, `l
 | Reference drawing l7e48c348 | URL in `sources.txt` | Etsy seller 6165452 | needs-clearance (reference only) |
 | Footprint | OSM way/117396614 | OpenStreetMap contributors | ODbL |
 | Ortho | Esri World Imagery | Esri, Maxar et al. | reference only |
+| Interior reference photo i01 (not shipped) | https://www.flickr.com/photos/english106/4357006535/ | English106 (Flickr) | CC BY 2.0 |
+| Interior reference photo i02 (not shipped) | https://www.flickr.com/photos/dashdrum/3293175922/ | dashdrum (Flickr) | all rights reserved, **needs-clearance** |
+| Seating charts i03, i04 (not shipped) | purdue.edu/registrar seating charts (LILY 1105, LILY G126) | Purdue Registrar | unknown, **needs-clearance** |
+| int-marble.jpg (lobby verde marble) | ambientCG Marble009 (retoned) https://ambientcg.com/view?id=Marble009 | ambientCG | CC0 |
+| int-walnut.jpg (lobby panelling) | ambientCG Wood066 https://ambientcg.com/view?id=Wood066 | ambientCG | CC0 |
+| int-mural.png (relief mural decal) | traced from ow-lobby-0 (`make-mural.py`); artwork by Adolph Wolter | derived | **needs-clearance** |
+| Lobby reference photos ow-lobby-0..3 (not shipped) | https://officeworks.net/projects/purdue-lilly-hall | OfficeWorks | unknown, **needs-clearance** |
+| Interior canvases (split-face block, terrazzo, VCT, acoustic tile, concrete, laminate, signage, boards, screen) | procedural, `lib/alt-academic-core-lilly-interior.js` | academic-core (code) | project code |

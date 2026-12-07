@@ -505,7 +505,7 @@ export async function build(G, zone) {
     await runPlan(hovdePlan(IK, false), 6);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
-    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    IK.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); // no sun shadow inside (the shells cast none)
     return { group: IK.group };
   })());
   const interior = { anchor: W(0, 0), radius: 120, show: 25, see: 60, entrances: [[...W(0, -9.0), PORCH + 1.2]], warm: IM, build: buildInterior };

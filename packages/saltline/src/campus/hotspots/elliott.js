@@ -780,7 +780,7 @@ export async function build(G, zone) {
     warmM = null; await runPlan(elliottPlan(IK, false), 6);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
-    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    IK.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); // no sun shadow inside (the shells cast none)
     return { group: IK.group };
   })());
   // camera-containment boxes: world-aligned 2.5 m rows of runs inside the hall + foyer outline

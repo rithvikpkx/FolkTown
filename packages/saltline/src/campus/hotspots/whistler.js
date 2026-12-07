@@ -14,6 +14,7 @@ import { canvasTex } from './lib/g7-extras-kit.js';
 import { SU, SV } from './lib/alt-dorms-w-modern.js';
 import { railing, leafMat, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 import { frame, slab, gableRoof, lobby } from './lib/alt-dorms-w-ag-east.js';
+import { foliageMat, bushes } from './lib/alt-dorms-w-ag-south.js';
 
 // GIS footprint (local u east, v south in Pfendler's frame), used as the collision solid
 const GIS = [[30.81, 46.9], [15.26, 46.84], [4.8, 46.81], [4.85, 56.23], [-0.19, 56.25], [-0.08, 81.45], [5.48, 81.43], [5.57, 105.0], [-0.28, 105.02], [-0.23, 118.04], [1.87, 118.03], [1.88, 121.84], [9.16, 121.83], [9.17, 123.78], [14.29, 123.77], [14.29, 127.94], [13.44, 127.94], [13.45, 128.93], [14.11, 128.93], [14.14, 133.59], [30.25, 133.5], [30.23, 131.51], [30.89, 131.5], [30.88, 130.46], [30.28, 130.46], [30.25, 127.0], [30.9, 126.99], [30.9, 125.89], [30.22, 125.89], [30.22, 123.77], [30.86, 123.77]];
@@ -53,6 +54,7 @@ export async function build() {
     lobbyF: std({ color: 0x7c766e, emissive: 0x24221e, roughness: 0.3, metalness: 0.1 }),
     lamp: std({ color: 0xfff2d8, emissive: 0xffe2b0, emissiveIntensity: 1.3 }),
     leaf: leafMat({ base: [40, 74, 34], seed: 31 }),
+    yew: foliageMat({ base: [78, 124, 44], seed: 33 }), yewT: leafMat({ base: [92, 140, 52], seed: 34 }), // clipped yews (arch31)
     farB: std({ color: 0x7c3c30, roughness: 0.95 }),
   }, { FAR: 250 });
   const { B } = K;
@@ -202,14 +204,20 @@ export async function build() {
     const f = F3(r[0], r[1], [-1, 0]); K.blk(B.conc, f, 0, 0, f.L, 0.45, -0.25, 0);
     const p = (v) => P3(-0.38, v, 0.45); railing(K, [p(81.6), p(104.85)], { h: 1.0, gap: 1.5, mid: true, buf: B.steel, r: 0.025 });
   }
-  flat(B.mulch, [[1.9, 121.84], [9.17, 121.84], [9.17, 123.4], [1.9, 123.4]], 0.025);
-  K.shrubs([2.6, 3.6, 4.6, 5.6, 6.6, 7.6].map((u) => L(u, 122.6)), 0.6, 1.0);
+  // arch31: a continuous clipped yew hedge (~1 m, bright green) along the low south-west wall up to the entrance block, in a mulch bed
+  // that wraps the west low piece; a young ornamental tree in front of the wall lamp; a spruce off the west corner. (arch31's big
+  // Norway spruce east of the entrance walk has no room here: the GIS block runs to within ~3 m of the south sidewalk, so it is left out.)
+  const YEWBED = [[-1.2, 118.04], [1.88, 118.04], [1.88, 121.84], [9.17, 121.84], [9.17, 124.4], [-1.2, 124.4]];
+  flat(B.mulch, YEWBED, 0.025);
+  bushes(B.yew, B.yewT, [0.4, 1.15, 1.9, 2.65, 3.4, 4.15, 4.9, 5.65, 6.4, 7.15, 7.9, 8.6].map((u, i) => L(u, 123.05 + (i % 2) * 0.12)), 0.62, 0.98);
+  bushes(B.yew, B.yewT, [118.9, 119.7, 120.5, 121.3].map((v) => L(-0.6, v)), 0.55, 0.9);
   flat(B.mulch, [[30.86, 57.0], [32.2, 57.0], [32.2, 118.5], [30.86, 118.5]], 0.025);
   K.shrubs(Array.from({ length: 20 }, (_, i) => L(31.6, 58.5 + i * 3.0)), 0.55, 0.9);
 
   const solids = [L.ring(GIS)];
-  const h = K.finish({ solids, centre: [-125, 485], trees: [] });
+  const TREES = [[...L(4.6, 125.9), 'pear', 0.42], [...L(-4.2, 121.5), 'spruce', 0.7]];
+  const h = K.finish({ solids, centre: [-125, 485], trees: TREES });
   const v = L(3.0, 133.0), t = L(11.5, 121.5);
   const CLEAR = L.ring([[-1.5, 56.0], [4.6, 56.0], [4.6, 47.0], [34.8, 47.0], [34.8, 56.0], [32.4, 56.0], [32.4, 135.0], [8.8, 135.0], [8.8, 123.3], [-1.5, 123.3]]);
-  return { ...h, view: { x: v[0], z: v[1], yaw: Math.atan2(-(t[0] - v[0]), -(t[1] - v[1])) }, clear: [CLEAR] };
+  return { ...h, view: { x: v[0], z: v[1], yaw: Math.atan2(-(t[0] - v[0]), -(t[1] - v[1])) }, clear: [CLEAR], noGrass: [L.ring(YEWBED), L.ring([[9.5, 123.78], [14.05, 123.78], [14.05, 135.0], [9.5, 135.0]])] };
 }

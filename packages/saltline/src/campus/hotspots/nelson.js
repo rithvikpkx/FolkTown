@@ -37,7 +37,7 @@ export async function build() {
   const K = kit('nelson', {
     leaf: leafMat({ base: [62, 92, 44], seed: 21 }), red: leafMat({ base: [104, 40, 44], seed: 22 }),
     lime: leafMat({ base: [156, 178, 60], seed: 23 }), bush: foliageMat({ base: [160, 182, 66], seed: 24 }), bushR: foliageMat({ base: [104, 38, 46], seed: 25 }),
-    wframe: std({ color: 0xe9e8e2, roughness: 0.5 }),
+    wframe: std({ color: 0xf6f5f0, emissive: 0x2a2a28, roughness: 0.45 }), // white-painted sashes: a touch of self-light so they read as white on the shaded north face
     brick: std({ map: bandBrickTex(80, [140, 72, 58], [116, 58, 48], '#a0978e'), roughness: 0.9 }),
     stone: std({ color: 0xdcd5c4, roughness: 0.85 }),
     frame: std({ color: 0x2a2826, roughness: 0.5, metalness: 0.4 }), alu: std({ color: 0xb9bcbc, roughness: 0.35, metalness: 0.7 }),
@@ -80,9 +80,9 @@ export async function build() {
     if (sp.hole) holes.push(sp.hole);
     K.wall(B.brick, f, 0, y0, Lf, top, holes, SU, SV);
     K.quad(F.farW, f, 0, Math.max(0, y0), Lf, top, 0, 1 / 2.55, 1 / 4.3);
-    for (const [a, y, b, y1, nc, k, t] of wins) K.win(f, a, y, b, y1, winOpt(nc, [(y + y1) / 2 + (k === 3 ? 0.15 : 0)], t === 'big' && k < 3 ? { frame: B.wframe, fw: 0.1, tint: [0.4, 0.47, 0.53], blinds: 0.06 } : {}));
+    for (const [a, y, b, y1, nc, k, t] of wins) K.win(f, a, y, b, y1, winOpt(nc, [(y + y1) / 2 + (k === 3 ? 0.15 : 0)], t === 'big' && k < 3 ? { frame: B.wframe, fw: 0.13, fd: 0.07, flatFrame: false, tint: [0.2, 0.25, 0.29], blinds: 0 } : {}));
     // the big lower windows sit in a dark outer frame with white sashes (2 rows x 2 lights)
-    for (const [a, y, b, y1, nc, k, t] of wins) if (t === 'big' && k < 3) for (const [s0, s1, q0, q1] of [[a, a + 0.06, y, y1], [b - 0.06, b, y, y1], [a, b, y, y + 0.06], [a, b, y1 - 0.06, y1]]) K.blk(B.frame, f, s0, q0, s1, q1, -0.1, -0.03);
+    for (const [a, y, b, y1, nc, k, t] of wins) if (t === 'big' && k < 3) for (const [s0, s1, q0, q1] of [[a, a + 0.05, y, y1], [b - 0.05, b, y, y1], [a, b, y, y + 0.05], [a, b, y1 - 0.05, y1]]) K.blk(B.frame, f, s0, q0, s1, q1, -0.1, -0.02);
     // limestone: base, bands (broken by the recess), third-floor ribbon panels, coping
     const gap = sp.hole ? [sp.hole[0], sp.hole[2]] : null, runs = (yy) => (gap && yy < sp.hole[3] ? [[0, gap[0]], [gap[1], Lf]] : [[0, Lf]]);
     const bands = [[-0.5, 0.6, 0.06], [3.9, 4.4, 0.07], [5.32, 5.5, 0.05], [8.7, 9.1, 0.07], [12.6, 12.9, 0.06]];
@@ -212,8 +212,10 @@ export async function build() {
   const v598 = (u) => (598.05 - O[1] - u * E[1]) / N[1]; // v where the line at u meets z = 598
   const PATIO = [W(8.5, v598(8.5)), W(36, v598(36)), W(36, 0), W(33.21, 0), W(33.21, -1.2), W(20.45, -1.2), W(20.45, -2.4), W(8.5, -2.4)];
   K.fillPoly(B.pave, PATIO, 0.04, 0.5);
+  const BEDS = []; // the patio and beds are drawn over OSM grass: keep the near-camera grass tufts off them (they hid the pavers)
   const bed = (u0, v0, u1, v1, pts, r = 0.8, h = 1.1, buf) => {
-    K.fillPoly(B.mulch, [W(u0, v0), W(u1, v0), W(u1, v1), W(u0, v1)], 0.05, 0.5);
+    const ring = [W(u0, v0), W(u1, v0), W(u1, v1), W(u0, v1)]; BEDS.push(ring);
+    K.fillPoly(B.mulch, ring, 0.05, 0.5);
     if (buf === 'red') bushes(B.bushR, B.red, pts.map(([u, v]) => W(u, v)), r, h, { y: 0.05 }); else K.shrubs(pts.map(([u, v]) => W(u, v)), r, h);
   };
   bed(0, -2.4, 20.45, 0, Array.from({ length: 13 }, (_, i) => [1.0 + i * 1.55, -1.2 + (i % 2) * 0.25]), 0.9, 1.25); // golden spirea mass (nelson-north-entry)
@@ -236,5 +238,5 @@ export async function build() {
   const trees = NOTREES ? [] : [[-150.5, 600.5, 'maple', 0.9]];
   const h = K.finish({ solids, centre: [-121, 636], trees, stats: {} });
   const vx = -136, vz = 596, tx = -120, tz = 604;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/117396587'], clear: [PATIO, ROAD] };
+  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/117396587'], clear: [PATIO, ROAD], noGrass: [PATIO, ...BEDS, ROAD] };
 }

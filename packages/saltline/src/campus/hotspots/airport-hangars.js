@@ -11,12 +11,16 @@
 // PURDUE AVIATION (photo shows the old Lafayette Aviation lettering in the same place).
 // context: SIML has a lazy, sliced interior (lib/simcenter-interior.js: lobby, ops room, briefing, Frasca/Redbird lab,
 // 737 and Hawker pods; refs reference/alt/airport-simcenter/*). Its footprint prisms are replaced by SI.shell + SI.solids.
+// context: Hangar 6 has one too (lib/h6-propulsion-interior.js: turbofan / propulsion lab and the engine test cell, refs
+// reference/alt/airport-hangars/turbofan-lab etc.), entered by the personnel door at face 0 u 0.7..1.8; its prism is
+// replaced by HI.shell + HI.solids. Both interiors go to the loader as one (mergeInteriors: one `interior` per module).
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import { rng } from './lib/common.js';
 import { GB, col, cTex, footing, motionPWide, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { frame, qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { BRICK_U, BRICK_V, materials, yielder } from './lib/alt-airport-site.js';
 import { simInterior } from './lib/simcenter-interior.js'; // context: SimCenter wing and simulator bay interior
+import { h6Interior, mergeInteriors } from './lib/h6-propulsion-interior.js'; // context: Hangar 6 propulsion lab + test cell
 
 const ID = 'airport-hangars';
 // Hangar 4 main rectangle (A..D0 NW face, D0..E NE end, E..B apron door face, B..A SW end) and its NE annex
@@ -181,7 +185,8 @@ export async function build(G) {
     for (let k = 0; k < n; k++) {
       const a = d.u0 + k * w, b = a + w, dd = k % 2 ? -0.32 : -0.18, lt = 1 + (RL() - 0.5) * 0.08, sub = d.sub || 1;
       wallG(RB, F, a, b, b0 - 0.05, top, [], { color: c.map((v) => v * lt), d: dd, g0: b0, pw: w / sub, jit: 0.035, seed: k + 17 });
-      wbox(V, F, a, a + (d.sw || 0.06), b0 - 0.05, top, dd - 0.02, dd + 0.03, d.sc || SEAM, { top: false });
+      // context: `ns` (doors of a shed with a lit interior): no seam side faces, which the interior's point lights lit white at night
+      wbox(V, F, a, a + (d.sw || 0.06), b0 - 0.05, top, dd - 0.02, dd + 0.03, d.sc || SEAM, { top: false, sides: !d.ns });
       for (let s = 1; s < sub; s++) { const us = a + (w * s) / sub; wbox(V, F, us - 0.025, us + 0.025, b0 - 0.05, top, dd - 0.01, dd + 0.015, d.sc || SEAM, { top: false }); }
       if (d.mid && sub < 2) wbox(V, F, (a + b) / 2 - 0.03, (a + b) / 2 + 0.03, b0 - 0.05, top, dd - 0.01, dd + 0.02, d.sc || SEAM, { top: false });
       if (d.band) wbox(V, F, a + 0.05, b - 0.05, b0 + d.h * d.band[0], b0 + d.h * d.band[1], dd, dd + 0.025, d.bc || col(0x9ea3a6), { sides: false, top: false });
@@ -339,11 +344,25 @@ export async function build(G) {
   await y();
 
   // ================= Hangars 5, 6, 6W and the low block behind 6 =================
+  let HI = null; const HD = new GB(); // context: the H6 lab interior, and its personnel door's closed leaf (shown while it is hidden)
   {
     const S5 = shed(H5, { eave: 7.0, rise: 2.0, wall: col(0xd9dcdd), roof: col(0xa9b3ba), doors: { 3: [{ u0: 3.2, u1: 27.6, h: 6.4, n: 6, c: col(0xd0d4d5) }] }, pd: { 0: [4, 20], 2: [10] }, win: { 0: [{ u0: 7, u1: 15, v0: 2.4, v1: 3.6 }] } });
     signQ(S5.Fs[3], 14.5, 16.3, S5.b0 + 7.2, S5.b0 + 9.0, 0.05, atlasUV(90, 330, 80, 80));
-    const S6 = shed(H6, { eave: 7.0, rise: 1.5, wall: PALE, roof: col(0xd6d8d6), doors: { 0: [{ u0: 2.5, u1: 17.5, h: 6.2, n: 4 }, { u0: 19, u1: 34, h: 6.2, n: 4 }] }, pd: { 0: [0.8] } });
-    signQ(S6.Fs[0], 17.4, 19.1, S6.b0 + 6.9, S6.b0 + 8.6, 0.05, atlasUV(180, 330, 80, 80));
+    // context: the lab interior first (its floor F sets the door opening); same slab datum as shed()
+    HI = h6Interior({ h, q: H6, b0: footing(T, h, H6).base + 0.05, eave: 7.0 });
+    const pd6 = HI.door; // u0..u1 on face 0, PH tall from HI.F (was the dummy pdoor at u 0.8)
+    const S6 = shed(H6, { eave: 7.0, rise: 1.5, wall: PALE, roof: col(0xd6d8d6), doors: { 0: [{ u0: 8.92, u1: 15.69, h: 6.2, n: 2, ns: true }, { u0: 17.29, u1: 27.45, h: 6.2, n: 3, ns: true }] }, pd: {}, holes: { 0: [{ u0: pd6.u0, u1: pd6.u1, v0: HI.F - 3, v1: HI.F + pd6.h }] } });
+    solids.splice(solids.indexOf(H6), 1); solids.push(...HI.shell, ...HI.solids); // context: shell + lab colliders
+    { // context: door trim, head flashing and lamp (always); the closed steel leaf (HD) while the interior is hidden
+      const F = S6.Fs[0], fy = HI.F;
+      for (const u of [pd6.u0 - 0.07, pd6.u1]) wbox(MT, F, u, u + 0.07, fy, fy + pd6.h + 0.07, -0.02, 0.06, TRIM, {});
+      wbox(MT, F, pd6.u0 - 0.07, pd6.u1 + 0.07, fy + pd6.h, fy + pd6.h + 0.1, -0.02, 0.08, TRIM, {});
+      wbox(LT, F, (pd6.u0 + pd6.u1) / 2 - 0.13, (pd6.u0 + pd6.u1) / 2 + 0.13, fy + pd6.h + 0.3, fy + pd6.h + 0.45, 0, 0.12, col(0xfff1d0), {});
+      if (fy - S6.b0 > 0.04) wbox(V, F, pd6.u0 - 0.3, pd6.u1 + 0.3, S6.b0 - 0.3, fy, 0, 0.9, CONC, {}); // a step up to the lab floor
+      wbox(HD, F, pd6.u0, pd6.u1, fy, fy + pd6.h, -0.1, -0.05, DOOR, {});
+      wbox(HD, F, pd6.u1 - 0.22, pd6.u1 - 0.08, fy + 0.95, fy + 1.05, -0.05, 0.0, col(0xb8bcbf), {});
+    }
+    signQ(S6.Fs[0], 15.64, 17.34, S6.b0 + 6.9, S6.b0 + 8.6, 0.05, atlasUV(180, 330, 80, 80)); // over the pier (HGR6 plan doors)
     const SW = shed(H6W, { eave: 8.0, rise: 1.6, wall: GREY, roof: col(0x9ea3a6), doors: { 0: [{ u0: 3.5, u1: 33, h: 6.8, n: 6 }] }, pd: { 3: [6, 22] } });
     signQ(SW.Fs[0], 1.0, 2.8, SW.b0 + 5.6, SW.b0 + 7.4, 0.05, atlasUV(270, 330, 80, 80));
     flat(H6E, 5.4, { wall: GREY2, roof: col(0x7b7f82) });
@@ -505,6 +524,7 @@ export async function build(G) {
   const wgHid = add(WG, M.glass, { cast: false }), wgShow = new Mesh(wgHid.geometry, SI.glass);
   wgShow.name = ID + '-simcenter-clear-glass'; wgShow.visible = false; near.add(wgShow);
   const doorGlass = add(GD, M.glass, { cast: false }), doorLeaves = add(DL, M.met);
+  const h6Leaf = add(HD, M.met); // context: the lab's closed personnel door leaf
   const far = FAR.mesh(M.vc, { cast: false }); far.visible = false;
   group.add(near, far);
   const C = lod.centre;
@@ -516,11 +536,14 @@ export async function build(G) {
   const update = () => {
     SI.update(); const s = SI.isShown(); // context: glazing swap while the SimCenter interior shows
     if (wgShow.visible !== s) { wgShow.visible = s; wgHid.visible = doorGlass.visible = doorLeaves.visible = !s; }
+    const s6 = HI.isShown(); if (h6Leaf.visible === s6) h6Leaf.visible = !s6; // context: the lab draws its leaf swung in
   };
   return {
     id: ID, group, solids, replaces: lod.replaces, stats, terrainAware: true, clear: CLEAR, update, view: { x: -1540, z: 1400, yaw: 0.85 },
     // context: SimCenter interior. `covers` keeps every footprint (the SIML shed and wing ones are no longer in solids)
-    covers: [...solids.filter((s) => Array.isArray(s)), ...simFoot],
-    boxes: SI.boxes, interiorBoxes: SI.interiorBoxes, hazeBoxes: SI.hazeBoxes, lights: SI.lights, navOpen: SI.navOpen, interior: SI.interior, noGrass: SI.noGrass,
+    // context: + the H6 lab (its footprint too); the two interiors' fields concatenated, one merged lazy interior
+    covers: [...solids.filter((s) => Array.isArray(s)), ...simFoot, H6],
+    boxes: [...SI.boxes, ...HI.boxes], interiorBoxes: [...SI.interiorBoxes, ...HI.interiorBoxes], hazeBoxes: [...SI.hazeBoxes, ...HI.hazeBoxes],
+    lights: [...SI.lights, ...HI.lights], navOpen: [...SI.navOpen, ...HI.navOpen], interior: mergeInteriors([SI, HI]), noGrass: [...SI.noGrass, ...HI.noGrass],
   };
 }

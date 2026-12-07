@@ -2,7 +2,8 @@
 // (orange-red brick blocks with silver coping, the black NISWONGER sign block, the glazed lobby under its silver canopy,
 // the brick entrance pier, the curtain-wall wing with blue glass, the proud silver band and the up-swept champagne-soffit
 // roof), the east brick block, the old aviation hangar behind it (steel windows, ribbed infill door, metal roof), the 1940s
-// brick old wing with its glass-block strips and the AVIATION TECHNOLOGY bay, the rotating airport beacon on its lattice
+// brick old wing with its glass-block strips (context: kept as glass block, owner decision) and the AVIATION TECHNOLOGY
+// bay, the rotating airport beacon on its lattice
 // tower on the old-wing roof, Building 51 to the west, the two metal hangars to the east (OSM 301915052/053), the plaza,
 // the picket fence on the airside line, the lots and parked cars.
 // References: reference/alt/airport-niswonger/* (facade-and-sign, entrance, older-wing-entrance, addition-curtain-wall,

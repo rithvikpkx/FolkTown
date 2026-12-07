@@ -202,8 +202,126 @@ const PRES = [
   ['STEVEN C. BEERING', '1983–2000', { hair: '#ece8e0', glasses: true, skin: '#dcb496' }],
   ['MITCHELL E. DANIELS, JR.', '2013–2022', { hair: '#6e665c', bald: true, skin: '#deb898' }],
   ['JOHN PURDUE', '1802–1876', { hair: '#e8e4dc', side: true, skin: '#d8b090', old: true }],
-  ['', '', { hair: '#8a847a', glasses: true, skin: '#dab292', robe: '#9a1e22' }], // academic robes (photo); the sitter is not named
+  ['', '', { hair: '#8a847a', glasses: true, skin: '#dab292', robe: '#b8242a', full: true }], // full-length, academic robes (photo); the sitter is not named
 ];
+// a full-length standing figure for a tall frame: painted in a virtual 102 x VH cell squeezed into 102 x 128, so a frame
+// of aspect 102 / VH shows it in proportion (the red-robed portrait in the main hall: photo-tour-storyboard-2)
+const FULL_VH = 228;
+function fullLength(g, x, y, P) {
+  const cx = 51,
+    k = 128 / FULL_VH;
+  g.save();
+  g.beginPath();
+  g.rect(x, y, 102, 128);
+  g.clip();
+  g.translate(x, y);
+  g.scale(1, k);
+  const bg = g.createLinearGradient(0, 0, 0, FULL_VH);
+  bg.addColorStop(0, '#b8b2a0');
+  bg.addColorStop(0.7, '#8e8670');
+  bg.addColorStop(1, '#5a4e3a');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 102, FULL_VH);
+  g.fillStyle = 'rgba(70,64,48,0.35)';
+  g.fillRect(0, FULL_VH * 0.86, 102, FULL_VH * 0.14); // floor
+  g.fillStyle = 'rgba(90,96,70,0.35)';
+  g.beginPath();
+  g.ellipse(14, 60, 22, 46, 0, 0, 7);
+  g.ellipse(92, 80, 18, 40, 0, 0, 7);
+  g.fill(); // foliage behind
+  const robe = (col, l, r) => {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(cx - l[0], 58);
+    g.quadraticCurveTo(cx - l[1], 120, cx - l[2], 214);
+    g.lineTo(cx + r[2], 214);
+    g.quadraticCurveTo(cx + r[1], 120, cx + r[0], 58);
+    g.closePath();
+    g.fill();
+  };
+  robe(P.robe, [17, 24, 30], [17, 24, 30]);
+  const sh = g.createLinearGradient(cx - 30, 0, cx + 30, 0);
+  sh.addColorStop(0, 'rgba(255,200,180,0.12)');
+  sh.addColorStop(0.55, 'rgba(0,0,0,0)');
+  sh.addColorStop(1, 'rgba(40,0,0,0.4)');
+  g.fillStyle = sh;
+  g.fillRect(cx - 32, 56, 64, 160);
+  g.fillStyle = 'rgba(60,8,10,0.45)';
+  for (const u of [-14, -4, 9, 19]) {
+    g.beginPath();
+    g.moveTo(cx + u * 0.6, 90);
+    g.lineTo(cx + u - 1.5, 213);
+    g.lineTo(cx + u + 1.5, 213);
+    g.closePath();
+    g.fill();
+  } // folds
+  g.fillStyle = '#141014';
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + s * 3, 62);
+    g.lineTo(cx + s * 8, 62);
+    g.lineTo(cx + s * 10, 213);
+    g.lineTo(cx + s * 4, 213);
+    g.closePath();
+    g.fill();
+  } // velvet facings
+  g.fillStyle = P.robe;
+  g.beginPath();
+  g.ellipse(cx + 21, 104, 9, 30, -0.18, 0, 7);
+  g.fill(); // bell sleeve, arm bent
+  g.fillStyle = '#141014';
+  for (const v of [96, 104]) g.fillRect(cx + 14, v, 13, 3); // sleeve chevrons
+  g.fillStyle = '#121212';
+  g.fillRect(cx + 9, 124, 18, 5);
+  g.fillRect(cx + 16, 124, 2, 14); // the cap in hand, a tassel
+  g.fillStyle = P.skin;
+  g.beginPath();
+  g.ellipse(cx + 12, 128, 3.5, 4, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#1a1410';
+  g.beginPath();
+  g.ellipse(cx - 9, 215, 7, 3, 0, 0, 7);
+  g.ellipse(cx + 9, 215, 7, 3, 0, 0, 7);
+  g.fill(); // shoes
+  g.fillStyle = '#ece6d8';
+  g.beginPath();
+  g.moveTo(cx - 6, 56);
+  g.lineTo(cx, 70);
+  g.lineTo(cx + 6, 56);
+  g.closePath();
+  g.fill(); // collar
+  g.fillStyle = '#b48a6a';
+  g.fillRect(cx - 4, 48, 8, 9); // neck
+  g.fillStyle = P.skin;
+  g.beginPath();
+  g.ellipse(cx, 38, 9, 12, 0, 0, 7);
+  g.fill();
+  g.fillStyle = 'rgba(255,236,214,0.35)';
+  g.beginPath();
+  g.ellipse(cx - 3, 35, 4, 6, 0, 0, 7);
+  g.fill();
+  g.fillStyle = P.hair;
+  g.beginPath();
+  g.ellipse(cx, 30, 9.5, 6, 0, Math.PI, 0);
+  g.fill();
+  g.fillRect(cx - 9.5, 29, 2.5, 8);
+  g.fillRect(cx + 7, 29, 2.5, 8);
+  g.fillStyle = '#2a1e16';
+  g.fillRect(cx - 5, 37, 3, 1.5);
+  g.fillRect(cx + 2, 37, 3, 1.5);
+  if (P.glasses) {
+    g.strokeStyle = 'rgba(30,24,18,0.9)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.ellipse(cx - 3.6, 37.6, 2.8, 2.2, 0, 0, 7);
+    g.moveTo(cx + 6.4, 37.6);
+    g.ellipse(cx + 3.6, 37.6, 2.8, 2.2, 0, 0, 7);
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(200,170,100,0.07)';
+  g.fillRect(0, 0, 102, FULL_VH);
+  g.restore();
+}
 function atlasTexture() {
   const c = cv(512, 512),
     g = c.getContext('2d');
@@ -221,6 +339,10 @@ function atlasTexture() {
   PRES.forEach(([name, yrs, P], i) => {
     const [x, y] = HV_ATLAS.portrait(i),
       cx = x + 51;
+    if (P.full) {
+      fullLength(g, x, y, P);
+      return;
+    }
     const gr = g.createRadialGradient(cx - 10, y + 40, 6, cx, y + 60, 78);
     gr.addColorStop(0, i % 2 ? '#6a5236' : '#5e5a40');
     gr.addColorStop(1, '#1a130c');
@@ -535,7 +657,7 @@ export function hovdeInteriorMats() {
         1 / 1.7,
       ), // tan / grey veined lining (photo)
     marbleD: () => mapped(m(0x4e3e34, 0.3, { envMapIntensity: 0.2 }), mt(), 1, 1 / 1.2),
-    walnut: () => mapped(m(0x7e4a2c, 0.45), ot(), 1 / 1.2),
+    walnut: () => mapped(m(0xb07a40, 0.42), ot(), 1 / 1.2), // warm red-brown (photo-hall-walnut-1/2)
     atlas: () => canvas(atlasTexture, 0x5a4630, 0.6, 0.16),
     wall: () =>
       m(0xe8dcc6, 0.9, { emissive: 0xfff0dc, emissiveIntensity: 0.08, envMapIntensity: 0.35 }),
@@ -545,6 +667,15 @@ export function hovdeInteriorMats() {
       m(0xece4d4, 0.65, { emissive: 0xfff0dc, emissiveIntensity: 0.07, envMapIntensity: 0.3 }),
     glassI: () =>
       m(0x1c2226, 0.12, { metalness: 0.5, emissive: 0x8a9298, emissiveIntensity: 0.12 }),
+    // clear plate glass in the bronze doors (photo-entrance-doors-1, photo-hall-walnut-1): see-through
+    glassV: () =>
+      m(0xa8b4b2, 0.05, {
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+        metalness: 0.2,
+        envMapIntensity: 0.8,
+      }),
     bronze: () => m(0x5a4128, 0.4, { metalness: 0.6 }),
     gilt: () => m(0xb08a48, 0.35, { metalness: 0.7 }),
     steel: () => m(0xa2a8ac, 0.3, { metalness: 0.75 }),
@@ -553,6 +684,7 @@ export function hovdeInteriorMats() {
     tube: () => emi(0xf6f6f0, 1.15),
     runner: () => m(0x6e1c1e, 0.95, POFF),
     carpet: () => m(0x2c3550, 0.95),
+    carpetG: () => m(0x3c4038, 0.95), // the rear hall's dark grey-green carpet (photo-tour-storyboard-2/3)
     leather: () => m(0x4a2018, 0.55),
     blind: () => m(0xf0e8d6, 0.7, { emissive: 0xfff4e0, emissiveIntensity: 0.45 }),
     aoS: () =>
@@ -964,7 +1096,7 @@ export function* hovdePlan(K, dry = false) {
     bx('bronze', x0, h - 0.12, z0 + 0.06, x1, h, z1 - 0.06);
     for (const xf of [x0 - 0.002, x1 + 0.002])
       qn(
-        'glassI',
+        'glassV',
         [xf, 0.32, z0 + 0.06],
         [xf, 0.32, z1 - 0.06],
         [xf, h - 0.12, z1 - 0.06],
@@ -1126,7 +1258,11 @@ export function* hovdePlan(K, dry = false) {
   const cut = (c, w) => [c - w / 2 - 0.16, c + w / 2 + 0.16];
 
   // =============================== floors, ceilings ===============================
-  for (const [x0, z0, x1, z1] of HVI.ROOMS.slice(0, 5)) fl('tile', x0, z0, x1, z1, 0);
+  for (const [x0, z0, x1, z1] of HVI.ROOMS.slice(0, 4)) fl('tile', x0, z0, x1, z1, 0);
+  {
+    const [x0, z0, x1, z1] = HVI.ROOMS[4];
+    fl('carpetG', x0, z0, x1, z1, 0);
+  }
   fl('carpet', RX0, RZ0, RX1, RZ, 0);
   fl('tile', X, 6.0, RX0, 7.85, 0); // the conference-room doorway
   ce('ceil', -X, VZ, X, HZ, CH);
@@ -1234,7 +1370,7 @@ export function* hovdePlan(K, dry = false) {
   onWall('marbleT', [-0.92, VZ], [0.92, VZ], [0, 1], 2.4, 2.58, 0.04);
   for (const s of [-1, 1]) {
     leafZ(Math.min(s * 0.74, s * 0.79), Math.max(s * 0.74, s * 0.79), -9.48, -8.76, 2.38);
-    bronzePair(s * 2.56, VZ, [0, 1], 1.48, 2.4, 'day', 0.7);
+    bronzePair(s * 2.56, VZ, [0, 1], 1.48, 2.4, 'glassV', 0.7);
   }
   exitSign(0, 2.82, VZ, [0, 1]);
   {
@@ -1275,7 +1411,7 @@ export function* hovdePlan(K, dry = false) {
       [DZ - 0.07, [0, -1]],
       [DZ + 0.07, [0, 1]],
     ])
-      bronzePair(s * 2.66, zf, n, 1.38, 2.4, 'glassI', 0.5);
+      bronzePair(s * 2.66, zf, n, 1.38, 2.4, 'glassV', 0.5);
     onWall('bronze', [s * 0.85, DZ - 0.07], [s * 0.95, DZ - 0.07], [0, -1], 0, 2.5, 0.03);
     onWall('bronze', [s * 0.85, DZ + 0.07], [s * 0.95, DZ + 0.07], [0, 1], 0, 2.5, 0.03);
   }
@@ -1290,7 +1426,7 @@ export function* hovdePlan(K, dry = false) {
 
   // =============================== main hall ===============================
   // the red-robed portrait (photo) facing a president across the hall, each under a picture light; flags at the crossing
-  portrait(-X, 1.85, -4.96, [1, 0], 0.95, 1.25, 9);
+  portrait(-X, 2.05, -4.96, [1, 0], 1.0, 1.86, 9, false); // full-length, from the wainscot cap to the cornice (inner aspect ~ 102 / FULL_VH)
   portrait(X, 1.85, -4.96, [-1, 0], 0.95, 1.25, 4);
   flag(3.2, -3.5, 0, -1, 0);
   flag(-3.2, -3.5, 1, 1, 0);
@@ -1506,7 +1642,26 @@ export function* hovdePlan(K, dry = false) {
       { a: [xw, AZ], b: [xe, AZ], n: [0, 1] },
     ])
       cornice(f.a, f.b, f.n, WC);
-    for (const x of [6.62, 9.62]) bx('trim', s * x - 0.13, WC - 0.28, AZ, s * x + 0.13, WC, SZ);
+    // beamed ceiling (photo-stair-1): cross beams with a stepped soffit, a perimeter band, so the coffers read deep
+    for (const x of [5.2, 6.65, 9.55, 11.0]) {
+      bx('trim', s * x - 0.17, WC - 0.14, AZ, s * x + 0.17, WC, SZ);
+      bx('ceil', s * x - 0.12, WC - 0.42, AZ, s * x + 0.12, WC - 0.14, SZ);
+    }
+    for (const [z0, z1] of [
+      [AZ, AZ + 0.22],
+      [SZ - 0.22, SZ],
+    ])
+      bx('ceil', Math.min(xw, xe), WC - 0.36, z0, Math.max(xw, xe), WC, z1);
+    bx('ceil', Math.min(xe, xe - s * 0.22), WC - 0.36, AZ, Math.max(xe, xe - s * 0.22), WC, SZ);
+    bx(
+      'trim',
+      s * 8.1 - 0.32,
+      WC - 0.05,
+      (AZ + SZ) / 2 - 0.32,
+      s * 8.1 + 0.32,
+      WC,
+      (AZ + SZ) / 2 + 0.32,
+    ); // the pendant's ceiling rose
     {
       const px = s * 8.1,
         pz = (AZ + SZ) / 2;
@@ -1685,7 +1840,7 @@ export function* hovdePlan(K, dry = false) {
     portrait(x, 2.45, RZ0, [0, 1], 0.34, 0.42, i, false);
   });
   [12.2, 12.9, 13.6].forEach((x, i) => {
-    portrait(x, 2.45, RZ0, [0, 1], 0.34, 0.42, 6 + (i === 2 ? 3 : i), false);
+    portrait(x, 2.45, RZ0, [0, 1], 0.34, 0.42, [6, 7, 3][i], false);
   });
   flag(4.5, 8.55, 2, 1, 0);
   // bowl pendants (archive photos)

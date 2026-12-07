@@ -211,6 +211,10 @@ function* plan(K, live, G) {
     red: lin(0xc0221f), redD: lin(0x8e1715), orange: lin(0xe0531c), yellow: lin(0xe8b417), blue: lin(0x1f6fd1), blueS: lin(0x1d63b8), navy: lin(0x1a2440),
     case: lin(0xb8b4a6), caseD: lin(0x8f8b7e), core: lin(0x9a968c), brass: lin(0xb08a3a), cab: lin(0x2e3236), cabD: lin(0x1f2225), wood: lin(0xa77b4c),
     door: lin(0xd9dcdd), doorB: lin(0xbfc3c4), tyre: lin(0x161616), olive: lin(0x6d6a55), hose: lin(0x2e6fc0),
+    // powerplant-lab photos: the big fan case (silver, a green primer band, the tan fan cowl), the ribbed bronze turbine
+    // case, the dull core, orange engine stands, the yellow run booths, the diamond plate
+    silver: lin(0xa9adb0), primer: lin(0x9fb08a), tan: lin(0xc98a4a), bronze: lin(0x7d6047), bronzeL: lin(0x9a7a5c), dull: lin(0x6f706c),
+    stand: lin(0xe2621e), booth: lin(0xf0c419), plate: lin(0x4a4c4e), alu: lin(0xb9bcbf), crank: lin(0x4b4d50), fins: lin(0x2b2c2e),
   };
   const box = (k, x0, y0, z0, x1, y1, z1, col) => K.box(B(k, !!col), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, col);
   const solid = (x0, z0, x1, z1, y0, y1, surface = 'concrete', noNav = false) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, { surface, noNav });
@@ -534,6 +538,106 @@ function* plan(K, live, G) {
   }
   yield;
 
+  // ================================================================ powerplant-lab kit (polytechnic.purdue.edu powerplant-lab photos)
+  // A PW4000-class high-bypass turbofan, cowls off, on a black stand with yellow-edged diamond plate and an aluminium step
+  // (powerplant-lab-1.jpg); fan face east at BX, axis along x at (BY, BZ)
+  { const BX = 11.2, BY = 2.05, BZ = 19.4, y = BY, z = BZ, Bm = B('metal', true);
+    // fan case: silver lip, the green primer band, the tan fan cowl, the rear flange; the dark duct inside; the fan frame
+    revX('metal', y, z, [[BX, 1.36], [BX - 0.05, 1.44], [BX - 0.5, 1.44]], 32, C.silver);
+    revX('metal', y, z, [[BX - 0.5, 1.44], [BX - 0.62, 1.45]], 32, C.primer);
+    revX('metal', y, z, [[BX - 0.62, 1.45], [BX - 1.45, 1.42], [BX - 1.55, 1.36]], 32, C.tan);
+    revX('metal', y, z, [[BX - 0.02, 1.33], [BX - 1.5, 1.3]], 32, C.dGrey); ringX('metal', BX, y, z, 1.33, 1.38, 32, C.silver);
+    ringX('metal', BX - 1.52, y, z, 0.8, 1.32, 24, C.fins);
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * 2 * PI + 0.15; K.beam(Bm, [BX - 1.2, y + 0.8 * Math.cos(a), z + 0.8 * Math.sin(a)], [BX - 1.2, y + 1.3 * Math.cos(a), z + 1.3 * Math.sin(a)], 0.08, C.dGrey); }
+    // spinner and 22 wide-chord fan blades (dark titanium)
+    revX('gloss', y, z, [[BX - 0.35, 0.45], [BX - 0.1, 0.44], [BX + 0.1, 0.36], [BX + 0.3, 0.2], [BX + 0.42, 0.0]], 20, C.dGrey);
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 22) * 2 * PI, P = (r, da, dx) => [BX - 0.3 + dx, y + r * Math.cos(a + da), z + r * Math.sin(a + da)];
+      qn(Bm, P(0.44, 0, 0.14), P(0.44, 0.2, -0.14), P(1.3, 0.13, -0.08), P(1.3, -0.02, 0.08), [1, 0, 0], null, C.grey);
+    }
+    // core: intermediate case, compressor casings, the combustor; tubes, a yellow gearbox drum, white boxes, blue tape
+    revX('metal', y, z, [[BX - 1.5, 0.95], [BX - 1.75, 0.82], [BX - 2.6, 0.74], [BX - 3.4, 0.68], [BX - 4.1, 0.72], [BX - 4.5, 0.66]], 24, C.dull);
+    const Rk = rng(97);
+    for (let k = 0; k < 16; k++) { const a0 = Rk() * 2 * PI, a1 = a0 + (Rk() - 0.5) * 1.6, x0 = BX - 1.8 - Rk() * 0.8, x1 = BX - 3.0 - Rk() * 1.4;
+      K.beam(Bm, [x0, y + 0.8 * Math.cos(a0), z + 0.8 * Math.sin(a0)], [x1, y + 0.76 * Math.cos(a1), z + 0.76 * Math.sin(a1)], 0.03 + Rk() * 0.04, [C.chrome, C.brass, C.silver, C.yellow][k % 4]); }
+    for (const [dx, a] of [[2.2, 2.2], [3.3, 1.9]]) { const cy2 = y + 0.82 * Math.cos(a), cz2 = z + 0.82 * Math.sin(a); revX('gloss', cy2, cz2, [[BX - dx + 0.12, 0.0], [BX - dx + 0.12, 0.13], [BX - dx - 0.12, 0.13], [BX - dx - 0.12, 0.0]], 12, C.yellow); }
+    box('paint', BX - 2.9, y + 0.55, z + 0.45, BX - 2.4, y + 0.85, z + 0.8, C.white); box('paint', BX - 3.8, y - 0.9, z + 0.2, BX - 3.3, y - 0.6, z + 0.55, C.white);
+    box('metal', BX - 3.2, y - 0.95, z - 0.4, BX - 2.0, y - 0.6, z + 0.15, C.dGrey);
+    // turbine case: ribbed bronze (the photo's banded LPT case), the rear flange, the exhaust cone
+    { const x0 = BX - 4.5, prof = [[x0, 0.82]]; for (let k = 1; k <= 12; k++) prof.push([x0 - k * 0.12, k % 2 ? 0.9 : 0.86]);
+      for (let i = 0; i + 1 < prof.length; i++) revX('metal', y, z, [prof[i], prof[i + 1]], 28, i % 2 ? C.bronzeL : C.bronze); }
+    revX('metal', y, z, [[BX - 5.94, 0.92], [BX - 6.02, 0.92], [BX - 6.02, 0.5]], 28, C.dGrey);
+    revX('metal', y, z, [[BX - 6.02, 0.5], [BX - 6.6, 0.0]], 16, C.dull);
+    // black stand: base frame, the cradle under the fan case, posts to the core / turbine mounts; diamond plate decks with
+    // the yellow nosing either side; the aluminium step on the aisle side
+    const sx0 = BX - 6.5, sx1 = BX + 0.6;
+    for (const zz of [z - 1.05, z + 1.05]) box('paint', sx0, 0, zz - 0.12, sx1, 0.4, zz + 0.12, C.black);
+    for (const x of [sx0 + 0.1, BX - 3.0, sx1 - 0.1]) box('paint', x - 0.1, 0, z - 1.05, x + 0.1, 0.4, z + 1.05, C.black);
+    box('paint', BX - 1.3, 0.4, z - 0.7, BX - 0.6, y - 1.42, z + 0.7, C.black);
+    for (const x of [BX - 2.6, BX - 5.2]) { box('paint', x - 0.1, 0.4, z - 0.12, x + 0.1, y - 0.7, z + 0.12, C.black); K.beam(B('paint', true), [x - 0.6, 0.4, z], [x, y - 0.75, z], 0.08, C.black); }
+    for (const s2 of [-1, 1]) { const za = z + s2 * 1.17, zb = z + s2 * 1.5;
+      box('paint', BX - 5.2, 0.4, Math.min(za, zb), BX - 1.6, 0.46, Math.max(za, zb), C.plate);
+      box('paint', BX - 5.2, 0.4, s2 > 0 ? zb - 0.12 : zb, BX - 1.6, 0.463, s2 > 0 ? zb : zb + 0.12, C.yellow);
+      box('paint', BX - 5.2, 0, Math.min(zb, zb - s2 * 0.08), BX - 1.6, 0.4, Math.max(zb, zb - s2 * 0.08), C.black); }
+    { const zs = z + 1.5; for (let k = 0; k < 2; k++) { const zt = zs + 0.25 + k * 0.28, yt = 0.42 - k * 0.2; box('metal', BX - 3.7, yt - 0.03, zt - 0.14, BX - 2.9, yt, zt + 0.14, C.alu); }
+      for (const x of [BX - 3.68, BX - 2.92]) { K.beam(Bm, [x, 0, zs + 0.85], [x, 0.44, zs + 0.1], 0.03, C.alu); K.beam(Bm, [x, 0.44, zs + 0.1], [x, 1.25, zs + 0.3], 0.025, C.alu); } }
+    solid(sx0, z - 1.55, sx1, z + 1.55, 0, BY + 1.46, 'metal');
+    solid(BX - 3.75, z + 1.55, BX - 2.85, z + 2.4, 0, 0.5, 'metal');
+  }
+  yield;
+
+  // two yellow engine run booths against the south door leaves (featured photo): open fronts to the bay, a dark window
+  // band, a flat-four with a black two-blade prop inside each
+  { const zb = DI - 0.06, zf = zb - 1.6, hb = 2.05;
+    for (const [x0, x1] of [[29.3, 30.85], [30.95, 32.5]]) {
+      box('gloss', x0, 0, zf, x1, 0.12, zb, C.booth); box('gloss', x0, hb - 0.08, zf, x1, hb, zb, C.booth); box('gloss', x0, 0.12, zb - 0.06, x1, hb - 0.08, zb, C.booth);
+      for (const x of [x0, x1 - 0.06]) box('gloss', x, 0.12, zf, x + 0.06, hb - 0.08, zb - 0.06, C.booth);
+      box('paint', x0 + 0.06, 1.25, zb - 0.07, x1 - 0.06, 1.85, zb - 0.06, C.black); box('gloss', x0 - 0.01, 1.86, zf - 0.02, x1 + 0.01, hb - 0.08, zf + 0.04, C.booth);
+      const cx = (x0 + x1) / 2, cz = zb - 0.8, Bm = B('metal', true);
+      box('metal', cx - 0.25, 0.12, cz - 0.25, cx + 0.25, 0.75, cz + 0.25, C.dGrey); box('metal', cx - 0.3, 0.75, cz - 0.3, cx + 0.3, 1.05, cz + 0.2, C.crank);
+      for (const s2 of [-1, 1]) for (const dz of [-0.12, 0.08]) K.beam(Bm, [cx, 0.92, cz + dz], [cx + s2 * 0.48, 0.95, cz + dz], 0.09, C.fins);
+      cylY('metal', cx, cz - 0.38, 0.86, 0.98, 0.1, 10, C.chrome);
+      K.beam(Bm, [cx - 0.62, 1.1, cz - 0.42], [cx + 0.62, 0.84, cz - 0.42], 0.06, C.black);
+      solid(x0, zf, x1, zb, 0, hb, 'metal');
+    }
+  }
+  // steel-grid workbench tables along the north wall (featured photo) with parts on them, and three flat-four engines on
+  // orange stands in front of them
+  { const zc = Z0, Bm = B('metal', true);
+    for (const x0 of [26.2, 27.7, 29.2, 30.7]) { const x1 = x0 + 1.5, z0 = zc + 0.25, z1 = zc + 1.15;
+      for (const x of [x0 + 0.03, x1 - 0.03]) for (const z of [z0 + 0.03, z1 - 0.03]) box('metal', x - 0.025, 0, z - 0.025, x + 0.025, 0.9, z + 0.025, C.grey);
+      for (const yy of [0.3, 0.88]) { box('metal', x0, yy, z0, x1, yy + 0.03, z0 + 0.04, C.grey); box('metal', x0, yy, z1 - 0.04, x1, yy + 0.03, z1, C.grey);
+        box('metal', x0, yy, z0, x0 + 0.04, yy + 0.03, z1, C.grey); box('metal', x1 - 0.04, yy, z0, x1, yy + 0.03, z1, C.grey);
+        for (let x = x0 + 0.15; x < x1 - 0.05; x += 0.15) box('metal', x - 0.006, yy + 0.005, z0, x + 0.006, yy + 0.025, z1, C.lgrey);
+        for (let z = z0 + 0.15; z < z1 - 0.05; z += 0.15) box('metal', x0, yy + 0.008, z - 0.006, x1, yy + 0.022, z + 0.006, C.lgrey); }
+      const Rp = rng(Math.round(x0 * 10));
+      for (let k = 0; k < 3; k++) { const px = x0 + 0.25 + Rp() * 1.0, pz = z0 + 0.2 + Rp() * 0.5, c = [C.crank, C.chrome, C.red, C.fins][Math.floor(Rp() * 4)];
+        if (Rp() < 0.5) cylY('metal', px, pz, 0.91, 0.91 + 0.12 + Rp() * 0.15, 0.06 + Rp() * 0.04, 8, c); else box('metal', px - 0.12, 0.91, pz - 0.08, px + 0.12, 0.91 + 0.08 + Rp() * 0.1, pz + 0.08, c); }
+      solid(x0, z0, x1, z1, 0, 0.95, 'metal');
+    }
+    for (const ex of [27.0, 29.2, 31.4]) { const ez = 4.3, ey = 1.12;
+      // orange stand: a post on three splayed legs, the mount plate
+      box('gloss', ex - 0.05, 0.1, ez - 0.05, ex + 0.05, ey - 0.25, ez + 0.05, C.stand);
+      for (let k = 0; k < 3; k++) { const a = (k / 3) * 2 * PI + 0.5; K.beam(B('gloss', true), [ex, 0.6, ez], [ex + 0.55 * Math.cos(a), 0.02, ez + 0.55 * Math.sin(a)], 0.05, C.stand); }
+      box('gloss', ex - 0.18, ey - 0.27, ez - 0.18, ex + 0.18, ey - 0.22, ez + 0.18, C.stand);
+      // flat-four: crankcase, four finned cylinders (two a side, along z), the prop flange to the east, accessory case
+      box('metal', ex - 0.38, ey - 0.22, ez - 0.17, ex + 0.38, ey + 0.16, ez + 0.17, C.crank);
+      for (const s2 of [-1, 1]) for (const dx of [-0.2, 0.16]) { pipeZ('metal', ex + dx, ey, ez + s2 * 0.17, ez + s2 * 0.5, 0.075, 8, C.fins); box('metal', ex + dx - 0.06, ey - 0.05, ez + s2 * 0.5 - 0.06, ex + dx + 0.06, ey + 0.12, ez + s2 * 0.5 + 0.06, C.crank); }
+      ringX('metal', ex + 0.42, ey, ez, 0.0, 0.12, 10, C.chrome); revX('metal', ey, ez, [[ex + 0.38, 0.1], [ex + 0.42, 0.1]], 10, C.chrome);
+      box('metal', ex - 0.52, ey - 0.15, ez - 0.14, ex - 0.38, ey + 0.12, ez + 0.14, C.dGrey);
+      solid(ex - 0.6, ez - 0.6, ex + 0.6, ez + 0.6, 0, ey + 0.2, 'metal');
+    }
+  }
+  // yellow flammables cabinet on the east wall north of the extinguisher
+  { const z0 = 10.0, z1 = 11.1, h = 1.65;
+    wb('gloss', 'z', X1, X1 - 0.46, z0, z1, 0.05, h, C.booth); wb('gloss', 'z', X1 - 0.46, X1 - 0.47, z0 + 0.03, (z0 + z1) / 2 - 0.005, 0.1, h - 0.05, C.booth);
+    wb('gloss', 'z', X1 - 0.46, X1 - 0.47, (z0 + z1) / 2 + 0.005, z1 - 0.03, 0.1, h - 0.05, C.booth); wb('paint', 'z', X1 - 0.47, X1 - 0.475, z0 + 0.2, z1 - 0.2, 1.1, 1.3, C.red);
+    solid(X1 - 0.5, z0, X1, z1, 0, h, 'metal');
+  }
+  // high bays over the big engine's corner (outside the cell)
+  for (const x of [4.0, 9.0]) { const zz = 18.6, yy = dk(zz) - 1.4; cylY('paint', x, zz, yy, yy + 0.18, 0.28, 12, C.grey); hq('light', x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, yy - 0.003, true); K.beam(B('metal', true), [x, yy + 0.18, zz], [x, dk(zz) - 0.05, zz], 0.02, C.dGrey); }
+  yield;
+
   // ================================================================ lights (6), interior boxes, nav
   K.light(15.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
   K.light(15.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
@@ -541,7 +645,9 @@ function* plan(K, live, G) {
   K.light(28.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
   K.light(5.5, CH - 0.5, 7.0, { color: 0xf2f6ff, intensity: 16, distance: 11 });
   K.light(34.0, 2.8, 20.5, { color: 0xfff1dc, intensity: 6, distance: 7 });
+  K.light(7.0, SC - 0.6, 19.0, { color: 0xf4f7ff, intensity: 26, distance: 16 }); // the big engine's corner
   K.lightPool(TFX - 1.5, TFZ, 3.2, { intensity: 0.12, sx: 1.4 });
+  K.lightPool(8.0, 19.4, 4.0, { intensity: 0.1, sx: 1.6 });
   K.lightPool(5.5, 7.0, 3.5, { intensity: 0.1 });
   const tile = (x0, z0, x1, z1, nx, nz, y0, y1, fog) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.interior({ x0: x0 + (x1 - x0) * i / nx, z0: z0 + (z1 - z0) * j / nz, x1: x0 + (x1 - x0) * (i + 1) / nx, z1: z0 + (z1 - z0) * (j + 1) / nz }, y0, y1, { fog }); };
   tile(0, 0, L, D, 6, 4, -0.3, SC + RISE + 0.2, 0.35);

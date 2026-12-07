@@ -1,6 +1,7 @@
 // Room-kit prep: everything the interior plan needs, derived once (deterministically) from the layout JSON plus what the
 // facade module recorded while drawing (ground-floor glass, entrance doors, recesses). Pure data, local metres; runs at
 // module build time, so keep it cheap (a few ms for a large building).
+import { backedBy, dressDoors, dressRooms, rectIndex } from './dress.js';
 import { furnish } from './furniture.js';
 import { hash, rarea, rgrow, rhit, rinside, rmerge, rng, rsubAll } from './geom.js';
 
@@ -261,13 +262,27 @@ export function prep(L, rec) {
     const big = rects.reduce((p, q) => (rarea(q) > rarea(p) ? q : p));
     const inCore = core && rinside((big[0] + big[2]) / 2, (big[1] + big[3]) / 2, core.rect);
     const t = inCore ? 'stair' : rm.t;
-    rooms.push({
-      t,
-      rects,
-      big,
-      furn: t === 'stair' || t === 'lift' ? [] : furnish(big, t, R, keep),
-    });
+    rooms.push({ t, rects, big, furn: [] });
   }
+  // dress: a room locator (point -> room), paint / accent / floor finish per room, furniture (wall pieces only where a
+  // wall backs them), door sets (leaves swing into enclosed rooms only: never into a passage, corridor or the core)
+  const at = rectIndex(rooms, (rm) => rm.rects).find;
+  dressRooms(rooms, L.id);
+  const backed = backedBy(walls);
+  for (const rm of rooms)
+    if (rm.t === 'corridor')
+      // corridors come as many rects: fit out every long one (one drinking fountain a corridor, in the biggest)
+      rm.furn = rm.rects
+        .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
+        .flatMap((r) => furnish(r, 'corridor', R, keep, { backed, fountain: r === rm.big }));
+    else if (rm.t !== 'stair' && rm.t !== 'lift') rm.furn = furnish(rm.big, rm.t, R, keep, { backed });
+  const doors = dressDoors({
+    doorRects,
+    walls,
+    at,
+    avoid: [...passages, ...(core ? [rgrow(core.rect, 0.3)] : [])],
+    id: L.id,
+  });
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')
@@ -293,6 +308,8 @@ export function prep(L, rec) {
     passages,
     outside,
     P,
+    roomAt: at,
+    dress: { doors },
   };
 }
 

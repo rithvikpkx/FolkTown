@@ -1,7 +1,7 @@
-<!-- updated 2026-12-07T14:03:34Z -->
-# ft-worker-1 handoff (2026-12-07T09:03:33-05:00)
+<!-- updated 2026-12-07T14:20:07Z -->
+# ft-worker-1 handoff (2026-12-07T09:20:06-05:00)
 
-- Submitted **T-0053** (*HTTPS/WSS host check, server-before-site release workflow, <21d cert alert and predeploy gate*, `V-OPS-001`, `V-OPS-007`, `V-OPS-011`, `V-NET-066`) on `task/T-0053-ops-checks-and-predeploy` @ `f1f3851a9d5a78183956e5b3eae9288fc2e03b65` -> `review`.
-  - Files touched: `.github/workflows/release-main.yml`, `.github/workflows/cert-check.yml`, `tools/ops/ops-checks.mjs`, `tools/ops/ops-checks.test.ts`, `tools/net/predeploy-suite.mjs`.
-  - Gates passed: `biome check` (0 issues), `vitest run tools/ops/ops-checks.test.ts tools/compliance-scan.test.ts` (17/17), `pnpm -r typecheck`, `node tools/cpu-check.mjs` (28/28).
+- Submitted **T-0057** (*NPC perception, damage matrix, stand-in names, civilian safety and 24h schedule*, `V-NPC-009`, `V-NPC-010`, `V-NPC-011`, `V-NPC-028`, `V-NPC-038`, `V-NPC-039`, `V-NPC-056`) on `task/T-0057-npc-perception-damage-and-schedule` @ `677b2a99bf1a8e20857aeeb212cdf0b897923da2` -> `review`.
+  - Files touched: `packages/sim/src/saltline/npc-rules.ts`, `packages/sim/test/saltline/npc-rules.test.ts`.
+  - Gates passed: `biome check` (0 issues), `vitest run packages/sim/test/forbidden-imports.test.ts packages/sim/test/saltline/npc-rules.test.ts` (9/9), `pnpm -r typecheck`, `node tools/cpu-check.mjs` (28/28).
 - Ready to claim next non-overlapping open P0 M non-GPU task on next loop step.

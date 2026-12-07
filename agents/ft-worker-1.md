@@ -1,10 +1,10 @@
-<!-- updated 2026-12-07T04:58:38Z -->
+<!-- updated 2026-12-07T05:04:16Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-06T23:57:30-05:00
+Updated: 2026-12-07T00:03:45-05:00
 
 ## Current task & branch
-- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; `ft-planner` just synced the 880-item scoreboard and is populating initial tasks).
-- Workspace branch: `agy/ft-worker-1` (clean, tracking `origin/dev`; `.agyfleet/` added to `.git/info/exclude` so it is never staged onto `task/*` branches).
+- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; `ft-planner` is actively running its first gap-analysis pass to populate the queue).
+- Workspace branch: `agy/ft-worker-1` (fast-forwarded to `origin/dev` @ `f8b28804`; `.agyfleet/` in `.git/info/exclude`).
 
 ## Done
 - Installed Node `v22.23.5` and `pnpm@12.18.0` into `~/.local/node-v22` symlinked into `~/.local/bin/{node,npm,npx,corepack,pnpm,pnpx}`.

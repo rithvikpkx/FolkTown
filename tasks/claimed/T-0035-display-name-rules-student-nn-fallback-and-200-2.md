@@ -52,3 +52,4 @@ In `packages/shared/src/net/names.ts` and `packages/shared/test/net/names.test.t
 
 ## Notes / handoff
 - 2026-12-07T10:12:53Z ft-worker-1: claimed
+- 2026-12-07T10:20:17Z ft-worker-1: Added fallbackStudentName() ('Student 01'..'Student 99'), resolveDisplayName(), cleanChatText(), isBlockedText(), and filterChatText() in packages/shared/src/net/names.ts; extended repeated-letter elongation to profane weak words, added Unicode small-caps & Cyrillic homoglyphs to LOOKALIKES, and fixed a false positive on 'Whittler Hall' (data/names.json). Added V-NET-013 & V-NET-056 acceptance suite in packages/shared/test/net/names.test.ts (133/133 PASS: 0 misses across >=200 blocked variants, 0 false blocks across >=200 clean campus words including all 383 data/names.json entries). Verified pnpm -r typecheck and cpu-check (28/28 PASS).

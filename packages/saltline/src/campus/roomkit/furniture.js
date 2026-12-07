@@ -246,10 +246,10 @@ export function furnish(r, type, R, keep, ctx = {}) {
     case 'lab': {
       // perimeter benches (a stool at each) on the long walls, an island with stools in a wide room, a fume hood on an
       // end wall (else a tall cabinet)
-      const bench = (u0, u1, v0, v1, k = 0) => {
+      const bench = (u0, u1, v0, v1, k = 0, o = {}) => {
         const g = group();
         return (
-          at(u0, v0, u1, v1, 0, 0.88, C.cab, { c: true, k, g, free: true }) &&
+          at(u0, v0, u1, v1, 0, 0.88, C.cab, { c: true, k, g, free: true, ...o }) &&
           at(u0, v0, u1, v1, 0.88, 0.93, C.epoxy, { c: false, k, g })
         );
       };
@@ -275,10 +275,10 @@ export function furnish(r, type, R, keep, ctx = {}) {
           }
       const stools = S > 3.0;
       for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
-        if (bench(u, u + 1.8, 0.02, 0.77) && stools) stool(u + 0.9, 1.07); // perimeter run on the long wall
+        if (bench(u, u + 1.8, 0.02, 0.77, 0, { wall: true, f: dirV(1) }) && stools) stool(u + 0.9, 1.07); // perimeter run, only against a real wall (an L-shaped lab's long edge can be open floor)
       if (S > 4.2)
         for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
-          if (bench(u, u + 1.8, S - 0.77, S - 0.02)) stool(u + 0.9, S - 1.07);
+          if (bench(u, u + 1.8, S - 0.77, S - 0.02, 0, { wall: true, f: dirV(-1) })) stool(u + 0.9, S - 1.07);
       if (S > 5.4 && L > 4.5)
         for (let u = 1.4; u + 2.6 <= L - 1.2; u += 3.6)
           if (bench(u, u + 2.6, S / 2 - 0.75, S / 2 + 0.75, 1))

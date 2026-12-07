@@ -76,10 +76,11 @@ export const VISION_SPRINT_LOCKOUT_SECONDS = 0.45;
  */
 export const VISION_SPRINT_LOCKOUT_BLEND = 0.016;
 
-/** Vision P0 movement tuning (`V-GAME-004`..`008`, `V-GAME-016`, `V-GAME-018`, `V-GAME-021`). */
+/** Vision P0 movement tuning (`V-GAME-004`..`008`, `V-GAME-011`, `V-GAME-016`, `V-GAME-018`, `V-GAME-021`). */
 export const VISION_MOVE_TUNING: Readonly<MoveTuning> = Object.freeze({
   ...DEFAULT_MOVE_TUNING,
   adsCancelsSprint: true,
+  maxWalkSlopeDeg: 45,
 });
 
 /** Fresh mutable Vision P0 tuning (`V-GAME-003`..`008`, `V-GAME-016`, `V-GAME-018`, `V-GAME-020`, `V-GAME-021`). */

@@ -51,6 +51,16 @@ export interface MoveTuning {
   mobility: number;
   /** True cancels sprint immediately when the ADS button is held (`V-GAME-006`). */
   adsCancelsSprint?: boolean;
+  /**
+   * Maximum walkable terrain slope angle in degrees (`V-GAME-011`; undefined disables slope
+   * sliding so Saltline's golden traces stay identical).
+   */
+  maxWalkSlopeDeg?: number;
+  /**
+   * Downhill slide acceleration scale in m/s² on terrain steeper than `maxWalkSlopeDeg`
+   * (`V-GAME-011`, default `gravity`).
+   */
+  slopeSlideAccel?: number;
   /** Acceleration towards the wanted velocity, m/s² (`Nt.accelGround`, `Nt.decelGround`, `Nt.accelAir`). */
   accelGround: number;
   decelGround: number;
@@ -493,6 +503,59 @@ const stuckTicksByPlayer = new WeakMap<PlayerState, number>();
 const RESCUE_RADII: readonly number[] = [0, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24];
 const RESCUE_DIRS = 8;
 
+interface SteepSlopeSample {
+  downX: number;
+  downZ: number;
+  grad: number;
+  sinTheta: number;
+  cosTheta: number;
+}
+
+const slopeSample: SteepSlopeSample = {
+  downX: 0,
+  downZ: 0,
+  grad: 0,
+  sinTheta: 0,
+  cosTheta: 1,
+};
+
+const SLOPE_PROBE_EPS = 0.25;
+const MAX_SLOPE_SLIDE_SPEED = 12;
+
+function sampleSteepTerrain(
+  w: MoveWorld,
+  pos: Vec3,
+  maxWalkSlopeDeg: number,
+  out: SteepSlopeSample,
+): boolean {
+  const terrain = w.terrain;
+  if (!terrain) return false;
+  const terrainY = terrain.heightAt(pos.x, pos.z);
+  if (Math.abs(pos.y - terrainY) > 0.08) return false;
+  if (w.groundHeight) {
+    const slabY = w.groundHeight(pos.x, pos.z, pos.y + 0.08);
+    if (slabY > terrainY + 0.02 && pos.y >= slabY - 0.02) return false;
+  }
+  const dhdx =
+    (terrain.heightAt(pos.x + SLOPE_PROBE_EPS, pos.z) -
+      terrain.heightAt(pos.x - SLOPE_PROBE_EPS, pos.z)) /
+    (2 * SLOPE_PROBE_EPS);
+  const dhdz =
+    (terrain.heightAt(pos.x, pos.z + SLOPE_PROBE_EPS) -
+      terrain.heightAt(pos.x, pos.z - SLOPE_PROBE_EPS)) /
+    (2 * SLOPE_PROBE_EPS);
+  const grad = hypot2(dhdx, dhdz);
+  const maxTan = Math.tan((maxWalkSlopeDeg * Math.PI) / 180);
+  if (!(grad > maxTan + 1e-5)) return false;
+  const normLen = hypot2(1, grad);
+  out.downX = -dhdx / grad;
+  out.downZ = -dhdz / grad;
+  out.grad = grad;
+  out.sinTheta = grad / normLen;
+  out.cosTheta = 1 / normLen;
+  return true;
+}
+
 /**
  * Advances `p` by one tick of command `c`. Clears and fills the movement fields of `ev`.
  * Reads the aim-down-sights blend from `p.weapon.ads`, which stepWeapon set on the previous tick
@@ -566,34 +629,75 @@ export function stepPlayer(
 
   const sin = Math.sin(p.yaw);
   const cos = Math.cos(p.yaw);
-  const wantX = (mx * cos - mz * sin) * speed;
-  const wantZ = (-mx * sin - mz * cos) * speed;
-  const accel = p.onGround
-    ? moving
-      ? m.accelGround
-      : m.decelGround
-    : moving
-      ? m.accelAir
-      : m.dragAir;
-  let dx = wantX - p.vel.x;
-  let dz = wantZ - p.vel.z;
-  if (!p.onGround && !moving) {
-    dx = -p.vel.x;
-    dz = -p.vel.z;
-  }
-  const dist = hypot2(dx, dz);
-  const maxChange = accel * dt;
-  if (dist <= maxChange || dist < 1e-6) {
-    if (p.onGround || moving) {
-      p.vel.x = wantX;
-      p.vel.z = wantZ;
+  let wantX = (mx * cos - mz * sin) * speed;
+  let wantZ = (-mx * sin - mz * cos) * speed;
+  const onSteepSlope =
+    m.maxWalkSlopeDeg !== undefined &&
+    p.onGround &&
+    sampleSteepTerrain(w, p.pos, m.maxWalkSlopeDeg, slopeSample);
+  let slopeSlideHoriz = 0;
+
+  if (onSteepSlope) {
+    const upWant = -(wantX * slopeSample.downX + wantZ * slopeSample.downZ);
+    if (upWant > 0) {
+      wantX += slopeSample.downX * upWant;
+      wantZ += slopeSample.downZ * upWant;
     }
+    let vDown = p.vel.x * slopeSample.downX + p.vel.z * slopeSample.downZ;
+    let latX = p.vel.x - slopeSample.downX * vDown;
+    let latZ = p.vel.z - slopeSample.downZ * vDown;
+    if (vDown < 0) vDown = 0;
+    const slideAccel =
+      (m.slopeSlideAccel ?? m.gravity) * slopeSample.sinTheta * slopeSample.cosTheta;
+    const maxHorizSlide = MAX_SLOPE_SLIDE_SPEED * slopeSample.cosTheta;
+    vDown = Math.min(maxHorizSlide, vDown + slideAccel * dt);
+    slopeSlideHoriz = vDown;
+
+    const wantDown = wantX * slopeSample.downX + wantZ * slopeSample.downZ;
+    const wantLatX = wantX - slopeSample.downX * wantDown;
+    const wantLatZ = wantZ - slopeSample.downZ * wantDown;
+    const dLatX = wantLatX - latX;
+    const dLatZ = wantLatZ - latZ;
+    const latDist = hypot2(dLatX, dLatZ);
+    const latMaxChange = (moving ? m.accelAir : m.decelGround * 0.25) * dt;
+    if (latDist <= latMaxChange || latDist < 1e-6) {
+      latX = wantLatX;
+      latZ = wantLatZ;
+    } else {
+      latX += (dLatX / latDist) * latMaxChange;
+      latZ += (dLatZ / latDist) * latMaxChange;
+    }
+    p.vel.x = latX + slopeSample.downX * vDown;
+    p.vel.z = latZ + slopeSample.downZ * vDown;
+    p.sprinting = false;
   } else {
-    p.vel.x += (dx / dist) * maxChange;
-    p.vel.z += (dz / dist) * maxChange;
+    const accel = p.onGround
+      ? moving
+        ? m.accelGround
+        : m.decelGround
+      : moving
+        ? m.accelAir
+        : m.dragAir;
+    let dx = wantX - p.vel.x;
+    let dz = wantZ - p.vel.z;
+    if (!p.onGround && !moving) {
+      dx = -p.vel.x;
+      dz = -p.vel.z;
+    }
+    const dist = hypot2(dx, dz);
+    const maxChange = accel * dt;
+    if (dist <= maxChange || dist < 1e-6) {
+      if (p.onGround || moving) {
+        p.vel.x = wantX;
+        p.vel.z = wantZ;
+      }
+    } else {
+      p.vel.x += (dx / dist) * maxChange;
+      p.vel.z += (dz / dist) * maxChange;
+    }
   }
 
-  p.coyoteTicks = p.onGround ? 0 : Math.min(TIMER_SPENT, p.coyoteTicks + 1);
+  p.coyoteTicks = p.onGround && !onSteepSlope ? 0 : Math.min(TIMER_SPENT, p.coyoteTicks + 1);
   p.jumpTicks = (pressed & Btn.JUMP) !== 0 ? 0 : Math.min(TIMER_SPENT, p.jumpTicks + 1);
   if (
     p.jumpTicks <= lim.jumpBuffer &&
@@ -609,6 +713,9 @@ export function stepPlayer(
     ev.jumped = true;
   }
   p.vel.y -= m.gravity * dt * 0.5;
+  if (onSteepSlope && slopeSlideHoriz > 0) {
+    p.vel.y = Math.min(p.vel.y, -slopeSlideHoriz * slopeSample.grad);
+  }
   if (p.vel.y < -m.maxFallSpeed) p.vel.y = -m.maxFallSpeed;
 
   const preBounds = w.bounds;

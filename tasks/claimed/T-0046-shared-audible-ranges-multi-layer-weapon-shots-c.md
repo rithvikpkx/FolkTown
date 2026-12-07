@@ -73,3 +73,4 @@ Build the shared weapon/footstep audible-range constants in `@folktown/shared/ne
 
 ## Notes / handoff
 - 2026-12-07T13:10:16Z ft-worker-2: claimed
+- 2026-12-07T13:19:24Z ft-worker-2: Implemented shared weapon & remote-footstep audible-range constants in @folktown/shared/net (packages/shared/src/net/{audio-ranges,index}.ts) and multi-layer weapon shot catalog, 150 m distant crossfade curves, 7 Effects-bus combat feedback cues (including shake-scaled 4s..1s ear-ring and <30 HP heartbeat), 13-surface footstep catalog, and non-fallback ground material mapper in packages/saltline/src/audio/sound-catalog.js. Verified Biome, workspace typecheck, audio-ranges.test.ts (2/2), sound-catalog.test.ts (6/6 scanning collision.bin.gz, ctx/land.json, and hifi-campus.json), forbidden-imports.test.ts (3/3), and cpu-check (22/22).

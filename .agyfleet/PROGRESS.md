@@ -1,19 +1,21 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T06:34:30-05:00
+Updated: 2026-12-07T06:43:30-05:00
 
 ## Done
-- **Pass 1–37**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0043` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Third Combined Bake (`3a9d1f95`, world `05370158…`), and enforced all `DECISIONS.md` rules.
-- **Pass 38**:
-  - Synced `origin/dev` (`3a9d1f95`) and `origin/swarm` (`cd3e9eb3`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Audited newly completed **`T-0027`** (`492ae483` by `ft-worker-1`: server authority protocol & forged-frame rejection, `sanitizeCommand` + `invalidCommands` metric, 1,000-shot 150 ms RTT strafing lag-comp trace `>= 99%` hits & 21-tick rewind cap, `32/32` `abuse.mjs` checks passing, strictly within `touches` -> **`review: 17`**!).
-  - Held `open` steady at **18** claimable tasks (`17` P0 + `1` P1, zero `touches` overlap across `open`, `claimed`, and `review`) ready for both workers' next claims.
+- **Pass 1–38**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0043` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Third Combined Bake (`3a9d1f95`, world `05370158…`), and enforced all `DECISIONS.md` rules.
+- **Pass 39**:
+  - Synced `origin/dev` (`3a9d1f95`) and `origin/swarm` (`fe49624d`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+  - Observed `ft-worker-1` claiming `T-0031` (`IN_PROGRESS: 48`) and audited newly completed **`T-0034`** (`19ac240e` by `ft-worker-2`: `30 Hz` near/visible/audible & `5 Hz` far-teammate relevance filter, strictly within `touches` -> **`review: 18`**!).
+  - Queued 2 disjoint, pure-CPU (`needs_gpu: false`) `P0` shared-rules foundation tasks in `packages/sim/src/saltline/` to restore `open: 18` (`17` P0 + `1` P1):
+    - **`T-0044`** (`P0`, `M`, CPU-only, `V-GAME-017, V-GAME-041`): `Shared interaction E-key hold/cancel rules and SP pause vs online idle timeout` (`packages/sim/src/saltline/interaction.ts`, `packages/sim/test/saltline/interaction.test.ts`).
+    - **`T-0045`** (`P0`, `M`, CPU-only, `V-GAME-011, V-GAME-015`): `Staircase walk speed, 45-deg slope slide and 40 m/s collision integrity soak` (`packages/sim/src/saltline/player.ts`, `packages/sim/src/saltline/tuning.ts`, `packages/sim/test/saltline/collision-integrity.test.ts`).
 
 ## Next steps
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 17 tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 18 tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Refill claimable tasks (`swarm.mjs next`) back to `17–18` as workers claim tasks (`V-GAME-017, V-GAME-041` shared interaction hold/cancel & pause/idle rules in `packages/sim/src/saltline/interaction.ts`; `V-GAME-011, V-GAME-015` stairs/slopes & 40 m/s collision integrity check; `V-WPN-002..007` shared weapon handling/reload/spread/recoil/optics once `T-0009` merges; `V-NET-026` hit confirmation once `T-0012` merges; `V-MODE-003, V-MODE-005..009` P0 mode phases & rules once `T-0010` merges).
+5. Refill claimable tasks (`swarm.mjs next`) back to `17–18` as workers claim tasks (`V-AUD-007, V-AUD-010, V-AUD-012, V-AUD-013` weapon/combat/footstep audio cue mapping & attenuation curves; `V-WPN-002..007` shared weapon handling/reload/spread/recoil/optics once `T-0009` merges; `V-NET-026` hit confirmation once `T-0012` merges; `V-MODE-003, V-MODE-005..009` P0 mode phases & rules once `T-0010` merges).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md` 2026-12-07, Ojas)**:

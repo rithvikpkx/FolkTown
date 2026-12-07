@@ -112,7 +112,8 @@ export function rectIndex(items, rectOf = (r) => [r], cell = 2) {
       return best < 0 ? null : items[best];
     },
     has(x, z) {
-      for (const [r] of bucket(x, z)) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return true;
+      for (const [r] of bucket(x, z))
+        if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return true;
       return false;
     },
     any(q, except) {
@@ -149,7 +150,8 @@ export function paintAt(at, x, z, nx, nz, c) {
 export function backedBy(walls) {
   const Wi = rectIndex(walls);
   return (b, f) => {
-    const hit = (x, z, dx, dz) => [-0.08, 0.04, 0.15, 0.3].some((o) => Wi.has(x + dx * o, z + dz * o));
+    const hit = (x, z, dx, dz) =>
+      [-0.08, 0.04, 0.15, 0.3].some((o) => Wi.has(x + dx * o, z + dz * o));
     if (f[0] !== 0) {
       const x = f[0] > 0 ? b[0] : b[2],
         dx = -Math.sign(f[0]);
@@ -231,11 +233,32 @@ export function dressDoors({ doorRects, walls, at, avoid, id }) {
         const shr = [q[0] + 0.02, q[1] + 0.02, q[2] - 0.02, q[3] - 0.02];
         if (W.any(shr) || blocked(q) || at(...tip) !== rm) return null;
         // walking room: a capsule's width past the tip (else the leaf splits the room), and no other doorway nearby
-        const past = R2(a0 - 0.1, a0 + 0.145, Math.min(free, free + sgn * CLEAR), Math.max(free, free + sgn * CLEAR));
-        if (W.any(past) || D.any([q[0] - CLEAR, q[1] - CLEAR, q[2] + CLEAR, q[3] + CLEAR], r)) return null;
+        const past = R2(
+          a0 - 0.1,
+          a0 + 0.145,
+          Math.min(free, free + sgn * CLEAR),
+          Math.max(free, free + sgn * CLEAR),
+        );
+        if (W.any(past) || D.any([q[0] - CLEAR, q[1] - CLEAR, q[2] + CLEAR, q[3] + CLEAR], r))
+          return null;
         // nor within a capsule's width of another open leaf (two leaves can wall a room off between them)
-        if (placed.some((p) => rhit([p[0] - CLEAR, p[1] - CLEAR, p[2] + CLEAR, p[3] + CLEAR], q))) return null;
-        return { r: q, sgn, free, col, lite: LITE.has(rm.t), h0: hinge0, snug: W.any(R2(...(hinge0 ? [a0 - 0.45, a0] : [a0 + 0.045, a0 + 0.5]), Math.min(back, free), Math.max(back, free))) };
+        if (placed.some((p) => rhit([p[0] - CLEAR, p[1] - CLEAR, p[2] + CLEAR, p[3] + CLEAR], q)))
+          return null;
+        return {
+          r: q,
+          sgn,
+          free,
+          col,
+          lite: LITE.has(rm.t),
+          h0: hinge0,
+          snug: W.any(
+            R2(
+              ...(hinge0 ? [a0 - 0.45, a0] : [a0 + 0.045, a0 + 0.5]),
+              Math.min(back, free),
+              Math.max(back, free),
+            ),
+          ),
+        };
       };
       if (n === 2) {
         const a = leafAt(true),
@@ -252,7 +275,8 @@ export function dressDoors({ doorRects, walls, at, avoid, id }) {
       for (const lf of d.leaves) placed.push(lf.r);
     }
     // blank room plaque on the corridor / lobby face, latch side
-    const pi = si >= 0 ? 1 - si : side.findIndex((rm) => rm && (rm.t === 'corridor' || rm.t === 'lobby'));
+    const pi =
+      si >= 0 ? 1 - si : side.findIndex((rm) => rm && (rm.t === 'corridor' || rm.t === 'lobby'));
     const prm = pi >= 0 ? side[pi] : null;
     if (prm && (prm.t === 'corridor' || prm.t === 'lobby')) {
       const sgn = pi ? 1 : -1,
@@ -261,7 +285,15 @@ export function dressDoors({ doorRects, walls, at, avoid, id }) {
       for (const a0 of hinge0 ? [u1 + 0.14, u0 - 0.36] : [u0 - 0.36, u1 + 0.14]) {
         const inner = face - sgn * 0.05;
         if (!W.has(...P2(a0, inner)) || !W.has(...P2(a0 + 0.22, inner))) continue;
-        d.plaque = { r: R2(a0, a0 + 0.22, Math.min(face, face + sgn * 0.012), Math.max(face, face + sgn * 0.012)), sgn };
+        d.plaque = {
+          r: R2(
+            a0,
+            a0 + 0.22,
+            Math.min(face, face + sgn * 0.012),
+            Math.max(face, face + sgn * 0.012),
+          ),
+          sgn,
+        };
         break;
       }
     }
@@ -285,7 +317,9 @@ const crossDot = (a, b, c, n) => {
   const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
     f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   return (
-    (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2]
+    (e[1] * f[2] - e[2] * f[1]) * n[0] +
+    (e[2] * f[0] - e[0] * f[2]) * n[1] +
+    (e[0] * f[1] - e[1] * f[0]) * n[2]
   );
 };
 /** quad facing n (winding fixed up), default planar uvs */
@@ -336,8 +370,28 @@ export function drawDoor(B, d, FY, CY) {
       A1 = ax === 0 ? x1 : z1;
     for (const s of [-1, 1]) {
       const e = s > 0 ? A1 : A0;
-      aab(B, R2(Math.min(e, e + s * 0.06), Math.max(e, e + s * 0.06), Math.min(fa, fb), Math.max(fa, fb)), FY + 1.0, FY + 1.04, STEEL, along(s) | PY | thin(1) | thin(-1));
-      if (L.lite) aab(B, R2(Math.min(e, e + s * 0.002), Math.max(e, e + s * 0.002), la, lb), FY + 1.2, FY + 1.85, GLASS, along(s));
+      aab(
+        B,
+        R2(
+          Math.min(e, e + s * 0.06),
+          Math.max(e, e + s * 0.06),
+          Math.min(fa, fb),
+          Math.max(fa, fb),
+        ),
+        FY + 1.0,
+        FY + 1.04,
+        STEEL,
+        along(s) | PY | thin(1) | thin(-1),
+      );
+      if (L.lite)
+        aab(
+          B,
+          R2(Math.min(e, e + s * 0.002), Math.max(e, e + s * 0.002), la, lb),
+          FY + 1.2,
+          FY + 1.85,
+          GLASS,
+          along(s),
+        );
     }
   }
   if (d.plaque) {
@@ -346,7 +400,14 @@ export function drawDoor(B, d, FY, CY) {
     aab(B, p.r, FY + 1.42, FY + 1.64, DARK, thin(p.sgn));
     const g = ax === 0 ? [x0 + 0.03, x1 - 0.03] : [z0 + 0.03, z1 - 0.03],
       t = p.sgn > 0 ? (ax === 0 ? z1 : x1) : ax === 0 ? z0 : x0;
-    aab(B, R2(g[0], g[1], Math.min(t, t + p.sgn * 0.002), Math.max(t, t + p.sgn * 0.002)), FY + 1.47, FY + 1.5, STEEL, thin(p.sgn));
+    aab(
+      B,
+      R2(g[0], g[1], Math.min(t, t + p.sgn * 0.002), Math.max(t, t + p.sgn * 0.002)),
+      FY + 1.47,
+      FY + 1.5,
+      STEEL,
+      thin(p.sgn),
+    );
   }
 }
 
@@ -383,7 +444,14 @@ export function drawPiece(B, p, FY, chairs) {
       xb = cx + sx * s1 + fx * q1,
       za = cz + sz * s0 + fz * q0,
       zb = cz + sz * s1 + fz * q1;
-    aab(B, [Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb)], FY + y0, FY + y1, c, mask);
+    aab(
+      B,
+      [Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb)],
+      FY + y0,
+      FY + y1,
+      c,
+      mask,
+    );
   };
   const back = bit(-fx, -fz),
     front = bit(fx, fz),
@@ -397,17 +465,47 @@ export function drawPiece(B, p, FY, chairs) {
       sub(-hw, -hw + 0.03, -hd + 0.02, hd - 0.02, 0, 0.72, dark, VERT);
       sub(hw - 0.03, hw, -hd + 0.02, hd - 0.02, 0, 0.72, dark, VERT);
       sub(-hw + 0.03, hw - 0.03, -hd + 0.03, -hd + 0.05, 0.3, 0.72, dark, front | back | NY);
-      if (hw > 0.5) sub(hw - 0.45, hw - 0.03, -hd + 0.05, hd - 0.06, 0.02, 0.72, mix(col, 0.8), front | bit(-sx, -sz));
+      if (hw > 0.5)
+        sub(
+          hw - 0.45,
+          hw - 0.03,
+          -hd + 0.05,
+          hd - 0.06,
+          0.02,
+          0.72,
+          mix(col, 0.8),
+          front | bit(-sx, -sz),
+        );
       break;
     }
     case 'table': {
       sub(-hw, hw, -hd, hd, 0.71, 0.75, col);
-      for (const s of [-1, 1]) sub(s * (hw - 0.1) - 0.025, s * (hw - 0.1) + 0.025, -hd + 0.08, hd - 0.08, 0, 0.71, dark, VERT);
+      for (const s of [-1, 1])
+        sub(
+          s * (hw - 0.1) - 0.025,
+          s * (hw - 0.1) + 0.025,
+          -hd + 0.08,
+          hd - 0.08,
+          0,
+          0.71,
+          dark,
+          VERT,
+        );
       break;
     }
     case 'ctable': {
       sub(-hw, hw, -hd, hd, 0.38, 0.42, col);
-      for (const s of [-1, 1]) sub(s * (hw - 0.08) - 0.03, s * (hw - 0.08) + 0.03, -hd + 0.06, hd - 0.06, 0, 0.38, dark, VERT);
+      for (const s of [-1, 1])
+        sub(
+          s * (hw - 0.08) - 0.03,
+          s * (hw - 0.08) + 0.03,
+          -hd + 0.06,
+          hd - 0.06,
+          0,
+          0.38,
+          dark,
+          VERT,
+        );
       break;
     }
     case 'sofa': {
@@ -415,12 +513,32 @@ export function drawPiece(B, p, FY, chairs) {
       sub(-hw + 0.04, hw - 0.04, -hd + 0.04, hd - 0.04, 0, 0.1, dark, VERT);
       sub(-hw + arm, hw - arm, -hd + 0.18, hd, 0.1, 0.43, col, NOB & ~back);
       sub(-hw, hw, -hd, -hd + 0.18, 0.1, 0.82, mix(col, 0.92), NOB);
-      for (const s of [-1, 1]) sub(s > 0 ? hw - arm : -hw, s > 0 ? hw : -hw + arm, -hd + 0.18, hd, 0.1, 0.62, mix(col, 0.92), NOB & ~back);
+      for (const s of [-1, 1])
+        sub(
+          s > 0 ? hw - arm : -hw,
+          s > 0 ? hw : -hw + arm,
+          -hd + 0.18,
+          hd,
+          0.1,
+          0.62,
+          mix(col, 0.92),
+          NOB & ~back,
+        );
       break;
     }
     case 'bench': {
       sub(-hw, hw, -hd, hd, 0.42, 0.46, col);
-      for (const s of [-1, 1]) sub(s * (hw - 0.14) - 0.03, s * (hw - 0.14) + 0.03, -hd + 0.05, hd - 0.05, 0, 0.42, dark, VERT);
+      for (const s of [-1, 1])
+        sub(
+          s * (hw - 0.14) - 0.03,
+          s * (hw - 0.14) + 0.03,
+          -hd + 0.05,
+          hd - 0.05,
+          0,
+          0.42,
+          dark,
+          VERT,
+        );
       break;
     }
     case 'stool': {
@@ -481,9 +599,18 @@ export function drawPiece(B, p, FY, chairs) {
       const nP = 3 + (s % 3);
       for (let i = 0; i < nP; i++) {
         s = (Math.imul(s, 1103515245) + 12345) >>> 0;
-        const u = -hw + 0.1 + ((s >>> 8) % 1000) / 1000 * (2 * hw - 0.42),
-          v = p.y0 + 0.1 + ((s >>> 18) % 100) / 100 * (p.y1 - p.y0 - 0.48);
-        sub(u, u + 0.21, hd + 0.003, hd + 0.005, v, v + 0.28, lin(PAPERS[s % PAPERS.length]), front);
+        const u = -hw + 0.1 + (((s >>> 8) % 1000) / 1000) * (2 * hw - 0.42),
+          v = p.y0 + 0.1 + (((s >>> 18) % 100) / 100) * (p.y1 - p.y0 - 0.48);
+        sub(
+          u,
+          u + 0.21,
+          hd + 0.003,
+          hd + 0.005,
+          v,
+          v + 0.28,
+          lin(PAPERS[s % PAPERS.length]),
+          front,
+        );
       }
       break;
     }
@@ -502,7 +629,16 @@ export function drawPiece(B, p, FY, chairs) {
     case 'flag': {
       // blank projecting wall sign (no text): plate + a pale band
       sub(-hw, hw, -hd, hd, p.y0, p.y1, col, ALL & ~back);
-      sub(-hw - 0.002, hw + 0.002, -hd + 0.06, hd - 0.06, (p.y0 + p.y1) / 2 - 0.02, (p.y0 + p.y1) / 2 + 0.02, lin(0xe9e4d8), sides);
+      sub(
+        -hw - 0.002,
+        hw + 0.002,
+        -hd + 0.06,
+        hd - 0.06,
+        (p.y0 + p.y1) / 2 - 0.02,
+        (p.y0 + p.y1) / 2 + 0.02,
+        lin(0xe9e4d8),
+        sides,
+      );
       break;
     }
     case 'monitor': {
@@ -517,7 +653,10 @@ export function drawPiece(B, p, FY, chairs) {
 const tri = (B, a, b, c, n, col) => {
   const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
     f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-    x = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2];
+    x =
+      (e[1] * f[2] - e[2] * f[1]) * n[0] +
+      (e[2] * f[0] - e[0] * f[2]) * n[1] +
+      (e[0] * f[1] - e[1] * f[0]) * n[2];
   if (x >= 0) B.tri(a, b, c, [0, 0], [1, 0], [0, 1], col);
   else B.tri(a, c, b, [0, 0], [0, 1], [1, 0], col);
 };

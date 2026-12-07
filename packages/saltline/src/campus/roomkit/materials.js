@@ -74,7 +74,10 @@ const wood = () => {
     const r = rows[j >> 5],
       y = j & 31;
     if (y === 0 || i === r.j0 || i === (r.j0 + 128) % 256) return [92, 64, 42];
-    const g = 0.9 + 0.1 * Math.sin(i * 0.09 + r.ph + Math.sin(y * 0.6 + i * 0.013) * 2.2) + (R() - 0.5) * 0.05;
+    const g =
+      0.9 +
+      0.1 * Math.sin(i * 0.09 + r.ph + Math.sin(y * 0.6 + i * 0.013) * 2.2) +
+      (R() - 0.5) * 0.05;
     const k = r.k * g;
     return [clamp8(196 * k), clamp8(146 * k), clamp8(100 * k)];
   });
@@ -83,7 +86,11 @@ const wood = () => {
 const carpet = () => {
   const R = rng(57);
   return dataTex(128, 128, (i, j) => {
-    const v = 214 + (R() - 0.5) * 50 + ((i + j) % 4 === 0 ? -8 : 0) + (i % 64 === 0 || j % 64 === 0 ? -14 : 0);
+    const v =
+      214 +
+      (R() - 0.5) * 50 +
+      ((i + j) % 4 === 0 ? -8 : 0) +
+      (i % 64 === 0 || j % 64 === 0 ? -14 : 0);
     return [clamp8(v), clamp8(v), clamp8(v)];
   });
 };

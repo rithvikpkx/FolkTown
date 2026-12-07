@@ -1,0 +1,137 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { rectIndex } from './dress.js';
+import { prep } from './prep.js';
+
+// the dress pass (dress.js, furniture.js, prep.js rooms): door sets, paint / floors and furniture stay geometry-only,
+// never block a way through, and come out the same on every build
+
+type Rect = [number, number, number, number];
+const DIR = join(__dirname, 'layouts');
+const layouts = readdirSync(DIR)
+  .filter((f) => f.endsWith('.json'))
+  .map((f) => JSON.parse(readFileSync(join(DIR, f), 'utf8')));
+
+const hit = (a: Rect, b: Rect) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+const grow = (r: Rect, d: number): Rect => [r[0] - d, r[1] - d, r[2] + d, r[3] + d];
+const CIRC = new Set(['corridor', 'lobby', 'lounge', 'stair', 'lift']);
+const SHAPES = new Set([
+  'desk',
+  'monitor',
+  'chair',
+  'table',
+  'bench',
+  'stool',
+  'sofa',
+  'ctable',
+  'plant',
+  'fountain',
+  'lockers',
+  'board',
+  'flag',
+  'wboard',
+  'counter',
+]);
+const isRect = (r: unknown) =>
+  Array.isArray(r) && r.length === 4 && r.every((v) => Number.isFinite(v));
+const isCol = (c: unknown) =>
+  Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0 && v <= 1);
+
+describe('room-kit dress pass', () => {
+  for (const L of layouts) {
+    describe(L.id, () => {
+      const rec = { wins: [], doors: [], recesses: [] };
+      const P = prep(L, rec);
+      const doors = P.dress.doors;
+      const leaves = doors.flatMap((d: { leaves: { r: Rect }[] }) => d.leaves);
+
+      it('dresses doorways: frames on most, leaves on many', () => {
+        expect(doors.length).toBeGreaterThan(P.doorRects.length * 0.4);
+        expect(leaves.length).toBeGreaterThan(0);
+      });
+
+      it('open leaves stand clear of walls, passages, the stair core and every doorway', () => {
+        const W = rectIndex(P.walls);
+        const avoid: Rect[] = [...P.passages, ...(P.core ? [grow(P.core.rect, 0.3)] : [])];
+        for (const lf of leaves) {
+          const r = lf.r as Rect;
+          expect(W.any(grow(r, -0.02))).toBe(false);
+          for (const a of avoid) expect(hit(a, r)).toBe(false);
+          for (const d of P.doorRects) expect(hit(d, r)).toBe(false);
+        }
+      });
+
+      it('leaves swing into enclosed rooms, never a corridor, lobby or the core', () => {
+        for (const d of doors)
+          for (const lf of d.leaves) {
+            const r = lf.r as Rect,
+              // the far end of the leaf, 10 cm in from its free edge
+              tip =
+                d.ax === 0
+                  ? [(r[0] + r[2]) / 2, lf.free - lf.sgn * 0.1]
+                  : [lf.free - lf.sgn * 0.1, (r[1] + r[3]) / 2];
+            const rm = P.roomAt(tip[0], tip[1]);
+            expect(rm).toBeTruthy();
+            expect(CIRC.has(rm.t)).toBe(false);
+          }
+      });
+
+      it('keeps a capsule width between open leaves and clear of furniture', () => {
+        for (let i = 0; i < leaves.length; i++)
+          for (let j = i + 1; j < leaves.length; j++)
+            expect(hit(grow(leaves[i].r, 0.6), leaves[j].r)).toBe(false);
+        for (const rm of P.rooms)
+          for (const p of rm.furn)
+            for (const lf of leaves) expect(hit(grow(lf.r, 0.6), p.b)).toBe(false);
+      });
+
+      it('door sets, rooms and furniture carry geometry and colour only (blank signs, no labels)', () => {
+        for (const d of doors) {
+          expect(Object.keys(d).sort()).toEqual(['ax', 'leaves', 'plaque', 't0', 't1', 'u0', 'u1']);
+          for (const lf of d.leaves) {
+            expect(isRect(lf.r)).toBe(true);
+            expect(isCol(lf.col)).toBe(true);
+            for (const v of Object.values(lf)) expect(typeof v).not.toBe('string');
+          }
+          if (d.plaque) expect(Object.keys(d.plaque).sort()).toEqual(['r', 'sgn']);
+        }
+        for (const rm of P.rooms) {
+          expect(['vct', 'wood', 'carpet']).toContain(rm.floor.m);
+          for (const p of rm.furn) {
+            for (const k of Object.keys(p))
+              expect(['b', 'y0', 'y1', 'col', 'c', 's', 'f']).toContain(k);
+            expect(isRect(p.b)).toBe(true);
+            expect(p.y1).toBeGreaterThan(p.y0);
+            if (p.col) expect(isCol(p.col)).toBe(true);
+            if (p.s !== undefined) expect(SHAPES.has(p.s)).toBe(true);
+          }
+        }
+      });
+
+      it('furniture stays inside its room and off the stair core', () => {
+        for (const rm of P.rooms)
+          for (const p of rm.furn) {
+            const b = p.b as Rect;
+            expect(
+              rm.rects.some(
+                (r: Rect) =>
+                  b[0] >= r[0] - 0.05 &&
+                  b[2] <= r[2] + 0.05 &&
+                  b[1] >= r[1] - 0.05 &&
+                  b[3] <= r[3] + 0.05,
+              ),
+            ).toBe(true);
+            if (P.core) expect(hit(P.core.rect, b)).toBe(false);
+          }
+      });
+
+      it('is deterministic', () => {
+        const strip = (_: string, v: unknown) => (typeof v === 'function' ? undefined : v);
+        const Q = prep(L, rec);
+        expect(JSON.stringify(Q.dress, strip)).toBe(JSON.stringify(P.dress, strip));
+        expect(JSON.stringify(Q.rooms, strip)).toBe(JSON.stringify(P.rooms, strip));
+      });
+    });
+  }
+});

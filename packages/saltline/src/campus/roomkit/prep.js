@@ -286,7 +286,8 @@ export function prep(L, rec) {
       rm.furn = rm.rects
         .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
         .flatMap((r) => furnish(r, 'corridor', R, keep, { backed, fountain: r === rm.big }));
-    else if (rm.t !== 'stair' && rm.t !== 'lift') rm.furn = furnish(rm.big, rm.t, R, keep, { backed });
+    else if (rm.t !== 'stair' && rm.t !== 'lift')
+      rm.furn = furnish(rm.big, rm.t, R, keep, { backed });
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')

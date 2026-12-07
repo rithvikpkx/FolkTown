@@ -9,7 +9,20 @@
 // furniture. Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a
 // landing on every floor with a closed door on the core wall.
 import { fillPoly } from '../hotspots/lib/common.js';
-import { ALL, aab, chairMesh, drawDoor, drawPiece, FRAME, lin, NY, PY, paintAt, rectIndex, WALL_DEFAULT } from './dress.js';
+import {
+  ALL,
+  aab,
+  chairMesh,
+  drawDoor,
+  drawPiece,
+  FRAME,
+  lin,
+  NY,
+  PY,
+  paintAt,
+  rectIndex,
+  WALL_DEFAULT,
+} from './dress.js';
 import { clipRing, rgrow, rpoly, rsubAll } from './geom.js';
 import { BAND } from './materials.js';
 
@@ -169,15 +182,36 @@ export function* plan(K, P, o = {}) {
         const cx = sx > 0 ? r[2] : r[0],
           cz = sz > 0 ? r[3] : r[1],
           e = 0.06;
-        if (wallsI.has(cx + sx * e, cz) || wallsI.has(cx, cz + sz * e) || wallsI.has(cx + sx * e, cz + sz * e)) continue;
+        if (
+          wallsI.has(cx + sx * e, cz) ||
+          wallsI.has(cx, cz + sz * e) ||
+          wallsI.has(cx + sx * e, cz + sz * e)
+        )
+          continue;
         if (doorsI.any([cx - 0.5, cz - 0.5, cx + 0.5, cz + 0.5])) continue;
         const rm = at(cx + sx * 0.3, cz + sz * 0.3);
         if (!rm || (rm.t !== 'corridor' && rm.t !== 'lobby')) continue;
         const g = 0.05,
           y0 = FY + 0.11,
           y1 = FY + 1.3;
-        qn(FU, [cx + sx * 0.004, y0, cz], [cx + sx * 0.004, y0, cz - sz * g], [cx + sx * 0.004, y1, cz - sz * g], [cx + sx * 0.004, y1, cz], [sx, 0, 0], STEEL);
-        qn(FU, [cx, y0, cz + sz * 0.004], [cx - sx * g, y0, cz + sz * 0.004], [cx - sx * g, y1, cz + sz * 0.004], [cx, y1, cz + sz * 0.004], [0, 0, sz], STEEL);
+        qn(
+          FU,
+          [cx + sx * 0.004, y0, cz],
+          [cx + sx * 0.004, y0, cz - sz * g],
+          [cx + sx * 0.004, y1, cz - sz * g],
+          [cx + sx * 0.004, y1, cz],
+          [sx, 0, 0],
+          STEEL,
+        );
+        qn(
+          FU,
+          [cx, y0, cz + sz * 0.004],
+          [cx - sx * g, y0, cz + sz * 0.004],
+          [cx - sx * g, y1, cz + sz * 0.004],
+          [cx, y1, cz + sz * 0.004],
+          [0, 0, sz],
+          STEEL,
+        );
       }
   };
   const quadUp = (B, r, y, col, s = 0.5, dir = 1, swap = false) =>
@@ -401,7 +435,8 @@ export function* plan(K, P, o = {}) {
       if (!dry) {
         // lintel: the long faces painted like the walls, the soffit in the frame colour, ends hidden by the jambs
         const ax = d[2] - d[0] >= d[3] - d[1];
-        for (const s of sides4(d)) if ((s.n[0] === 0) === ax) pface(s, 0, s.len, 0, FY + 2.1, CY, WALL_DEFAULT);
+        for (const s of sides4(d))
+          if ((s.n[0] === 0) === ax) pface(s, 0, s.len, 0, FY + 2.1, CY, WALL_DEFAULT);
         aab(W, d, FY + 2.1, CY, FRAME, NY);
       }
       if (i % 40 === 39) yield;
@@ -426,9 +461,17 @@ export function* plan(K, P, o = {}) {
     if (!dry) {
       const fl = rm.floor || { m: 'vct', col: FLOOR.shell },
         FB1 = FB[fl.m] || FL;
+      // planks run along the room's long side
       for (const r of rm.rects)
-        // planks run along the room's long side
-        quadUp(FB1, r, FY + 0.004, fl.col, FSCALE[fl.m] || 1, 1, fl.m === 'wood' && rm.big[3] - rm.big[1] > rm.big[2] - rm.big[0]);
+        quadUp(
+          FB1,
+          r,
+          FY + 0.004,
+          fl.col,
+          FSCALE[fl.m] || 1,
+          1,
+          fl.m === 'wood' && rm.big[3] - rm.big[1] > rm.big[2] - rm.big[0],
+        );
       const b = rm.big,
         w = b[2] - b[0],
         d = b[3] - b[1];
@@ -549,7 +592,14 @@ export function* plan(K, P, o = {}) {
       T = thin === 0 ? [r[0], r[2]] : [r[1], r[3]];
     // the frame fills the zone's depth; the leaf stands 1 cm proud of it on both faces (its back is in the wall)
     aab(FU, g(A[0] - 0.06, A[1] + 0.06, T[0], T[1]), y, y + 2.16, FRAME, ALL & ~NY);
-    aab(FU, g(A[0] + 0.01, A[1] - 0.01, T[0] - 0.01, T[1] + 0.01), y + 0.01, y + 2.1, OAKLEAF, ALL & ~NY & ~PY);
+    aab(
+      FU,
+      g(A[0] + 0.01, A[1] - 0.01, T[0] - 0.01, T[1] + 0.01),
+      y + 0.01,
+      y + 2.1,
+      OAKLEAF,
+      ALL & ~NY & ~PY,
+    );
   }
 
   // ------------------------------------------------------------------ switchback stairs in the core

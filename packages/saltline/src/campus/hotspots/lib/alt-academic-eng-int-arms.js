@@ -88,8 +88,48 @@ function blindsTex() { // drawn roller blinds over the hall's front glazing, day
     g.fillStyle = 'rgba(90,80,64,0.18)'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); // side gaps
   }, { repeat: false });
 }
-function screenTex() { // the projected slide (1024 x 512): a Hohmann transfer between two circular orbits
-  return canvasTex(1024, 512, (g, w, h) => {
+/**
+ * The screen canvas is 1024 x 768: the slide in its top 512 rows, the corridor's print atlas below (canvas px, y down):
+ * 4 sign strips of 512 x 64 and 8 notice-board flyers of 128 x 128. ATLAS gives each as uv [u0, v0, u1, v1].
+ */
+const AW = 1024, AH = 768, auv = (x0, y0, x1, y1) => [x0 / AW, 1 - y1 / AH, x1 / AW, 1 - y0 / AH];
+export const ATLAS = {
+  slideV0: 1 - 512 / AH,
+  hall: auv(0, 512, 512, 576), atrium: auv(512, 512, 1024, 576), rest: auv(0, 576, 512, 640), label: auv(512, 576, 1024, 640),
+  flyers: Array.from({ length: 8 }, (_, i) => auv(i * 128, 640, i * 128 + 128, 768)),
+};
+/** generic wayfinding text with an up arrow (straight on) at the left end; no room names */
+function signStrip(g, x, y, text, bg = '#2a2d31', fg = '#f2f2ee') {
+  g.fillStyle = bg; g.fillRect(x, y, 512, 64);
+  g.fillStyle = '#c4a46a'; g.fillRect(x, y + 58, 512, 6);
+  g.fillStyle = fg; g.beginPath(); g.moveTo(x + 34, y + 10); g.lineTo(x + 54, y + 32); g.lineTo(x + 42, y + 32); g.lineTo(x + 42, y + 52);
+  g.lineTo(x + 26, y + 52); g.lineTo(x + 26, y + 32); g.lineTo(x + 14, y + 32); g.closePath(); g.fill();
+  g.font = 'bold 30px sans-serif'; g.fillText(text, x + 76, y + 42);
+}
+function screenTex() { // the projected slide (top 1024 x 512): a Hohmann transfer between two circular orbits; the print atlas below
+  return canvasTex(AW, AH, (g, w) => {
+    const R = rng(4471);
+    signStrip(g, 0, 512, 'LECTURE HALL');
+    signStrip(g, 512, 512, 'LOUNGE  \u00b7  ATRIUM');
+    // restrooms: two pictograms
+    g.fillStyle = '#2a2d31'; g.fillRect(0, 576, 512, 64); g.fillStyle = '#f2f2ee';
+    for (const cx of [30, 66]) { g.beginPath(); g.arc(cx, 590, 7, 0, Math.PI * 2); g.fill(); }
+    g.fillRect(24, 600, 12, 30); g.beginPath(); g.moveTo(66, 598); g.lineTo(78, 626); g.lineTo(54, 626); g.closePath(); g.fill();
+    g.font = 'bold 30px sans-serif'; g.fillText('RESTROOMS', 100, 618);
+    // display case label
+    g.fillStyle = '#ecebe6'; g.fillRect(512, 576, 512, 64); g.fillStyle = '#1d1d1f';
+    g.font = 'bold 24px sans-serif'; g.fillText('MODEL ROCKETS', 530, 604);
+    g.font = '18px sans-serif'; g.fillStyle = '#4a4a4e'; g.fillText('student design-build-fly teams', 530, 628);
+    const hues = ['#c4a46a', '#2b5c9a', '#b03a2e', '#2e7d5b', '#6a4c93', '#d98c1f', '#3a3d40', '#1f7a8c'];
+    for (let i = 0; i < 8; i++) { // flyers: a coloured header, a title bar and grey text lines
+      const x = i * 128, y = 640;
+      g.fillStyle = i % 3 === 1 ? '#f6efd8' : '#f7f7f4'; g.fillRect(x + 2, y + 2, 124, 124);
+      g.fillStyle = hues[i]; g.fillRect(x + 2, y + 2, 124, 26 + (i % 2) * 14);
+      g.fillStyle = '#2a2a2c'; g.fillRect(x + 10, y + 50, 80 + R() * 30, 8);
+      g.fillStyle = '#9a9a9e'; for (let k = 0; k < 6; k++) g.fillRect(x + 10, y + 68 + k * 9, 60 + R() * 48, 3);
+      if (i % 2 === 0) { g.fillStyle = hues[(i + 3) % 8]; g.fillRect(x + 84, y + 92, 32, 26); }
+    }
+    const h = 512;
     g.fillStyle = '#f4f3ee'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#c4a46a'; g.fillRect(0, 0, w, 12); // gold rule
     g.fillStyle = '#1d1d1f'; g.font = 'bold 48px sans-serif'; g.fillText('Hohmann transfer orbit', 50, 82);
@@ -119,6 +159,8 @@ function materials(T) {
     sofa: std({ color: 0x4a5160, roughness: 0.92 }),
     blinds: new MeshStandardMaterial({ map: T.bl, emissive: 0xffffff, emissiveMap: T.bl, emissiveIntensity: 0.45, roughness: 0.95 }),
     screen: new MeshStandardMaterial({ map: T.sc, emissive: 0xffffff, emissiveMap: T.sc, emissiveIntensity: 0.55, roughness: 0.9 }),
+    paper: new MeshStandardMaterial({ map: T.sc, emissive: 0xffffff, emissiveMap: T.sc, emissiveIntensity: 0.12, roughness: 0.85 }), // the corridor prints (the screen canvas's atlas)
+    cork: std({ color: 0xa47a52, roughness: 0.95 }),
     glaze: parallaxGlassMaterial({ color: 0x7c9698, room: [4, 4.4, 6], lit: 0.5, seed: 21, strength: 0.4, fresnel: 2.4, metalness: 0.55, envMapIntensity: 2.4, roughness: 0.03, name: 'arms_int_glaze' }),
     glass: clearArchGlassMaterial({ name: 'arms_int_glass' }),
     steel: std({ color: 0xe2e4e4, roughness: 0.45, metalness: 0.35 }),
@@ -392,5 +434,5 @@ function* plan(K, dry, c) {
   K.interior({ x0: -146.0, z0: -432.4, x1: XE, z1: -425 }, 0, ROOF);
   if (dry) K.navOpen.push([-144, -425, -131, -425, 12]);
   yield;
-  yield* planWing(K, dry, c, { fillShape, wq });
+  yield* planWing(K, dry, c, { fillShape, wq, atlas: ATLAS });
 }

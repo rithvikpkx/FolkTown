@@ -47,7 +47,8 @@
 | — two sofa groups, three round tables, the lunar sample case | around (−131, −411.6) and (−120.5, −404.6) | photo (the sample case) + inferred (furniture) |
 | Feature stair along the lab glazing, up to a landing (4.8) in a double-height slot (8.0); the landing door is shut | `Gp` t 6..13.2, o 0.3..2.2; slot t 9..15.6 | plan (stair position) + inferred (direction up, heights) |
 | Corridor down the west wing, 2.4 m wide, ceiling 3.2 | centreline H(5.0, 17.6) → H(10.75, 3.3) | plan (route) + inferred (ceiling) |
-| — closed doors to the rooms either side | plan door positions, approximate | plan + inferred (closed) |
+| — closed doors to the rooms either side (5: three plan rooms, a restroom door with its plaque, one more west room) | plan door positions, approximate | plan + inferred (closed, restroom) |
+| — corridor dressing: dark 0.15 m base, walnut bumper rail at 0.92 broken at the doors, two cork notice boards with flyers, a wall display case of model rockets (student teams), two ceiling-hung double-sided wayfinding signs (LECTURE HALL / LOUNGE · ATRIUM) | both corridor walls; signs over the centreline | inferred (generic signage, no room numbers or names) |
 | Large lecture hall | H: [11, 0.6], [25.37, 0.6], [25.37, 2.59], [30.08, 4.71], [26.93, 17.85], [14.77, 17.85], [11, 6.07]; ceiling 5.4 | plan (outline) + inferred (ceiling) |
 | — side door in the west wall, standing open, exit sign | d 2.4..4.2 | plan (door) |
 | — glazed front with canvas blinds drawn between piers | d 0.6 | plan (glazed face) + inferred (blinds) |
@@ -103,10 +104,14 @@ reverted, not committed). The lander does the real bake.
     reflective office glazing on the left is out of the game frame.
   - No interior photos of the lounge, corridor or hall exist, so they are compared only against the plan and the
     registrar's count.
-- **Shots** (`docs/alt/shots/academic-eng/int-arms-plan-*.jpg`): atrium-open, lounge, lounge-back, stair, corridor, hall-door,
-  hall-back, hall-front, hall-aisle, ext, night-{atrium-open,lounge,hall-back}, capsule-sbs.
-- **Budget** (STRICT `interior-budget.mjs`): ok, no live breaches. 19 draws, 0 shadow, 17,376 tris, 8 lights, 6/8 own
-  textures (16.3 MB), 1.3 MB geometry, slice 3.4 ms, build 110 ms, show worst 30 ms. The five canvases are painted one per
-  frame. The walnut reuses the maple map, tinted, and the carpet is a flat colour, to stay within 6 own textures.
+- **Shots** (`docs/alt/shots/academic-eng/int-arms-plan-*.jpg`): atrium-open, lounge, lounge-back, stair, corridor,
+  corridor-mid, corridor-mid-rev, corridor-case, corridor-board, hall-door, hall-back, hall-front, hall-aisle, ext,
+  night-{atrium-open,lounge,hall-back,corridor}, capsule-sbs.
+- **Budget** (STRICT `interior-budget.mjs`): ok, no live breaches. 21 draws, 0 shadow, 18,424 tris, 8 lights, 6/8 own
+  textures (17.7 MB), 1.4 MB geometry, slice 3.0 ms, build 137 ms, show worst 32 ms. The five canvases are painted one per
+  frame. The walnut reuses the maple map, tinted, and the carpet is a flat colour, to stay within 6 own textures. The
+  screen canvas is 1024x768: the lecture slide in the top 512 rows, and below it the corridor prints (sign strips, the
+  restroom plaque, the case label, eight flyers) drawn as uv rects of the same texture. Corridor dressing follow-up
+  (render-only, colliders unchanged): +2 draws (paper, cork), +1.0k tris.
 - **interior-perf:** inside 84.9 fps (p95 13.9 ms). Approach: 91.3 fps, worst 17.3 ms, 0 frames over 50 ms, 0 new programs.
 - **saltline-check** `at=arms&interiors=eager` (plus `&tod=night` and `&walk=1`): 0 errors. **cpu-check** `--hot=arms`: OK (28).

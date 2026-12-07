@@ -294,3 +294,51 @@ export function clipConvex(ring, win) {
   }
   return pts;
 }
+
+/**
+ * Largest axis-aligned rect inside the union of `rs` (a room drawn as many rects: a diagonal wing rasterised into
+ * strips, a room split at a jog). Exact over the grid of the rects' own edges: cells are filled by range, then the
+ * largest rectangle under each row's histogram (real-valued widths and heights).
+ */
+export function maxRectUnion(rs) {
+  const q = (v) => Math.round(v * 1000) / 1000;
+  const xs = [...new Set(rs.flatMap((r) => [q(r[0]), q(r[2])]))].sort((a, b) => a - b),
+    zs = [...new Set(rs.flatMap((r) => [q(r[1]), q(r[3])]))].sort((a, b) => a - b);
+  const nx = xs.length - 1,
+    nz = zs.length - 1;
+  if (nx < 1 || nz < 1) return null;
+  const ix = new Map(xs.map((v, i) => [v, i])),
+    iz = new Map(zs.map((v, i) => [v, i]));
+  const fill = new Uint8Array(nx * nz);
+  for (const r of rs) {
+    const i0 = ix.get(q(r[0])),
+      i1 = ix.get(q(r[2])),
+      j0 = iz.get(q(r[1])),
+      j1 = iz.get(q(r[3]));
+    for (let j = j0; j < j1; j++) fill.fill(1, j * nx + i0, j * nx + i1);
+  }
+  const h = new Float64Array(nx);
+  let best = 0,
+    out = null;
+  for (let j = 0; j < nz; j++) {
+    const dz = zs[j + 1] - zs[j];
+    for (let i = 0; i < nx; i++) h[i] = fill[j * nx + i] ? h[i] + dz : 0;
+    // histogram: stack of [start index, height]
+    const st = [];
+    for (let i = 0; i <= nx; i++) {
+      const hi = i < nx ? h[i] : 0;
+      let start = i;
+      while (st.length && st[st.length - 1][1] >= hi) {
+        const [s0, hs] = st.pop();
+        const a = (xs[i] - xs[s0]) * hs;
+        if (a > best) {
+          best = a;
+          out = [xs[s0], zs[j + 1] - hs, xs[i], zs[j + 1]];
+        }
+        start = s0;
+      }
+      if (hi > 0) st.push([start, hi]);
+    }
+  }
+  return out;
+}

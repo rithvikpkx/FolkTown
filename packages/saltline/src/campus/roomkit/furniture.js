@@ -82,16 +82,27 @@ export function furnish(r, type, R, keep, ctx = {}) {
     return true;
   };
   // frame along the room's long side: u along the long wall, v across (0 at the wall r[1] or r[0])
-  const alongX = W >= D,
-    L = alongX ? W : D,
-    S = alongX ? D : W;
+  // (a classroom may re-frame: across the other way, or v = 0 at the opposite wall, to find a front wall)
+  let alongX, L, S, fv;
+  const frame = (ax, flip) => {
+    alongX = ax;
+    fv = flip;
+    L = ax ? W : D;
+    S = ax ? D : W;
+  };
+  frame(W >= D, false);
   /** room-frame direction across (+v) / along (+u) as a local [fx, fz] */
-  const dirV = (d) => (alongX ? [0, d] : [d, 0]),
+  const dirV = (d) => {
+      const e = fv ? -d : d;
+      return alongX ? [0, e] : [e, 0];
+    },
     dirU = (d) => (alongX ? [d, 0] : [0, d]);
-  const at = (u0, v0, u1, v1, y0, y1, col, o) =>
-    alongX
+  const at = (u0, v0, u1, v1, y0, y1, col, o) => {
+    if (fv) [v0, v1] = [S - v1, S - v0];
+    return alongX
       ? put(r[0] + u0, r[1] + v0, r[0] + u1, r[1] + v1, y0, y1, col, o)
       : put(r[0] + v0, r[1] + u0, r[0] + v1, r[1] + u1, y0, y1, col, o);
+  };
   /** chair centred at u, v; its back toward +v (face 1) or -v (face -1), so it faces the other way */
   const chair = (u, v, face, col = C.chair, o = {}) =>
     at(u - 0.23, v - 0.23, u + 0.23, v + 0.23, 0, 0.9, col, {
@@ -198,19 +209,39 @@ export function furnish(r, type, R, keep, ctx = {}) {
       // front wall (v = 0): whiteboard, a projector screen (beside it in a long room, else pulled half down over it);
       // a clock on the back wall; the instructor's desk; then seats facing the front: tablet-arm desks in rows (lecture
       // rooms, half the classrooms) or tables with a chair at every place
-      const lab = type === 'complab';
-      onWall(0, L / 2 - 1.6, L / 2 + 1.6, 0.05, 0.9, 2.1, C.board, 'wboard', false, { k: 0 });
-      const sy1 = Math.min(ch - 0.06, 2.62);
-      if (L >= 8)
-        onWall(0, L / 2 + 1.8, L / 2 + 3.6, 0.14, sy1 - 1.45, sy1, C.screen, 'screen', false, {
-          k: 1,
-        });
-      else if (L >= 4.5)
-        onWall(0, L / 2 - 0.9, L / 2 + 0.9, 0.14, sy1 - 0.95, sy1, C.screen, 'screen', false, {
-          k: 1,
-        });
-      if (!clock(1, L / 2)) clock(0, L / 2 - 2.2);
-      desk(L / 2, 1.0, 1.4, 0.7, C.wood, -1, { k: 0 }); // instructor, facing the room
+      // The front is the first wall that takes the whiteboard (a wall behind it, clear of doors and passages): a long
+      // wall, then the opposite one, then the ends; the board slides along the wall to clear a door
+      const lab = type === 'complab',
+        ax0 = alongX;
+      let uc = -1;
+      front: for (const [ax, fl] of [
+        [ax0, false],
+        [ax0, true],
+        [!ax0, false],
+        [!ax0, true],
+      ]) {
+        frame(ax, fl);
+        if (S < 2.4) continue;
+        for (const du of [0, -1, 1, -2, 2, -3, 3])
+          for (const hw of [1.6, 1.1]) {
+            const c = L / 2 + du;
+            if (c - hw < 0.15 || c + hw > L - 0.15) continue;
+            if (onWall(0, c - hw, c + hw, 0.05, 0.9, 2.1, C.board, 'wboard', false, { k: 0 })) {
+              uc = c;
+              break front;
+            }
+          }
+      }
+      if (uc < 0) {
+        frame(ax0, false);
+        uc = L / 2;
+      }
+      const sy1 = Math.min(ch - 0.06, 2.62),
+        scr = (u0, u1, h) => onWall(0, u0, u1, 0.14, sy1 - h, sy1, C.screen, 'screen', false, { k: 1 });
+      if (L < 8 || !(scr(uc + 1.8, uc + 3.6, 1.45) || scr(uc - 3.6, uc - 1.8, 1.45)))
+        if (L >= 4.5) scr(uc - 0.9, uc + 0.9, 0.95);
+      if (!clock(1, uc)) clock(0, uc - 2.2);
+      desk(uc, 1.0, 1.4, 0.7, C.wood, -1, { k: 0 }); // instructor, facing the room
       const pitch = lab ? 1.5 : 1.15,
         col = R() < 0.5 ? C.chair : C.chair2,
         tablets = !lab && (type === 'lecture' || R() < 0.5);
@@ -274,31 +305,44 @@ export function furnish(r, type, R, keep, ctx = {}) {
             break;
           }
       const stools = S > 3.0;
+      let perim = 0;
       for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
-        if (bench(u, u + 1.8, 0.02, 0.77, 0, { wall: true, f: dirV(1) }) && stools) stool(u + 0.9, 1.07); // perimeter run, only against a real wall (an L-shaped lab's long edge can be open floor)
+        if (bench(u, u + 1.8, 0.02, 0.77, 0, { wall: true, f: dirV(1) }) && ++perim && stools) stool(u + 0.9, 1.07); // perimeter run, only against a real wall (an L-shaped lab's long edge can be open floor)
       if (S > 4.2)
         for (let u = 0.1; u + 1.8 <= L - 0.1; u += 1.85)
-          if (bench(u, u + 1.8, S - 0.77, S - 0.02, 0, { wall: true, f: dirV(-1) })) stool(u + 0.9, S - 1.07);
-      if (S > 5.4 && L > 4.5)
-        for (let u = 1.4; u + 2.6 <= L - 1.2; u += 3.6)
-          if (bench(u, u + 2.6, S / 2 - 0.75, S / 2 + 0.75, 1))
+          if (bench(u, u + 1.8, S - 0.77, S - 0.02, 0, { wall: true, f: dirV(-1) }) && ++perim) stool(u + 0.9, S - 1.07);
+      // island benches down the middle: in a big lab, or in any lab whose long sides are open floor (no perimeter run)
+      const isl = perim ? S > 5.4 && L > 4.5 : S >= 3.0 && L >= 3.0,
+        m0 = perim ? 1.4 : 0.9,
+        bl = Math.min(2.6, L - 2 * m0);
+      if (isl)
+        for (let u = m0; u + bl <= L - (perim ? 1.2 : m0) + 1e-6; u += bl + 1.0)
+          if (bench(u, u + bl, S / 2 - 0.75, S / 2 + 0.75, 1))
             for (const k of [0.5, 1.3, 2.1])
-              for (const sv of [-1, 1]) stool(u + k, S / 2 + sv * 1.05);
+              if (k < bl - 0.2) for (const sv of [-1, 1]) stool(u + k, S / 2 + sv * 1.05);
       if (!hood && L > 3)
         at(L - 0.95, S / 2 - 0.6, L - 0.05, S / 2 + 0.6, 0, 2.0, C.steel, { c: true, free: true }); // tall cabinet
       break;
     }
     case 'meeting': {
-      const tw = Math.max(1.2, L - 2.4),
-        td = Math.max(0.9, Math.min(1.4, S - 2.2)),
+      // the longest table that clears the door lanes (shorter ones, then off-centre, before giving up)
+      const td = Math.max(0.9, Math.min(1.4, S - 2.2)),
         g = group();
-      if (
-        table(L / 2 - tw / 2, S / 2 - td / 2, L / 2 + tw / 2, S / 2 + td / 2, C.wood, 1, {
-          k: 0,
-          g,
-        })
-      )
-        for (let u = L / 2 - tw / 2 + 0.4; u < L / 2 + tw / 2 - 0.2; u += 0.8) {
+      let tw = 0,
+        tu = L / 2;
+      fit: for (const w of [Math.max(1.2, L - 2.4), Math.max(1.2, L - 3.6), 1.2])
+        for (const c of [L / 2, L / 2 - 0.9, L / 2 + 0.9])
+          if (
+            c - w / 2 >= 0.6 - 1e-6 &&
+            c + w / 2 <= L - 0.6 + 1e-6 &&
+            table(c - w / 2, S / 2 - td / 2, c + w / 2, S / 2 + td / 2, C.wood, 1, { k: 0, g })
+          ) {
+            tw = w;
+            tu = c;
+            break fit;
+          }
+      if (tw)
+        for (let u = tu - tw / 2 + 0.4; u < tu + tw / 2 - 0.2; u += 0.8) {
           chair(u, S / 2 - td / 2 - 0.35, -1, C.chair2, { g });
           chair(u, S / 2 + td / 2 + 0.35, 1, C.chair2, { g });
         }

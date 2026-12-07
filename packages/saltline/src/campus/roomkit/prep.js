@@ -7,10 +7,10 @@ import {
   clipConvex,
   clipRing,
   hash,
+  maxRectUnion,
   rarea,
   rgrow,
   rhit,
-  maxRectUnion,
   rinside,
   rmerge,
   rng,
@@ -438,7 +438,11 @@ export function prep(L, rec) {
       rm.furn = rm.rects
         .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
         .flatMap((r) =>
-          furnish(r, 'corridor', R, near(r, rm.keep), { backed, fountain: r === rm.big, ch: F0.ceil }),
+          furnish(r, 'corridor', R, near(r, rm.keep), {
+            backed,
+            fountain: r === rm.big,
+            ch: F0.ceil,
+          }),
         );
     else if (rm.t !== 'stair' && rm.t !== 'lift')
       rm.furn = furnish(rm.fit, rm.t, R, near(rm.fit, rm.keep), { backed, ch: F0.ceil });

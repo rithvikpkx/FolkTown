@@ -461,10 +461,11 @@ function connectRooms(G, rooms, seeds = new Set()) {
     const seen = new Uint8Array(G.a.length),
       reached = new Set(),
       stack = [];
-    for (const r of new Set([main.r, ...seeds])) for (const [i, j] of cells[r]) {
-      seen[j * G.nx + i] = 1;
-      stack.push(i, j);
-    }
+    for (const r of new Set([main.r, ...seeds]))
+      for (const [i, j] of cells[r]) {
+        seen[j * G.nx + i] = 1;
+        stack.push(i, j);
+      }
     while (stack.length) {
       const j = stack.pop(),
         i = stack.pop(),
@@ -805,13 +806,19 @@ function extract(B) {
     const mid = [(ax + bx) / 2, (ay + by) / 2],
       axis = Math.abs(bx - ax) > Math.abs(by - ay) ? 'x' : 'z';
     doors.push({ c: mid, w: L, axis, ext });
-    if (ext) { exits.push({ c: mid, w: L, axis }); for (const t of touched) exitRooms.add(t); }
+    if (ext) {
+      exits.push({ c: mid, w: L, axis });
+      for (const t of touched) exitRooms.add(t);
+    }
   }
   // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base;
   // optional approach = world [x, z (, feet y)] or a list of them: check.mjs walks from there (e.g. the foot of a porch flight along
   // the face) through the list to the door instead of straight in from 4 m out):
   // FMS sheets often draw entrance leaves the detector misses. A list replaces the detected exits (their carving stays).
-  if (B.exits) { exits.length = 0; exitRooms.clear(); }
+  if (B.exits) {
+    exits.length = 0;
+    exitRooms.clear();
+  }
   for (const e of B.exits || []) {
     const [ax, ay] = W2L(e.a),
       [bx, by] = W2L(e.b),

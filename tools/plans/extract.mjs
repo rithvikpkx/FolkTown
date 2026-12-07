@@ -303,6 +303,144 @@ function pickCore(G, rooms, floors, TOP, R) {
   return best ? best.core : null;
 }
 
+// ------------------------------------------------------------------ connectivity fallback
+const CIRC = new Set(['corridor', 'lobby']);
+const NOENTRY = new Set(['lift', 'void']);
+const DIRS4 = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+/**
+ * Door symbols are not always found (merged with neighbours, drawn as plain lines), so the raster can leave whole
+ * wings sealed. Two generic repairs, both only through thin walls (<= 0.5 m):
+ *  1. circulation joins: where two corridor / lobby outlines meet across a thin wall, open it (capped at 3 m wide,
+ *     centred, for long shared walls) - corridor segments are split by drafting, not by walls, or by fire doors;
+ *  2. sealed rooms: flood from the largest circulation room; every room still unreached gets one 0.9 m door to a
+ *     reached neighbour (circulation preferred) at the middle of their longest shared thin wall; repeat.
+ * Returns { joins, doors } counts.
+ */
+function connectRooms(G, rooms) {
+  const MAXW = 5; // cells of wall crossed (0.5 m)
+  const cross = (i, j, a, b) => {
+    // from room cell (i, j) step (a, b) through WALL cells to the next labelled cell
+    const run = [];
+    for (let k = 1; k <= MAXW + 1; k++) {
+      const v = G.get(i + a * k, j + b * k);
+      if (v === undefined) return null;
+      if (v === WALL || v === DOOR) {
+        run.push([i + a * k, j + b * k]);
+        continue;
+      }
+      if (v >= 0 && run.length && run.length <= MAXW) return { lab: v, run };
+      return null;
+    }
+    return null;
+  };
+  const cells = rooms.map(() => []);
+  for (let j = 0; j < G.ny; j++)
+    for (let i = 0; i < G.nx; i++) {
+      const v = G.get(i, j);
+      if (v >= 0) cells[v].push([i, j]);
+    }
+  // candidates from room r across thin walls: grouped by (neighbour, direction), each with its along-wall coordinate
+  const candidates = (r, ok) => {
+    const groups = new Map();
+    for (const [i, j] of cells[r])
+      for (const [a, b] of DIRS4) {
+        if (G.get(i + a, j + b) !== WALL) continue;
+        const c = cross(i, j, a, b);
+        if (!c || c.lab === r || !ok(c.lab)) continue;
+        const key = `${c.lab}:${a}:${b}`;
+        if (!groups.has(key)) groups.set(key, { lab: c.lab, a, b, list: [] });
+        groups.get(key).list.push({ t: a ? j : i, run: c.run });
+      }
+    return [...groups.values()];
+  };
+  const carve = (g, maxLen) => {
+    // contiguous stretches along the wall, longest one, centred window of maxLen cells
+    const ts = [...new Set(g.list.map((c) => c.t))].sort((p, q) => p - q);
+    let best = [ts[0], ts[0]],
+      s = ts[0];
+    for (let k = 1; k <= ts.length; k++)
+      if (k === ts.length || ts[k] !== ts[k - 1] + 1) {
+        if (ts[k - 1] - s > best[1] - best[0]) best = [s, ts[k - 1]];
+        s = ts[k];
+      }
+    const mid = (best[0] + best[1]) / 2,
+      lo = Math.max(best[0], Math.round(mid - maxLen / 2)),
+      hi = Math.min(best[1], Math.round(mid + maxLen / 2));
+    if (hi - lo + 1 < 8) return false; // narrower than 0.8 m: not a usable opening
+    for (const c of g.list)
+      if (c.t >= lo && c.t <= hi) for (const [i, j] of c.run) G.set(i, j, DOOR);
+    return true;
+  };
+  let joins = 0,
+    doors = 0;
+  // 1. circulation joins
+  const done = new Set();
+  rooms.forEach((room, r) => {
+    if (!CIRC.has(room.t)) return;
+    for (const g of candidates(r, (l) => CIRC.has(rooms[l].t))) {
+      const key = [Math.min(r, g.lab), Math.max(r, g.lab)].join(':');
+      if (done.has(key)) continue;
+      if (carve(g, 30)) {
+        done.add(key);
+        joins++;
+      }
+    }
+  });
+  // 2. sealed rooms
+  const main = rooms
+    .map((room, r) => ({ r, n: cells[r].length, c: CIRC.has(room.t) }))
+    .filter((x) => x.c)
+    .sort((p, q) => q.n - p.n)[0];
+  if (!main) return { joins, doors };
+  for (let pass = 0; pass < 12; pass++) {
+    const seen = new Uint8Array(G.a.length),
+      reached = new Set(),
+      stack = [];
+    for (const [i, j] of cells[main.r]) {
+      seen[j * G.nx + i] = 1;
+      stack.push(i, j);
+    }
+    while (stack.length) {
+      const j = stack.pop(),
+        i = stack.pop(),
+        v = G.get(i, j);
+      if (v >= 0) reached.add(v);
+      for (const [a, b] of DIRS4) {
+        const x = i + a,
+          y = j + b,
+          w = G.get(x, y);
+        if (w === undefined || seen[y * G.nx + x]) continue;
+        if (!(w >= 0 || w === DOOR) || (w >= 0 && NOENTRY.has(rooms[w].t))) continue;
+        seen[y * G.nx + x] = 1;
+        stack.push(x, y);
+      }
+    }
+    let added = 0;
+    rooms.forEach((room, r) => {
+      if (reached.has(r) || NOENTRY.has(room.t) || cells[r].length < 150) return; // < 1.5 m2: closets stay shut
+      const gs = candidates(r, (l) => reached.has(l) && !NOENTRY.has(rooms[l].t));
+      if (!gs.length) return;
+      gs.sort(
+        (p, q) =>
+          CIRC.has(rooms[q.lab].t) - CIRC.has(rooms[p.lab].t) || q.list.length - p.list.length,
+      );
+      for (const g of gs)
+        if (carve(g, 9)) {
+          doors++;
+          added++;
+          break;
+        }
+    });
+    if (!added) break;
+  }
+  return { joins, doors };
+}
+
 // ------------------------------------------------------------------ one building
 function extract(B) {
   const plan = readPlan(B.code, B.ground);
@@ -491,6 +629,7 @@ function extract(B) {
     doors.push({ c: mid, w: L, axis, ext });
     if (ext) exits.push({ c: mid, w: L, axis });
   }
+  const fallback = connectRooms(G, rooms);
   // classify: walls = WALL | VOID (EXT is the runtime's skin), drop specks < 0.04 m2
   const wallish = (i, j) => {
     const v = G.get(i, j);
@@ -619,6 +758,7 @@ function extract(B) {
     core,
     walls: walls.length,
     doors: doors.length,
+    fallback,
     doorRects: doorRects.length,
     exits: exits.length,
     rooms: roomOut.length,

@@ -172,11 +172,21 @@ for (const id of IDS) {
   );
 
   // interior build: draws, tris, textures, slices
+  // worst frame = max(the synchronous part of build(), which runs the plan's first slice, every later slice)
   globalThis.__ftPlanSlice = 0;
+  globalThis.__ftPlanTrace = [];
   const t0 = performance.now(),
-    r = await l.interior.build(),
+    pr = l.interior.build(),
+    sync = performance.now() - t0,
+    r = await pr,
     ms = performance.now() - t0,
     g = r.group;
+  const segs = globalThis.__ftPlanTrace
+    .join(',')
+    .split('|')
+    .map((s) => s.split(',').reduce((a, x) => a + (+x || 0), 0));
+  if (VERBOSE) console.log('    trace', globalThis.__ftPlanTrace.join(' '));
+  delete globalThis.__ftPlanTrace;
   let draws = 0,
     tris = 0,
     shadows = 0;
@@ -203,8 +213,12 @@ for (const id of IDS) {
     tex.size <= 6 && big === 0 && shadows === 0,
     `${tex.size} textures (<= 6, ${big} over 1024 px), ${shadows} meshes with shadows`,
   );
-  const slice = globalThis.__ftPlanSlice || 0;
-  check(slice <= 8, `build ${f2(ms)} ms in slices, worst slice ${f2(slice)} ms (<= 8)`);
+  const fin = g.userData.roomkit?.finishMs || 0,
+    slice = Math.max(sync, globalThis.__ftPlanSlice || 0, fin, ...segs.slice(1));
+  check(
+    slice <= 8,
+    `build ${f2(ms)} ms over ${segs.length} slices, worst slice ${f2(slice)} ms (sync ${f2(sync)}, merge ${f2(fin)}) (<= 8)`,
+  );
 
   // step rises: every walkable top inside the shell (boxes + solids) against the next one below it at the same spot
   {

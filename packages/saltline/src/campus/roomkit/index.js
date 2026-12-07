@@ -167,6 +167,7 @@ export function roomkit(K, L, o = {}) {
           if (building) return building;
           const M = kit({ meshOnly: true, baseY: 0 });
           const done = () => {
+            const tf = performance.now();
             const { tris } = M.finish();
             M.group.traverse((m) => {
               if (m.isMesh) {
@@ -175,11 +176,15 @@ export function roomkit(K, L, o = {}) {
               }
             });
             M.group.userData.tris = tris;
-            M.group.userData.roomkit = { draws: M.group.children.length, tris };
+            M.group.userData.roomkit = {
+              draws: M.group.children.length,
+              tris,
+              finishMs: performance.now() - tf,
+            };
             built = interior.built = M.group;
             return { group: M.group };
           };
-          const r = runPlan(plan(M, P, { mats }), 6);
+          const r = runPlan(plan(M, P, { mats }), 4);
           building = r && typeof r.then === 'function' ? r.then(done) : Promise.resolve(done());
           return building;
         },

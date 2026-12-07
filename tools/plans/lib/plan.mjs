@@ -94,8 +94,21 @@ function xf(pts, tr) {
  * (all in metres, plan frame), or null when the floor's files are missing. Names/numbers stay in memory: the extractor
  * writes only geometry and coarse room types.
  */
+/** plan directory for an FMS building code: <CODE>/ (early downloads) or the manifest's abbreviation dir (e.g. PRCE/) */
+let MANIFEST;
+export function planDir(code) {
+  if (existsSync(`${PLAN_ROOT}/${code}`)) return `${PLAN_ROOT}/${code}`;
+  if (MANIFEST === undefined) {
+    const f = `${PLAN_ROOT}/manifest.json`;
+    MANIFEST = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  }
+  const e = MANIFEST?.[code],
+    dir = e?.floors?.[0]?.dir || e?.abbr;
+  return dir ? `${PLAN_ROOT}/${dir}` : `${PLAN_ROOT}/${code}`;
+}
+
 export function readPlan(code, floor) {
-  const base = `${PLAN_ROOT}/${code}/${floor}`;
+  const base = `${planDir(code)}/${floor}`;
   if (!existsSync(base + '.svg') || !existsSync(base + '.rooms.json')) return null;
   const svg = readFileSync(base + '.svg', 'utf8');
   const meta = JSON.parse(readFileSync(base + '.rooms.json', 'utf8'));

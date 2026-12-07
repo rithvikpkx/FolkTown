@@ -222,9 +222,9 @@ export function furnish(r, type, R, keep, ctx = {}) {
       ]) {
         frame(ax, fl);
         if (S < 2.4) continue;
-        for (const du of [0, -1, 1, -2, 2, -3, 3])
+        for (let i = 0; i < 2 * L; i++)
           for (const hw of [1.6, 1.1]) {
-            const c = L / 2 + du;
+            const c = L / 2 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.5; // L/2, then out in 0.5 m steps
             if (c - hw < 0.15 || c + hw > L - 0.15) continue;
             if (onWall(0, c - hw, c + hw, 0.05, 0.9, 2.1, C.board, 'wboard', false, { k: 0 })) {
               uc = c;

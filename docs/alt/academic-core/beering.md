@@ -41,24 +41,26 @@ Final shots: `docs/alt/shots/academic-core/beering-{sbs-w02,sbs-w01,sbs-w19,w26,
 
 Round 1 (v1) had wrong roof pitch, missing drum cornice and a flat tower top. Round 2 fixed the massing, added the attic colonnade, lantern and courses. Round 3 corrected the w02 camera by PnP and moved a lamp out of the porch.
 
-## Lazy interior (Dec 2026): south lobby, main corridor, classroom
+## Hero interior (7 Dec 2026, plan-based): vestibule, commons hall, drum classroom
 
-Code: `lib/alt-academic-core-beering-interior.js` (`beeringPlan`, a generator sliced by `runPlan`; materials are lazy and their canvases are painted in `interior.warm`). The south porch storefront is opened: its parallax glass is replaced by three plain glass quads (the two side bays and the transom), and the two door pairs stand open. The mullions stay and line up with the interior frames. The kit frame is origin [−168.05, 194.55] with yaw −π/2 and base y 0.05, so local +z runs west and local +x runs south. `show: 25`, `see: 60`.
+Code: `lib/beering-interior.js` (`beeringInterior`, colliders from a dry kit pass, meshes built lazily in 2 ms slices; canvases
+and materials made in `interior.warm`). It replaces the earlier inferred lobby / corridor / classroom interior
+(`lib/alt-academic-core-beering-interior.js`, deleted; its shots `int-br-*.jpg` removed). Layout, element sources (plan / photo /
+inferred), colliders, budget and deviations: `reference/hifi-v2/interiors/beering/layout-spec.md`; poses: `poses.json` there.
 
-- **Lobby** (x −176.6..−168.25, z 189.05..199.75, ceiling 4.4 m): terrazzo floor, a building sign wall, a lounge group, a teal TV wall, open storefront leaves.
-- **Main corridor** (x −176.6..−142.6, z 185.45..189.05, ceiling 3.7 m): VCT, troffers, cork boards, wood doors in painted frames, and seating nooks with armchairs and a high-top table. The windows line up with the tower's ground-floor windows.
-- **Alcoves** 1 and 2 off the corridor (ceiling 3.0 m), each with a bench.
-- **Classroom** through a door (x −176.6..−166.55, z 176.95..185.15, ceiling 3.0 m): flat floor, rows of tables and chairs on a centre aisle, whiteboard and screen at the front.
-- Upper floors are not modelled; the exterior glass still covers them.
-- Colliders: `solids()` keeps indices 0–9 stable (`collision-fixes.json` drops `["s", 9]`). Index 1 is now the tower's north part (to z 176.65), and index 7 is the south part of the porch block (from z 199.95). `interiorSolids()` adds 17 entries at 10–26: tower blocks around the interior (E1a–E1d, TW-E2, the south strip), upper proxies over the corridor, classroom, both alcoves and the lobby (proxyFrom 0, noNav), the porch jambs, a recess lintel from 4.0 (noNav) and the two porch columns. The interior adds 67 dry-pass boxes (walls, furniture, the centre mullion between the door pairs, the open door leaves, noNav). navOpen gets the porch-to-lobby lane. A re-bake and rect audit are needed.
-- Budgets: 8,396 tris, 29 draws, 7 lights, castShadow false. Node mesh pass: 8 slices, the longest 1.6 ms. Dry pass 3.5 ms.
-- Walk-in, shooter physics (`.scratch/br-walkin.mjs`): porch, north door pair, lobby, both corridor ends, alcove 2 in and out, the classroom door, the centre aisle to the front, and out through the south door pair. The storefront side bay (from both sides), window wall, classroom table, corridor end, a nook armchair and the alcove bench all block. A jump in the lobby lands on the floor.
-- Reference: `reference/alt/beering/interior/` (i01 basement corridor, i02 Vision Room; Flickr, all rights reserved, needs-clearance). These give the finishes (cream CMU, teal accent wall, wood doors in red frames, two-tone VCT, acoustic ceiling).
-- Shots: `docs/alt/shots/academic-core/int-br-{approach,porch,lobby,corr,nook,class}.jpg`.
+- **Vestibule** behind the open porch doors (bronze storefront screens, brick linings, limestone band), into the **commons hall**
+  along the west block's east side: cherry panel wall with the two college names and the seal, pilasters, tile with diamond
+  inlays, acoustic ceiling with downlights, elevator stub, niches, a lounge behind a glass screen and a corridor stub.
+- **Active Learning Classroom** in the drum, through two doors from the hall: 19 pod tables, projection wall, TVs on the
+  facets; the drum's exterior windows get reveals and daylight panels that follow the time of day.
+- The porch storefront glass (`mats().sglass`) is tinted while the interior is not drawn and clears when it is.
+- `solids()` keeps indices 0–9; the west block, tall wing, tower and drum are split round the rooms. **Re-bake needed.**
+- STRICT gate: 21 draws, 0 shadow, 18,870 tris, 8 lights, worst slice 2.6 ms.
+- Shots: `docs/alt/shots/academic-core/int-brng-*.jpg`.
 
 ## Honest gaps
 
-- **Layout inferred.** No free photos of the ground-floor lobby or main corridor were found. The plan is inferred from the shell, the two photos and the renovation scope, and is kept generic: no signature features are invented.
+- **Interior partly inferred.** The layout follows the floor plans and the finishes the photos; the classroom use of the drum and its furniture are inferred (see the layout spec).
 - The player stands 5 cm below the interior floor surface (base y 0.05), the same as on the porch paving.
 - The porch canopy is a straight box, not the slight curve in photos.
 - Reference photos span 2008–2025; tree sizes follow the recent drone shots.
@@ -75,4 +77,4 @@ Code: `lib/alt-academic-core-beering-interior.js` (`beeringPlan`, a generator sl
 | Reference photos w01–w42 | URLs in `reference/alt/beering/sources.txt` (bcrmco.com, alamy, cla.purdue.edu, Flickr, purdue.edu, Purdue Exponent, activerain, fineartamerica) | various | needs-clearance (reference only, not shipped) |
 | Footprint | OSM way/117147176 | OpenStreetMap contributors | ODbL |
 | Interior reference photos i01–i02 (not shipped) | `reference/alt/beering/sources.txt`, interior section (Flickr: Steven Yang; mat231) | various | all rights reserved, **needs-clearance** |
-| Interior canvases (painted block, terrazzo, VCT, carpet, acoustic tile, cork, signage, whiteboard, screen) | procedural, `lib/alt-academic-core-beering-interior.js` | academic-core (code) | project code |
+| Interior canvases (tile, acoustic tile, carpet, cherry, brick, sign atlas) | procedural, `lib/beering-interior.js` | FolkTown (code) | project code |

@@ -301,6 +301,7 @@ This section gathers the asset ledgers from every hifi team doc into one place: 
 | Limestone (brightened) | hifi/stewart/stone.jpg | stewart (G2) | https://polyhaven.com/a/beige_wall_001 | Poly Haven | CC0 |
 | Concrete paving | hifi/stewart/conc.jpg, hifi/hicks/conc.jpg | stewart, hicks (G2) | https://polyhaven.com/a/concrete_pavement | Poly Haven | CC0 |
 | Brick pavers (tinted) | hifi/stewart/pavers.jpg | stewart (G2) | https://polyhaven.com/a/herringbone_pavement_03 | Poly Haven | CC0 |
+| Eugene Savage lobby mural (photo texture; source not recorded when it was added in c41c3190, 1 Dec) and its 1024 x 256 downscale for the hero interior (7 Dec, PIL Lanczos) | hifi/stewart/mural.jpg, hifi/stewart/mural-1k.jpg | stewart interior (lib/stewart-interior.js uses mural-1k.jpg) | unknown | unknown; artwork by Eugene Savage | **needs-clearance** |
 | Brick (Hicks, low contrast) | hifi/hicks/brick.jpg | hicks (G2) | https://polyhaven.com/a/red_bricks_04 | Poly Haven | CC0 |
 | Grey pavers (cycleway) | hifi/hicks/pavers.jpg | hicks (G2) | https://polyhaven.com/a/brick_pavement_02 | Poly Haven | CC0 |
 | Grass | hifi/hicks/grass.jpg | hicks (G2) | https://ambientcg.com/view?id=Grass004 | ambientCG (Lennart Demes) | CC0 |
@@ -424,6 +425,8 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Knoy: shared `academic-core/brick` tinted, parallax glass, canvas flag, far walls | as above / generated in code | Poly Haven / FolkTown | CC0 / n/a |
 | Knoy reference photos (not shipped) `reference/alt/knoy/` | Flickr, listed in `reference/alt/knoy/sources.txt` | boilermakerWes (CC BY-NC-ND 2.0, 3 photos), artistmac (CC BY-SA 2.0, 2 photos), BoilerMap, sarbruis, shlake, Purdue Polytechnic | CC BY-NC-ND / CC BY-SA; the rest needs-clearance |
 | Knoy Esri ortho `reference/alt/knoy/aerial-esri.jpg` (reference only) | https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer | Esri, Maxar et al. | needs-clearance (reference use only) |
+| Stewart interior reference photos (not shipped) `reference/hifi-v2/interiors/stewart/photo-fowler-hall-from-rear.jpg`, `photo-lobby.jpg` | https://commons.wikimedia.org/wiki/File:20190402-OSEC-TC-0215_(47580842761).jpg, https://commons.wikimedia.org/wiki/File:Secretary_Perdue_visits_Purdue_University_College_of_Agriculture_(20190402-OSEC-TC-0252).jpg (listed in `reference/hifi-v2/interiors/stewart/sources.txt`) | USDA, Tom Campbell | needs-clearance (Commons: US government work) |
+| Stewart interior canvas textures (terrazzo, theatre carpet, wood panel, book spines, sign atlas) | generated in code (lib/stewart-interior.js) | FolkTown | n/a |
 | Elliott interior terrazzo `hifi/elliott/terrazzo.jpg` | https://polyhaven.com/a/terrazzo_tiles | Poly Haven | CC0 |
 | Elliott stage deck `hifi/elliott/stage-planks.jpg` | https://polyhaven.com/a/dark_wooden_planks | Poly Haven | CC0 |
 | Elliott curtain velour `hifi/elliott/velour.jpg` (red-toned) | https://polyhaven.com/a/velour_velvet | Poly Haven | CC0 |

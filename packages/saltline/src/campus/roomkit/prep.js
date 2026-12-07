@@ -282,8 +282,15 @@ export function prep(L, rec) {
     avoid: [...passages, ...(core ? [rgrow(core.rect, 0.3)] : [])],
     id: L.id,
   });
-  // furniture keeps a capsule's width (0.7 m) clear around every open leaf, so a leaf never pinches a way through
-  for (const d of doors) for (const lf of d.leaves) keep.push(rgrow(lf.r, 0.7));
+  // furniture keeps a capsule's width (0.7 m) clear around every open leaf, so a leaf never pinches a way through, and
+  // a straight lane in through the opening as deep as the leaf plus a body width
+  for (const d of doors)
+    for (const lf of d.leaves) {
+      keep.push(rgrow(lf.r, 0.7));
+      const t0 = Math.min(lf.free, lf.free + lf.sgn * 0.9, d.t0, d.t1),
+        t1 = Math.max(lf.free, lf.free + lf.sgn * 0.9, d.t0, d.t1);
+      keep.push(d.ax === 0 ? [d.u0, t0, d.u1, t1] : [t0, d.u0, t1, d.u1]);
+    }
   for (const rm of rooms)
     if (rm.t === 'corridor')
       // corridors come as many rects: fit out every long one (one drinking fountain a corridor, in the biggest)

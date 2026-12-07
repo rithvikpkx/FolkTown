@@ -48,8 +48,13 @@ describe('room-kit dress pass', () => {
       const doors = P.dress.doors;
       const leaves = doors.flatMap((d: { leaves: { r: Rect }[] }) => d.leaves);
 
-      it('dresses doorways: frames on most, leaves on many', () => {
-        expect(doors.length).toBeGreaterThan(P.doorRects.length * 0.4);
+      it('dresses doorways: frames on every door-sized opening, leaves on many', () => {
+        // stair-stepped slivers (diagonal walls) and wide archways get no set
+        const sized = P.doorRects.filter((r: Rect) => {
+          const w = Math.max(r[2] - r[0], r[3] - r[1]);
+          return w >= 0.6 && w <= 2.4;
+        });
+        expect(doors.length).toBe(sized.length);
         expect(leaves.length).toBeGreaterThan(0);
       });
 

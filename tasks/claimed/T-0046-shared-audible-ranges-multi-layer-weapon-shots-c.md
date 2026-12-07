@@ -7,9 +7,9 @@ vision: [V-AUD-007, V-AUD-010, V-AUD-012, V-AUD-013]
 needs_gpu: false
 touches: [packages/shared/src/net/audio-ranges.ts, packages/shared/src/net/index.ts, packages/shared/test/net/audio-ranges.test.ts, packages/saltline/src/audio/sound-catalog.js, packages/saltline/src/audio/sound-catalog.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T13:10:16Z
+heartbeat: 2026-12-07T13:10:16Z
 attempts: 0
 branch: 
 sha: 
@@ -70,3 +70,6 @@ Build the shared weapon/footstep audible-range constants in `@folktown/shared/ne
 ## Out of scope
 
 - Editing `packages/saltline/src/game/audio.js`, `packages/saltline/src/audio/spatial-cues.js` (`T-0033`), or `packages/saltline/src/audio/bus-graph.js` (`T-0041`).
+
+## Notes / handoff
+- 2026-12-07T13:10:16Z ft-worker-2: claimed

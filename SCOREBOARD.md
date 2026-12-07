@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 69 in progress · 0 regressed · 785 open
+**0 / 880 VERIFIED** · 26 merged · 73 in progress · 0 regressed · 781 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -12,13 +12,13 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-AUD-004 | P0 | Spatial audio | IN_PROGRESS | T-0041 | 2026-12-07 |  |
 | V-AUD-005 | P1 | Occlusion | OPEN |  | 2026-12-07 |  |
 | V-AUD-006 | P1 | Interior and outdoor acoustics | OPEN |  | 2026-12-07 |  |
-| V-AUD-007 | P0 | Weapon shots by weapon and distance | OPEN |  | 2026-12-07 |  |
+| V-AUD-007 | P0 | Weapon shots by weapon and distance | IN_PROGRESS | T-0046 | 2026-12-07 |  |
 | V-AUD-008 | P1 | Weapon handling sounds | OPEN |  | 2026-12-07 |  |
 | V-AUD-009 | P1 | Bullet flyby and impacts | OPEN |  | 2026-12-07 |  |
-| V-AUD-010 | P0 | Combat feedback sounds | OPEN |  | 2026-12-07 |  |
+| V-AUD-010 | P0 | Combat feedback sounds | IN_PROGRESS | T-0046 | 2026-12-07 |  |
 | V-AUD-011 | P1 | Destruction sounds | OPEN |  | 2026-12-07 |  |
-| V-AUD-012 | P0 | Footsteps by surface | OPEN |  | 2026-12-07 |  |
-| V-AUD-013 | P0 | Remote footstep ranges | OPEN |  | 2026-12-07 |  |
+| V-AUD-012 | P0 | Footsteps by surface | IN_PROGRESS | T-0046 | 2026-12-07 |  |
+| V-AUD-013 | P0 | Remote footstep ranges | IN_PROGRESS | T-0046 | 2026-12-07 |  |
 | V-AUD-014 | P1 | Movement foley and doors | OPEN |  | 2026-12-07 |  |
 | V-AUD-015 | P1 | Campus ambience zones | OPEN |  | 2026-12-07 |  |
 | V-AUD-016 | P1 | Bell Tower chimes | OPEN |  | 2026-12-07 |  |

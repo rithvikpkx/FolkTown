@@ -9,7 +9,7 @@ touches: [tools/compliance-scan.mjs, tools/compliance-scan.test.ts, tools/denyli
 depends: []
 owner: ft-worker-2
 claimed_at: 2026-12-07T05:19:20Z
-heartbeat: 2026-12-07T05:19:20Z
+heartbeat: 2026-12-07T05:32:49Z
 attempts: 0
 branch: 
 sha: 

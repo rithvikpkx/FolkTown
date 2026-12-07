@@ -11,6 +11,7 @@
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadShim } from './lib/shim.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -38,23 +39,8 @@ const inRing = (x, z, p) => {
   return c;
 };
 
-// cpu-check's shared setup (import hooks, DOM shim, terrain), up to its first section, as a module of our own
-const cpu = readFileSync(path.join(ROOT, 'tools/cpu-check.mjs'), 'utf8');
-const cut = cpu.indexOf(
-  '// ================================================================ 1. terrain',
-);
-if (cut < 0) throw new Error('tools/cpu-check.mjs: section marker not found');
-const shimFile = path.join(ROOT, 'tools', '.roomkit-shim.mjs'); // (beside cpu-check: its ROOT is one level up)
-writeFileSync(
-  shimFile,
-  `${cpu.slice(0, cut).replace(/process\.argv\.slice\(2\)/, '[]')}\nexport const CTX = { THREE, freshTerrain, SRC, noop };\n`,
-);
-let CTX;
-try {
-  ({ CTX } = await import(pathToFileURL(shimFile).href));
-} finally {
-  rmSync(shimFile, { force: true });
-}
+// cpu-check's shared setup (import hooks, DOM shim, terrain)
+const CTX = await loadShim(ROOT);
 const { THREE, freshTerrain, SRC, noop } = CTX;
 
 const results = [],

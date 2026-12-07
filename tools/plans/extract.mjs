@@ -459,7 +459,14 @@ function extract(B) {
   // real buildings are not drawn mirrored (peirce and stone register unmirrored with the plan's y-down axis), and a
   // footprint that is symmetric about its long axis cannot tell the mirror image apart, so the search is unmirrored
   // unless buildings/<id>.json says "mirror": "any"
-  const reg = register(pts, rings, excl, B.mirror === 'any' ? [0, 1] : [B.mirror ? 1 : 0]);
+  // "register": extra world rings used only for registration (low wings whose roofs sit under the ceiling: they help the
+  // fit but stay out of the mask, mass and skin)
+  const reg = register(
+    pts,
+    B.register ? [...rings, ...B.register] : rings,
+    excl,
+    B.mirror === 'any' ? [0, 1] : [B.mirror ? 1 : 0],
+  );
   const { th, mx, c } = reg;
   // local frame = plan axes (mirrored if needed), origin at the plan sample centroid; world = toW(local) with yaw = -th
   // (interior-kit: toW(x, z) = [ox + x cos(yaw) + z sin(yaw), oz - x sin(yaw) + z cos(yaw)])

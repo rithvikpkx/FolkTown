@@ -13,9 +13,10 @@
 import { Group } from 'three';
 import { CBuf } from '../hotspots/lib/alt-dorms-sw-kit.js';
 import { createInterior, runPlan } from '../hotspots/lib/interior-kit.js';
+import { cutApertures, dropCovered, exitsFromLayout, stoops } from './auto.js';
 import { roomkitMaterials } from './materials.js';
 import { plan } from './plan.js';
-import { prep } from './prep.js';
+import { frameOf, prep } from './prep.js';
 
 /**
  * @param K  the module's facade kit (makeKit): K.B buffers
@@ -92,8 +93,24 @@ export function roomkit(K, L, o = {}) {
       steps.push([f, s0, s1, land, nR, rise, run]);
     },
 
-    /** h: the module's K.finish result; opts.covers: the old footprint rings (street furniture keeps off them) */
+    /**
+     * h: the module's K.finish result (or any module result); opts.covers: the old footprint rings (street furniture
+     * keeps off them). opts.auto: no facade hooks were used (K may be null): the plan's exits are the entrances, the
+     * module's solids/boxes inside the shell are dropped (they become the covers), and the entrances are cut into the
+     * module's meshes (auto.js).
+     */
     finish(h, opts = {}) {
+      const F = frameOf(L);
+      const rings = L.shell.map((r) => r.map((p) => F.toW(p[0], p[1])));
+      let autoSt = null;
+      if (opts.auto) {
+        if (!rec.doors.length) rec.doors.push(...exitsFromLayout(L, F.toW, FY, CY));
+        const d = dropCovered(h, rings, { yTop: FY + 0.6, yTopBox: baseY + FY + 0.6 });
+        h.solids = d.solids;
+        h.boxes = d.boxes;
+        opts = { ...opts, covers: [...(opts.covers || []), ...d.dropped, ...rings] };
+        autoSt = { dropped: d.dropped.length };
+      }
       const P = prep(L, rec);
       const kit = (x) =>
         createInterior({
@@ -190,6 +207,34 @@ export function roomkit(K, L, o = {}) {
         },
       };
       h.interior = interior;
+      if (opts.auto) {
+        // the entrances, cut through whatever the module drew there (sill kept: the cut starts 2 cm up)
+        const aps = P.exits.map((d) => {
+          const w = (u, o) => D.toW(...P.P(d.s, u, o)),
+            a = w(d.u0, 0),
+            b = w(d.u1, 0),
+            m = w((d.u0 + d.u1) / 2, 0),
+            mi = w((d.u0 + d.u1) / 2, 1),
+            len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          return {
+            c: [m[0], baseY + d.y0 + 0.02, m[1]],
+            u: [(b[0] - a[0]) / len, (b[1] - a[1]) / len],
+            n: [mi[0] - m[0], mi[1] - m[1]],
+            hu: len / 2,
+            h: d.y1 - d.y0 - 0.02,
+            n0: -1.5,
+            n1: d.s.din + 0.5,
+          };
+        });
+        autoSt = { ...autoSt, exits: P.exits.length, ...cutApertures(h.group, aps) };
+        // a raised ground floor: steps up to each entrance (opts.grade: the ground there above the module base)
+        if (opts.stoops !== false) {
+          const st = stoops(P.exits, P, D.toW, { FY, baseY, grade: opts.grade || 0 });
+          if (st.mesh) h.group.add(st.mesh);
+          h.solids.push(...st.solids);
+          autoSt.stoops = st.solids.length;
+        }
+      }
 
       // Ground under the ground floor. The loader lifts module after module, flattening each one's pad, so a neighbour's pad
       // (or its 5 m blend) can leave the terrain above this floor (math's pad over Peirce's west wing): the ground mesh and
@@ -197,7 +242,6 @@ export function roomkit(K, L, o = {}) {
       // post-processing loop has lifted every module (before grading and the ground mesh): it levels the shell back to the
       // module base if the terrain over it comes within 6 cm of the floor. build() measures again and warns if anything
       // later (a deferred module's lift) raised it.
-      const rings = L.shell.map((r) => r.map((p) => D.toW(p[0], p[1])));
       let T = null,
         groundW = 0;
       const prevLift = h.afterLift;
@@ -247,6 +291,7 @@ export function roomkit(K, L, o = {}) {
           exits: P.exits.length,
           core: !!P.core,
           veil: veil.children.length,
+          ...(autoSt ? { auto: autoSt } : {}),
         },
       };
       // for tools/plans/check.mjs (capsule walks, reachability): the prepared layout and its frame, not serialised

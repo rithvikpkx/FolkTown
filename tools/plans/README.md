@@ -72,6 +72,24 @@ Drop the module's footprint solids (the interior's skin, floor, walls and upper 
 trunks and elevated pieces (K.finish drops `baseY` from solids, so push elevated ones after it). Then add the
 `buildings/<id>.json` entry, extract, and run `check.mjs` until it passes.
 
+### Auto mode (modules not built on the kit)
+
+For a module that draws its own shell (no `K`), wrap its return value instead of editing it:
+
+```js
+return roomkit(null, LAYOUT, { baseY: 0 }).finish(h, { auto: true, grade: 0.45 });
+```
+
+`finish(h, { auto: true })`:
+- takes the entrances from the layout's plan exits;
+- drops the module's solids and boxes that the shell covers (≥70 % inside, below floor + 0.6 m);
+- cuts door apertures through the facade meshes. Geometry is replaced, never edited. Instanced instances inside an opening are hidden;
+- adds concrete stoops where the floor is above `grade` (module y at the doors).
+
+`veil`/`hide` are unavailable, so facade glass stays as drawn. `stats.roomkit.auto` reports what was dropped, cut and added.
+
+`node tools/plans/footprint.mjs <id>[,..] [--json]` dumps a module's world solids (base/top relative to the loader base), boxes, interior flag and bbox. These are the rings, tops and floors to copy into `buildings/<id>.json`. Add `"register": [rings]` for low wings that should help registration but stay outside the interior.
+
 ## check.mjs
 
 Per building: deterministic colliders, ≤2 light descriptors, ≤12 draws and ≤30k tris per floor, ≤6 textures

@@ -20,6 +20,16 @@ const VERBOSE = argv.includes('-v');
 // FT_RK_POSES=<file>: also write screenshot poses (tools/alt-world-shots.mjs format) for each building
 const POSES = process.env.FT_RK_POSES ? {} : null;
 const rarea = (r) => (r[2] - r[0]) * (r[3] - r[1]);
+const inRing = (x, z, p) => {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+    if (
+      p[i][1] > z !== p[j][1] > z &&
+      x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]
+    )
+      c = !c;
+  return c;
+};
 
 // cpu-check's shared setup (import hooks, DOM shim, terrain), up to its first section, as a module of our own
 const cpu = readFileSync(path.join(ROOT, 'tools/cpu-check.mjs'), 'utf8');
@@ -252,6 +262,31 @@ for (const id of IDS) {
     check(
       worst <= 0.22 + 1e-9,
       `worst step rise ${f2(worst)} m (<= 0.22): core flights ${P.core ? P.core.flights.map((q) => `${q.N}x${q.h.toFixed(3)}`).join(', ') : 'none'}`,
+    );
+  }
+
+  // the terrain (after every module's flattening) stays under the ground floor: grass must not show through it
+  {
+    const ring = P.L.shell.flat(),
+      xs = ring.map((p) => p[0]),
+      zs = ring.map((p) => p[1]);
+    let worst = -1e9,
+      at = null,
+      n = 0;
+    for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x += 1)
+      for (let z = Math.min(...zs) + 0.5; z < Math.max(...zs); z += 1) {
+        if (!P.L.shell.some((rg) => inRing(x, z, rg))) continue;
+        const w = toW(x, z),
+          d = T.heightAt(w[0], w[1]) - FY;
+        n++;
+        if (d > worst) {
+          worst = d;
+          at = w;
+        }
+      }
+    check(
+      worst < -0.01,
+      `terrain under the ground floor: highest ${f2(worst)} m relative to the floor over ${n} samples${worst < -0.01 ? '' : ` (at ${f2(at[0])}, ${f2(at[1])})`}`,
     );
   }
 

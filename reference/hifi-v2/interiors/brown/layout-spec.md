@@ -93,7 +93,7 @@ The targets are ≤40 draws, ≤150k tris, ≤8 lights, ≤6 own textures of ≤
 | Draws / tris | 23 / 10,276 (seats: 2 instanced draws, 76 seats) |
 | Lights | 8 interior lamps (H2 ×2, H1 ×2, H3 ×1, 1154 ×3), 0 shadow draws |
 | Own textures | 6 (vct, rubber, acoustic tile, block canvases, the 1024×512 board/sign atlas, oak 512) |
-| Gate (`interior-budget.mjs brown`, STRICT) | ok, no breaches: slice sync / lamp / slice / tail / warm 1.9 / 0.6 / 0 / 0.8 / 0.9 ms, lazy build 61 ms, first show worst 31 ms; own textures ~5.3 MB, geometry 0.5 MB |
+| Gate (`interior-budget.mjs brown`, STRICT) | ok, no breaches: slice sync / lamp / slice / tail / warm 3.1 / 0.1 / 0 / 0.9 / 0.7 ms, lazy build 66 ms, first show worst 34 ms (re-run on dev 3a9d1f95); own textures ~5.3 MB, geometry 0.5 MB |
 | Warm list | `brownWarm()`: 13 staged steps (canvases, font primes, boards, slide, poster, directory, signs), then the materials |
 | interior-perf | inside 89 fps; p95 with / without the interior 14.0 / 13.4 ms at 400 m, 14.0 / 13.9 at 200, 13.3 / 13.0 at 100, 12.6 / 13.3 at 50, 13.2 / 12.7 at 20; approach 26 s: worst 30.7 ms, 0 frames over 50 ms, 0 new programs |
 

@@ -60,3 +60,4 @@ Create the data-driven 7-mode registry and 11-arena specification in `data/modes
 
 ## Notes / handoff
 - 2026-12-07T08:34:07Z ft-worker-2: claimed
+- 2026-12-07T08:48:06Z ft-worker-2: Created data/modes.json (7 modes + 11 campus arenas with stand-in folk labels from data/names.json, 44 campus-bake-verified standing-walkable spawns and 5-6 ammo boxes per arena inside 80/110/140 m radii, 5 s edge countdown, S&D round rules, and BR 900 s ring schedule), pure browser/Node-safe modes-data.ts, and 6 CPU acceptance tests in modes-data.test.ts (including bot-only FFA ending at scoreLimit=20 from edited JSON data and 5.0 s boundary death). Verified: Biome 0 warnings, pnpm -r typecheck green, modes-data (6/6) + forbidden-imports (3/3) green, compliance-scan PASS, cpu-check terrain/physics 22/22 green.

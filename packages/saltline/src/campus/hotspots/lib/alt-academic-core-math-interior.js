@@ -136,11 +136,17 @@ function terrCanvas() {
     '90,86,82',
     '220,206,178',
   ];
-  for (let k = 0; k < 9000; k++) {
-    g.fillStyle = `rgba(${cols[Math.floor(r() * cols.length)]},${(0.35 + r() * 0.6).toFixed(2)})`;
-    const s = 1 + r() * (r() < 0.1 ? 6 : 3);
+  // batched: one path (one fill) per colour x opacity bucket, so the 9000 chips paint in a few ms (warm-item budget)
+  for (let b = 0; b < cols.length * 3; b++) {
+    g.fillStyle = `rgba(${cols[b % cols.length]},${(0.45 + 0.2 * Math.floor(b / cols.length)).toFixed(2)})`;
     g.beginPath();
-    g.ellipse(r() * N, r() * N, s, s * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2);
+    for (let k = 0; k < 500; k++) {
+      const s = 1 + r() * (r() < 0.1 ? 6 : 3),
+        x = r() * N,
+        y = r() * N;
+      g.moveTo(x + s, y);
+      g.ellipse(x, y, s, s * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2);
+    }
     g.fill();
   }
   g.fillStyle = 'rgba(150,118,62,0.9)';
@@ -156,15 +162,15 @@ function carpetCanvas() {
     r = rng(29);
   g.fillStyle = '#4a5566';
   g.fillRect(0, 0, N, N);
-  for (let k = 0; k < 7000; k++) {
-    const v = r();
-    g.fillStyle =
-      v < 0.5
-        ? 'rgba(30,36,48,0.35)'
-        : v < 0.85
-          ? 'rgba(110,122,140,0.3)'
-          : 'rgba(140,120,96,0.25)';
-    g.fillRect(r() * N, r() * N, 1 + r() * 2, 1);
+  for (const [st, n] of [
+    ['rgba(30,36,48,0.35)', 3500],
+    ['rgba(110,122,140,0.3)', 2450],
+    ['rgba(140,120,96,0.25)', 1050],
+  ]) {
+    g.fillStyle = st;
+    g.beginPath();
+    for (let k = 0; k < n; k++) g.rect(r() * N, r() * N, 1 + r() * 2, 1);
+    g.fill();
   }
   g.fillStyle = 'rgba(20,24,32,0.25)';
   for (const p of [0, N / 2]) {
@@ -181,16 +187,19 @@ function acousticCanvas() {
     r = rng(41);
   g.fillStyle = '#e9e6df';
   g.fillRect(0, 0, N, N);
-  for (let k = 0; k < 1400; k++) {
-    g.fillStyle = `rgba(120,116,108,${(0.15 + r() * 0.3).toFixed(2)})`;
-    const x = r() * N,
-      y = r() * N,
-      a = r() * Math.PI;
-    g.save();
-    g.translate(x, y);
-    g.rotate(a);
-    g.fillRect(0, 0, 2 + r() * 6, 1);
-    g.restore();
+  g.lineWidth = 1;
+  for (const al of [0.2, 0.3, 0.4]) {
+    g.strokeStyle = `rgba(120,116,108,${al})`;
+    g.beginPath();
+    for (let k = 0; k < 467; k++) {
+      const x = r() * N,
+        y = r() * N,
+        a = r() * Math.PI,
+        l = 2 + r() * 6;
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    }
+    g.stroke();
   }
   g.fillStyle = '#f6f5f2';
   g.fillRect(0, 0, N, 5);
@@ -210,9 +219,11 @@ function blockCanvas() {
     bh = N / 4;
   g.fillStyle = '#e4dccb';
   g.fillRect(0, 0, N, N);
-  for (let k = 0; k < 2600; k++) {
-    g.fillStyle = r() < 0.5 ? 'rgba(255,255,250,0.25)' : 'rgba(120,108,90,0.14)';
-    g.fillRect(r() * N, r() * N, 1 + r() * 2, 1 + r() * 2);
+  for (const st of ['rgba(255,255,250,0.25)', 'rgba(120,108,90,0.14)']) {
+    g.fillStyle = st;
+    g.beginPath();
+    for (let k = 0; k < 1300; k++) g.rect(r() * N, r() * N, 1 + r() * 2, 1 + r() * 2);
+    g.fill();
   }
   g.fillStyle = 'rgba(110,100,84,0.45)';
   for (let j = 0; j < 4; j++) {
@@ -255,9 +266,11 @@ function atlasCanvas() {
   MATH_ATLAS.boards.forEach(([x, y, w, h], i) => {
     g.fillStyle = '#2f4a3c';
     g.fillRect(x, y, w, h);
-    for (let k = 0; k < 500; k++) {
-      g.fillStyle = `rgba(230,236,226,${(0.03 + r() * 0.08).toFixed(3)})`;
-      g.fillRect(x + r() * w, y + r() * h, 2 + r() * 14, 1 + r() * 4);
+    for (const al of [0.04, 0.07, 0.1]) {
+      g.fillStyle = `rgba(230,236,226,${al})`;
+      g.beginPath();
+      for (let k = 0; k < 167; k++) g.rect(x + r() * w, y + r() * h, 2 + r() * 14, 1 + r() * 4);
+      g.fill();
     }
     g.fillStyle = 'rgba(238,240,232,0.85)';
     g.font = 'italic 17px serif';

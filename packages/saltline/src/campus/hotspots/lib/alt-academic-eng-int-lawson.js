@@ -14,7 +14,7 @@
 //    blue backlit cove, pebble carpet set in terrazzo, blue tub chairs, orange cafe chairs along the curtain wall;
 //  - floor 2: lobby 2H01 over the lobby and the west gallery (maple fascia, glass guard) in front of 2133's lab glass.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector2 } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
@@ -137,25 +137,30 @@ const radial = (c, p, d) => { const dx = p[0] - c[0], dz = p[1] - c[1], l = Math
 export function lawsonInterior(ctx) {
   const o = { baseY: BY, origin: [0, 0], yaw: 0, name: 'lawson_interior', surface: 'concrete' };
   const D = createInterior({ ...o, dry: true });
-  plan(D, true, ctx);
+  runPlan(plan(D, true, ctx)); // world: unsliced (colliders now)
   const res = D.finish();
+  let M = null, building = null;
   const interior = {
     anchor: [-242, -38], radius: 120, show: 40,
     entrances: [[...ctx.Lp(-1.35, -0.6), BY + 1.2], [...ctx.Lp(1.35, -0.6), BY + 1.2], [-232.2, -47.2, BY + 4]],
-    build: () => {
-      const K = createInterior({ ...o, meshOnly: true, materials: materials() });
-      plan(K, false, ctx);
+    // world: materials paint in a warm slice while the camera approaches (hotspots.js warmList), the plan runs in ~4 ms
+    // slices (kit runPlan); a second build() call shares the first
+    warm: [() => { M ??= materials(); }],
+    build: () => (building ??= (async () => {
+      M ??= materials();
+      const K = createInterior({ ...o, meshOnly: true, materials: M });
+      await runPlan(plan(K, false, ctx), 4);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // no sun shadow inside (collider-only shell) // the shell shades it; interior meshes in the sun cascades only cost draws outside
       interior.built = K.group;
       return { group: K.group };
-    },
+    })()),
   };
   return { solids: res.solids, boxes: res.boxes, interiorBoxes: res.interiorBoxes, lights: res.lights, navOpen: res.navOpen, interior };
 }
 
-function plan(K, dry, ctx) {
+function* plan(K, dry, ctx) { // world: generator (kit runPlan), a step per section
   const { Lp, L, s0, s1, xs, CW } = ctx;
   const B = (k) => K.buf(k);
   const R = rng(224);
@@ -185,6 +190,7 @@ function plan(K, dry, ctx) {
   box(XW, ZN, XE, -26, GRD, 0, fl);
   K.collide([[XE, ZN], [XE, -37.7], ...cwA], GRD, 0, fl);
 
+  yield;
   // ---------------------------------------------------------------- perimeter walls (faces + colliders)
   const W = { surface: 'concrete', noProxy: true };
   const WP = { surface: 'concrete' }; // perimeter walls: up to the exterior heights, in the far proxy
@@ -227,6 +233,7 @@ function plan(K, dry, ctx) {
   { const a = arc(CW.c, CW.r - 0.35, CW.a, -CW.a, 10), b = arc(CW.c, CW.r + 0.05, CW.a, -CW.a, 10);
     for (let i = 0; i < 10; i++) K.collide([a[i], a[i + 1], b[i + 1], b[i]], GRD, TCW, WP); }
 
+  yield;
   // ---------------------------------------------------------------- 1114 cafe: quarter-round wall (glass N end), E wall + door
   const cafeGlass = cafeArc.slice(0, 4), cafeWall = cafeArc.slice(3);
   if (!dry) {
@@ -251,6 +258,7 @@ function plan(K, dry, ctx) {
   box(-250.95, -24.45, -250.15, -23.55, 0, 2.0, { surface: 'metal', noNav: true });
   for (const [x, z] of [[-246.9, -21.9], [-246.6, -17.6]]) K.table(x, z, { r: 0.4, h: 0.74, chairs: 2, mat: 'white', chairMat: 'orange', legMat: 'steel', seg: 14, yaw: 1.2 });
 
+  yield;
   // ---------------------------------------------------------------- 1122/1124 restroom block (closed): curved maple wall + doors
   if (!dry) {
     const Wd = B('wood'), Wl = B('wall'), Dk = B('dark'), Fb = B('fabric');
@@ -268,6 +276,7 @@ function plan(K, dry, ctx) {
   }
   K.collide(RB, GRD, SOF, { surface: 'concrete', noProxy: true });
 
+  yield;
   // ---------------------------------------------------------------- ceilings: entry + cafe soffit, 2nd-floor slab, commons
   const LOBBY_SOF = [[XW, -15.4], [-244.4, -15.4], [-244.4, -14.35], Q1, Q2, [-232.75, -25.55], [rr[rr.length - 1][0], -25.55], ...rr.slice().reverse().slice(1), [XR, ZL], [XW, ZL]];
   if (!dry) fillShape(B('ceiling'), LOBBY_SOF, [], SOF, true);
@@ -318,6 +327,7 @@ function plan(K, dry, ctx) {
     for (let x = -250.0; x < -233.5; x += 2.4) for (let z = -16.6; z > -25.2; z -= 2.4) if (inPoly(x, z, LOBBY_SOF) && inPoly(x + 0.4, z - 0.4, LOBBY_SOF) && inPoly(x - 0.4, z + 0.4, LOBBY_SOF)) disc(x, z, SOF - 0.006, 0.11);
   }
 
+  yield;
   // ---------------------------------------------------------------- 2nd-floor edges: maple fascia, glass guards, stainless rails
   const guard = (a, b, y, coll = true) => {
     if (!dry) {
@@ -332,6 +342,7 @@ function plan(K, dry, ctx) {
   guard([XG, ZST - 0.03], [R2[0], ZST - 0.03], F1); // stair void S edge (over run 1)
   guard([R2[1], ZST - 0.03], [XR, ZST - 0.03], F1);
 
+  yield;
   // ---------------------------------------------------------------- maple U stair 1S02 -> 2S02: two open runs + half-round landing
   // open run (axis-aligned: dir 0 or PI): thin maple treads, open risers, a continuous sloped maple stringer each side;
   // one collider per step exactly as kit stairs() (step 0.205 m, tread 0.42)
@@ -378,12 +389,14 @@ function plan(K, dry, ctx) {
   box(R1[1], ZT, R1[1] + 0.1, ZST, 0, 3.15, { surface: 'metal', noNav: true }); box(R1[0] - 0.1, ZT, R1[0], ZST, 0.9, 3.15, { surface: 'metal', noNav: true });
   box(R2[0] - 0.1, ZT, R2[0], ZST, LY, F1 + 1.1, { surface: 'metal', noNav: true }); box(R2[1], ZT, R2[1] + 0.1, ZST, LY, F1 + 1.1, { surface: 'metal', noNav: true });
 
+  yield;
   // ---------------------------------------------------------------- brushed stainless columns (dark collars) on the gallery line
   for (const [x, z, y1] of [[-247.6, -34.5, CEIL], [-247.6, -42.8, CEIL], [-247.6, -52.0, CEIL], [-245.1, -40.4, LY - LT]]) {
     K.column(x, z, { r: 0.3, seg: 20, y0: 0, y1, mat: 'steel', surface: 'metal' });
     if (!dry && y1 > 3) cyl(B('dark'), x, z, 0.33, 0, 0.9, 20, true);
   }
 
+  yield;
   // ---------------------------------------------------------------- 2nd floor: 2133 lab glass behind the gallery, 2H01 walls + doors
   const win = (n, L0, L1) => Array.from({ length: n }, (_, i) => ({ u: L0 + ((L1 - L0) * (i + 0.5)) / n, width: 2.2, y0: F1 + 0.95, y1: F1 + 2.55, glass: 'labg' }));
   K.wallWithOpenings([XL - 0.15, ZN], [XL - 0.15, ZST], { y0: F1, y1: CEIL, thick: 0.3, mat: 'wall', revealMat: 'white', frameMat: 'dark', windows: win(5, 1.0, 20.0), caps: false });
@@ -406,6 +419,7 @@ function plan(K, dry, ctx) {
     vq(Dk, [XL + 0.005, ZN], [XL + 0.005, ZST], CEIL - 0.7, CEIL - 0.4); vq(Dk, [XL, ZST + 0.005], [XR, ZST + 0.005], CEIL - 0.7, CEIL - 0.4);
   }
 
+  yield;
   // ---------------------------------------------------------------- ground W wall: bulletin boards, maple doors, 1123 glass, band + dots
   if (!dry) {
     const x = XW + 0.015, Ck = B('cork'), Dk = B('dark'), Wd = B('wood'), Pp = B('paper'), Cv = B('cove'), Lg = B('labg');
@@ -430,6 +444,7 @@ function plan(K, dry, ctx) {
     vq(Lg, [-241.9, zN + 0.01], [-240.0, zN + 0.01], 0.1, 2.4);
   }
 
+  yield;
   // ---------------------------------------------------------------- furniture: tub chairs + ottomans on the carpet, cafe tables
   const LOUNGES = [[-239.6, -43.8, 4, 1.05], [-244.2, -47.8, 4, 1.05], [-239.2, -48.9, 3, 0.95], [-244.0, -53.4, 5, 1.15]];
   if (!dry) {
@@ -443,12 +458,14 @@ function plan(K, dry, ctx) {
   // lobby: a maple bench under the W wall's bulletin board
   K.table(-250.5, -27.3, { w: 0.5, d: 2.0, h: 0.45, chairs: 0, mat: 'wood', legMat: 'steel' });
 
+  yield;
   // ---------------------------------------------------------------- lights (8; the hifi/lights.js pool shows the nearest)
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xfff2e2, decay: 1.6 });
   lt(-239.4, SOF - 0.35, -19.6, 14, 15); lt(-247.6, SOF - 0.35, -20.2, 10, 10); lt(-246.5, SOF - 0.35, -30.2, 12, 13);
   lt(-245.0, CEIL - 0.9, -37.5, 20, 20); lt(-239.6, CEIL - 0.9, -41.5, 22, 22);
   lt(-243.8, DROP - 0.8, -51.0, 20, 20); lt(-237.2, DROP - 0.8, -51.5, 20, 20); lt(-246.3, L2C - 0.3, -30.2, 10, 12);
 
+  yield;
   // ---------------------------------------------------------------- camera containment boxes
   K.interior({ x0: XW, z0: -26, x1: -240, z1: -15.4 }, 0, SOF);
   K.interior({ x0: -240, z0: -26, x1: -237, z1: -17.9 }, 0, SOF);

@@ -280,8 +280,13 @@ function atlasSteps() {
       'x = (-b ± sqrt(b²-4ac)) / 2a',
     ],
   ];
-  // one warm step per board, the slide, the directory, EXIT, the flyers, the signs
-  const steps = [];
+  // then one warm step per board, the slide, the directory, EXIT, the flyers, the signs
+  // the first fillText in a font loads it (~4 ms each): one step per font on a scratch canvas first
+  const steps = ['italic 17px serif', '17px serif', 'bold 18px sans-serif'].map((f) => () => {
+    const p = cv(8, 8).getContext('2d');
+    p.font = f;
+    p.fillText('Ag', 0, 6);
+  });
   for (const [i, [x, y, w, h]] of MATH_ATLAS.boards.entries())
     steps.push(() => {
       g.fillStyle = '#2f4a3c';
@@ -421,7 +426,7 @@ const finish = (k, mk) => () => {
 };
 const STAGED = [
   ['terr', terrSteps, 5],
-  ['atlas', atlasSteps, 8],
+  ['atlas', atlasSteps, 11],
 ];
 /** interior.warm items ahead of the materials: one painter step each (≤ ~3 ms), in order */
 export function mathWarm() {

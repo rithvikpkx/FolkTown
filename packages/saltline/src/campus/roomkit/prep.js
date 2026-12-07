@@ -184,7 +184,7 @@ export function prep(L, rec) {
   }
 
   // ---------------------------------------------------------------- stair core
-  const core = L.core ? coreOf(L, segs) : null;
+  const core = L.core ? coreOf(L, segs, exits) : null;
 
   // ---------------------------------------------------------------- walls, passages, outside regions
   const P = (s, t, o) => [s.a[0] + s.u[0] * t + s.n[0] * o, s.a[1] + s.u[1] * t + s.n[1] * o];
@@ -217,12 +217,15 @@ export function prep(L, rec) {
       u1 = d.u1 + 0.2;
     let o = o0,
       clear = 0;
+    // an entrance into the stair core: the passage ends on its ground landing
+    if (core?.entries.includes(d)) clear = 1.5;
     while (o < o0 + 10 && clear < 1.5) {
       const box = aabb([P(d.s, u0, o), P(d.s, u1, o), P(d.s, u0, o + 0.2), P(d.s, u1, o + 0.2)]);
       if (walls0.some((w) => rhit(w, box))) clear = 0;
       else clear += 0.2;
       o += 0.2;
     }
+    if (core?.entries.includes(d)) o = o0 + Math.max(0.6, core.Ln - 0.1);
     passages.push(aabb([P(d.s, u0, off), P(d.s, u1, off), P(d.s, u0, o), P(d.s, u1, o)]));
     d.reach = o;
   }
@@ -294,20 +297,37 @@ export function prep(L, rec) {
 }
 
 /** stair core switchback (see plan.js): lanes, landings, tread; null when it does not fit */
-function coreOf(L, segs) {
+function coreOf(L, segs, exits = []) {
   const [x0, z0, x1, z1] = L.core.rect,
     ax = L.core.axis === 'x' ? 0 : 1;
   let near = L.core.near || -1;
   const tLen = ax ? z1 - z0 : x1 - x0,
     W = ax ? x1 - x0 : z1 - z0;
   if (W < 2.0 || tLen < 3.6) return null;
+  // a facade entrance that opens into the core: the flights start at its end (the mid landing would block it), and a
+  // door on a long side counts like a plan door below
+  const extDoors = [],
+    entries = [];
+  for (const d of exits) {
+    const s = d.s,
+      q = (u, o) => [s.a[0] + s.u[0] * u + s.n[0] * o, s.a[1] + s.u[1] * u + s.n[1] * o],
+      a = q(d.u0, 0.6),
+      b = q(d.u1, 0.6),
+      m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (m[0] < x0 - 0.8 || m[0] > x1 + 0.8 || m[1] < z0 - 0.8 || m[1] > z1 + 0.8) continue;
+    const v = ax ? m[1] : m[0],
+      lo = ax ? z0 : x0;
+    if ((v - lo > tLen / 2 ? 1 : -1) !== near) near = -near;
+    entries.push(d);
+    extDoors.push([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+  }
   const T = (t) => (near < 0 ? (ax ? z0 : x0) + t : (ax ? z1 : x1) - t);
   const toXZ = (t, w) => (ax ? [x0 + w, T(t)] : [T(t), z0 + w]);
   // doors on the core's long sides: the near landing must reach past them
   const tOf = (v) => (near < 0 ? v - (ax ? z0 : x0) : (ax ? z1 : x1) - v);
   let Ln = 1.3;
   const r = L.core.rect;
-  for (const d of L.ground.doors) {
+  for (const d of [...L.ground.doors, ...extDoors]) {
     const onSide = ax
       ? (Math.abs(d[0] - r[0]) < 0.4 || Math.abs(d[2] - r[2]) < 0.4) && d[1] < r[3] && d[3] > r[1]
       : (Math.abs(d[1] - r[1]) < 0.4 || Math.abs(d[3] - r[3]) < 0.4) && d[0] < r[2] && d[2] > r[0];
@@ -372,6 +392,7 @@ function coreOf(L, segs) {
       toXZ,
       sides,
       nearExt: ext(toXZ(0, 0), toXZ(0, W)),
+      entries,
     };
   }
   return null;

@@ -271,23 +271,25 @@ export function* plan(K, P, o = {}) {
       }
     }
   }
-  // the entrance leaves stand open (V-INT-005): swung inward flat against the reveals, one leaf per 1.3 m of width
+  // the entrance leaves stand open (V-INT-005): swung outward (exterior doors open out, for egress) against the reveals,
+  // one leaf per 1.3 m of width, so they never stand in the plan's rooms or the stair core
   for (const d of exits) {
     const s = d.s,
       n = d.u1 - d.u0 > 1.3 ? 2 : 1,
       lw = Math.min(1.2, (d.u1 - d.u0) / n),
-      o0 = Math.max(0.02, d.o),
-      y0 = Math.max(FY, d.y0),
+      o1 = Math.max(0.02, d.o),
+      o0 = o1 - lw,
+      y0 = d.y0,
       y1 = Math.min(d.y1, y0 + 2.25);
     for (let i = 0; i < n; i++) {
       const t = i ? d.u1 - 0.07 : d.u0 + 0.02;
-      K.collide(segPoly(s, t, t + 0.05, o0, o0 + lw), y0, y1, NN);
+      K.collide(segPoly(s, t, t + 0.05, o0, o1), y0, y1, NN);
       if (dry) continue;
-      jamb(FU, s, t, o0, o0 + lw, y0, y1, LEAF, -1);
-      jamb(FU, s, t + 0.05, o0, o0 + lw, y0, y1, LEAF, 1);
-      face(FU, s, t, t + 0.05, o0 + lw, y0, y1, LEAF);
-      jamb(FU, s, t + 0.052, o0 + 0.15, o0 + 0.2, y0 + 0.95, y0 + 1.1, STEEL, 1);
-      jamb(FU, s, t - 0.002, o0 + 0.15, o0 + 0.2, y0 + 0.95, y0 + 1.1, STEEL, -1); // pulls
+      jamb(FU, s, t, o0, o1, y0, y1, LEAF, -1);
+      jamb(FU, s, t + 0.05, o0, o1, y0, y1, LEAF, 1);
+      face(FU, s, t, t + 0.05, o0, y0, y1, LEAF, -1);
+      jamb(FU, s, t + 0.052, o1 - 0.2, o1 - 0.15, y0 + 0.95, y0 + 1.1, STEEL, 1);
+      jamb(FU, s, t - 0.002, o1 - 0.2, o1 - 0.15, y0 + 0.95, y0 + 1.1, STEEL, -1); // pulls
     }
   }
   yield;

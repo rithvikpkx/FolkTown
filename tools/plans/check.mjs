@@ -240,6 +240,7 @@ for (const id of IDS) {
 
   // entrances: outside -> door -> end of the passage
   let inside = null;
+  const ins = [];
   for (const [i, d] of P.exits.entries()) {
     const c = (d.u0 + d.u1) / 2,
       o = toW(...P.P(d.s, c, -4)),
@@ -253,9 +254,29 @@ for (const id of IDS) {
       Math.hypot(pos.x - b[0], pos.z - b[1]) < 0.3 && Math.abs(pos.y - FY) < 0.08 && res.onGround;
     check(
       got,
-      `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from 4 m outside to ${f2(d.reach - 0.4)} m inside, feet ${f2(pos.y - FY)} m above the floor`,
+      `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from 4 m outside to ${f2(d.reach - 0.4)} m inside${got ? '' : ` (stopped ${f2(Math.hypot(pos.x - b[0], pos.z - b[1]))} m short at ${f2(pos.x)}, ${f2(pos.z)}, ground ${res.onGround})`}, feet ${f2(pos.y - FY)} m above the floor`,
     );
     if (got && !inside) inside = [pos.x, pos.z];
+    if (got) ins.push([i, pos.x, pos.z]);
+    if (!got && VERBOSE) {
+      // what stands just ahead of where the walk stopped
+      const L = Math.hypot(b[0] - pos.x, b[1] - pos.z),
+        Q = [0, 0.15, 0.3, 0.45, 0.6].map((t) => [pos.x + ((b[0] - pos.x) / L) * t, pos.z + ((b[1] - pos.z) / L) * t]);
+      const inP = (poly, x, z) => {
+        let c = false;
+        for (let k = 0, m = poly.length - 1; k < poly.length; m = k++) {
+          const [xi, zi] = poly[k],
+            [xj, zj] = poly[m];
+          if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+        }
+        return c;
+      };
+      for (const s of l.solids)
+        if (s.poly && s.poly.some((p) => Math.hypot(p[0] - pos.x, p[1] - pos.z) < 1.5))
+          console.log(
+            `    ahead@${Q.map((q) => +inP(s.poly, q[0], q[1])).join('')}: solid base ${f2((s.baseY ?? s.base ?? NaN) - baseY)} top ${f2((s.topY ?? s.top) - baseY)} poly ${JSON.stringify(s.poly.map((p) => p.map((v) => +v.toFixed(2))))}`,
+          );
+    }
   }
 
   // flood fill (0.4 m cells, capsule radius) over the ground floor from the first entrance's passage
@@ -339,6 +360,22 @@ for (const id of IDS) {
       } else missed[rm.t] = (missed[rm.t] || 0) + 1;
     }
     const share = rooms ? reached / rooms : 1;
+    // every entrance leads into the same connected floor (a 0.4 m cell next to it was reached)
+    const cellOf = (x, z) => {
+      const p = F.toL(x, z);
+      return [Math.floor((p[0] - x0) / CS), Math.floor((p[1] - z0) / CS)];
+    };
+    const apart = ins.filter(([, x, z]) => {
+      const [ci, cj] = cellOf(x, z);
+      for (let a = ci - 1; a <= ci + 1; a++)
+        for (let b = cj - 1; b <= cj + 1; b++)
+          if (a >= 0 && b >= 0 && a < nx && b < nz && seen[a * nz + b] === 1) return false;
+      return true;
+    });
+    check(
+      !apart.length,
+      `entrances connected: ${ins.length - apart.length}/${ins.length} reach the same floor${apart.length ? ' (apart: ' + apart.map((e) => e[0] + 1).join(', ') + ')' : ''}`,
+    );
     if (process.env.FT_RK_DEBUG) {
       // reached (green), blocked (red), unvisited free (grey); 4 px a cell, layout x right, z down
       const S = 4,

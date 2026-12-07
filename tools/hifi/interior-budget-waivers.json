@@ -73,8 +73,8 @@
   },
   "cordova": {
     "tex-count": {
-      "max": 8,
-      "reason": "baseline 2026-12-07: interior-specific textures 8 > 6"
+      "max": 7,
+      "reason": "baseline 2026-12-07 (kit fix): interior-specific textures 7 > 6"
     },
     "slice": {
       "max": 19,
@@ -152,8 +152,8 @@
       "reason": "baseline 2026-12-07: lights 24 > 8"
     },
     "tex-count": {
-      "max": 18,
-      "reason": "baseline 2026-12-07: interior-specific textures 18 > 6"
+      "max": 8,
+      "reason": "baseline 2026-12-07 (kit fix): interior-specific textures 8 > 6"
     },
     "tex-px": {
       "max": 2048,
@@ -191,8 +191,8 @@
   },
   "union": {
     "tex-count": {
-      "max": 10,
-      "reason": "baseline 2026-12-07 (kit fix): interior-specific textures 10 > 6"
+      "max": 13,
+      "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
     }
   },
   "walc": {

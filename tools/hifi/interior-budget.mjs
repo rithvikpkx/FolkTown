@@ -6,8 +6,8 @@
 //      sync part, lamp + onInterior, longest later slice, tail) plus the longest warm item = the build slice (<= 8 ms);
 //   3. cost of the built group: draws (one per mesh, per material group; instanced = 1), shadow-casting draws, triangles
 //      (instances counted), described lights (+ any real three.js Light: fail), unique geometries and their bytes,
-//      textures: interior-specific (used by no other interior and nothing outside; a file named by 2+ campus source
-//      files is a shared kit texture, common.js tex()/shareTex) vs shared, size, estimated GPU bytes
+//      textures: interior-specific (used by no other interior and nothing outside; a file named by 2+ campus
+//      modules is a shared kit texture, common.js tex()/shareTex; texUsers) vs shared, size, estimated GPU bytes
 //      incl. mips (interior-budget-lib.mjs texBytes); per floor when the interior has floors;
 //   4. first show: camera put inside (first interiorBox centre, eye 1.7 m); worst frame of the first 1.5 s, and the draws
 //      and triangles the renderer reports there with the interior shown vs hidden (informational; warns over 50 ms).
@@ -28,6 +28,7 @@ import {
   kitScope,
   MB,
   texBytes,
+  texUsers,
   waiverFor,
 } from './interior-budget-lib.mjs';
 
@@ -45,28 +46,30 @@ const waivers = process.env.STRICT
   : existsSync(waiverFile)
     ? JSON.parse(readFileSync(waiverFile, 'utf8'))
     : {};
-// kit textures (interior-budget-lib.mjs kitScope): how many campus source files name a texture file
+// kit textures (interior-budget-lib.mjs kitScope / texUsers): how many campus modules name a texture file
 const campusSrc = new URL('../../packages/saltline/src/campus', import.meta.url).pathname;
-let srcTexts = null;
-const refCache = new Map();
-function texRefs(base) {
-  if (!srcTexts) {
-    srcTexts = [];
+let texUsersFn = null;
+function texRefs(url) {
+  if (!texUsersFn) {
+    const files = [];
     const walk = (d) => {
       for (const e of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, e.name);
         if (e.isDirectory()) walk(p);
         else if (/\.(m?js|ts)$/.test(e.name) && !/\.test\./.test(e.name))
-          srcTexts.push(readFileSync(p, 'utf8'));
+          files.push({
+            rel: p
+              .slice(campusSrc.length + 1)
+              .split('\\')
+              .join('/'),
+            text: readFileSync(p, 'utf8'),
+          });
       }
     };
     if (existsSync(campusSrc)) walk(campusSrc);
+    texUsersFn = texUsers(files);
   }
-  if (!refCache.has(base)) {
-    const re = new RegExp(`(^|[^\\w.-])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
-    refCache.set(base, srcTexts.filter((t) => re.test(t)).length);
-  }
-  return refCache.get(base);
+  return texUsersFn(url);
 }
 const { sleep, withPage, requireDist } = await import('../chrome.mjs');
 requireDist();

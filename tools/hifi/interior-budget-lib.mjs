@@ -50,15 +50,84 @@ export function texBytes(t) {
 /**
  * Kit textures: a file texture used by more than one campus module is not interior-specific. common.js tex() / shareTex
  * load each url once and hand out clones of one Source, so all users share one GPU texture; a gate run that builds one
- * interior only sees one user and would call it 'own'. list: page texture infos ({ scope, url? }); refs(basename) =
- * number of campus source files (tests excluded) that name the file. 'own' + referenced by 2+ files -> 'kit'.
+ * interior only sees one user and would call it 'own'. list: page texture infos ({ scope, url? }, url relative to
+ * public/campus/); users(url) = number of distinct campus modules that name the file (texUsers). 'own' + 2+ -> 'kit'.
  */
-export function kitScope(list, refs) {
+export function kitScope(list, users) {
   return list.map((t) => {
     if (t.scope !== 'own' || !t.url) return t;
-    const base = String(t.url).split(/[?#]/)[0].split('/').pop();
-    return base && refs(base) > 1 ? { ...t, scope: 'kit' } : t;
+    const url = String(t.url).split(/[?#]/)[0];
+    return url && users(url) > 1 ? { ...t, scope: 'kit' } : t;
   });
+}
+
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * users(url) for kitScope, from the campus sources: files = [{ rel, text }] (rel to src/campus, '/' separators).
+ * A file names a texture when it holds the url's path (e.g. 'hifi/univ/oak.jpg'), or its file name as a whole word plus
+ * its directory ('hifi/univ' then / ' " or `, the dir-constant pattern), comments stripped. Generated files (the KTX2
+ * manifest, '// generated' headers) are skipped. Files are grouped into modules: each hotspots/<name>.js entry owns the
+ * local files it imports (transitively, not through another entry); a file no entry imports is its own module (world
+ * code). users = distinct modules owning a file that names the texture. Unresolvable references count 0 (stay 'own').
+ */
+export function texUsers(files) {
+  const live = files.filter(
+    (f) => !/ktx2-manifest/.test(f.rel) && !/^\s*\/\/[^\n]*generated/i.test(f.text),
+  );
+  const byRel = new Map(live.map((f) => [f.rel, f]));
+  const code = new Map(
+    live.map((f) => [
+      f.rel,
+      f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1'),
+    ]),
+  );
+  const dir = (p) => p.split('/').slice(0, -1).join('/');
+  const norm = (p) => {
+    const out = [];
+    for (const s of p.split('/')) s === '..' ? out.pop() : s && s !== '.' && out.push(s);
+    return out.join('/');
+  };
+  const imports = new Map();
+  for (const [rel, t] of code) {
+    const deps = [];
+    for (const m of t.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const p = norm(`${dir(rel)}/${m[1]}`);
+      const hit = [p, `${p}.js`, `${p}.mjs`, `${p}.ts`, `${p}/index.js`].find((q) => byRel.has(q));
+      if (hit) deps.push(hit);
+    }
+    imports.set(rel, deps);
+  }
+  const isEntry = (rel) => /^hotspots\/[^/]+\.(m?js|ts)$/.test(rel);
+  const owners = new Map(live.map((f) => [f.rel, new Set()]));
+  for (const e of live.map((f) => f.rel).filter(isEntry)) {
+    const seen = new Set([e]),
+      todo = [e];
+    while (todo.length) {
+      const r = todo.pop();
+      owners.get(r).add(e);
+      for (const d of imports.get(r) || [])
+        if (!seen.has(d) && !isEntry(d)) {
+          seen.add(d);
+          todo.push(d);
+        }
+    }
+  }
+  for (const [rel, o] of owners) if (!o.size) o.add(rel);
+  const cache = new Map();
+  return (url) => {
+    if (!cache.has(url)) {
+      const base = url.split('/').pop(),
+        d = dir(url);
+      const whole = new RegExp(`(^|[^\\w.-])${reEsc(base)}`),
+        inDir = d ? new RegExp(`${reEsc(d)}[/'"\`]`) : null;
+      const mods = new Set();
+      for (const [rel, t] of code)
+        if (t.includes(url) || (inDir && whole.test(t) && inDir.test(t)))
+          for (const o of owners.get(rel)) mods.add(o);
+      cache.set(url, mods.size);
+    }
+    return cache.get(url);
+  };
 }
 
 /** a texture's largest side in px */

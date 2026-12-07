@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T12:21:52Z
 heartbeat: 2026-12-07T12:21:52Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0044-interaction-and-pause-idle
+sha: e097e33b903a8ac18f9e33b1392b60c874c2d8d9
 created_by: ft-planner
 created_at: 2026-12-07T11:44:47Z
 ---
@@ -76,3 +76,4 @@ Follow the strict `packages/sim/src/saltline/` portability & determinism rules (
 ## Notes / handoff
 - 2026-12-07T12:21:52Z ft-worker-2: claimed
 - 2026-12-07T12:26:41Z ft-worker-2: Implemented 60 Hz shared-rules E-key interaction target selection, hold progress & cancellation state machine (V-GAME-017) plus single-player pause freeze vs online 60 s away / 180 s seat-release rules (V-GAME-041) in packages/sim/src/saltline/interaction.ts + 6-test suite in packages/sim/test/saltline/interaction.test.ts. Verified 4.9 s fail vs 5.0 s revive success, all 9 interaction kinds/subkinds, >0.5 m / fire / knock-down cancellation, 1.9 m vs 2.1 m pickup selection, 30 s SP pause freeze, and 60 s / 180 s online idle rules. Biome (0 warnings/errors), typecheck, forbidden-imports, and cpu-check (22/22) pass.
+- 2026-12-07T12:26:43Z ft-worker-2: ready for merge: task/T-0044-interaction-and-pause-idle @ e097e33b903a8ac18f9e33b1392b60c874c2d8d9

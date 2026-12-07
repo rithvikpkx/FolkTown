@@ -716,95 +716,92 @@ Polish (coordinator notes after the first review: too dark, near-black floor, gr
 Shots: `docs/alt/shots/academic-eng/int-rawls-*.jpg` (entry, entry-night, lobby, lobby2, ref3d, atrium-night, stair, floor,
 upper, down, l0, out) and `int-rawls-sbs.jpg` (r3d835368 / ref3d, rf02479ad / stair, r15748b62 / floor, rbed4cc58 / down).
 
-## Seng-Liang Wang Hall, ProEd suite (`wang`)
+## Seng-Liang Wang Hall, floors 1 and 2 (`wang`)
 
 Lib: `lib/alt-academic-eng-int-wang.js` (`wangInterior()`, `wangNotch()`), called from `wang.js` (ours). The kit frame is
 wang.js's st frame: W(s, t) = s·U + t·V with U = (-0.6363, -0.7714) (NW) and V = (0.7714, -0.6363) (NE), kit origin
-[0, 0], yaw atan2(Vx, Vz), so local (x, z) = (s, t). wang.js is not terrain aware: y 0 is grade (the plaza is y 0.03).
-The open west door of the entrance tower (s 182.03 to 184.03, t 305.2 to 306.6) is at world W(183, 306), about
-(78.6, -336.1). The build is a sliced `function*` plan over three mesh-only kits (lobby, stair, suite) sharing one
-material set (yields between rooms, `runPlan(…, 6)`); the four canvases and the materials are painted in `warm`;
-colliders, camera boxes and navOpen come from a dry run at load. Lazy: built the first time the camera comes near
-(show 40 m). `floors`: a camera below 5.2 sees only the lobby, one above 2.5 only the suite; the stair is always shown.
+[0, 0], yaw atan2(Vx, Vz), so local (x, z) = (s, t); y is above grade (the loader lifts the module by its base, about 0.67).
 
-Plan and heights (no floor plan was found; the suite is inferred from the five CSO photos, the lobby is **layout
-inferred**: generic, no photo)
-- Ground lobby s 178.4 to 199.1, t 306.6 to 314.9, floor 0.05, ceiling 4.3: light porcelain, white walls, a wood-look
-  feature panel with an art collage on the west wall, the SENG-LIANG WANG HALL lettering on the back wall, a pair of
-  brushed-steel lift doors, a welcome desk (white body, oak top, monitor), lounge chairs and a low table, a bench along
-  the east wall, plants, a walk-off mat at the door; tile ceiling with downlights and a wood-look slot over the desk. The tower storefront from inside (glass, mullions,
-  the closed east door).
-- Stair enclosure s 186 to 199.1, t 314.9 to 316.7: 26 risers (two flights of 13, tread 0.29) rising toward -s from the
-  foot at s 197.05 (entered from the lobby through s 197.2 to 199.0), a mid landing at 2.48, the top landing (s 186 to
-  188.89) at 4.9, opening onto the suite corridor (s 186.3 to 188.5). Grey porcelain treads with steel nosings, steel rails both sides.
-- Second floor 4.9, ceiling 7.6 (tile with 0.6 × 1.2 troffers):
-  - Open workspace (cso-05) s 152 to 182, t 307.95 to 316.7 behind the Northwestern Ave window pairs: white benching
-    desks with frosted screens and monitors, blue task chairs, lime armchairs by the windows, a printer.
-  - Café bay (cso-06) s 175.5 to 182: the red box soffit with linear LEDs and pendants, orange end wall, multicolour
-    glass-tile backsplash, fridge, granite waterfall bar with white stools on a pale porcelain pad.
-  - Corridor (cso-04) t 316.7 to 319, s 172 to 190: the navy wall with the four acrylic word panels, the circle-relief
-    panel, the oak PURDUE ENGINEERING PROFESSIONAL EDUCATION plaque and mission text; the exit door at the east end.
-  - Huddle room (cso-03) s 184.5 to 190, t 319 to 323.5, open to the corridor: white oval high table with drafting
-    stools, a dual-monitor cart, the white shelf with orange backs, a whiteboard.
-  - Maker lab (cso-07) s 175 to 184.5, t 319 to 325, behind the corridor window, not walkable: green walls, butcher-block
-    benches on black tool chests, white cabinets, pegboard, orange cord reels, white ducts.
-  - Glass offices s 152 to 172 along the corridor, not walkable.
-- 8 point lights (warm), light pools; interior meshes neither cast nor receive shadows (the shell is collider-only, so
-  the sun's shadow map would streak the floors).
-- Daylight: wang.js's floor-2 window atlas is opaque from inside, so a `day` panel sits between it (t 307.78) and the
-  interior glass (307.82): emissive 0xdfe9f2 at 1.2 by day, warm 0.7 at sunset, 0.03 at night (`interior.tod()`, called
-  from wang.js `update()`; sky.js is imported lazily in `build()` so node tools can load the lib).
+**Plan based (7 Dec 2026).** Laid out from the Purdue FMS floor plans of WANG floors 1 and 2 (internal, in
+`reference/floorplans/WANG/`, not committed; room numbers used, no occupant names). Element-by-element provenance (plan /
+photo / inferred), the SVG calibration and the deviations are in `reference/hifi-v2/interiors/wang/layout-spec.md`.
+The fit-out of the café, hub and huddle room still follows the CSO photos (cso-03..07).
 
-Exterior changes (`wang.js`, commented in its header)
-- Solid 0 is now `CUT`: SOLID with the keyhole of `wangNotch()` inserted behind the tower's west door (lobby, stair,
-  the suite footprint). Its bbox is unchanged. `STW` stays at index 1.
-- The tower's ground storefront of bays 0 to 2 and the bay-0 door go into a `wang-veil` group, hidden while the interior
-  is shown (`update()`), so the outside sees in through the interior's own clear glass; the bay-0 middle mullion is
-  dropped (the open door).
-- `solids` = `[CUT, STW, ...interior solids]`; boxes, interiorBoxes, lights, navOpen and interior are returned.
+Build: a sliced `function*` plan over three mesh-only kits (lobby, core, suite) sharing one material set (`runPlan(…, 6)`);
+the three tile canvases, the sign atlas (in ~15 slices, see below) and the materials are made in `warm`; colliders, camera
+boxes and navOpen come from a dry run at load. Lazy: built within 120 m, shown within 40 m or with an entrance in view
+within 90 m. Anchor W(190.5, 318); entrance W(194.465, 305.6) ≈ (112.0, -344.5).
 
-Capsule walk (`moveCapsule`, wang.js colliders, fixes OFF: the then-current `modules.wang` fixes raised solid 0 and filled
-the old ground floor, so they blocked the door lane until the re-bake)
-- 7 Dec (`ojas/land`, world `a8e9df6b…`): `modules.wang` re-made from a raw rect audit (x 64..192, z -448..-256; 109
-  adds for the old 142). On the real bake, corrections on, the capsule goes from Northwestern Ave (s 183, t 302) through
-  the door, round the lobby, up the stair (top landing y base + 4.90) along the suite corridor to s 178 and back out.
-- Door lanes at s 182.5, 183.03 and 183.55 reach the lobby (t 308.4, y 0.05). Stair: mid landing 2.48, top landing
-  4.90, corridor 4.90. Back down and out to Northwestern Ave (y 0.00).
-- Lobby stops: storefront glass and the closed east door t 307.02, west wall s 178.72, back wall t 314.53, east wall s
-  198.78, desk t 311.53.
-- Suite stops: navy wall t 317.12, lab glass 318.68, corridor ends s 189.68 / 172.32; huddle table t 320.06, its walls s
-  184.82 / 189.68; café bar 176.88 (stools), counter 180.93, orange wall 181.68; window t 308.27, lime chairs about s
-  153.6, office glass t 316.38, printer s 172.32.
-- Stair side pushes hold (t 315.32 at y 1.54, t 316.38 at y 4.15); top landing west stop s 186.32. Outside: t 307.28 at
-  the colonnade, 304.88 at the tower piers and storefront (solid except the door lane), 305.88 at the slot.
+Floor 1 (floor 0.05, ceiling 4.3)
+- Entrance in the tower's **west bay (bay 2)**, s 193.465 to 195.465: both glass leaves swung in. The old bay-0 door is gone.
+- West vestibule s 191.03 to 197.9, t 306.6 to 309.6: walk-off floor, white soffit, inner glass wall with a swung door pair.
+- Front zone behind bay 1 (s 186.47 to 191.03), glazed to the vestibule: bench, art collage.
+- Through-lobby s 184.9 to 196.8, t 309.6 to 319.2: commons 1H02 glazing on the east wall and the tenant's frosted
+  frontage on the west wall (neither walkable); the directory, lettering and TV on the core's south face.
+- Core: stair 1S01 (s 185.4 to 188.8, t 319.5 to 325.9; 26 risers of 0.1865 m, mid landing 2.48, top 4.90, door on the
+  north hall), the passage (s 189.2 to 192.5) and the two-car lift block (s 192.5 to 196.8).
+- North hall 1H01 (t 326.2 to 336.4) with the two parking-lot vestibules behind closed glass doors, and the restroom stub
+  (s 179 to 184.9, t 327 to 329.4; ceiling 3.0).
+
+Floor 2 (floor 4.9, ceiling 7.6)
+- Conference 2501 (s 183.5 to 193.4, t 305.4 to 315.5) behind the tower curtain wall: white spandrel to 5.0, daylight
+  above, double door onto the lift lobby.
+- Lift lobby / 2H03 (s 189.2 to 193.4, t 315.5 to 319.2) and the floor-2 passage.
+- Lounge 2H02 as the café (s 172.5 to 189.2, t 315.5 to 319.2): red box soffit, orange end wall, glass-tile backsplash,
+  granite bar with stools, lime armchairs and a low table against the south wall. Storage 2409 (closed).
+- Spatial Computing Hub 2500.7 (s 193.4 to 204.5, t 313.8 to 319.2, the slot included): benching, maker bench, office
+  fronts with closed frosted doors.
+- Conference 2503 as the huddle room (s 193.8 to 197.7, t 307.6 to 313.8), entered from the hub.
+- North corridor 2H03 (t 326.2 to 329.6): the navy wall with the word panels, circle relief, the oak PROFESSIONAL
+  EDUCATION plaque and mission text; Multi-Function Room A 2599 (closed), exit doors at both ends.
+- 8 point lights; interior meshes neither cast nor receive shadows. The `day` panels behind the window atlas follow the
+  time of day (`interior.tod()`, from wang.js `update()`).
+
+Deviations (layout-spec): the exterior `TWR` is ~4.5 m wider than the plan's tower (kept; the strip s 178 to 183.4 is solid
+on floor 1 and east of 2501 on floor 2); the hub is trimmed to t 319.2; the café's north wall sits on the core line; 2503 is
+entered from the hub (door side inferred); restroom door assignment, lift count and all furniture are inferred.
+
+Exterior changes (`wang.js`, header)
+- The keyhole of `wangNotch()` (18 points, s 172.5 to 204.5, t 305.2 to 336.4) is cut into SOLID through its full height
+  (solid 0, `CUT`; bbox unchanged, `STW` stays at index 1). Every part of it that is not walkable is filled by an interior
+  collider; a roof cap (8.2 to 18.3 m) closes it above floor 2.
+- The bay-1 and bay-2 storefront and the bay-2 door are in the `wang-veil` group (hidden while the interior is shown);
+  bay 0 is ordinary glass again; the bay-2 middle mullion is dropped (the open door).
+
+Collision: world rect of the keyhole x 110.6 to 141.8, z -365.9 to -333.8 (old layout: inside the x 64..192, z -448..-256
+audit square). The `modules.wang` collision fixes and the bake predate this layout: re-audited and re-baked in the
+lander's combined bake (until then the stale fixes block the new door lane on the baked world).
+
+Capsule walk (`moveCapsule` on the module colliders, radius 0.32, height 1.8, fixes off): Northwestern Ave → bay-2 door →
+vestibule → lobby → front zone → passage → north hall → restrooms → stair (flight A, mid 2.48, flight B, top 4.90) →
+corridor 2H03 → lift lobby → 2501 → hub → 2503 → café → back down and out: all reached (WALK OK).
 
 Numbers
-- Interior: 29 meshes in three groups (lobby, stair, suite), 11.0k tris, 8 lights, 125 solids, 66 camera boxes (3 m
-  cells, air `fog` 1.0), 3 navOpen, lazy, no interior mesh casts or receives shadows. Dry plan (colliders, at load) 7 to
-  10 ms in node.
-- Inside: 383 to 850 calls (whole scene), 50 to 60 fps in the shot run.
-- `tools/hifi/interior-perf.mjs wang` (lobby pose; busy machine, no-interior samples hit 52 ms): 400 / 200 / 100 / 50 /
-  20 m p95 33.1 / 33.8 / 33.6 / 33.8 / 31.5 ms against 32.7 / 33.3 / 33.9 / 32.4 / 27.2 with no interior; inside 61 fps,
-  p95 32.3, worst 47.5. Approach walk: 1312 frames in 25.4 s, 52 fps, p95 31.0, worst 48.7, 0 over 50 ms, 0 new
-  programs.
-- Suite pose (`wang@140.4,7.6,-318.8,128.3,7.3,-336.6`, the cso-05 view): inside 71 fps, p95 21.5, worst 34.6. Its
-  approach walk had 4 frames over 50 ms (worst 63), 0 new programs, and one 322 ms frame in the 20 m static sample;
-  neither showed in the first run, and the no-interior samples of the same run reached 52 ms, so they read as machine
-  noise. Re-check on a quiet machine.
+- Interior: 32 meshes in three groups, 10.7k tris, 8 lights, 152 solids, 91 camera boxes, lazy.
+- `tools/hifi/interior-perf.mjs wang` (quiet machine, before the atlas split): 400 / 200 / 100 / 50 / 20 m p95 12.4 / 12.9
+  / 12.2 / 13.7 / 11.8 ms against 12.3 / 12.1 / 13.2 / 12.5 / 12.6 with no interior; inside 98 fps, p95 11.9; approach
+  2254 frames in 25.4 s, worst 30.7 ms, 0 over 50 ms, 0 new programs.
+- First-show hitch under load (verifier saw one 420 ms frame on a busy machine). Traced with a per-frame tracer (approach
+  300 m → bay-2 door → 10 m inside at 12 m/s, CDP CPU throttle 6×, 1280 × 720): the worst frame was 213 ms with
+  `&interiors=0` against 228 ms with the interior (242 ms after the fix), i.e. the same noise. The worst frames carry no
+  interior work: they are GC (~30 MB every ~10 frames) and ordinary render cost, and they also appear in the baseline.
+  Interior-specific costs found: (1) the sign atlas was painted in one warm call, 55.5 ms in one frame at 6× (32 ms at 4×);
+  it is now a generator painted over 16 warm slices, the largest warm slice is 11.7 ms. (2) A 2048 × 2048 ImageBitmap
+  upload (57 ms at 6×) in the loader's `uploadTextures` in the frame after `build()` starts: not a Wang interior texture
+  (the interior's largest is the 2048 × 1024 sign canvas, then `maple.jpg` 1024²), so it belongs to another module or the
+  exterior; left for the perf gate. (3) `compileAsync`'s synchronous part, 28 ms (loader). `build()` itself is 10.7 ms sync,
+  longest slice 7.9 ms; the show frame has no hitch (61 ms against a 66 ms p50 at 6×).
 
-References: `reference/alt/wang/cso-03..08.jpg` (CSO Architects project photos, photographer not credited,
-needs-clearance; `sources.txt`). cso-08 (a classroom) is reference only.
+References: `reference/alt/wang/cso-03..07.jpg` (CSO Architects, needs-clearance; `sources.txt`); the FMS plans (internal).
 
-Textures: wood reuses `maple.jpg`; porcelain, carpet tile, acoustic tile and the sign atlas (letters, word panels,
-plaque, mission text, screens, pegboard, whiteboard, exit, room signs, backsplash) are canvas generated.
+Textures: wood reuses `maple.jpg`; porcelain, carpet tile, acoustic tile and the sign atlas (letters, word panels, plaque,
+mission text, screens, pegboard, whiteboard, exit, room and restroom plates, tenant lettering, wayfinding) are canvas
+generated. The atlas (2048 × 1024) is painted by a generator over 16 warm slices (`signStep`), so no single warm call
+exceeds ~12 ms at 6× throttle.
 
 Gaps
-- The plan is inferred; the lobby is generic (no photo), the offices and the lab are seen through glass only, floors 3
-  and 4 are not modelled.
-- The huddle room is open to the corridor; cso-03 shows a glass front.
-- The shared interior env probe is captured once per module visit, at the first camera box (the lobby, by the
-  storefront, sees lawn); the white, ceiling, carpet and colour buckets grey the env colour (`greyEnv`) so they do not
-  turn sage.
+- Floors 3 and 4 are not modelled; the offices, commons, tenant, 2599 and the kitchenette are closed or solid.
+- The exterior tower width (above).
 
-Shots: `docs/alt/shots/academic-eng/int-wang-*.jpg` (entry, door, lobby, lobby2, stair, ref3 to ref7, corr, out, night);
-side by side against cso-03 to cso-07 in `int-wang-sbs.jpg`.
+Shots: `docs/alt/shots/academic-eng/int-wang-*.jpg` (ext, ext-night, vest, lobby, lobby-night, front, hall, stair, c2,
+r2501, hub, r2503, cafe).

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T09:43:42Z -->
+<!-- updated 2026-12-07T09:50:04Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T04:43:00-05:00
+Updated: 2026-12-07T04:49:30-05:00
 
 ## Current state & branch
 - Role: `planner` (`SWARM_AGENT=ft-planner SWARM_ROLE=planner`)
@@ -8,19 +8,18 @@ Updated: 2026-12-07T04:43:00-05:00
 - Vision doc commit: `3c6fa189` (`880` requirements: `340` P0, `396` P1, `144` P2; `0` lint errors via `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md`).
 - Queue snapshot:
   - `open`: **18** (`T-0007`, `T-0008`, `T-0013`, `T-0014`, `T-0019`, `T-0021`–`T-0027`, `T-0029`–`T-0031`, `T-0033`–`T-0035` — all 18 immediately claimable via `swarm.mjs next` with zero pairwise `touches` overlap!)
-  - `claimed`: **2** (`T-0016` by `ft-worker-1`, `T-0032` by `ft-worker-2` [heartbeat `987b45c3`])
-  - `review`: **7** (`T-0006`, `T-0011`, `T-0009`, `T-0010`, `T-0012`, `T-0020`, `T-0028` v2; Swarm batch 3 push window `>= 04:58:00 EST` — ~15 minutes away)
+  - `claimed`: **2** (`T-0016` by `ft-worker-1` [heartbeat `f32d32e3`], `T-0032` by `ft-worker-2` [heartbeat `5fb92dad`])
+  - `review`: **7** (`T-0006`, `T-0011`, `T-0009`, `T-0010`, `T-0012`, `T-0020`, `T-0028` v2 — **all 7/7 verified green on `ft-integrator`'s local `integrate` @ `1489ca6d`** over `f00424de`, staged for Swarm batch 3 push `>= 04:58:00 EST` — ~9 minutes away!)
   - `merged`: **2** (`T-0003`, `T-0005`), `done`: **5** (`T-0001`, `T-0002`, `T-0004`, `T-0017`, `T-0018`), `blocked`: **1** (`T-0015` retired — **never reopen**)
   - Scoreboard: `OPEN 827 · IN_PROGRESS 27 · MERGED 26 · VERIFIED 0 · REGRESSED 0`
 
-## Done in Pass 28
+## Done in Pass 29
 - Synced `origin/dev` (`f00424de`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-- Confirmed `ft-worker-1` claimed **`T-0016`** while `ft-worker-2` continues **`T-0032`** (`987b45c3`).
-- Added **`T-0035`** (`P0`, `S`, CPU-only) to restore `open` from `17` back to `18`:
-  - `Display name rules, Student NN fallback and 200+/200+ word filter suite` (`V-NET-013, V-NET-056`) in `packages/shared/src/net/{names.ts}` + `packages/shared/test/net/names.test.ts`.
+- Confirmed `ft-integrator` verified **`T-0028` v2** on local `integrate` @ `1489ca6d` (`+0.0%` deterministic across all 12/12 poses with `trees.ready`, `--strict-v-perf-024` PASS, `cpu-check` `28/28` ok), so **all 7/7 `review` tasks** are now verified and staged for **Swarm batch 3** (`>= 04:58:00 EST`).
+- Confirmed queue holds steady at `open: 18` (`17` P0 + `1` P1, zero `touches` overlap) while `ft-worker-1` (`T-0016`) and `ft-worker-2` (`T-0032`) execute.
 
-## Next steps (Pass 29)
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** push `>= 04:58:00 EST` and GPU verifier reports!).
+## Next steps (Pass 30)
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (expect **Swarm batch 3** merge on `origin/dev` after `04:58:00 EST`!).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired), `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.

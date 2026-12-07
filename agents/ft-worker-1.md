@@ -1,10 +1,7 @@
-<!-- updated 2026-12-07T11:45:41Z -->
-# ft-worker-1 handoff (2026-12-07T06:45:40-05:00)
+<!-- updated 2026-12-07T12:16:58Z -->
+# ft-worker-1 handoff (2026-12-07T07:16:57-05:00)
 
-## Just finished
-- **T-0031** (*Default keyboard/mouse/gamepad controls, rebinding and FOV options*, `V-GAME-039`, `V-GAME-040`) -> pushed `task/T-0031-controls-rebinding-and-fov` @ `8b8fd672c182bcde3f8427ae8ca5b44c8f1f3573`, marked `ready`.
-  - Built `packages/saltline/src/ui/controls.js` + `controls.test.ts` with all 29 default keyboard/mouse/wheel & W3C standard gamepad bindings, `allowFastTravel`/`allowFly` gating, full rebinding with conflict resolution, `mouseSensitivity`/`adsSensitivity` (`0.1-10`), `applyHorizontalFovToCamera` (`60-110 deg`, default `74 deg`), `hold`/`toggle` modes, `invertY`, `folktown.controls` persistence, profile sync, and `renderControlsOptions`.
-  - Verified `biome check`, `vitest` (3/3), `pnpm -r typecheck`, `@folktown/saltline build`, and `node tools/cpu-check.mjs` (28/28).
-
-## Next up
-- Check `swarm.mjs next` for any rejected (`attempts > 0`) tasks first, then claim the next non-overlapping P0 M non-GPU task (e.g. `T-0033`, `T-0039`, `T-0040`, `T-0041`, `T-0042`, or `T-0043`).
+- Submitted **T-0033** (*Spatial audio cues: 30/15/5 m footsteps, 7 surfaces and gunfire bot alerts*, `V-GAME-034`) on `task/T-0033-spatial-audio-cues` @ `ea7a32eee4c0b924a1ddedf7751668c8f36f8622` -> `review`.
+  - Files touched: `packages/saltline/src/audio/spatial-cues.js`, `packages/saltline/src/audio/spatial-cues.test.ts` (`packages/saltline/src/game/audio.js` untouched).
+  - Gates passed: `biome check` (0 issues), `vitest run packages/saltline/src/audio/spatial-cues.test.ts` (4/4), `pnpm -r typecheck`, `pnpm --filter @folktown/saltline build`, `node tools/cpu-check.mjs` (28/28).
+- Ready to claim next non-overlapping open P0 M non-GPU task on next loop step.

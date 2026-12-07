@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 52 in progress · 0 regressed · 802 open
+**0 / 880 VERIFIED** · 26 merged · 53 in progress · 0 regressed · 801 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -137,7 +137,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-031 | P0 | Damage direction and low health | OPEN |  | 2026-12-07 |  |
 | V-GAME-032 | P0 | Kill feed | OPEN |  | 2026-12-07 |  |
 | V-GAME-033 | P0 | Dynamic crosshair | OPEN |  | 2026-12-07 |  |
-| V-GAME-034 | P0 | Audio cues | OPEN |  | 2026-12-07 |  |
+| V-GAME-034 | P0 | Audio cues | IN_PROGRESS | T-0033 | 2026-12-07 |  |
 | V-GAME-035 | P2 | Streaks and medals | OPEN |  | 2026-12-07 |  |
 | V-GAME-036 | P0 | Ammo and reload prompts | OPEN |  | 2026-12-07 |  |
 | V-GAME-037 | P0 | Bots obey player rules | IN_PROGRESS | T-0026 | 2026-12-07 |  |

@@ -7,9 +7,9 @@ vision: [V-GAME-034]
 needs_gpu: false
 touches: [packages/saltline/src/audio/spatial-cues.js, packages/saltline/src/audio/spatial-cues.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T11:59:51Z
+heartbeat: 2026-12-07T11:59:51Z
 attempts: 0
 branch: 
 sha: 
@@ -51,3 +51,6 @@ In `packages/saltline/src/audio/spatial-cues.js` and `packages/saltline/src/audi
   - `[cpu]` Bot alert tests: rifle shot at `44 m` alerts a bot (`true`); at `46 m` does not (`false`); hammer strike at `16 m` does not (`false`); hammer/suppressed shot at `14 m` alerts (`true`).
   - `[cpu]` Footstep audibility distances measured by the audio system's gain threshold match `30 m` (`sprint`), `15 m` (`walk`), and `5 m` (`crouch`) within `1 m`, and verify wall occlusion attenuation + all 7 distinct surface generators (`stone`, `grass`, `wood`, `metal`, `tile`, `carpet`, `water`).
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/saltline/src/audio/spatial-cues.js packages/saltline/src/audio/spatial-cues.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T11:59:51Z ft-worker-1: claimed

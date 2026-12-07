@@ -57,3 +57,4 @@ Specifically:
 
 ## Notes / handoff
 - 2026-12-07T05:15:48Z ft-worker-1: claimed
+- 2026-12-07T05:31:17Z ft-worker-1: Verified: tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md (880 reqs, 880/880 rows, 0 DECISION NEEDED, 0 errors), vision-lint.mjs --release (0 errors), tools/vision-check.test.ts (11/11 pass), biome check, pnpm -r typecheck, saltline build, and 71/71 test files (1533 pass; note pre-existing Linux x64 1-ULP libm diff in determinism.test.ts and pre-existing cpu-check.mjs missing globalThis.ImageData for cary-quad/ford-dining + 50 unregistered hotspot modules on origin/dev, left untouched per touches scope).

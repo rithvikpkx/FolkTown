@@ -1,0 +1,92 @@
+{
+ "stanley-coulter-approach": {
+  "x": -25.95,
+  "eye": 1.7,
+  "z": 122,
+  "tx": -25.95,
+  "ty": 3.0,
+  "tz": 106,
+  "fov": 70
+ },
+ "stanley-coulter-door": {
+  "x": -25.95,
+  "eye": 2.3,
+  "z": 110.6,
+  "tx": -25.95,
+  "ty": 2.6,
+  "tz": 100,
+  "fov": 70
+ },
+ "stanley-coulter-vestibule": {
+  "x": -25.349999999999998,
+  "eye": 2.8,
+  "z": 107.0,
+  "tx": -25.95,
+  "ty": 2.8,
+  "tz": 100.5,
+  "fov": 70
+ },
+ "stanley-coulter-stair": {
+  "x": -26.95,
+  "eye": 2.8,
+  "z": 104.3,
+  "tx": -27.0,
+  "ty": 3.9,
+  "tz": 99.0,
+  "fov": 70
+ },
+ "stanley-coulter-stair-down": {
+  "x": -27.0,
+  "eye": 3.85,
+  "z": 101.0,
+  "tx": -25.95,
+  "ty": 2.4,
+  "tz": 108.0,
+  "fov": 70
+ },
+ "stanley-coulter-corridor-west": {
+  "x": -24.0,
+  "eye": 3.85,
+  "z": 99.0,
+  "tx": -47.0,
+  "ty": 3.7,
+  "tz": 99.0,
+  "fov": 70
+ },
+ "stanley-coulter-corridor-east": {
+  "x": -28.0,
+  "eye": 3.85,
+  "z": 99.2,
+  "tx": -4.7,
+  "ty": 3.7,
+  "tz": 99.0,
+  "fov": 70
+ },
+ "stanley-coulter-west-leg": {
+  "x": -46.47,
+  "eye": 3.85,
+  "z": 96.5,
+  "tx": -46.47,
+  "ty": 3.7,
+  "tz": 74.0,
+  "fov": 70
+ },
+ "stanley-coulter-classroom-a": {
+  "x": -48.2,
+  "eye": 3.85,
+  "z": 82.6,
+  "tx": -51.5,
+  "ty": 3.4,
+  "tz": 74.0,
+  "fov": 75
+ },
+ "stanley-coulter-classroom-b": {
+  "x": -48.2,
+  "eye": 3.85,
+  "z": 90.6,
+  "tx": -52.5,
+  "ty": 3.4,
+  "tz": 84.0,
+  "fov": 75
+ }
+}

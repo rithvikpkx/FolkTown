@@ -5,7 +5,9 @@ import {
   BUDGET,
   judge,
   KIT_BUDGET,
+  kitScope,
   texBytes,
+  texUsers,
   waiverFor,
 } from './interior-budget-lib.mjs';
 
@@ -38,6 +40,50 @@ const ok = {
 const keys = (s: object, b = BUDGET) => judge(s, b).fails.map((f: { key: string }) => f.key);
 
 describe('interior budget', () => {
+  it('counts a file texture named by 2+ campus modules as kit, not own', () => {
+    const refs = (u: string) => ({ 'hifi/x/maple.jpg': 9, 'hotspots/a/seal.jpg': 1 })[u] ?? 0;
+    const out = kitScope(
+      [
+        { scope: 'own', url: 'hifi/x/maple.jpg?v=1' },
+        { scope: 'own', url: 'hotspots/a/seal.jpg' },
+        { scope: 'own', url: '' },
+        { scope: 'world', url: 'hifi/x/maple.jpg' },
+      ],
+      refs,
+    );
+    expect(out.map((t: { scope: string }) => t.scope)).toEqual(['kit', 'own', 'own', 'world']);
+  });
+  it('texUsers counts distinct modules by path, not file names', () => {
+    const users = texUsers([
+      // a kit file named by two modules (one through its own lib file, one by a dir constant)
+      {
+        rel: 'hotspots/a.js',
+        text: "import { b } from './lib/a-interior.js';\nconst t = T('hifi/univ/oak.jpg');",
+      },
+      {
+        rel: 'hotspots/lib/a-interior.js',
+        text: "T('hifi/univ/oak.jpg'); T('hifi/hicks/conc.jpg'); T('hifi/a/seal.jpg');",
+      },
+      {
+        rel: 'hotspots/b.js',
+        text: "const D = 'hifi/univ/';\nT(D + 'oak.jpg'); // T('hifi/a/seal.jpg')",
+      },
+      // same file name, other directory: not the hicks file
+      { rel: 'hotspots/c.js', text: "T('hifi/stewart/conc.jpg');" },
+      // the generated manifest names everything
+      { rel: 'hifi/ktx2-manifest.js', text: "'hifi/a/seal.jpg', 'hifi/hicks/conc.jpg'" },
+      // a shared lib imported by two entries makes its textures kit
+      { rel: 'hotspots/d.js', text: "import './lib/shared.js';" },
+      { rel: 'hotspots/e.js', text: "import { s } from './lib/shared.js';" },
+      { rel: 'hotspots/lib/shared.js', text: "T('hifi/kit/tile.jpg');" },
+    ]);
+    expect(users('hifi/univ/oak.jpg')).toBe(2);
+    expect(users('hifi/a/seal.jpg')).toBe(1); // a.js + a-interior.js = one module; comment and manifest ignored
+    expect(users('hifi/hicks/conc.jpg')).toBe(1);
+    expect(users('hifi/stewart/conc.jpg')).toBe(1);
+    expect(users('hifi/kit/tile.jpg')).toBe(2);
+    expect(users('hifi/none/x.jpg')).toBe(0);
+  });
   it('estimates GPU texture bytes', () => {
     expect(texBytes({ w: 1024, h: 1024 })).toBe(4 << 20); // RGBA8, no mips
     expect(texBytes({ w: 1024, h: 1024, mips: true })).toBe(Math.round((16 << 20) / 3)); // + 1/3 for the chain

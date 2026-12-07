@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T13:09:24Z -->
+<!-- updated 2026-12-07T13:22:10Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T08:07:00-05:00
+Updated: 2026-12-07T08:19:45-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0045` pushed & submitted to `review` at `3467046448f52b15ef550e986f4e9de44c332073` on `task/T-0045-staircase-slope-collision-soak`).
-- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0042`, `T-0046`, `T-0041`, `T-0043`, `T-0047`, `T-0049`, `T-0021`, `T-0037`) on the next turn.
+- No active claimed task (`T-0046` pushed & submitted to `review` at `5b42e5481c60c49a52de8f7c49f1a6d9ea436481` on `task/T-0046-audio-ranges-catalog-footsteps`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0047`, `T-0049`, `T-0050`, `T-0053`, `T-0042`, `T-0021`, `T-0037`) on the next turn.
 - Submitted / merged tasks by `ft-worker-2`:
+  - `T-0046` (`5b42e548` — `in review`, `[V-AUD-007, V-AUD-010, V-AUD-012, V-AUD-013]`)
   - `T-0045` (`34670464` — `in review`, `[V-GAME-011, V-GAME-015]`)
   - `T-0044` (`e097e33b` — `in review`, `[V-GAME-017, V-GAME-041]`)
   - `T-0039` (`eb8332e3` — `in review`, `[V-NPC-001, V-NPC-007]`)
@@ -23,15 +24,16 @@ Updated: 2026-12-07T08:07:00-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0045` (`[V-GAME-011, V-GAME-015]`), cut `task/T-0045-staircase-slope-collision-soak` from `origin/dev`, and implemented `45°` slope walkability + steep-slope sliding:
-  - Added optional `maxWalkSlopeDeg?: number` and `slopeSlideAccel?: number` to `MoveTuning` in `packages/sim/src/saltline/player.ts` (left `undefined` on `DEFAULT_MOVE_TUNING` so Saltline golden movement traces remain bit-exact; enabled `maxWalkSlopeDeg: 45` on `VISION_MOVE_TUNING` in `packages/sim/src/saltline/tuning.ts`).
-  - Added zero-allocation `sampleSteepTerrain` + tangential gravity downhill slide / uphill climb block / coyote suppression when resting on terrain steeper than `maxWalkSlopeDeg`, while ignoring terrain slopes underneath elevated flat box slabs/stairs.
-  - Added `packages/sim/test/saltline/collision-integrity.test.ts` covering exterior/interior multi-flight/stadium/`0.42 m` max-ledge and dynamically discovered `collision.bin.gz` campus staircases (`>= 90%` walk speed, `0` jumps), `40°` vs `50°` terrain slopes, `1,000` seeded `40 m/s` swept impacts across all 11 obstacle/wall types (`0` penetrations `> 0.1 m`), and a `30-minute` (`108,000`-tick) 8-bot soak across all 11 campus arenas (`0` bots stuck `> 10 s`, running in `4.75 s`).
-- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `collision-integrity.test.ts` (`4/4` in `6.14 s`), `determinism.test.ts` (`15/15`), `vision-movement.test.ts` (`21/21`), `player.test.ts` (`48/48`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0045-staircase-slope-collision-soak` (`34670464`) and marked `T-0045` ready (`in review`).
+- Confirmed `T-0045` (`34670464` on `task/T-0045-staircase-slope-collision-soak`) was already pushed and `in review` prior to restart, and synced swarm handoff.
+- Claimed `T-0046` (`[V-AUD-007, V-AUD-010, V-AUD-012, V-AUD-013]`), cut `task/T-0046-audio-ranges-catalog-footsteps` from `origin/dev`, and implemented:
+  - `packages/shared/src/net/audio-ranges.ts` + `index.ts` exporting shared weapon audible ranges (`600 m` rifles, `300 m` pistols, `150 m` distant crossfade, all 19 roster weapons + legacy slots), the 13 `FOOTSTEP_SURFACES`, gait ranges (`30 m` sprint, `15 m` walk, `5 m` crouch, `0 m` stationary), and `20%` snow/grass reduction (`remoteFootstepAudibleRangeM`, `isRemoteFootstepAudible`).
+  - `packages/saltline/src/audio/sound-catalog.js` exporting `WEAPON_SOUND_CATALOG` (`close`, `mid`, `distant`, `indoorTail`, `outdoorTail` with `>= 4` variations per layer), `computeWeaponLayerGains`, `COMBAT_FEEDBACK_SOUNDS` + `resolveCombatFeedbackEvent` + `computeEarRingDurationS` (`4.0 s` default down to `1.0 s` at `0%` shake, `< 30 HP` heartbeat, all 7 on `bus: 'effects'`), `FOOTSTEP_SOUND_CATALOG`, and `mapGroundMaterialToFootstepSurface` (explicitly mapping 100% of `collision.bin.gz`, `ctx/land.json`, and `hifi-campus.json` materials with zero default fallback to `concrete`).
+  - Added `packages/shared/test/net/audio-ranges.test.ts` (`2/2`) and `packages/saltline/src/audio/sound-catalog.test.ts` (`6/6`).
+- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), Vitest (`11/11` including `forbidden-imports.test.ts`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0046-audio-ranges-catalog-footsteps` (`5b42e548`) and marked `T-0046` ready (`in review`).
 
 ## Next steps
-1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0042` or `T-0046`).
+1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0047`, `T-0049`, `T-0050`, `T-0053`, or `T-0042`).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md`, 2026-12-07, Ojas)**:

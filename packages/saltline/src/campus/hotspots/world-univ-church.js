@@ -15,7 +15,9 @@ import LAYOUT from '../roomkit/layouts/world-univ-church.json';
 const NAVE = [[327, 109.4], [344, 109.4], [344, 146.2], [327, 146.2]];
 const APSE = [[329.4, 106.8], [341, 106.7], [341, 109.4], [329.4, 109.4]];
 const TOWER = [[344, 106.4], [349.6, 106.4], [349.6, 112], [344, 112]];
-const CROSS = [[343.8, 112.4], [363, 112.3], [363.1, 125.3], [343.9, 125.3]];
+// the cross wing's west end stops 0.45 m inside the nave's east wall so its 0.5 m eave ends in the wall, not in the nave
+// interior (the footprint ring in tools/plans/buildings keeps the surveyed 343.8)
+const CROSS = [[344.45, 112.4], [363, 112.3], [363.1, 125.3], [344.45, 125.3]];
 const EAST = [[363.1, 118.2], [377.7, 118.2], [377.8, 144.4], [363.8, 144.5]];
 const TOP = 10, TT = 16.5; // nave eave, tower shaft top
 const PX0 = 329.6, PX1 = 341.9, PZ0 = 146.2, PZ1 = 150.2, CX = (PX0 + PX1) / 2; // portico floor
@@ -133,6 +135,6 @@ export async function build() {
     K.box(B.dark, tx - 0.04, yd + 11.95, tz - 0.04, tx + 0.04, yd + 13.6, tz + 0.04);
     K.box(B.dark, tx - 0.45, yd + 12.9, tz - 0.04, tx + 0.45, yd + 12.98, tz + 0.04);
   }, { solids });
-  // room-kit ground floor from the FMS plan (auto mode): the two middle portico doors open onto the nave floor (y 1.0)
+  // room-kit ground floor from the FMS plan (auto mode): the middle-bay (bay 2) portico door opens onto the nave floor (y 1.0)
   return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

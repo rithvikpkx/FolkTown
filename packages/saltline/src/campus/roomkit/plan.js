@@ -23,7 +23,7 @@ import {
   rectIndex,
   WALL_DEFAULT,
 } from './dress.js';
-import { rgrow, rhit, rpoly } from './geom.js';
+import { rgrow, rhit, rpoly, rsubAll } from './geom.js';
 import { BAND } from './materials.js';
 
 const SKIN = lin(0xe6dfd2),
@@ -411,10 +411,17 @@ export function* plan(K, P, o = {}) {
   // pilaster bumps and corner specks (under 0.45 m both ways) are drawn but get no collider: no gap they leave admits a
   // 0.6 m capsule, and they were a third of the colliders. Faces: the layout's simplified outline (prep wallFaces), with
   // boxes only for the rects prep cut (their new end faces); layouts without an outline draw every rect as a box
-  const boxSet = new Set(P.boxWalls || walls);
+  // Wall rects may overlap (a pilaster bump over a thin wall run): each collides only where no earlier rect does, so no
+  // two colliders share a face in one plane (a ray hitting it would tie, and the collision bake's live/port check flips)
+  const boxSet = new Set(P.boxWalls || walls),
+    wcol = [];
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
-    if (Math.max(w[2] - w[0], w[3] - w[1]) >= 0.45) colRect(w, FY, CY, NOP);
+    if (Math.max(w[2] - w[0], w[3] - w[1]) >= 0.45) {
+      const over = wcol.filter((c) => rhit(w, c));
+      for (const q of over.length ? rsubAll([w], over, 0.005) : [w]) colRect(q, FY, CY, NOP);
+      wcol.push(w);
+    }
     if (!dry) {
       if (boxSet.has(w)) wallBox(w, FY, CY);
       guards(w);

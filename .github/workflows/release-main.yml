@@ -1,0 +1,65 @@
+name: Release Main (Server Before Site)
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-main-atomic
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Atomic Server-Then-Site Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify HTTPS/WSS client config and CPU gates
+        run: |
+          node tools/ops/ops-checks.mjs --check-config
+          pnpm lint
+          pnpm verify:cpu
+
+      - name: Step 1 - Deploy live DanBot game server before site
+        env:
+          PTERO_KEY: ${{ secrets.PTERO_KEY }}
+          VITE_GAME_SERVER_URL: ${{ vars.VITE_GAME_SERVER_URL || 'wss://folktown.duckdns.org:8624' }}
+        run: |
+          node tools/net/deploy-danbot.mjs
+          node tools/ops/ops-checks.mjs --wait-healthz --server "$VITE_GAME_SERVER_URL"
+
+      - name: Step 2 - Build and promote production site
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          VITE_GAME_SERVER_URL: ${{ vars.VITE_GAME_SERVER_URL || 'wss://folktown.duckdns.org:8624' }}
+        run: |
+          node tools/net/site-build.mjs
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Step 3 - Verify /healthz world ID matches site collision.json
+        env:
+          VITE_GAME_SERVER_URL: ${{ vars.VITE_GAME_SERVER_URL || 'wss://folktown.duckdns.org:8624' }}
+        run: node tools/ops/ops-checks.mjs --verify-parity --server "$VITE_GAME_SERVER_URL"

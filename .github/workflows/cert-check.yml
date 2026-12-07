@@ -1,0 +1,23 @@
+name: Daily TLS Certificate Expiry Check
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  cert-check:
+    name: Check TLS Certificates (< 21d Alert)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify player-facing host certificates (>= 21 days remaining)
+        run: node tools/ops/ops-checks.mjs --check-certs --min-days 21

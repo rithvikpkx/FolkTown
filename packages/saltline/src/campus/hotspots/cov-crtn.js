@@ -7,12 +7,14 @@
 //  - behind, a 2-storey brick lab wing to the south, a lower link and a brick pavilion with a hipped metal roof and a
 //    skylight ridge; small limestone vestibule on the west end.
 import { covModule, rect } from './lib/alt-academic-core-cov.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/cov-crtn.json';
 
 const FP = [[-448.1, 657.1], [-453.1, 657], [-453.1, 658.7], [-453.1, 660.3], [-453.6, 660.2], [-453.8, 670.2], [-448.9, 670.3], [-449, 675.8], [-407.5, 676.6], [-408.2, 712.7], [-412.1, 712.6], [-412.3, 727.2], [-426.1, 726.9], [-426.2, 731], [-412.5, 731.2], [-412.5, 732.6], [-376.3, 733.3], [-376, 718.5], [-372, 718.5], [-372.1, 720.3], [-360.8, 720.6], [-360.7, 716.6], [-360.4, 703.4], [-361.9, 703.4], [-361.9, 702.2], [-363.2, 702.2], [-362.7, 677.6], [-360.9, 677.6], [-360.8, 672.4], [-359.4, 672.4], [-359.2, 660.8], [-359.1, 658.9], [-363.7, 658.8], [-363.5, 650.1], [-395.3, 649.6], [-395.3, 643.2], [-408.6, 642.7], [-412.3, 642.6], [-415.3, 642.6], [-435.8, 642.2], [-435.9, 648.8], [-448, 648.6]];
 const PAIR = { bay: 4.2, minEnd: 1.4, w: 2.2, h: 2.3, mull: [0.5], frame: 'frameDk', sill: 'limep', depth: 0.22 };
 
 export async function build() {
-  return covModule({
+  const r = await covModule({
     id: 'cov-crtn', osm: ['way/886346925'], c: [-400, 688], footprint: FP,
     parts: [
       { // north bar
@@ -50,4 +52,7 @@ export async function build() {
     },
     view: { x: -390, z: 615, tx: -412, tz: 648 },
   });
+  // ground floor from the FMS plan (room kit, auto mode): the north bar only (the plan stops at the bar), entered through the
+  // limestone frame's door into the plan's north vestibule
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T06:04:48Z
 heartbeat: 2026-12-07T06:19:25Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64
+sha: b921ade5c60b8e01b226f5a0c8695f000e5fce8e
 created_by: ft-planner
 created_at: 2026-12-07T05:36:51Z
 ---
@@ -57,3 +57,4 @@ Eliminate the three pre-existing test flakes / Linux `x86_64` test failures on `
 ## Notes / handoff
 - 2026-12-07T06:04:48Z ft-worker-1: claimed
 - 2026-12-07T06:23:38Z ft-worker-1: Root causes fixed & verified: (1) follow-site.mjs/follow-site.test.ts: registered swapTo exit listener before startChild() and added optional IPC waitReady hook so settleMs starts only after child V8 boots (or exits immediately on crash), eliminating both the crash->'swapped' race and empty events.log race under CPU contention (verified 5/5 consecutive 23/23 runs concurrent with saltline build); (2) runtime.ts/runtime.test.ts: added optional cpus() reader to HostInfoOptions so hostInfo unit test does not race dynamic Xeon cpufreq between two os.cpus() syscalls; (3) determinism.test.ts: used hypot2 for speed comparison, proved player.ts matches original audio.js bit-for-bit (Object.is) on Linux x86_64 as well as macOS arm64, documented course tick 5347 Math.sin(-5132*pi/32768) 1-ULP Darwin-arm64 vs glibc-x86_64 difference (maxAbs 1.78e-15 <= 18*EPSILON across all 35k+ ticks), and kept Object.is bit-exact on darwin-arm64 and on runDiffs across all architectures. Unfiltered vitest: 72/72 files (1548 pass, 0 fail); typecheck OK; saltline build OK; cpu-check OK (28/28, 230/230 hotspots).
+- 2026-12-07T06:23:40Z ft-worker-1: ready for merge: task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64 @ b921ade5c60b8e01b226f5a0c8695f000e5fce8e (Fixed follow-site child startup races, Xeon cpuMHz test race, and cross-libm determinism check (V-DONE-007, V-NET-017))

@@ -11,6 +11,8 @@ import { fstMats, fstKit, mirror } from './lib/alt-dorms-w-fst.js';
 import { westSite } from './lib/alt-dorms-w-modern.js';
 import data from './data/alt-dorms-w.json';
 import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/fst-east.json';
 
 const ZC = 267.6; // the tower is symmetric about this line (bays, cross gable)
 const T = 15.0, ST = { top: 14.6 }, NB = { top: 16.3 };
@@ -77,5 +79,6 @@ export async function build() {
   S.building(EAST_SPEC);
   const site = towerSite(K, { id: 'fst-east', centre: [-824, 268], rect: [-866, 222, -782, 314], solid: FSTE_SOLID });
   const h = K.finish({ solids: [FSTE_SOLID], centre: [-824, 268], trees: site.trees, stats: {} });
-  return { ...h, view: { x: -858, z: 268, yaw: -Math.PI / 2 }, replaces: ['way/283274999'] };
+  // ground floor from the FMS plan (room kit, auto mode): the west bay's two glass door faces and the two stair-slot doors
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: -858, z: 268, yaw: -Math.PI / 2 }, replaces: ['way/283274999'] }, { auto: true, stoops: false });
 }

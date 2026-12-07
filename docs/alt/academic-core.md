@@ -95,7 +95,10 @@ Commons renderings. Spec with plan/photo/inferred tags and the deviations: `refe
 - **Colliders change** (shell, stair, partitions, furniture): needs a re-bake. `collision-fixes.json` has no
   `university-hall` entry on dev 59e26882; run a fresh rect audit (world x -112..-78, z 200..249) after the bake.
 
-- **Numbers:** STRICT interior gate ok: 28 draws, 0 shadow, 26,452 tris, 8 lights, 6/7 own textures (10.7 MB),
+- **Finishes (7 Dec follow-up):** the cast-iron columns, collars, fascia beams and brackets are satin grey
+  (`column`, 0xbfc2c3, rough 0.5, metal 0.15) instead of near-white; the balcony filigree and rail posts are pale
+  nickel (`nickel`, 0xc9cbc8) under the brass cap rail. Render-only.
+- **Numbers:** STRICT interior gate ok: 30 draws (28 before the finish split), 0 shadow, 26,452 tris, 8 lights, 6/7 own textures (10.7 MB),
   worst build slice 3.5 ms, build 118 ms, no live breaches. interior-perf: inside 84 fps (p95 13.8 ms); approach 83.5
   fps, worst frame 33.5 ms, 0 frames over 50 ms. saltline-check day (eager) and night (walk) 0 errors; cpu-check OK
   (module built in 39 ms). Colliders: 261 solids, none coplanar with another (the old module had 97 coplanar
@@ -107,8 +110,9 @@ Commons renderings. Spec with plan/photo/inferred tags and the deviations: `refe
 - **Shots:** `docs/alt/shots/academic-core/univ-int-{commons,commons-night,overlook,overlook2,screen,stair,classroom,f2west,huddle}.jpg`
   (poses: `reference/hifi-v2/interiors/univ/poses.json`, world x/z; eye = height above the module base, floors at 1.9 / 6.6).
 - **Gaps:** no people or loose props; the G floor and the closed rooms are not built; finishes beyond the Commons
-  renderings are inferred; a neighbouring module's tree crown pokes through classroom 129's north ceiling (not this
-  module's geometry).
+  renderings are inferred. Classroom 129: the Memorial Mall walk trees north of it (trunks at about (-92.4, 201.1),
+  (-99.3, 201.4), (-82.5, 202.6)) used to push their crowns through its north ceiling; `memorial-mall.js` `uhClear`
+  now narrows any crown that would reach the room's box (render-only crown scale, trunks and colliders unchanged).
 
 ### University Hall Student Commons interior (6 Dec, lazy; superseded)
 

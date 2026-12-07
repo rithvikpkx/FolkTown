@@ -13,6 +13,8 @@ import { makeKit, fillPoly, inPoly } from './lib/alt-dorms-sw-kit.js';
 import { siteKit } from './lib/alt-dorms-sw-es.js';
 import { std } from './lib/common.js';
 import SITE from './lib/alt-dorms-sw-central-b-site-gr.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/grissom.json';
 import {
   addSlate, addMat, basketTex, hipUnion, winGroup, doorSet, ionic, hangLantern, sconce, umbrellaTable, metalBench, arborvitae, ramp, steps,
   farBays, makeFace, fq, fBox, rBox, vCyl,
@@ -47,8 +49,14 @@ export async function build(G = {}, zone = {}) {
   const slate = addSlate(K); K.M.slate.color.setRGB(0.86, 0.9, 0.98);
   const basket = addMat(K, 'basket', std({ map: basketTex(), roughness: 0.9 }), [1, 1]);
   const baseY = K.base(G, PAD);
+  // ground floor interior from the FMS plan (tools/plans): ground-floor glass is veiled, the east, portico and projection
+  // doors open; the one-storey wing, link and vestibule stay outside it
+  const RK = roomkit(K, LAYOUT, { baseY });
+  const PORT = { c: 76.5, cols: [71.4, 74.8, 78.2, 81.6], o: 1.2, r: 0.45 };
+  const eBays = K.bays(ZN, ZS, 4.35, 0.9), eDoor = eBays[6];
 
   // ------------------------------------------------------------- walls
+  RK.veil(() => {
   const BANDS = [[0, 0.55, B.lime], [1.55, 1.85, B.lime], [9.6, 11.3, B.lime], [13.2, 14, B.lime]];
   const COURSES = [[0, 0.55, 0.05], [1.55, 1.85, 0.1], [9.6, 10.85, 0.06], [10.85, 11.0, 0.22], [11.0, 11.3, 0.42], [13.2, 13.4, 0.12], [13.4, 14, 0.28]];
   const courses = (f, s0, s1, yb, top, ext) => {
@@ -87,7 +95,6 @@ export async function build(G = {}, zone = {}) {
 
   // west front of the north block (s = z - 65.5): portico bays + plaza, behind the wing / link above their roofs
   const fW = makeFace([XW, ZN], [XW, ZB], RING_A);
-  const PORT = { c: 76.5, cols: [71.4, 74.8, 78.2, 81.6], o: 1.2, r: 0.45 };
   const doorS = along(fW, PORT.c);
   mainWall(fW, 0, along(fW, 87.7), 0, [[68.3, 2, ALL], [73.1, 1, ALL, { noSlot: true }], [79.9, 1, ALL, { noSlot: true }], [84.6, 2, ALL], [PORT.c, 1, ['at']]], {
     ext: [true, false],
@@ -96,7 +103,7 @@ export async function build(G = {}, zone = {}) {
   mainWall(fW, along(fW, 87.7), along(fW, 97.3), 4.1, [[90.3, 2, UP], [94.6, 2, UP]], { ext: [false, false] });
   mainWall(fW, along(fW, 97.3), along(fW, 101.4), 0, [[99.35, 2, ALL]], { ext: [false, false] });
   mainWall(fW, along(fW, 101.4), along(fW, ZB), 3.3, [[104.4, 2, UP]], { ext: [false, false] });
-  portico(K, fW, PORT, doorS, basket);
+  portico(K, fW, PORT, doorS, basket, RK);
 
   // north face of the north block, either side of the projection
   const fN = makeFace([XW, ZN], [XE, ZN], RING_A);
@@ -106,9 +113,8 @@ export async function build(G = {}, zone = {}) {
 
   // east face on Grant St: 13 bays of paired sashes, the east door (OSM walk way/936496100) in bay 7
   const fE = makeFace([XE, ZN], [XE, ZS], RING_A);
-  const eBays = K.bays(ZN, ZS, 4.35, 0.9), eDoor = eBays[6];
   mainWall(fE, 0, fE.L, 0, eBays.map((z) => [z, 2, z === eDoor ? UP : ALL]), { extraHoles: [[along(fE, eDoor) - 0.95, 0.02, along(fE, eDoor) + 0.95, 3.0]] });
-  entrance(K, fE, along(fE, eDoor), 1.9, 3.0, { sign: 'GRISSOM HALL' });
+  entrance(K, fE, along(fE, eDoor), 1.9, 3.0, { sign: 'GRISSOM HALL', RK });
 
   // south face (both blocks, one plane at z 126.3)
   const fS = makeFace([XE, ZS], [XB, ZS], OUTLINE);
@@ -130,12 +136,13 @@ export async function build(G = {}, zone = {}) {
   K.roof(ANNEX, 13.0, { ph: 0.6, wallBuf: B.lime, cope: B.lime });
   const fPW = makeFace([276, ZN], [276, 62.2], PROJ), projDoor = 63.85;
   mainWall(fPW, 0, fPW.L, 0, [[projDoor, 1, UP, { w: 1.0 }]], { top: 13.6, extraHoles: [[along(fPW, projDoor) - 0.6, 0.02, along(fPW, projDoor) + 0.6, 2.7]] });
-  entrance(K, fPW, along(fPW, projDoor), 1.2, 2.7, { n: 1, ped: false });
+  entrance(K, fPW, along(fPW, projDoor), 1.2, 2.7, { n: 1, ped: false, RK });
   const fPN = makeFace([276, 62.2], [285.3, 62.2], PROJ);
   mainWall(fPN, 0, along(fPN, 277.8), 0, [], { top: 13.6, ext: [true, false] });
   mainWall(fPN, along(fPN, 277.8), fPN.L, 4.0, [[280.65, 2, UP], [283.9, 1, UP, { w: 0.9 }]], { top: 13.6, ext: [false, true] });
   const fPE = makeFace([285.3, 62.2], [285.3, ZN], PROJ); mainWall(fPE, 0, fPE.L, 0, [[63.85, 1, ALL, { w: 1.0 }]], { top: 13.6 });
   K.roof(PROJ, 13.0, { ph: 0.6, wallBuf: B.lime, cope: B.lime });
+  });
 
   // ------------------------------------------------------------- low parts
   lowBlock(K, WING, 4.1, { N: [[251.6, 2], [256.0, 2], [260.5, 2], [264.6, 2]], W: [[92.55, 2]], S: [[252.4, 2], [263.6, 2]], doorS: 258.0 });
@@ -190,17 +197,18 @@ export async function build(G = {}, zone = {}) {
   const lamps = S.lamps([[263.0, 61.0], [249.6, 76.0], [246.2, 96.4], [292.0, 95.0]]);
   const trees = S.trees((x, z) => !(inPoly(x, z, PLAZA) && Math.abs(x - 258) < 5 && z > 68 && z < 84));
 
+  // RING_A, RING_BW, ANNEX and PROJ: the room-kit's skin, floor and upper-storey colliders
   const solids = [
-    { poly: RING_A, top: 19.2 }, { poly: RING_BW, top: 18.5 }, { poly: ANNEX, top: 13.6 }, { poly: PROJ, top: 13.6 },
     { poly: VEST, top: 4.0 }, { poly: WING, top: 4.1 }, { poly: LINK, top: 3.3 },
   ];
   const view = { x: 249.5, z: 76.5, yaw: -Math.PI / 2 };
-  return K.finish({ id: ID, G, baseY, pad: PAD, C, FAR: 300, trees, solids, clear: [PAD], view, replaces: ['way/117146493'], extra: { lamps: lamps.length } });
+  const h = K.finish({ id: ID, G, baseY, pad: PAD, C, FAR: 300, trees, solids, clear: [PAD], view, replaces: ['way/117146493'], extra: { lamps: lamps.length } });
+  return RK.finish(h, { covers: [RING_A, RING_BW, ANNEX, PROJ] });
 }
 
 // four-column Ionic portico on the west front (x01..x03, ea-1115): pedestals, columns, projecting entablature + cornice,
 // limestone door surround with GRISSOM HALL in the frieze, sconces, basket-weave panel, bronze lantern on a chain
-function portico(K, f, P, sD, basket) {
+function portico(K, f, P, sD, basket, RK) {
   const B = K.B, cs = P.cols.map((z) => z - f.A[1]), sa = cs[0] - 0.95, sb = cs[3] + 0.95;
   fBox(B.lime, f, sa - 0.3, sb + 0.3, -0.02, 2.0, 0, 0.14, 1 / 2.5); // platform
   for (const s of cs) ionic(K, f, s, P.o, 0.14, 2.0, 9.0, 9.6, P.r);
@@ -213,7 +221,8 @@ function portico(K, f, P, sD, basket) {
   for (const s of [cs[0], cs[3]]) fBox(B.lime, f, s - 0.5, s + 0.5, -0.02, 0.12, 1.85, 9.6, 1 / 2.5);
   // door surround: pilasters, frieze with the name, cornice
   const d0 = sD - 0.8, d1 = sD + 0.8;
-  doorSet(K, f, d0, d1, 2.75, { y0: 0.14, n: 2, transom: 0.55, lite: 5 });
+  RK.hide(() => doorSet(K, f, d0, d1, 2.75, { y0: 0.14, n: 2, transom: 0.55, lite: 5 }), ['wfr', 'glass', 'steel']);
+  RK.door(f, d0, d1, { y0: 0.14, y1: 2.2, o: 0.35 });
   fBox(B.lime, f, d0 - 0.45, d0, -0.02, 0.2, 0.14, 2.75, 1 / 2.5); fBox(B.lime, f, d1, d1 + 0.45, -0.02, 0.2, 0.14, 2.75, 1 / 2.5);
   fBox(B.lime, f, d0 - 0.5, d1 + 0.5, -0.02, 0.26, 2.75, 3.35, 1 / 2.5);
   fBox(B.lime, f, d0 - 0.62, d1 + 0.62, -0.02, 0.36, 3.35, 3.52, 1 / 2.5);
@@ -226,9 +235,13 @@ function portico(K, f, P, sD, basket) {
 }
 
 // limestone-framed entrance (east door, annex, projection): doors recessed in a surround with a cornice, optional name
-function entrance(K, f, s, w, yt, { y0 = 0.02, n = 2, sign = null, ped = true } = {}) {
+function entrance(K, f, s, w, yt, { y0 = 0.02, n = 2, sign = null, ped = true, RK = null } = {}) {
   const B = K.B, d0 = s - w / 2, d1 = s + w / 2;
-  doorSet(K, f, d0, d1, yt, { y0, n, transom: 0.55 });
+  // with RK (room-kit) the leaves show only while the interior is hidden and the opening is an entrance
+  if (RK) {
+    RK.hide(() => doorSet(K, f, d0, d1, yt, { y0, n, transom: 0.55 }), ['wfr', 'glass', 'steel']);
+    RK.door(f, d0, d1, { y0, y1: yt - 0.55, o: 0.35 });
+  } else doorSet(K, f, d0, d1, yt, { y0, n, transom: 0.55 });
   fBox(B.lime, f, d0 - 0.35, d0, -0.02, 0.16, y0, yt, 1 / 2.5); fBox(B.lime, f, d1, d1 + 0.35, -0.02, 0.16, y0, yt, 1 / 2.5);
   fBox(B.lime, f, d0 - 0.42, d1 + 0.42, -0.02, 0.24, yt, yt + 0.5, 1 / 2.5);
   fBox(B.lime, f, d0 - 0.55, d1 + 0.55, -0.02, 0.34, yt + 0.5, yt + 0.64, 1 / 2.5);

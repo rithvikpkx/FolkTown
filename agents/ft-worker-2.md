@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T12:27:42Z -->
+<!-- updated 2026-12-07T13:09:24Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T07:26:30-05:00
+Updated: 2026-12-07T08:07:00-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0044` pushed & submitted to `review` at `e097e33b903a8ac18f9e33b1392b60c874c2d8d9` on `task/T-0044-interaction-and-pause-idle`).
-- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0045`, `T-0046`, `T-0047`, `T-0042`, `T-0043`, `T-0013`, `T-0041`, `T-0021`, `T-0037`) on the next turn.
+- No active claimed task (`T-0045` pushed & submitted to `review` at `3467046448f52b15ef550e986f4e9de44c332073` on `task/T-0045-staircase-slope-collision-soak`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0042`, `T-0046`, `T-0041`, `T-0043`, `T-0047`, `T-0049`, `T-0021`, `T-0037`) on the next turn.
 - Submitted / merged tasks by `ft-worker-2`:
+  - `T-0045` (`34670464` — `in review`, `[V-GAME-011, V-GAME-015]`)
   - `T-0044` (`e097e33b` — `in review`, `[V-GAME-017, V-GAME-041]`)
   - `T-0039` (`eb8332e3` — `in review`, `[V-NPC-001, V-NPC-007]`)
   - `T-0040` (`108ba800` — `in review`, `[V-VEH-011, V-VEH-014, V-VEH-033, V-VEH-047]`)
@@ -22,15 +23,15 @@ Updated: 2026-12-07T07:26:30-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0044` (`[V-GAME-017, V-GAME-041]`), cut `task/T-0044-interaction-and-pause-idle` from `origin/dev` (`59e26882`), and implemented `packages/sim/src/saltline/interaction.ts` (pure erasable TS, zero forbidden imports, zero steady-state allocations):
-  - `E`-key target selection (`<= 2.0 m` in forward view cone), hold progress & completion across all 9 interaction kinds (`door`/`pickup`/`quest_giver` instant, `0.4 s` `weapon_swap`, `0.8 s` enclosed / `0.3 s` two-wheeler `vehicle`, `5.0 s` `revive` & `charge_plant`, `6.0 s` `robot_hack`, `7.0 s` `defuse`), and cancellation on release, `> 0.5 m` movement, firing, knock-down, or target loss.
-  - Single-player `PauseController` freeze (`runPausableSteps`, `0` ticks while `Esc` menu open in SP, non-freezing online) and online `SeatIdleState` (`60 s` / `3,600` ticks -> `away` + spectate, `180 s` / `10,800` ticks -> `freeSeat`).
-- Added 6-test verification suite in `packages/sim/test/saltline/interaction.test.ts` (`286 ms`).
-- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `interaction.test.ts` (`6/6`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0044-interaction-and-pause-idle` (`e097e33b`) and marked `T-0044` ready (`in review`).
+- Claimed `T-0045` (`[V-GAME-011, V-GAME-015]`), cut `task/T-0045-staircase-slope-collision-soak` from `origin/dev`, and implemented `45°` slope walkability + steep-slope sliding:
+  - Added optional `maxWalkSlopeDeg?: number` and `slopeSlideAccel?: number` to `MoveTuning` in `packages/sim/src/saltline/player.ts` (left `undefined` on `DEFAULT_MOVE_TUNING` so Saltline golden movement traces remain bit-exact; enabled `maxWalkSlopeDeg: 45` on `VISION_MOVE_TUNING` in `packages/sim/src/saltline/tuning.ts`).
+  - Added zero-allocation `sampleSteepTerrain` + tangential gravity downhill slide / uphill climb block / coyote suppression when resting on terrain steeper than `maxWalkSlopeDeg`, while ignoring terrain slopes underneath elevated flat box slabs/stairs.
+  - Added `packages/sim/test/saltline/collision-integrity.test.ts` covering exterior/interior multi-flight/stadium/`0.42 m` max-ledge and dynamically discovered `collision.bin.gz` campus staircases (`>= 90%` walk speed, `0` jumps), `40°` vs `50°` terrain slopes, `1,000` seeded `40 m/s` swept impacts across all 11 obstacle/wall types (`0` penetrations `> 0.1 m`), and a `30-minute` (`108,000`-tick) 8-bot soak across all 11 campus arenas (`0` bots stuck `> 10 s`, running in `4.75 s`).
+- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `collision-integrity.test.ts` (`4/4` in `6.14 s`), `determinism.test.ts` (`15/15`), `vision-movement.test.ts` (`21/21`), `player.test.ts` (`48/48`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0045-staircase-slope-collision-soak` (`34670464`) and marked `T-0045` ready (`in review`).
 
 ## Next steps
-1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task.
+1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0042` or `T-0046`).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md`, 2026-12-07, Ojas)**:

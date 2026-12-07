@@ -1,19 +1,19 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T09:12:23-05:00
+Updated: 2026-12-07T09:21:27-05:00
 
 ## Done
-- **Pass 1–51**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0060` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Bakes 1–4, and enforced all `DECISIONS.md` rules.
-- **Pass 52**:
-  - Merged Ojas's **Fifth Combined Bake** (`2fc31d23`, world `666f6c1a…`: plan-based `ARMS`, `Stewart`, `Recitation`, `MSEE` NE stoop, and `roomkit` batches 3–5 + wall-collider fix `758c22e9`) into `agy/ft-planner`; verified **`0/33` `review` tasks collide with Bake 5's `154` files**, and added a Bake 5/6 note on `T-0036` (`arms.js` safe on `>= 2fc31d23`; hold off on `lib/alt-academic-core-hovde-interior.js` until Bake 6 `HOVD` lands).
-  - Audited newly completed **`T-0053`** (`f1f3851a` by `ft-worker-1`: HTTPS/WSS config check, server-before-site `release-main.yml`, `< 21d` TLS `cert-check.yml`, 7-step `predeploy-suite.mjs`) -> **`review: 33`**, while `ft-worker-1` claimed `T-0057` and `ft-worker-2` holds `T-0055`.
-  - Queued **`T-0061`** (`P0`, `M`, CPU-only, `V-VEH-048, V-VEH-050, V-VEH-052`: `Online vehicle seat arbitration, <=24B snapshot codec and smooth corrections` in `packages/sim/src/saltline/vehicles-net.ts`), keeping `open: 18` (`17` P0 + `1` P1) with **`0` pairwise `touches` overlaps across all 53 `open + claimed + review` tasks**.
+- **Pass 1–52**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0061` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Fifth Combined Bake (`2fc31d23`, world `666f6c1a…`), and enforced all `DECISIONS.md` rules.
+- **Pass 53**:
+  - Synced `origin/dev` (`2fc31d23`) and `origin/swarm`, verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+  - Audited newly completed **`T-0055`** (`b6d7edd5` by `ft-worker-2`: Free Roam open-campus world Bell Tower -> Stadium Mall -> Armory, 11-step fly mode `26`/`78 m/s` & `1500 m` ceiling, weapon-free zero-damage invariants) and **`T-0057`** (`677b2a99` by `ft-worker-1` on `2fc31d23`: shared NPC perception, 16-type damage/mode matrix, stand-in blocklist scanner & 4,300-agent 24h schedule) -> **`review: 35`**.
+  - Queued **`T-0062`** (`P0`, `M`, CPU-only, `V-WPN-002, V-WPN-003, V-WPN-004, V-WPN-005, V-WPN-006, V-WPN-007`: `Loadouts, weapon switch, tactical/shell reload, spread, recoil and optics` in `packages/sim/src/saltline/weapon-handling.ts`), keeping `open: 19` (`18` P0 + `1` P1) with **`0` pairwise `touches` overlaps across all 54 `open + claimed + review` tasks**.
 
 ## Next steps
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 33 tasks! — and/or Ojas's Bake 6 landing on `origin/dev`).
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 35 tasks! — and/or Ojas's Bake 6 landing on `origin/dev`).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Refill claimable tasks (`swarm.mjs next`) back to `17–18` as workers claim tasks (`V-AUD-001` recorded campus audio manifest & zero-Saltline-harbour check; `V-UI-042, V-UI-044` >=14 px / 75–150% UI scale / >=4.5:1 contrast & keyboard/gamepad focus-ring menu audit; `V-WPN-002..007, 010, 013, 017, 032` weapon handling, projectiles, ammo resupply & rivet hammer).
+5. Refill claimable tasks (`swarm.mjs next`) back to `17–19` as workers claim tasks (`V-WPN-010, V-WPN-013, V-WPN-017, V-WPN-032` projectiles, 11-arena ammo boxes, mode availability & rivet hammer; `V-UI-042, V-UI-044` >=14 px / 75–150% UI scale / >=4.5:1 contrast & keyboard/gamepad focus-ring menu audit; `V-AUD-001` recorded campus audio manifest & zero-Saltline-harbour check).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md` 2026-12-07, Ojas)**:

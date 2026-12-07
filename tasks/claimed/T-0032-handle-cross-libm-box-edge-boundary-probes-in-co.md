@@ -47,3 +47,4 @@ In `tools/net/collision-bake-node.mjs` and `tools/net/collision-bake-node.test.t
 
 ## Notes / handoff
 - 2026-12-07T09:25:58Z ft-worker-2: claimed
+- 2026-12-07T09:53:20Z ft-worker-2: Verified exact 22,500/22,500 probes against fresh bake in --check and added checkCrossLibmProbes (<=1e-9 m proximity + +-1e-9 m perturbation reconciliation against <=1e-11 m differing boxes). collision-bake-node.mjs --check exits 0 on dev d828b6a6; collision-bake-node.test.ts 5/5 pass (including 5 cm box rejection).

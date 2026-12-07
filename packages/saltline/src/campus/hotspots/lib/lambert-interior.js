@@ -68,8 +68,10 @@ function motionP(g, x, y, s, fill, stroke, sx = 1) {
   g.fillStyle = fill; g.fillText('P', 0, 0); g.restore();
 }
 function txt(g, s, x, y, font, fill, align = 'center') { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; g.fillText(s, x, y); }
+// painted in AW x AH atlas units onto a half-size canvas (perf: 2.8 MB of GPU memory with mips instead of 11 MB; UV() is unchanged)
 function atlasTex() {
-  return canvasTex(AW, AH, (g) => {
+  return canvasTex(AW / 2, AH / 2, (g) => {
+    g.scale(0.5, 0.5);
     g.clearRect(0, 0, AW, AH);
     const GOLD = '#cfb991';
     motionP(g, 256, 168, 300, GOLD, '#111111', 1.55); // floor logo

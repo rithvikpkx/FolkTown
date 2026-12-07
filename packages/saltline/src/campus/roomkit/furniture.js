@@ -328,23 +328,31 @@ export function furnish(r, type, R, keep, ctx = {}) {
       break;
     }
     case 'meeting': {
-      // the longest table that clears the door lanes (shorter ones, then off-centre, before giving up)
+      // the longest table that clears the door lanes (shorter ones, then off-centre, before giving up); a table is at
+      // most 6 m, so a long room gets two of them end to end with a 1.2 m gap
       const td = Math.max(0.9, Math.min(1.4, S - 2.2)),
-        g = group();
-      let tw = 0,
-        tu = L / 2;
-      fit: for (const w of [Math.max(1.2, L - 2.4), Math.max(1.2, L - 3.6), 1.2])
-        for (const c of [L / 2, L / 2 - 0.9, L / 2 + 0.9])
+        g = group(),
+        tabs = [];
+      const run = (c, w) => {
+        const n = w > 7.2 ? 2 : 1,
+          tw = Math.min(6, (w - (n - 1) * 1.2) / n),
+          span = n * tw + (n - 1) * 1.2,
+          us = Array.from({ length: n }, (_, i) => c - span / 2 + tw / 2 + i * (tw + 1.2));
+        if (c - span / 2 < 0.6 - 1e-6 || c + span / 2 > L - 0.6 + 1e-6) return false;
+        const n0 = out.length;
+        for (const u of us)
           if (
-            c - w / 2 >= 0.6 - 1e-6 &&
-            c + w / 2 <= L - 0.6 + 1e-6 &&
-            table(c - w / 2, S / 2 - td / 2, c + w / 2, S / 2 + td / 2, C.wood, 1, { k: 0, g })
+            !table(u - tw / 2, S / 2 - td / 2, u + tw / 2, S / 2 + td / 2, C.wood, 1, { k: 0, g })
           ) {
-            tw = w;
-            tu = c;
-            break fit;
+            out.length = n0;
+            return false;
           }
-      if (tw)
+        for (const u of us) tabs.push([u, tw]);
+        return true;
+      };
+      fit: for (const w of [Math.max(1.2, L - 2.4), Math.max(1.2, L - 3.6), 1.2])
+        for (const c of [L / 2, L / 2 - 0.9, L / 2 + 0.9]) if (run(c, w)) break fit;
+      for (const [tu, tw] of tabs)
         for (let u = tu - tw / 2 + 0.4; u < tu + tw / 2 - 0.2; u += 0.8) {
           chair(u, S / 2 - td / 2 - 0.35, -1, C.chair2, { g });
           chair(u, S / 2 + td / 2 + 0.35, 1, C.chair2, { g });

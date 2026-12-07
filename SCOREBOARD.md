@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 42 in progress · 0 regressed · 812 open
+**0 / 880 VERIFIED** · 26 merged · 45 in progress · 0 regressed · 809 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -482,7 +482,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-011 | P0 | Room lifecycle | OPEN |  | 2026-12-07 |  |
 | V-NET-012 | P1 | Private room host | OPEN |  | 2026-12-07 |  |
 | V-NET-013 | P0 | Display names | IN_PROGRESS | T-0035 | 2026-12-07 |  |
-| V-NET-014 | P0 | Server authority | OPEN |  | 2026-12-07 |  |
+| V-NET-014 | P0 | Server authority | IN_PROGRESS | T-0027 | 2026-12-07 |  |
 | V-NET-015 | P0 | Tick and snapshot rates | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
 | V-NET-017 | P0 | Determinism and golden traces | MERGED | T-0017 | 2026-12-07 |  |
@@ -490,10 +490,10 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-019 | P0 | Protocol versioning | OPEN |  | 2026-12-07 |  |
 | V-NET-020 | P0 | Server tick budget | OPEN |  | 2026-12-07 |  |
 | V-NET-021 | P0 | Input queue and clock dilation | OPEN |  | 2026-12-07 |  |
-| V-NET-022 | P0 | Movement validated by construction | OPEN |  | 2026-12-07 |  |
+| V-NET-022 | P0 | Movement validated by construction | IN_PROGRESS | T-0027 | 2026-12-07 |  |
 | V-NET-023 | P0 | Client prediction | OPEN |  | 2026-12-07 |  |
 | V-NET-024 | P0 | Interpolation of remote entities | IN_PROGRESS | T-0012 | 2026-12-07 |  |
-| V-NET-025 | P0 | Lag compensation | OPEN |  | 2026-12-07 |  |
+| V-NET-025 | P0 | Lag compensation | IN_PROGRESS | T-0027 | 2026-12-07 |  |
 | V-NET-026 | P0 | Hit confirmation | OPEN |  | 2026-12-07 |  |
 | V-NET-027 | P0 | Clock synchronisation | IN_PROGRESS | T-0012 | 2026-12-07 |  |
 | V-NET-028 | P0 | Playable latency range | OPEN |  | 2026-12-07 |  |

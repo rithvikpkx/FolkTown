@@ -7,9 +7,9 @@ vision: [V-NET-014, V-NET-022, V-NET-025]
 needs_gpu: false
 touches: [packages/server/src/connection.ts, packages/server/src/metrics.ts, packages/server/src/lagcomp.ts, packages/server/test/connection.test.ts, packages/server/test/metrics.test.ts, packages/server/test/lagcomp.test.ts, tools/net/abuse.mjs]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T11:10:16Z
+heartbeat: 2026-12-07T11:10:16Z
 attempts: 0
 branch: 
 sha: 
@@ -52,3 +52,6 @@ In `packages/server/src/connection.ts`, `packages/server/src/metrics.ts`, `packa
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm exec vitest run --maxWorkers=2 packages/server/test/connection.test.ts packages/server/test/metrics.test.ts packages/server/test/lagcomp.test.ts`
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/net/abuse.mjs --only forged-state,invalid-commands` (plus full `pnpm net:abuse` fast check)
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/server/src/connection.ts packages/server/src/metrics.ts packages/server/src/lagcomp.ts packages/server/test/connection.test.ts packages/server/test/metrics.test.ts packages/server/test/lagcomp.test.ts tools/net/abuse.mjs`.
+
+## Notes / handoff
+- 2026-12-07T11:10:16Z ft-worker-1: claimed

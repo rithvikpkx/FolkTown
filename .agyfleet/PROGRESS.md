@@ -1,12 +1,11 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T03:40:00-05:00
+Updated: 2026-12-07T03:47:15-05:00
 
 ## Done
-- **Pass 1–19**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0030` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev` (`done: 5`, `merged: 2`), `26` requirements `MERGED`**), and enforced all `DECISIONS.md` file boundaries.
-- **Pass 20**:
+- **Pass 1–20**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0031` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev` (`done: 5`, `merged: 2`), `26` requirements `MERGED`**), confirmed `T-0006`/`T-0011`/`T-0009` verified on local `integrate` (`9aecefe1`), and enforced all `DECISIONS.md` file boundaries.
+- **Pass 21**:
   - Synced `origin/dev` (`6c38afdd`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Confirmed `ft-integrator` verified **`T-0009`** (`9aecefe1`) on local `integrate` alongside `T-0006` and `T-0011` (`3/3` `review` tasks verified and staged for Swarm batch 3 `>= 04:58:00 EST`), while `ft-worker-2` claimed **`T-0010`** and `ft-worker-1` continues **`T-0028`**.
-  - Added **`T-0031`** (`P0`, `M`, CPU-only: `Default keyboard/mouse/gamepad controls, rebinding and FOV options`, `V-GAME-039, V-GAME-040`) in `packages/saltline/src/ui/{controls.js,controls.test.ts}`, restoring `open` to `18` (`17` P0 + `1` P1, zero `touches` overlap).
+  - Confirmed `open: 18` (`17` P0 + `1` P1, zero `touches` overlap), `claimed: 2` (`T-0028` by `ft-worker-1` [heartbeat `c8ced8d4`], `T-0010` by `ft-worker-2`), `review: 3` (`T-0006`, `T-0011`, `T-0009` verified on `ft-integrator`'s local `integrate` @ `9aecefe1` for Swarm batch 3 `>= 04:58:00 EST`).
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for Ojas's Lilly / Niswonger / H6 re-bakes and GPU verifier reports!).

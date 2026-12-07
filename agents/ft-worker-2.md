@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T14:14:57Z -->
+<!-- updated 2026-12-07T14:37:31Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T09:13:00-05:00
+Updated: 2026-12-07T09:37:00-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0055` pushed & submitted to `review` at `b6d7edd52e2d9ebbaca80c5ec3aada01356db49e` on `task/T-0055-free-roam-fly-zero-damage`).
-- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0057`, `T-0058`, `T-0054`, `T-0042`, `T-0021`, `T-0037`) on the next turn.
-- Submitted / merged tasks by `ft-worker-2` (19 total):
+- No active claimed task (`T-0062` pushed & submitted to `review` at `fb4e916307ae94d525c51e36a7d7d180e5f8bef7` on `task/T-0062-weapon-loadouts-handling-optics`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0058`, `T-0059`, `T-0060`, `T-0061`, `T-0054`, `T-0042`, `T-0021`, `T-0037`) on the next turn.
+- Submitted / merged tasks by `ft-worker-2` (20 total):
+  - `T-0062` (`fb4e9163` — `in review`, `[V-WPN-002, V-WPN-003, V-WPN-004, V-WPN-005, V-WPN-006, V-WPN-007]`)
   - `T-0055` (`b6d7edd5` — `in review`, `[V-MODE-035, V-MODE-036, V-MODE-037]`)
   - `T-0056` (`7a5bf48a` — `in review`, `[V-MODE-003, V-MODE-005, V-MODE-007, V-MODE-010, V-MODE-011, V-MODE-012]`)
   - `T-0049` (`99ffcb52` — `in review`, `[V-UI-020, V-UI-023, V-UI-024, V-UI-028, V-UI-029, V-UI-030]`)
@@ -27,15 +28,18 @@ Updated: 2026-12-07T09:13:00-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0055` (`[V-MODE-035, V-MODE-036, V-MODE-037]`), cut `task/T-0055-free-roam-fly-zero-damage` from `origin/dev`, and implemented `packages/sim/src/saltline/free-roam.ts` + `packages/sim/test/saltline/free-roam.test.ts`:
-  - `FREE_ROAM_MODE_CONFIG`, `createFreeRoamSession`, & `followNavPathInFreeRoam` (`V-MODE-035`): 1–16 human players on the full walkable campus with no scores, no time limit, no arena boundary, living-campus civilian pedestrians (`student`, `staff`, `vendor`) and civilian street vehicles, and strictly `0` combat bots / hostile forces.
-  - `FLY_SPEED_STEPS_MPS` (`[3, 5, 8, 12, 18, 26, 38, 55, 80, 120, 180]`), `createFlyState`, & `stepFlyMode` (`V-MODE-036`): `Y` and `<= 0.30 s` double-`Space` toggle in `'free-roam'` / `'sandbox'`, `26 m/s` at step 6 and `78 m/s` with `Ctrl` `3x` boost, `1,500 m` ceiling, wall pass-through, and automatic exit on ground landing.
-  - `stepFreeRoamPlayer` & `resolveFreeRoamVehicleImpact` (`V-MODE-037`): weapon-free spawn, complete suppression of `fire`/`aim`/`reload`/`melee`/`throw`, and `0` damage / `100` HP across `50 m` free-falls, out-of-world rescues, and `20 m/s` vehicle impacts.
-- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `free-roam.test.ts` (`4/4` in `1.79 s`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0055-free-roam-fly-zero-damage` (`b6d7edd5`) and marked `T-0055` ready (`in review`).
+- Claimed `T-0062` (`[V-WPN-002, V-WPN-003, V-WPN-004, V-WPN-005, V-WPN-006, V-WPN-007]`), cut `task/T-0062-weapon-loadouts-handling-optics` from `origin/dev` (`2fc31d23`), and implemented `packages/sim/src/saltline/weapon-handling.ts` + `packages/sim/test/saltline/weapon-handling.test.ts`:
+  - `LOADOUT_PRESETS`, `validateLoadout`, `CustomLoadoutStore`, & `createWeaponRigState` (`V-WPN-002`): all 6 presets (`rifleman`, `breacher`, `runner`, `marksman`, `sniper`, `gunner`), 5 custom profile slots, and strict rejection of pickup-only `m82` and `rpg7`.
+  - `stepWeaponRig` switching (`V-WPN-003`): `holster + draw` timing (`0.60 s` = `36` ticks for `m4a1 -> m17`; `0.77 s` for `m249 -> m17`), immediate cancellation of unseated reloads, and `0.0 s` reload restart on return.
+  - Tactical/empty seat-point & shell-by-shell reloading (`V-WPN-004`): `1.44 s` `m4a1` seat (`1.40 s` keeps old count, `1.45 s` fills magazine), `0.32 s` empty-fire auto-reload, and interruptible shell-by-shell loading on `m870` (`0.55 s/shell`), `m1014`, and `m24`.
+  - `computeTargetSpreadRad`, `sampleShotDirectionInCone`, & `loadWeaponStatsFromJson` (`V-WPN-005`): `18 /s` spread easing, bloom accumulation/decay, and `1,000/1,000` standing `m4a1` ADS first shots landing inside `0.06 m` at `50 m`.
+  - `computeDeterministicRecoilKick` (`V-WPN-006`): deterministic vertical + horizontal pattern with `0.55x` ADS, `0.85x` crouch, `0.38x` late-spray (`shot > 9`), and `6.5 /s` recovery after `0.09 s` hold.
+  - Optics zoom, breath hold & glint (`V-WPN-007`): `52°` / `50°` / `21°` / `12.5°` / `9.5°` FOV zoom in `adsTime`, `4.0 s` zero-sway breath hold followed by `2.0 s` of `2.0x` sway on `>= 3.5x` scopes, and `> 40 m` LOS scope glint.
+- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `weapon-handling.test.ts` (`6/6` in `126 ms`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0062-weapon-loadouts-handling-optics` (`fb4e9163`) and marked `T-0062` ready (`in review`).
 
 ## Next steps
-1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0057`, `T-0058`, `T-0054`, or `T-0042`).
+1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0058`, `T-0059`, `T-0060`, `T-0061`, `T-0054`, or `T-0042`).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md`, 2026-12-07, Ojas)**:

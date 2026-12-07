@@ -105,7 +105,7 @@ function materials() {
     acoC: std({ map: tx('aco'), roughness: 0.95 }), acoW: std({ map: tx('aco'), roughness: 0.95 }),
     quartz: std({ map: ft('hifi/dn-interiors/ms-quartz.jpg', 1 / 1.2), roughness: 0.2 }),
     gwood: std({ map: ft('hifi/dn-interiors/ms-greywood.jpg', 1), roughness: 0.55 }), maple: std({ map: ft('hifi/dn-interiors/ms-maple.jpg', 1), roughness: 0.5 }),
-    walnut: std({ map: ft('hifi/univ/oak.jpg', 1), color: 0x6a4a34, roughness: 0.55 }), tile: std({ vertexColors: true, roughness: 0.25 }),
+    walnut: std({ map: ft('hifi/dn-interiors/ms-maple.jpg', 1), color: 0x512e16, roughness: 0.55 }), tile: std({ vertexColors: true, roughness: 0.25 }),
     steel: std({ color: 0xb4b8bc, roughness: 0.3, metalness: 0.75 }), frame: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.3 }),
     bronze: std({ color: 0x8a6a44, roughness: 0.35, metalness: 0.8 }),
     glass, light: glow(0xfff6ea, null, 1.6), prints: std({ map: at, roughness: 0.5 }), screens: glow(0xffffff, at, 1.0),

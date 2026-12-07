@@ -7,9 +7,9 @@ vision: [V-OPS-001, V-OPS-007, V-OPS-011, V-NET-066]
 needs_gpu: false
 touches: [.github/workflows/release-main.yml, .github/workflows/cert-check.yml, tools/ops/ops-checks.mjs, tools/ops/ops-checks.test.ts, tools/net/predeploy-suite.mjs]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T13:55:08Z
+heartbeat: 2026-12-07T13:55:08Z
 attempts: 0
 branch: 
 sha: 
@@ -74,3 +74,6 @@ Build the production HTTPS/WSS host & `/healthz` verifier (`V-OPS-001`), server-
 
 - Running `pnpm deploy:server` or touching live DanBot/Vercel/Cloudflare infrastructure.
 - Editing `package.json` or `docs/operations.md` (`T-0016`).
+
+## Notes / handoff
+- 2026-12-07T13:55:08Z ft-worker-1: claimed

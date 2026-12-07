@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 93 in progress · 0 regressed · 761 open
+**0 / 880 VERIFIED** · 26 merged · 97 in progress · 0 regressed · 757 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -534,7 +534,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-063 | P0 | Endpoint reachability and the launch domain | OPEN |  | 2026-12-07 |  |
 | V-NET-064 | P0 | Hosting on DanBot and room capacity | OPEN |  | 2026-12-07 |  |
 | V-NET-065 | P0 | Health and metrics | OPEN |  | 2026-12-07 |  |
-| V-NET-066 | P0 | Automated network test suite | OPEN |  | 2026-12-07 |  |
+| V-NET-066 | P0 | Automated network test suite | IN_PROGRESS | T-0053 | 2026-12-07 |  |
 | V-NET-067 | P0 | Client network performance | OPEN |  | 2026-12-07 |  |
 | V-NET-068 | P1 | Sixteen-person playtest | OPEN |  | 2026-12-07 |  |
 | V-NET-069 | P0 | Terrain exaggeration comes from the server | OPEN |  | 2026-12-07 |  |
@@ -613,17 +613,17 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-073 | P1 | Server budget | OPEN |  | 2026-12-07 |  |
 | V-NPC-074 | P1 | NPCs on the wire | OPEN |  | 2026-12-07 |  |
 | V-NPC-075 | P0 | Soak with no failures | OPEN |  | 2026-12-07 |  |
-| V-OPS-001 | P0 | Free addresses now, own domain at launch | OPEN |  | 2026-12-07 |  |
+| V-OPS-001 | P0 | Free addresses now, own domain at launch | IN_PROGRESS | T-0053 | 2026-12-07 |  |
 | V-OPS-002 | P0 | Fast static delivery | OPEN |  | 2026-12-07 |  |
 | V-OPS-003 | P0 | Every game server on DanBot | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-OPS-004 | P1 | Capacity | OPEN |  | 2026-12-07 |  |
 | V-OPS-005 | P1 | Low latency from campus | OPEN |  | 2026-12-07 |  |
 | V-OPS-006 | P2 | Test servers that look after themselves | OPEN |  | 2026-12-07 |  |
-| V-OPS-007 | P0 | Site and server ship together | OPEN |  | 2026-12-07 |  |
+| V-OPS-007 | P0 | Site and server ship together | IN_PROGRESS | T-0053 | 2026-12-07 |  |
 | V-OPS-008 | P1 | Versioned builds | OPEN |  | 2026-12-07 |  |
 | V-OPS-009 | P1 | Restarts lose nothing | IN_PROGRESS | T-0011 | 2026-12-07 |  |
 | V-OPS-010 | P1 | One-command rollback | OPEN |  | 2026-12-07 |  |
-| V-OPS-011 | P0 | Certificates renew themselves | OPEN |  | 2026-12-07 |  |
+| V-OPS-011 | P0 | Certificates renew themselves | IN_PROGRESS | T-0053 | 2026-12-07 |  |
 | V-OPS-012 | P0 | No secrets in the repo | MERGED | T-0002 | 2026-12-07 |  |
 | V-OPS-013 | P1 | Uptime and alerts | OPEN |  | 2026-12-07 |  |
 | V-OPS-014 | P1 | Logs and error reports | OPEN |  | 2026-12-07 |  |

@@ -1,0 +1,8 @@
+Elliott Hall of Music interior reference photos (reference only, not runtime textures).
+file | title | author | licence | url
+photo-gh01-lobby-marble.jpg | IMG_0447 | gaylordd | CC BY 2.0 | https://www.flickr.com/photos/27562967@N03/3289284749
+photo-gh01-vestibule-stair.jpg | IMG_0442 | gaylordd | CC BY 2.0 | https://www.flickr.com/photos/27562967@N03/3289284607
+photo-lobby-ashlar-doors.jpg | IMG_0449 | gaylordd | CC BY 2.0 | https://www.flickr.com/photos/27562967@N03/3290103456
+photo-house-under-balcony.jpg | Elliott Hall | gaylordd | CC BY 2.0 | https://www.flickr.com/photos/27562967@N03/3289283937
+photo-house-side-wall.jpg | IMG_0187 | gaylordd | CC BY 2.0 | https://www.flickr.com/photos/27562967@N03/3290102244
+photo-stage-beams.jpg | IMG_0300 | gaylordd | CC BY 2.0 | https://www.flickr.com/photos/27562967@N03/3290102922

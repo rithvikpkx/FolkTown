@@ -108,6 +108,75 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Sixth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`2fc31d23`, world `666f6c1a…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Plan-based hero interiors** (laid out from the official floor plans; the plans themselves are not committed):
+  - **Elliott** (ELLT, `?at=elliott`).
+  - **University Hall** (UNIV, `?at=university-hall`), with render-only nits.
+  - **ME** (`?at=me`).
+  - **Beering** (BRNG, `?at=beering`): vestibule, commons hall with the cherry panel wall and seal, and the drum Active Learning Classroom.
+  - **Hovde** (HOVD, `?at=hovde`): portico, vestibule, hall, corridor, both stairs to the landings, the rear hall and 119.
+- **The roomkit** (`ojas/roomkit` up to `77b34a9a`):
+  - B6: TSS, BCC, Cov Curtain and Cov Lyle.
+  - The furniture fix.
+  - B7: FST east, west and central, and Hagle. fst-west is levelled with `baseAt`, and door aprons fill low ground at entrances without a stoop.
+  - No coplanar collider faces anywhere (`ca29725f`). `tools/plans/check.mjs` now fails on them.
+  - Re-extracted bcc, hagle, horticulture, meredith and stone-hall plans.
+  - B8: University Church, the Horticulture greenhouse and Schwartz Tennis.
+- **Render-only perf work:**
+  - Meredith South atlas (`cc6f7964`): own textures 9 → 6. The g3 southwest kit now loads its textures through the common `tex()`.
+  - Ford Dining (`71d34ed3`): own textures 9 → 6, worst warm step 10 → 3.3 ms.
+
+**It changes the colliders: the Collision bake has world id `3682c9e4…`** (sha256 `3682c9e437097e995d579dda6af46dd18f2f17bd2396aa659c974999444a54d8`; it was `666f6c1a…`).
+- The bake grows from 13.8 MB to 14.3 MB gzipped: boxes 91,350 → 100,810, prisms 42,066 → 47,680.
+- `collision-fixes.json` was spliced per module from raw rect audits, each square with a 32 m margin:
+  - every bake-5 rect was re-audited, because the roomkit's shared code changed;
+  - the rects next to ME, Hovde, Beering and the church were audited again on the final build;
+  - new rects were added for each new module.
+- Every module's extent lies inside its rect. One old elliott add lies 1 m west of the Elliott rect. A separate audit of −192, −128, −128, −64 still produces it, so it was kept.
+- Modules whose fixes changed:
+
+| audit squares (x0, z0, x1, z1) | modules: drops / raises / adds, old → new |
+|---|---|
+| −128, −128, 0, 0 | elliott 0/0/77 → 7/0/28 (the old ones were stale) |
+| −1024, 192, −768, 320 | fst-central 0/1/14 → 0/0/11, fst-east 0/0/11 → 0/0/12, fst-west 0/0/11 → 0/0/8 |
+| −448, 0, −384, 64 | hagle 0/0/5 → 0/0/7 |
+| −576, −128, −448, 0 | tss 0/0/5 → 0/0/14, bcc 0/0/23 → 0/0/16 |
+| −512, 640, −128, 768 | cov-crtn none → 0/0/8, cov-lyle none → 0/0/11 |
+| 320, 64, 384, 192 | world-univ-church 0/0/2 → 0/0/7 |
+| −128, 640, 64, 768 | hort-greenhouse 0/0/35 → 0/0/31 |
+| −2112, −1088, −1984, −896 | schwartz-tennis 0/0/79 → 0/0/88 |
+| −896, 0, −704, 192 | meredith 0/0/21 → 0/0/95 (its plan was re-extracted) |
+| 64, −128, 192, 64 | potr 0/0/23 → 0/0/28 |
+| −256, 256, −64, 320 | matthews 0/0/12 → 0/0/11 |
+| −1216, 192, −1024, 320 | mccutcheon 0/0/31 → 0/0/30; harrison 37 (contents changed) |
+| −768, 192, −640, 320 | fowler 0/0/2 → 0/0/1 |
+| −64, 384, 0, 640; −320, 448, −128, 576; −640, −640, −512, −512 | agad 5, hansen 15, owen 13 (contents changed) |
+
+Re-audited and unchanged: university-hall none, me 9, beering 1/0/30, hovde 1, and every other bake-5 module.
+
+- Capsule walks on the new bake:
+  - Regression walks: PMU, Hicks, Lilly, Birck, Niswonger, CL50, Rawls, Wang and Math. Their wall pushes hold, the same as on the fifth bake.
+  - Physics and Brown Chrome walks pass, with every push held. The Knoy walk test passes. `tools/plans/check.mjs` is OK.
+  - The verifier's walk of the bake is the gate for the push to `dev`.
+- Checks:
+  - `pnpm test`: 2,123 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev`.
+  - `node tools/net/collision-bake.mjs --check`: current.
+  - `collision-bake-node.mjs --check`: passes, all 22,500 probes (22,387 exact, max error 2.2e-11).
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above (28 checks OK).
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` elliott, university-hall, me, fst-central, fst-west, hagle, tss, cov-lyle, world-univ-church, hort-greenhouse, schwartz-tennis, beering, hovde, meredith-south, ford-dining and meredith with `interiors=eager`. No console errors.
+
+Not in this bake, and planned for a seventh:
+- roomkit B9 (church worship room type and more).
+- Render-only nits:
+  - HOVD's 6 cosmetic nits;
+  - BRNG's drum-side dado;
+  - ELLT's GH01 floor tone and the band above the marble.
+- Stanley Coulter from the plans (claimed).
+
 ## Fifth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 This is `dev` (`59e26882`, world `180e7fb9…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**

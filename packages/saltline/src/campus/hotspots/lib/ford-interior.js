@@ -12,9 +12,8 @@
 // Lazy (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): plan() runs on a dry interior kit at load (colliders,
 // light descriptors, interiorBoxes, navOpen) and on a mesh-only kit on first approach; it must stay deterministic.
 // Frame: world x/z; kit y 0 = the interior floor = ford module y 0.15 (the module is terrainAware: colliders in world y).
-import { DoubleSide, MeshStandardMaterial } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
-import { ashlarTex } from './g4-west-kit.js';
 import { cv, ctex } from './g5-farwest-kit.js';
 import { rng, inPoly } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
@@ -65,24 +64,39 @@ function thymeBackdrop(g, y, W, H) {
   g.fillStyle = '#f6f2e6'; g.fillText('thyme square', W / 2, y + H * 0.42);
   g.strokeStyle = '#d9d2c0'; g.lineWidth = 6; g.strokeRect(3, y + 3, W - 6, H - 6);
 }
-let ATLAS = null;
+// world: one canvas, one texture (was 2) for the murals and the signs: the four murals on top (2 x 2 cells of 512 x 256), the sign
+// rows below them at half res (512 x 64 each: ROWS 0-4 in the left column, 5-8 in the right). The murals and the signs are
+// painted by their own warm steps (mural / sign materials); either part re-flags the texture if it was already uploaded.
+const AW = 1024, AH = 832, MH = 512, SROWS = 5;
+let ART = null;
+const art = () => (ART ??= { c: cv(AW, AH), tex: null, uv: null, mural: false });
+const artTex = () => { const a = art(); if (!a.tex) a.tex = ctex(a.c); return a.tex; };
 function atlas() {
-  if (ATLAS) return ATLAS;
-  const W = 1024, H = 128, c = cv(W / 2, H * ROWS.length / 2), g = c.getContext('2d'), uv = []; g.scale(0.5, 0.5); // world: half-res canvas, same drawing + uvs (6 -> 1.5 MB)
-  ROWS.forEach((r, i) => {
-    if (r.draw) { r.draw(g, i * H, W, H); uv.push({ u0: 0, u1: 1, v0: 1 - (i + 1) / ROWS.length, v1: 1 - i / ROWS.length, aspect: W / H }); return; }
-    g.fillStyle = r.bg; g.fillRect(0, i * H, W, H);
+  const a = art();
+  if (a.uv) return { tex: artTex(), uv: a.uv };
+  const W = 1024, H = 128, g = a.c.getContext('2d'), uv = [], px = 1 / AW;
+  ROWS.forEach((r, i) => { // same drawing as the old half-res sign canvas, row by row (state carries over, as it did there)
+    const x0 = Math.floor(i / SROWS) * (W / 2), y0 = MH + (i % SROWS) * (H / 2), v0 = 1 - (y0 + H / 2) / AH, v1 = 1 - y0 / AH;
+    g.setTransform(0.5, 0, 0, 0.5, x0, y0);
+    if (r.draw) { r.draw(g, 0, W, H); uv.push({ u0: (x0 + 1) * px, u1: (x0 + W / 2 - 1) * px, v0, v1, aspect: W / H }); return; }
+    g.fillStyle = r.bg; g.fillRect(0, 0, W, H);
     g.font = r.font; g.letterSpacing = `${r.sp ?? 0}px`; g.fillStyle = r.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(r.t, W / 2, i * H + H / 2 + 3);
+    g.fillText(r.t, W / 2, H / 2 + 3);
     const w = Math.min(W - 8, g.measureText(r.t).width + 64);
-    g.globalAlpha = 0.55; g.strokeStyle = r.fg; g.lineWidth = 3; g.strokeRect((W - w) / 2 + 10, i * H + 12, w - 20, H - 24); g.globalAlpha = 1;
-    uv.push({ u0: (W - w) / 2 / W, u1: (W + w) / 2 / W, v0: 1 - (i + 1) / ROWS.length, v1: 1 - i / ROWS.length, aspect: w / H });
+    g.globalAlpha = 0.55; g.strokeStyle = r.fg; g.lineWidth = 3; g.strokeRect((W - w) / 2 + 10, 12, w - 20, H - 24); g.globalAlpha = 1;
+    uv.push({ u0: (x0 + (W - w) / 4) * px, u1: (x0 + (W + w) / 4) * px, v0, v1, aspect: w / H });
   });
-  ATLAS = { tex: ctex(c), uv };
-  return ATLAS;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  a.uv = uv;
+  if (a.tex) a.tex.needsUpdate = true;
+  return { tex: artTex(), uv };
 }
-function muralTex() { // four abstract produce paintings (2 x 2 cells of 512 x 256)
-  const c = cv(1024, 512), g = c.getContext('2d'), R = rng(77);
+function muralTex() { // four abstract produce paintings (2 x 2 cells of 512 x 256) in the top of the shared canvas
+  const a = art();
+  if (a.mural) return artTex();
+  a.mural = true;
+  const g = a.c.getContext('2d'), R = rng(77);
+  g.setTransform(1, 0, 0, 1, 0, 0);
   const pals = [['#e8b04a', '#c8502e', '#6a8f3a', '#f3e3c0', '#7a3b2a'], ['#3f7f8c', '#e6c35c', '#d9653b', '#f1ead8', '#2f4f5a'], ['#9a3d4a', '#e9a23b', '#5c7f45', '#f4e6cf', '#3b2f2a'], ['#5a6fa0', '#e2b85a', '#c24f3a', '#efe4d0', '#2a3346']];
   for (let k = 0; k < 4; k++) {
     const ox = (k % 2) * 512, oy = Math.floor(k / 2) * 256, P = pals[k];
@@ -102,7 +116,8 @@ function muralTex() { // four abstract produce paintings (2 x 2 cells of 512 x 2
     g.restore(); g.globalAlpha = 1;
     g.strokeStyle = '#2a211c'; g.lineWidth = 8; g.strokeRect(ox + 4, oy + 4, 504, 248);
   }
-  return ctex(c);
+  if (a.tex) a.tex.needsUpdate = true;
+  return artTex();
 }
 function carpetTex() { // grey-blue carpet with a small diamond tread (scholer-0201-39), 1.2 m tile of 8 x 8 diamonds
   const c = cv(256, 256), g = c.getContext('2d'), R = rng(5);
@@ -142,13 +157,6 @@ function acousticTex() { // 2 x 2 fissured acoustic tiles (0.6 m) in a white gri
   g.fillStyle = '#cfccc5'; for (const k of [0, 128]) { g.fillRect(k, 0, 3, 256); g.fillRect(0, k, 256, 3); }
   g.fillStyle = 'rgba(80,72,60,0.25)'; for (const k of [3, 131]) { g.fillRect(k, 0, 1, 256); g.fillRect(0, k, 256, 1); }
   return rep(ctex(c), 1 / 1.2);
-}
-function laminateTex() { // matte laminate: faint fibre streaks and speckle; the same map drives roughness (0.5..0.75 x 0.85)
-  const c = cv(128, 128), g = c.getContext('2d'), R = rng(57);
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 90; i++) { const v = 170 + R() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v},0.35)`; g.fillRect(0, R() * 128, 128, 0.6 + R() * 1.8); }
-  for (let i = 0; i < 900; i++) { const v = 150 + R() * 100 | 0; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(R() * 128, R() * 128, 1, 1); }
-  return rep(ctex(c), 1 / 0.8);
 }
 function perfTex() { // brushed silver panel with a diamond field of perforations (the island front, scholer-0201-65), 0.3 m tile
   const c = cv(128, 128), g = c.getContext('2d'), R = rng(21);
@@ -201,7 +209,7 @@ function clipPolyZ(poly, z0, z1) {
 function* plan(K, live, ctx) { // world: a generator (yields between rooms), so the mesh pass is built ~6 ms a frame
   const { se, line, slots } = ctx;
   const R = rng(4040);
-  const buf = (k) => (typeof k === 'string' ? K.buf(k, k === 'food' || k === 'laminate') : k);
+  const buf = (k) => (typeof k === 'string' ? K.buf(k, k === 'food' || k === 'laminate' || k === 'tile') : k);
   const bx = (k, x0, y0, z0, x1, y1, z1) => K.box(buf(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
   const C = (x0, z0, x1, z1, y0, y1, o) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
   /** quad with an intended normal n (winding flipped when needed; works for degenerate quads) */
@@ -243,9 +251,22 @@ function* plan(K, live, ctx) { // world: a generator (yields between rooms), so 
   const sign = (i, cx, cz, n2, h, yc) => { if (!live) return; const r = atlas().uv[i]; panel('sign', cx, cz, n2, h * r.aspect, yc - h / 2, yc + h / 2, [r.u0, r.v0, r.u1, r.v1]); };
   /** framed mural (atlas cell 0..3) on a wall point facing n2 */
   const mural = (cell, cx, cz, n2, w, y0, y1) => {
-    const u0 = (cell % 2) * 0.5, v1 = 1 - Math.floor(cell / 2) * 0.5;
+    const u0 = (cell % 2) * 0.5, v1 = 1 - (Math.floor(cell / 2) * 256) / AH;
     K.box(buf('dark'), cx + n2[0] * 0.02, (y0 + y1) / 2, cz + n2[1] * 0.02, w + 0.12, y1 - y0 + 0.12, 0.04, Math.atan2(n2[0], n2[1])); // box local z along n2
-    panel('mural', cx + n2[0] * 0.042, cz + n2[1] * 0.042, n2, w, y0, y1, [u0, v1 - 0.5, u0 + 0.5, v1]);
+    panel('mural', cx + n2[0] * 0.042, cz + n2[1] * 0.042, n2, w, y0, y1, [u0, v1 - 256 / AH, u0 + 0.5, v1]);
+  };
+  /** world: stack-bond tile (1/3 m, 16 mm joints) on a wall facing n2, placed like panel(): a grout panel and one vertex-coloured
+   *  quad per tile, no texture (was a 512² canvas, the heaviest warm step); own seed, mesh pass only */
+  const TR = rng(17), lin = (rgb) => { const c = new Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, SRGBColorSpace); return [c.r, c.g, c.b]; };
+  const tileWall = (cx, cz, n2, w, y0, y1) => {
+    if (!live) return;
+    const rx = n2[1], rz = -n2[0], ax = cx - (rx * w) / 2, az = cz - (rz * w) / 2, s = 1 / 3, j = 0.008, n = [n2[0], 0, n2[1]];
+    const P = (u, y, o) => [ax + rx * u + n2[0] * o, y, az + rz * u + n2[1] * o];
+    Q('tile', P(0, y0, 0), P(w, y0, 0), P(w, y1, 0), P(0, y1, 0), n, null, lin([160, 136, 96]));
+    for (let u = 0; u < w - j; u += s) for (let y = y0; y < y1 - j; y += s) {
+      const u1 = Math.min(u + s - j, w), t1 = Math.min(y + s - j, y1), q = (TR() - 0.5) * 8;
+      Q('tile', P(u + j, y + j, 0.003), P(u1, y + j, 0.003), P(u1, t1, 0.003), P(u + j, t1, 0.003), n, null, lin([200 + q, 176 + q, 136 + q]));
+    }
   };
   /**
    * wall face p -> q (2D) facing n2 (room side), y0..y1, rectangular holes [[u0, u1, v0, v1]] (u metres from p) with reveals
@@ -468,9 +489,9 @@ function* plan(K, live, ctx) { // world: a generator (yields between rooms), so 
   yield;
   // warm lining on the servery face of the hall wall (the openings cut through), beige stone tile on the station walls to 2.4 m
   holeWall('wallWarm', [-472.11, SZ0], [-472.11, SZ1], [-1, 0], 0, SH, [[3.65, 9.65, 0, 3.6], [13.15, 19.15, 0, 3.6]], { rev: 0.005 });
-  panel('tile', SX0 + 0.01, (SZ0 + SZ1) / 2, [1, 0], SZ1 - SZ0, 0, 2.4, null);
-  panel('tile', (SX0 + SX1) / 2, SZ0 + 0.01, [0, 1], SX1 - SX0, 0, 2.4, null);
-  panel('tile', (SX0 + SX1) / 2, SZ1 - 0.01, [0, -1], SX1 - SX0, 0, 2.4, null);
+  tileWall(SX0 + 0.01, (SZ0 + SZ1) / 2, [1, 0], SZ1 - SZ0, 0, 2.4);
+  tileWall((SX0 + SX1) / 2, SZ0 + 0.01, [0, 1], SX1 - SX0, 0, 2.4);
+  tileWall((SX0 + SX1) / 2, SZ1 - 0.01, [0, -1], SX1 - SX0, 0, 2.4);
   for (const [a, b, n] of [[[SX0 + 0.02, SZ0], [SX0 + 0.02, SZ1], [1, 0]], [[SX0, SZ0 + 0.02], [SX1, SZ0 + 0.02], [0, 1]], [[SX0, SZ1 - 0.02], [SX1, SZ1 - 0.02], [0, -1]]]) vq('maple', a, b, 2.4, 2.47, n);
   K.slab({ x0: SX0, z0: SZ0, x1: SX1, z1: SZ1 }, 0, { thick: 0.02, mat: 'terrazzo' });
   const ip = (r, t) => [IC[0] + Math.cos(t) * r, IC[1] + Math.sin(t) * r], deg = (a) => (a * Math.PI) / 180;
@@ -632,7 +653,8 @@ export function fordInterior({ baseY, brick, se, east }) {
     ceilDark: () => S({ color: 0x3a322a, roughness: 0.9, name: 'ford_int_ceiling_dark' }),
     // lifted a touch with its own map as emissive so the flight reads mid-grey in the dark slot (scholer-0201-24)
     terrazzoGrey: () => { const t = terrazzoTex(); return S({ map: t, color: 0xd8d5cf, emissiveMap: t, emissive: 0x9c988f, emissiveIntensity: 1, roughness: 0.45, name: 'ford_int_terrazzo_grey' }); },
-    laminate: () => { const t = laminateTex(); return S({ vertexColors: true, map: t, roughnessMap: t, roughness: 0.85, name: 'ford_int_laminate' }); },
+    // world: no map (was a 128² streak / speckle canvas, barely visible on 0.8 m tops): its mean as colour and roughness
+    laminate: () => S({ vertexColors: true, color: 0xd6d6d6, roughness: 0.57, name: 'ford_int_laminate' }),
     acoustic: () => S({ map: acousticTex(), color: 0xfff8ee, emissive: 0xfff0dc, emissiveIntensity: 0.1, roughness: 0.95, name: 'ford_int_acoustic' }),
     cherry: () => S({ color: 0x74361f, roughness: 0.55, name: 'ford_int_cherry' }),
     perf: () => S({ map: perfTex(), roughness: 0.45, metalness: 0.35, name: 'ford_int_perforated' }),
@@ -656,7 +678,7 @@ export function fordInterior({ baseY, brick, se, east }) {
     food: () => S({ vertexColors: true, roughness: 0.6, name: 'ford_int_food' }),
     blueBand: () => S({ color: 0x2f6cff, emissive: 0x2f6cff, emissiveIntensity: 1.5, roughness: 0.4, name: 'ford_int_blue_band' }),
     blueGlass: () => S({ color: 0x2a5fc0, emissive: 0x1b48a8, emissiveIntensity: 1.3, roughness: 0.2, metalness: 0.1, name: 'ford_int_blue_glass' }),
-    tile: () => S({ map: ashlarTex({ base: [200, 176, 136], tile: 1, bw: 0.3, bh: 0.3, bond: 0, joint: 0.008, vary: 8, seed: 17 }), roughness: 0.4, name: 'ford_int_tile' }),
+    tile: () => S({ vertexColors: true, roughness: 0.4, name: 'ford_int_tile' }), // tiles and grout are geometry (tileWall)
     ceiling: () => S({ color: 0xf1efe9, roughness: 0.95, name: 'ford_int_ceiling' }),
     champ: () => S({ color: 0x463e33, roughness: 0.42, metalness: 0.5, name: 'ford_int_champagne' }),
   });

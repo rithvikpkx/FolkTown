@@ -8,9 +8,9 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 
 | Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
 |---|---|---|---|---|---|
-| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy interior (lobby + stair hall) 14.6k / 20 |
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy plan-based interior (vestibule, main hall, cross corridor, 2 stair halls, rear hall, room 119) 14.1k / 22 |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
-| Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
+| Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds); plan-based hero interior (vestibule, commons hall, drum classroom) 19.1k / 21, see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
 | Stanley Coulter | `stanley-coulter` | (−26, 84) | 28,066 / 22 | 94 / 5 | at bar (3 rounds + H1's first pass) |
 | Wetherill | `wetherill` | (82, 90) | 57,158 / 33 | 282 / 7 | at bar (H2, 4 rounds + polish + round 2: warm buff limestone, taller doors with hoods, wall lanterns, clipped hedges), see `academic-core/wetherill.md` |
@@ -40,30 +40,29 @@ Gaps: end and rear faces inferred from aerials (fewer photos); side-flight layou
 
 Approach + facade depth (session 4, coordinator note: "short concrete pad and green strip", "window reveals look painted on"). The concrete pad was not Hovde's: `elliott.js` drew every OSM footway within 130 m as a ribbon at y 0.05, paving over Hovde's walk and the fountain ring. Elliott now only draws path segments whose midpoint is outside Hovde's site polygon and more than 34 m from the fountain centre. Hovde forecourt rebuilt from photos 04/06: one warm grey-brown paver walk from the fountain ring to the stair (the invented cross walk is gone) with limestone curbs. Photo 04 (telephoto from the fountain ring) puts the wall, hedge, dome piers and begonia beds at the fountain end of the walk, not at the stair: the limestone dwarf wall (0.74 m with coping and end blocks) with a 1.2 m hedge behind runs |x| 4.6..20 at the walk mouth; the two pairs of lattice-dome piers frame the walk there; the begonia beds (mounded, about 1.4 m deep) curve along the fountain ring (R 32.8 m) in front of the wall; lamp pedestals both sides of the stair foot. The photos show no lions or urns at the stair foot, only the two pairs of lattice-dome piers, which were already there. Facade: brick window reveals 0.22 → 0.36 m; porch doors 0.5 m, porch windows 0.42 m; the porch back wall uses a darker limestone (`limeS`) so the colonnade reads deep. Columns stay smooth with entasis (the real shafts are unfluted). Rounds: R1 `hv-app`/`hv-piers`/`hv-apptop` (flat red bed slabs, too pink walk); R2 mounded beds, less saturated begonia canvas; R3 greyer walk tint; R4 walls, piers and beds moved from the stair foot to the fountain end after re-reading photo 04 (`hovde-sbs-04.jpg`, `hovde-sbs-06.jpg`). Near 49.3k tris / 24 draws, far 439 / 8.
 
-### Hovde interior (6 Dec, lazy, sliced)
+### Hovde interior (7 Dec, plan-based, lazy, sliced)
 
-The centre bronze door of the portico is now open. The plan is in `hotspots/lib/alt-academic-core-hovde-interior.js` (`hovdePlan` generator, `hovdeInteriorMats`, `HVI`, `runPlan`). A dry pass at load gives 97 solids, 7 lights and 2 navOpen carves (6 ms). The meshes are built on approach in 7 slices of at most 3.8 ms (`runPlan`, 6 ms budget). The materials are lazy and their canvases are painted in `interior.warm`. Mesh: 14.6k tris, 20 draws, castShadow false. `interiorFog: 0.1`, `show: 25` (the lit door reads from the forecourt), `see: 60`.
+This replaces the 6 Dec invented lobby and imperial stair. The layout now follows the campus floor plans of the first (portico) floor (internal, not committed; only derived metres, no occupant names) and the interior photographs found. Full spec with photo / plan / inferred tags, deviations and shot poses: `reference/hifi-v2/interiors/hovde/layout-spec.md`; photos and URLs in the same folder (`sources.txt`).
 
-Spaces (local y 0 = the porch, 2.75 m above the module base):
-- Entrance lobby (x ±6.92, z −9.5..−1.15, ceiling 3.6): terrazzo with a dark border, an inlay band and a bronze-ringed seal, walnut wainscot on a dark marble base, a stepped plaster cornice, a coffered ceiling with bronze drum pendants. The two side doors of the portico stay closed (bronze leaves, daylight in their panels and transoms) and the centre pair stands open. Presidents' portraits in gilt frames with picture lights, the Registrar and Bursar doors, benches, the US and Indiana flags either side of the stair-hall opening, a directory and a bronze dedication plaque.
-- Stair hall (z −0.85..9.87, ceiling 7.6 with a leaded laylight): a marble imperial stair (a central flight to a landing at 1.9 m, two return flights up to a U-shaped gallery at 3.8 m on marble piers), bronze balustrades with walnut handrails, a red runner, a bronze lantern in the well, John Purdue's portrait on the landing, and the Office of the President, Board of Trustees and Provost doors on the gallery.
+The way in is the centre bronze door of the portico (the side pairs stay closed). Spaces (local y 0 = the porch, 2.75 m above the module base):
+- Vestibule (|x| ≤ 3.7, z −9.5..−6.9, ceiling 3.35): tan marble lining, three bronze door pairs, a glazed bronze screen with its centre pair open, the directory (room numbers only) and the dedication plaque.
+- Main hall (z −6.9..−3.09): pale grey-green polished tiles, walnut wainscot on a dark marble base, flat white ceiling with flush panels, the red-robed portrait (unnamed) and gilt-framed portraits, the US and Indiana flags.
+- Cross corridor (|x| ≤ 12.77, z −3.09..0.3): office doors with transoms (100, 101, 147, 148), the elevator in a marble surround, benches, EXIT signs.
+- Two stair halls (|x| 3.7..12.77, z 0.3..2.6, ceiling 6.95, white beamed ceiling): one straight marble flight each side (20 risers to the landing at 3.6) behind a solid walnut panelled parapet with a dark marble plinth and square newels (photo), a landing with a closed second-floor door, a low nook under each landing.
+- Rear hall (|x| ≤ 3.7, to z 9.05): full-height walnut panelling, cove light troughs, marble pilasters round the glazed doors to the Elliott bridge, restroom door.
+- Room 119 (x 3.9..14.1, z 3.19..9.05): fluted walnut panelling, carpet, two windows with blinds, a long walnut table with leather chairs, a credenza under John Purdue's portrait, two bowl pendants, the Purdue flag (finish from the Trustees' Room archive photos; the use is inferred).
 
-References: no interior photographs were found. `reference/alt/hovde/23.jpg` (the porch doors) and `24.jpg` (the name plaque), both needs-clearance, show only the outside. The rooms are inferred for a 1937 collegiate Georgian administration building (coordinator OK). The marble, oak and terrazzo textures are reused (`hifi/univ/marble.jpg`, `hifi/univ/oak.jpg`, `hifi/elliott/terrazzo.jpg`). The canvas textures (seal, laylight, portraits, flags, directory, plaque, door signs, contact ramp) are generated in code.
+Implementation: `hotspots/lib/alt-academic-core-hovde-interior.js` (`hovdePlan` generator, `HVI`, `HV_ATLAS`, `hovdeInteriorMats`). A dry pass at load gives the solids, 8 lights, the navOpen carves and the interior boxes; the meshes are built on approach through `interior.build` (`runPlan`, 3 ms budget), castShadow false. Textures: `hifi/univ/marble.jpg` (tinted tan / cream / dark) and `hifi/univ/oak.jpg` (tinted walnut); tiles, the portrait / sign atlas and the contact ramp are canvases. No new runtime download.
 
-Exterior changes: the `ringW` block solid is split into a shell round the interior: the wings, the centre-block side and rear walls, the basement under the porch-level floor, the door jambs and lintel, and the upper floors over the lobby ceiling and the laylight well (`proxyFrom 0`). The centre door is an open frame (no glass) with a granite threshold. The front flight, the porch and the two side flights are now stepped solids. Before this they were only in `floor()`, so the shooter and the bots could not climb to the porch (the shooter walked through the steps at ground level). The far proxy is unchanged.
+Gate (`STRICT=1 interior-budget.mjs hovde`): ok, 22 draws, 14,146 tris, 8 lights, 0 shadow casters, 5 / 6 own textures, worst build slice 3.3 ms, build 79 ms, no live breaches. `cpu-check --hot=hovde`: OK (106 ms build).
 
-Walk-in (`.scratch/hv-walkin.mjs`, real physics; `.scratch/hv-test.mjs`, node path probe). The route covers the front flight, the porch, the door, the lobby, the stair hall, the central flight to the landing, the east return flight, and the gallery east to west. It also checks that the gallery and landing balustrades block, walks back out down the front flight, and jumps in the lobby.
-- Shooter with `colfix=0`: ALL OK.
-- `?walk=1`: ALL OK.
-- Shooter with collision fixes ON: stopped at the old `hovde` plug across the front flight (local x −6.38..6.12, z −19.39..−18.99, top 2.0 m, flag 2). It was added when the flight had no colliders. The coordinator is removing it at merge. The two side plugs (x ±11.3..11.7) stay.
-- Node probe: 0 of 269 path points blocked; the gallery, landing and flight-side edges all block.
+Walk (`.scratch/hovd.mjs`, real physics, `&colfix=0`): porch → vestibule → main hall → both corridor ends → both flights up to the landings and back down → the nooks → rear hall → round room 119 → out to the forecourt, all legs OK; all 8 wall pushes hold.
 
-Perf (`interior-perf.mjs hovde`, this machine is noisy):
-- Inside: 52–66 fps, about 900 calls. At 400..20 m, shipped vs no interior is within noise.
-- Approach (25 s), three shipped runs: frames over 50 ms 3 / 7 / 1, new programs 0 / 1 / 0.
-- Approach baseline (`&interiors=0`), two runs: frames over 50 ms 3 / 34.
+Perf (`interior-perf.mjs hovde`): inside 75.8 fps (p95 15.7 ms, 865 calls); at 400..20 m, shipped and no-interior are within noise (70–81 fps); approach 25 s: 72 fps, 0 frames over 50 ms, 0 new programs. `saltline-check` with `?at=hovde&interiors=eager`, day and night: 0 errors.
 
-Shots: `shots/academic-core/int-hv-*.jpg` (entrance, door25, thr, lobby, lobby-back, hall, landing, gallery).
+Shots: `shots/academic-core/hovde-int-*.jpg` (vestibule, vest-back, hall, hall-portrait, corr-e, stair-e, landing-e, rear, r119).
+
+Exterior changes: the `ringW` block solid is split on a coordinate-compressed grid over the rooms and the centre door: cells outside the rooms are solid to the roof; the rooms get the basement under the floor and the upper floors over their ceilings (`proxyFrom 0`); the door gets a lintel. **Needs a re-bake** (the collision bake still has the old shell; check `collision-fixes.json` modules.hovde for stale boxes). The centre door is an open frame (no glass) with a granite threshold. The front flight, the porch and the two side flights are now stepped solids. Before this they were only in `floor()`, so the shooter and the bots could not climb to the porch (the shooter walked through the steps at ground level). The far proxy is unchanged.
 
 ## University Hall (`university-hall.js`)
 
@@ -75,7 +74,46 @@ Rounds: 1 tower too wide/squat, bell mansard flat, hip too prominent, brick satu
 
 Gaps: west façade, roof behind the cornice and the west sides of the mansards and tower are inferred (no west or aerial photos found); lancet tracery and gable trim simplified; stair layout from photos (OSM shows east steps only).
 
-### University Hall Student Commons interior (6 Dec, lazy)
+### University Hall interior from the plans (7 Dec, lazy)
+
+Supersedes the 6 Dec Commons below (its north-edge oak stair, north balcony, six columns and the closed end blocks are
+gone). Layout from the official floor plans (G/1/2, not committed) registered on the OSM outline; finishes from the two
+Commons renderings. Spec with plan/photo/inferred tags and the deviations: `reference/hifi-v2/interiors/univ/layout-spec.md`.
+
+- **Walk-in:** all three pavilion doors. East doors -> vestibules 1H03/1H04 -> iron-and-glass screens (open glass
+  leaves, hanging EXIT signs) -> cross corridors 1H01/1H06 -> the Student Commons (void, west aisle with the oak counter,
+  east aisle under the slat ceiling with the booths, north-east bay, glass huddle room 136, north-west lobby with the
+  elevator). West door -> stair 1S02 (13 + 11 risers, mid landing over the door) -> F2: west corridor 2H02 (glass
+  conference room 217, study alcove 213), north corridor 2H06, the Academy Overlook (booths, desks). Classroom 129 off
+  1H06 (whiteboard, 36 tablet chairs). Other rooms are closed oak doors with number plaques.
+- **Code:** `lib/alt-academic-core-univ-interior.js`: `UNIV_ROOMS` (room rectangles), `univShellSolids(RING)` (the
+  outline minus the rooms, merged into wall / floor / slab / roof solids; replaces the footprint prism and the old hand
+  solids), `UNIV_SEE` (the windows seen from inside; university-hall.js gives exactly those the see-through `glassC`),
+  `univPlan(K, dry)` (generator: dry pass = colliders, 8 lights, nav, containment at load; lazy pass = meshes in ~3 ms
+  slices), `univInteriorWarm()` (canvas textures and materials one step at a time, `interior.warm`).
+- **Colliders change** (shell, stair, partitions, furniture): needs a re-bake. `collision-fixes.json` has no
+  `university-hall` entry on dev 59e26882; run a fresh rect audit (world x -112..-78, z 200..249) after the bake.
+
+- **Finishes (7 Dec follow-up):** the cast-iron columns, collars, fascia beams and brackets are satin grey
+  (`column`, 0xbfc2c3, rough 0.5, metal 0.15) instead of near-white; the balcony filigree and rail posts are pale
+  nickel (`nickel`, 0xc9cbc8) under the brass cap rail. Render-only.
+- **Numbers:** STRICT interior gate ok: 30 draws (28 before the finish split), 0 shadow, 26,452 tris, 8 lights, 6/7 own textures (10.7 MB),
+  worst build slice 3.5 ms, build 118 ms, no live breaches. interior-perf: inside 84 fps (p95 13.8 ms); approach 83.5
+  fps, worst frame 33.5 ms, 0 frames over 50 ms. saltline-check day (eager) and night (walk) 0 errors; cpu-check OK
+  (module built in 39 ms). Colliders: 261 solids, none coplanar with another (the old module had 97 coplanar
+  same-side face pairs, from the stair rails and the tower; all now inset 1 mm).
+- **Walk (capsule, colfix off):** both east doors -> screens -> 1H01/1H06 -> Commons; west door -> stair up (y 2.13 ->
+  4.68 -> 6.83) -> 2H02 -> conference 217 and alcove 213, and -> 2H06 -> Overlook; stair down and out the west door;
+  classroom 129 to its back wall; huddle 136 through its door. Pushes stop on their own side: Commons north wall
+  (z -2.48), east wall (x 8.43), balcony rail (x -3.74), vestibule screen (x 6.18).
+- **Shots:** `docs/alt/shots/academic-core/univ-int-{commons,commons-night,overlook,overlook2,screen,stair,classroom,f2west,huddle}.jpg`
+  (poses: `reference/hifi-v2/interiors/univ/poses.json`, world x/z; eye = height above the module base, floors at 1.9 / 6.6).
+- **Gaps:** no people or loose props; the G floor and the closed rooms are not built; finishes beyond the Commons
+  renderings are inferred. Classroom 129: the Memorial Mall walk trees north of it (trunks at about (-92.4, 201.1),
+  (-99.3, 201.4), (-82.5, 202.6)) used to push their crowns through its north ceiling; `memorial-mall.js` `uhClear`
+  now narrows any crown that would reach the room's box (render-only crown scale, trunks and colliders unchanged).
+
+### University Hall Student Commons interior (6 Dec, lazy; superseded)
 
 The 2025 renovation's two-storey Student Commons is enterable through the three pavilion doors (both east, NW). The plan is in `hotspots/lib/alt-academic-core-univ-interior.js` (`univPlan`, `univInteriorMats`, `UI`); a dry pass gives the colliders, 8 lights, 6 navOpen carves and the interior boxes at load, and the meshes are built on first approach (meshOnly kit, castShadow false): 20 meshes, 31.1k tris, about 450 ms in Chrome. `interiorFog: 0.25`.
 

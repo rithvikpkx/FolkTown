@@ -1,0 +1,31 @@
+University Hall (UNIV) interior references
+==========================================
+
+Renderings and photographs (already in the repo): reference/alt/univ/interior/ (listed in
+its sources.txt). Key references:
+  Purdue-UniversityHall-StudentCommons.jpg   the Commons looking south: coffered oak ceiling,
+                                             columns, filigree railing, feature wall, carpet,
+                                             cafe tables, oak counter, burgundy booths, the
+                                             east slat ceiling, EXIT signs, the south doors
+  Purdue-University-Hall-Academy-Overlook.jpg the Overlook (F2 east) looking south-west over
+                                             the void, the F2 west corridor across it, the
+                                             north-east doorway to the F2 north corridor
+  Purdue-UniversityHall-original-Column-reinstalled-2025.jpg  the cast-iron column
+  Licence status: Purdue publicity / archival, needs-clearance (see that sources.txt).
+
+Exterior photographs: reference/alt/univ/01-09 (listed in reference/alt/univ/sources.txt):
+window rhythm, door positions, pavilion widths.
+
+Purdue internal floor plans, UNIV floors G, 1 and 2
+  Where:   owner's machine only, NOT committed (internal document)
+  Gives:   room outlines and door positions: the Student Commons (113) and its aisles, huddle
+           room 136, the elevator, stair 1S02 (and 1S01, 2S02), corridors 1H01 / 1H06 / 2H02 /
+           2H06, vestibules 1H03 / 1H04, the Overlook (237 / 237.01), conference room 217,
+           study alcove 213, classroom 129, the closed rooms' doors (101, 107, 119, 121, 127,
+           227, 229, 235).
+  Use:     only derived metres (room rectangles, door positions) and room numbers are used;
+           no plan image or text is committed. Room numbers only, no occupant names.
+
+Interior photographs of the corridors, stair and classrooms after the 2025 renovation
+  None freely downloadable were found (Purdue Stories, CLA news, Wikimedia Commons, general
+  web search, 2026-12-07). Those spaces are inferred from the Commons renderings' finishes.

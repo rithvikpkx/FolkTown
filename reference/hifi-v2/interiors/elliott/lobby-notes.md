@@ -1,5 +1,8 @@
 # Elliott Hall of Music (`elliott`) — Secondary Lobby Reference Pack
 
+> **Superseded (7 Dec 2026).** The interior was rebuilt from the campus floor plans and the gaylordd photographs; see
+> `layout-spec.md` in this folder. These notes describe the earlier Deco-door / rotunda interior and are kept for history.
+
 > **Exterior Source:** `packages/saltline/src/campus/hotspots/elliott.js` (6,005-seat Art-Deco proscenium theater; NOT a dome — rectangular `56.4 × 58.6 m` brick auditorium rotated on local `U = (-0.7727, 0.6347)`, `V = (0.6347, 0.7727)` axes with origin `O = (-72.7, -109.4)`, plus semicircular SW foyer drum `R = 21 m` and twin NW/SE limestone porticoes!).  
 > **World Corners:** N `(-72.7, -109.4)`, W `(-116.3, -73.6)`, S `(-79.1, -28.3)`, E `(-35.5, -64.1)`, SW Rotunda Drum apex `(-121.8, -31.4)`.
 

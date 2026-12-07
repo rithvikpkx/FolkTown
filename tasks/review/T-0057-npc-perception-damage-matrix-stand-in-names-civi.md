@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T14:11:21Z
 heartbeat: 2026-12-07T14:11:21Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0057-npc-perception-damage-and-schedule
+sha: 677b2a99bf1a8e20857aeeb212cdf0b897923da2
 created_by: ft-planner
 created_at: 2026-12-07T13:51:50Z
 ---
@@ -75,3 +75,4 @@ Implement the shared NPC perception model (`V-NPC-009`), NPC damageability & mod
 ## Notes / handoff
 - 2026-12-07T14:11:21Z ft-worker-1: claimed
 - 2026-12-07T14:20:01Z ft-worker-1: Implemented V-NPC-009, V-NPC-010, V-NPC-011, V-NPC-028, V-NPC-038, V-NPC-039, and V-NPC-056 in packages/sim/{src,test}/saltline/npc-rules*: shared eye-to-eye view-cone sight (glass transparent, wall & >2 m foliage blocked, 60% unlit night, 50% heavy-rain/snow/fog) + 0.30^walls gunshot hearing; 16-type NPC damageability & mode-spawn matrix (0 civilians/traffic in all 6 combat modes, peaceful-only civilian states, 60 km/h vehicle gentle displacement with 0 HP loss/markers/blood, unharmable quest givers snapping back to anchor in <=1 s with vehicle stop & no-target crosshair); 128 stand-in callsigns + Ironvale Security + data/names.json blocklist scanner; and deterministic 4,000-student + 300-staff 24h schedule (08:20-16:30 peak, 35% evening, 5% overnight, <=250 drawn). Verified biome, forbidden-imports, vitest (9/9), typecheck, and cpu-check (28/28) @ 677b2a99bf1a8e20857aeeb212cdf0b897923da2.
+- 2026-12-07T14:20:04Z ft-worker-1: ready for merge: task/T-0057-npc-perception-damage-and-schedule @ 677b2a99bf1a8e20857aeeb212cdf0b897923da2

@@ -44,9 +44,13 @@ const BK = 1 / 1.5;
 const LI = 0.22, LZN = LZ0 + LI, LXW = X0 + LI, LXE = X1 - LI; // plaster linings 0.22 m inside the facade planes (glass at 0.18)
 const SIGN = { font: 'bold 64px "Trajan Pro", Georgia, serif', color: '#d8c49a', spacing: 8, h: 96 };
 
-// five campus landscapes in oils for the hall's end walls (3 x 2 cells of 512 x 352), drawn in code
-function artTex() {
-  const c = cv(1536, 704), g = c.getContext('2d'), R = rng(404);
+// five campus landscapes in oils for the hall's end walls (3 x 2 cells of 512 x 352 drawing units), drawn in code at 2/3 scale
+// (1024 x 470 canvas, 2.7 -> 1.3 MB) in three warm steps of 2 cells each (one pass was the module's ~10 ms build-slice spike):
+// a() = cells 1-2, b() = cells 3-4, tex() = cells 5-6 + the texture (paints any cells the warm never reached)
+function artPainter() {
+  const c = cv(1024, 470), g = c.getContext('2d'), R = rng(404);
+  g.scale(2 / 3, 2 / 3);
+  let next = 0, tex = null;
   const P = [ // sky top, sky low, lawn, far lawn, brick, roof, tree
     ['#6f8fb8', '#e8d7b0', '#5e7a38', '#8a9a5a', '#8a4a34', '#4a3c38', '#2f4a26'],
     ['#3a4a78', '#e8a060', '#4a5a2c', '#6a6a3a', '#7a3e2c', '#3a302c', '#3a3a1e'],
@@ -54,7 +58,8 @@ function artTex() {
     ['#9aa6b4', '#e6e2da', '#e8ecef', '#cfd6dc', '#7e4636', '#e6e8ea', '#4a4a44'],
     ['#7a98c0', '#f2d8a0', '#7a6a2a', '#a08a3a', '#8e4c36', '#463a36', '#a8521e'],
   ];
-  for (let k = 0; k < 6; k++) {
+  const cells = (n) => { for (; next < n; next++) {
+    const k = next;
     const ox = (k % 3) * 512, oy = Math.floor(k / 3) * 352, p = P[k % 5], H = 352, hz = oy + H * (0.5 + R() * 0.1);
     g.save(); g.beginPath(); g.rect(ox, oy, 512, H); g.clip();
     let gr = g.createLinearGradient(0, oy, 0, hz); gr.addColorStop(0, p[0]); gr.addColorStop(1, p[1]); g.fillStyle = gr; g.fillRect(ox, oy, 512, hz - oy);
@@ -78,8 +83,8 @@ function artTex() {
     }
     for (let i = 0; i < 2500; i++) { g.globalAlpha = 0.07; g.fillStyle = R() < 0.5 ? '#000000' : '#ffffff'; g.fillRect(ox + R() * 512, oy + R() * H, 2 + R() * 6, 1 + R() * 2); }
     g.globalAlpha = 1; g.restore();
-  }
-  return ctex(c);
+  } };
+  return { a: () => cells(2), b: () => cells(4), tex: () => { if (!tex) { cells(6); tex = ctex(c); } return tex; } };
 }
 
 function* plan(K, live, wins) { // world: a generator (yields between rooms), so the mesh pass is built ~6 ms a frame
@@ -381,14 +386,16 @@ function* plan(K, live, wins) { // world: a generator (yields between rooms), so
  * brick: the exterior brick material (shared); glass: the clear glass used for the interior and the swapped hero windows.
  */
 export function honorsInterior({ brick, glass, wins = [] }) {
+  const art = artPainter();
   const materials = lazyMats({
-    floor: () => S({ map: ashlarTex({ base: [210, 204, 192], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.006, vary: 7, seed: 91 }), roughness: 0.36, name: 'honors_int_limestone' }),
+    // floors at 256 px a 1 m tile (was 512): the 512 px speckle pass was the module's worst warm slice (~9 ms)
+    floor: () => S({ map: ashlarTex({ base: [210, 204, 192], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.006, vary: 7, seed: 91, px: 256 }), roughness: 0.36, name: 'honors_int_limestone' }),
     // warm honed travertine: saturated base and a rougher finish so the courtyard sky does not wash it grey
-    hallFloor: () => S({ map: ashlarTex({ base: [184, 140, 98], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.008, vary: 16, seed: 93 }), roughness: 0.62, envMapIntensity: 0.6, name: 'honors_int_travertine' }),
+    hallFloor: () => S({ map: ashlarTex({ base: [184, 140, 98], tile: 1, bw: 0.5, bh: 0.5, bond: 0, joint: 0.008, vary: 16, seed: 93, px: 256 }), roughness: 0.62, envMapIntensity: 0.6, name: 'honors_int_travertine' }),
     // the courtyard piers sit in the hall's shade: a little emissive from the brick map so they read red, not black (web-4)
     brickInt: () => S({ map: brick.map, normalMap: brick.normalMap, color: 0xffffff, emissiveMap: brick.map, emissive: 0x6a5048, emissiveIntensity: 1, roughness: 0.82, name: 'honors_int_brick' }),
     veil: () => new MeshBasicMaterial({ ...VEIL, color: 0xd4d4d0, name: 'honors_int_daylight_veil' }),
-    art: () => S({ map: artTex(), roughness: 0.6, name: 'honors_int_art' }),
+    art: () => S({ map: art.tex(), roughness: 0.6, name: 'honors_int_art' }),
     wall: () => S({ color: 0xece6da, roughness: 0.9, name: 'honors_int_plaster' }),
     ceiling: () => S({ color: 0xf1eee8, emissive: 0xfff4e6, emissiveIntensity: 0.12, roughness: 0.95, name: 'honors_int_ceiling' }), // emissive: bounce off the pale vault
     wood: () => S({ color: 0x88432a, roughness: 0.42, name: 'honors_int_mahogany' }),
@@ -417,11 +424,11 @@ export function honorsInterior({ brick, glass, wins = [] }) {
     // the portal doors, the lobby's street windows (north, Russell St), the courtyard doors and the Great Hall bays
     entrances: [[-460.75, 14.6, 1.6], [-467, 16.2, 2], [-454, 16.2, 2], [-450, 20, 2], [-450, 35, 2], [-472.2, 57.5, 2], [-472.2, 43.5, 3.5], [-472.2, 50.5, 3.5], [-472.2, 64.5, 3.5]],
     // world: the lazy materials (and their canvas textures) one per slice while the camera approaches (hotspots.js warmList)
-    warm: materials,
-    // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
+    warm: [art.a, art.b, materials],
+    // world: build in slices (~4 ms a frame, so a slice plus its last step stays under 8 ms); one build only (a re-entry gets the same promise)
     build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      await runPlan(plan(K, true, wins), 6);
+      await runPlan(plan(K, true, wins), 4);
       const { tris } = K.finish();
       // no sun-shadow casting: the shell shades the rooms, and 19 meshes in the cascades were +58 draws outside
       K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // world: no sun-shadow streaks inside

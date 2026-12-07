@@ -469,7 +469,9 @@ Nothing new is downloaded into the game for these buildings except the statue GL
 | `public/campus/hotspots/academic-eng/carpet-blue.jpg` (512²) | lawson interior carpet | https://ambientcg.com/view?id=Carpet012 | ambientCG | CC0 |
 | interior canvas textures (acoustic tile grid, pebble carpet pattern, bulletin boards) | lawson interior | generated in code | n/a | n/a |
 | interior canvas textures (Apollo CM skin with UNITED STATES lettering and flag, white wall panels, polished concrete mottle) | arms interior | generated in code | n/a | n/a |
-| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench) | see the rows above | ambientCG | CC0 |
+| `public/campus/hotspots/academic-eng/maple.jpg` (reused, no new file) | arms interior (bench, doors, lectern; tinted dark for the lecture hall's walnut tables and acoustic panels) | see the rows above | ambientCG | CC0 |
+| interior canvas textures (drawn roller blinds, Hohmann-transfer lecture slide) | arms interior (lecture hall) | generated in code | n/a | n/a |
+| Armstrong Hall interior reference photos (not shipped) `reference/alt/arms/interior/` | `reference/alt/arms/interior/sources.txt` (new: planetkushal on Flickr, the capsule; Lokyam on Commons, the lunar sample display) | various | planetkushal CC BY-NC-SA 2.0 (needs-clearance); Lokyam CC BY-SA 4.0; others as listed there |
 | `public/campus/hotspots/academic-eng/granite-tile.jpg` (1024², 1.8 m per tile) | msee interior floor and stair treads | https://polyhaven.com/a/granite_tile_03 | Charlotte Baglioni (Poly Haven) | CC0 |
 | `public/campus/hotspots/union/limestone-buff.jpg`, `academic-eng/maple.jpg` (reused, no new file) | msee interior (wainscot, parapets, columns, cheeks; doors, café wall) | recorded by their owners (union team) and in the rows above | see there | see there |
 | interior canvas textures (bronze "Max W. Brown Atrium" letters, Rice Design Studio band lettering) | msee interior | generated in code | n/a | n/a |

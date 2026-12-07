@@ -1,23 +1,26 @@
-// Neil Armstrong Hall of Engineering: walk-in main atrium (team alt/academic-eng). Lazy interior (hifi/hotspots.js "Lazy
-// interiors": colliders eager, meshes lazy): armsInterior(ctx) runs plan() once on a DRY interior kit (colliders,
-// interiorBoxes, navOpen, light descriptors) and returns build(), which re-runs plan() on a MESH-ONLY kit with the real
-// materials the first time the camera comes near. plan() is deterministic.
+// Neil Armstrong Hall of Engineering: walk-in main atrium and ground floor (team alt/academic-eng). Lazy interior
+// (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): armsInterior(ctx) runs plan() once on a DRY interior kit
+// (colliders, interiorBoxes, navOpen, light descriptors) and returns build(), which re-runs plan() (a generator, a few ms a
+// frame) on a MESH-ONLY kit with the real materials the first time the camera comes near. plan() is deterministic. Past the
+// atrium's south opening, lib/alt-academic-eng-int-arms-wing.js adds the lounge, the west-wing corridor and the large lecture
+// hall (reference/hifi-v2/interiors/arms/layout-spec.md).
 // Frame: kit origin [0, 0], yaw 0 (local = world x/z). The dry kit is at the module's world baseY (colliders in world y);
 // the mesh kit is at 0 because the loader parents the group under arms.js's group (at baseY). Lights are re-based to it.
 // Space (reference/alt/arms/interior/: the CC0 Commons capsule photo + two Flickr photos, sources.txt): the NW corner of the
 // bar, a full-height glass atrium under the copper-red roof frame. The Apollo command module replica hangs apex-up on four
 // cables under a skylight that shows the frame's red "A" plane; white ladder trusses stand inside the west and north glass,
 // the east side is the reflective interior glazing of the offices with dark spandrels, the south side a white panel wall
-// with a grey panel vestibule (glass doors, exit sign) and a louvre strip. An open steel stair climbs north along the east
+// with a full-width opening into the ground-floor lounge and a louvre strip. An open steel stair climbs north along the east
 // glazing to a landing in the NE corner (inferred: no plan found). Polished grey floor, a bench by the west glass.
 import { LatheGeometry, Mesh, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector2 } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
+import { planWing } from './alt-academic-eng-int-arms-wing.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial, parallaxGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
 
-// heights above the module ground: floor, glass top (arms.js ATR_TOP), ceiling deck, roof collider top, stair landing
-const FL = 0.15, TOP = 16.6, DECK = 17.9, ROOF = 18.3, LAND = 4.8;
+// heights above the module ground: floor, glass top (arms.js ATR_TOP), ceiling deck, roof collider top, stair landing,
+const FL = 0.15, TOP = 16.6, DECK = 17.9, ROOF = 18.3, LAND = 4.8, LC = 4.4; // LC: the lounge ceiling (wing module)
 const SKY = [-141.5, -428.5, -130.5, -418.5]; // skylight under the roof frame's NW "A" hole (red plane + soffit above)
 const CAP = [-137.6, 7.2, -424.6], TILT = 0.12; // command module: heat-shield centre, tilt about x
 // open stair along the east glazing, climbing north (-z) to the NE landing
@@ -75,24 +78,59 @@ function capsuleTex() { // Apollo CM replica skin: u around (0.5 faces north), v
     for (const u of [0.125, 0.375, 0.625, 0.875]) { g.fillRect(u * w - 14, Y(0.6) - 12, 28, 24); g.fillStyle = '#3a3d40'; g.fillRect(u * w - 4, Y(0.6) - 4, 8, 8); g.fillStyle = '#7d8183'; }
   });
 }
-function materials() {
+function blindsTex() { // drawn roller blinds over the hall's front glazing, daylight behind: u = one 2.4 m bay, v = 0.8..3.8 m
+  return canvasTex(256, 256, (g, w, h) => {
+    const R = rng(1203), gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#efe6d2'); gr.addColorStop(0.5, '#e6dcc6'); gr.addColorStop(1, '#d8cdb6');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { const l = 190 + R() * 50; g.fillStyle = `rgba(${l},${l - 8},${l - 22},0.10)`; g.fillRect(R() * w, R() * h, 1, 2 + R() * 6); }
+    g.fillStyle = 'rgba(90,80,64,0.35)'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 5, w, 5); // head box, bottom bar
+    g.fillStyle = 'rgba(90,80,64,0.18)'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); // side gaps
+  }, { repeat: false });
+}
+function screenTex() { // the projected slide (1024 x 512): a Hohmann transfer between two circular orbits
+  return canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#f4f3ee'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c4a46a'; g.fillRect(0, 0, w, 12); // gold rule
+    g.fillStyle = '#1d1d1f'; g.font = 'bold 48px sans-serif'; g.fillText('Hohmann transfer orbit', 50, 82);
+    g.font = '28px sans-serif'; g.fillStyle = '#3a3a3e';
+    g.fillText('a\u209c = (r\u2081 + r\u2082) / 2', 50, 150); g.fillText('\u0394v\u2081 = \u221a(\u03bc/r\u2081) (\u221a(2r\u2082/(r\u2081+r\u2082)) \u2212 1)', 50, 196);
+    g.fillText('\u0394v\u2082 = \u221a(\u03bc/r\u2082) (1 \u2212 \u221a(2r\u2081/(r\u2081+r\u2082)))', 50, 242); g.fillText('t = \u03c0 \u221a(a\u209c\u00b3/\u03bc)', 50, 288);
+    const cx = 770, cy = 290, r1 = 70, r2 = 170;
+    g.lineWidth = 3; g.strokeStyle = '#7a8796';
+    for (const r of [r1, r2]) { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke(); }
+    g.strokeStyle = '#c0392b'; g.setLineDash([12, 8]); g.beginPath(); // the transfer half-ellipse, periapsis at r1 (right), apoapsis at r2
+    g.ellipse(cx - (r2 - r1) / 2, cy, (r1 + r2) / 2, Math.sqrt(r1 * r2), 0, 0, Math.PI, true); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#2b5c9a'; g.beginPath(); g.arc(cx, cy, 20, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1d1d1f'; for (const [x, t] of [[cx + r1, '\u0394v\u2081'], [cx - r2, '\u0394v\u2082']]) { g.beginPath(); g.arc(x, cy, 7, 0, Math.PI * 2); g.fill(); g.fillText(t, x + (x > cx ? 12 : -64), cy + 36); }
+  }, { repeat: false });
+}
+function materials(T) {
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
-  const pt = panelTex();
-  return {
-    floor: std({ map: rep(concreteTex(), 1 / 6), color: 0xc6c8ca, roughness: 0.16, metalness: 0.05, envMapIntensity: 0.8, emissive: 0x242526 }),
-    panel: std({ map: rep(pt, 1 / 2.4, 1 / 3.0), roughness: 0.6, emissive: 0x2c2c2a }),
-    vest: std({ map: rep(pt.clone(), 1 / 2.4, 1 / 3.0), color: 0xc4c2bc, roughness: 0.6, metalness: 0.05, emissive: 0x3c3b38 }),
+  // 6 own textures at most (STRICT): the walnut is the maple map tinted dark, the carpet a flat colour
+  const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
+  const M = {
+    floor: std({ map: rep(T.conc, 1 / 6), color: 0xc6c8ca, roughness: 0.16, metalness: 0.05, envMapIntensity: 0.8, emissive: 0x242526 }),
+    panel: std({ map: rep(T.pt, 1 / 2.4, 1 / 3.0), roughness: 0.6, emissive: 0x2c2c2a }),
+    hwall: std({ color: 0xe8e4dc, roughness: 0.9, emissive: 0x1c1b19 }),
+    carpet: std({ color: 0x4e5666, roughness: 0.98 }),
+    walnut: std({ map: maple, color: 0x8a5a3c, roughness: 0.6 }),
+    fabric: std({ color: 0x3c4658, roughness: 0.95 }),
+    sofa: std({ color: 0x4a5160, roughness: 0.92 }),
+    blinds: new MeshStandardMaterial({ map: T.bl, emissive: 0xffffff, emissiveMap: T.bl, emissiveIntensity: 0.45, roughness: 0.95 }),
+    screen: new MeshStandardMaterial({ map: T.sc, emissive: 0xffffff, emissiveMap: T.sc, emissiveIntensity: 0.55, roughness: 0.9 }),
     glaze: parallaxGlassMaterial({ color: 0x7c9698, room: [4, 4.4, 6], lit: 0.5, seed: 21, strength: 0.4, fresnel: 2.4, metalness: 0.55, envMapIntensity: 2.4, roughness: 0.03, name: 'arms_int_glaze' }),
     glass: clearArchGlassMaterial({ name: 'arms_int_glass' }),
     steel: std({ color: 0xe2e4e4, roughness: 0.45, metalness: 0.35 }),
     dark: std({ color: 0x2a2d31, roughness: 0.55, metalness: 0.35 }),
-    capsule: (() => { const t = capsuleTex(); return std({ map: t, emissiveMap: t, roughness: 0.45, metalness: 0.1, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: 0.4 }); })(), // emissive: the underside reads light grey in shade, as in the photos
+    capsule: (() => { const t = T.cap; return std({ map: t, emissiveMap: t, roughness: 0.45, metalness: 0.1, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: 0.4 }); })(), // emissive: the underside reads light grey in shade, as in the photos
     ceiling: std({ color: 0xd6d8d8, roughness: 0.9, emissive: 0x262626 }),
     light: new MeshStandardMaterial({ name: 'arms_int_downlight', color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 2.0, roughness: 0.4 }),
-    wood: std({ map: rep(tex('hotspots/academic-eng/maple.jpg'), 0.8), color: 0xd9b48a, roughness: 0.5 }),
+    wood: std({ map: maple, color: 0xd9b48a, roughness: 0.5 }),
     exit: new MeshStandardMaterial({ name: 'arms_int_exit', color: 0xff3a2a, emissive: 0xff2010, emissiveIntensity: 1.6 }),
-    lit: new MeshStandardMaterial({ name: 'arms_int_lit', color: 0xd8d4cc, emissive: 0x8a8780, emissiveIntensity: 1.0, roughness: 0.8 }),
   };
+  for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = `arms_int_${k}`; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
+  return M;
 }
 
 // ---------------------------------------------------------------- geometry helpers
@@ -157,31 +195,46 @@ const capPt = (x, y, z) => { const c = Math.cos(TILT), s = Math.sin(TILT); retur
 export function armsInterior(ctx) {
   const o = { origin: [0, 0], yaw: 0, name: 'arms_interior', surface: 'concrete' };
   const D = createInterior({ ...o, baseY: ctx.baseY, dry: true });
-  plan(D, true, ctx);
+  runPlan(plan(D, true, ctx));
   const res = D.finish();
   for (const l of res.lights) l.position.y -= ctx.baseY; // parentless lights join arms.js's group (at baseY)
   const W = face(ctx.O, ctx.L);
+  let building = null;
   const interior = {
-    anchor: [-137, -425], radius: 120, show: 40,
+    anchor: [-135, -412], radius: 120, show: 40,
+    // the courtyard curtain wall is one opaque parallax pane, so the lounge has no outside view in: atrium doors only
     entrances: ctx.doors.map((s) => [...W.P(s, 0), ctx.baseY + 1.5]),
     build: () => {
-      const K = createInterior({ ...o, baseY: 0, meshOnly: true, materials: materials() });
-      plan(K, false, ctx);
-      const { tris } = K.finish();
-      const lg = new LatheGeometry(capsuleProfile(40), 48);
-      lg.rotateX(TILT); lg.translate(CAP[0], CAP[1], CAP[2]);
-      const cm = new Mesh(lg, K.mat('capsule')); cm.name = 'arms_int_capsule';
-      K.group.add(cm);
-      K.group.userData.tris = tris + lg.index.count / 3;
-      K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
-      interior.built = K.group;
-      return { group: K.group };
+      if (building) return building;
+      building = (async () => {
+        // one canvas per frame (the capsule skin alone is a few ms), then the plan a few ms a frame
+        const T = {};
+        await frame(); T.pt = panelTex();
+        await frame(); T.conc = concreteTex();
+        await frame(); T.cap = capsuleTex();
+        await frame(); T.bl = blindsTex(); T.sc = screenTex();
+        await frame();
+        const K = createInterior({ ...o, baseY: 0, meshOnly: true, materials: materials(T) });
+        await runPlan(plan(K, false, ctx), 4);
+        const lg = new LatheGeometry(capsuleProfile(40), 48);
+        lg.rotateX(TILT); lg.translate(CAP[0], CAP[1], CAP[2]);
+        const cm = new Mesh(lg, K.mat('capsule')); cm.name = 'arms_int_capsule';
+        K.group.add(cm);
+        const { tris } = K.finish();
+        K.group.userData.tris = tris + lg.index.count / 3;
+        K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); // the shell shades it; interior meshes in the sun cascades only cost draws outside
+        interior.built = K.group;
+        return { group: K.group };
+      })();
+      return building;
     },
   };
   return { solids: res.solids, boxes: res.boxes, interiorBoxes: res.interiorBoxes, lights: res.lights, navOpen: res.navOpen, interior };
 }
 
-function plan(K, dry, c) {
+const frame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 16)));
+
+function* plan(K, dry, c) {
   const B = (k) => K.buf(k);
   const box = (x0, z0, x1, z1, y0, y1, op = {}) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, op);
   const fx = (x0, y0, z0, x1, y1, z1, k) => { if (!dry) K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0); };
@@ -210,6 +263,7 @@ function plan(K, dry, c) {
   K.collide(ATRF, TOP, ROOF, fl);
   K.trussBay({ x0: -144.8, z0: -431.9, x1: -128.1, z1: -417.5 }, 16.55, { depth: 1.2, spacing: 3, mat: 'steel', member: 0.14 });
 
+  yield;
   // ---------------------------------------------------------------- glass: west (doors), north; colliders split at the doors
   const doors = c.doors.map((s) => [s - 1.25, s + 1.25]);
   if (!dry) {
@@ -247,6 +301,7 @@ function plan(K, dry, c) {
   ladder(N1, 2.93);
   for (const s of [1.54, 4.63, 7.72]) ladder(N2, s);
 
+  yield;
   // ---------------------------------------------------------------- east: reflective office glazing, spandrels, mullions
   if (!dry) {
     const zA = zN, zS = ZS;
@@ -260,29 +315,23 @@ function plan(K, dry, c) {
     fx(XE - 0.08, LAND + 0.95, -430.1, XE - 0.03, LAND + 1.05, -429.9, 'steel');
   }
 
-  // ---------------------------------------------------------------- south: white panel wall, louvre strip, grey vestibule
+  // ---------------------------------------------------------------- south: white panel wall over a full-width opening into
+  // the lounge (plan), louvre strip
+  const OX0 = -144.6, OX1 = -128.6, ZL = ZS + 0.3;
   if (!dry) {
-    wq(B('panel'), [ATRI[0][0], ZS], [XE, ZS], FL, DECK, [0, -1]);
-    wq(B('dark'), [-129.1, ZS - 0.01], [-128.4, ZS - 0.01], 1.2, 15.8, [0, -1]);
-    for (let y = 1.3; y < 15.75; y += 0.25) K.box(B('steel'), -128.75, y, ZS - 0.06, 0.66, 0.04, 0.09);
+    const Pn = B('panel'), Hw = B('hwall');
+    wq(Pn, [ATRI[0][0], ZS], [OX0, ZS], FL, DECK, [0, -1]);
+    wq(Pn, [OX0, ZS], [OX1, ZS], LC, DECK, [0, -1]);
+    wq(Pn, [OX1, ZS], [XE, ZS], FL, DECK, [0, -1]);
+    wq(B('dark'), [-129.1, ZS - 0.01], [-128.4, ZS - 0.01], 4.6, 15.8, [0, -1]);
+    for (let y = 4.7; y < 15.75; y += 0.25) K.box(B('steel'), -128.75, y, ZS - 0.06, 0.66, 0.04, 0.09);
+    wq(Hw, [OX0, ZS], [OX0, ZL], FL, LC, [1, 0]); wq(Hw, [OX1, ZS], [OX1, ZL], FL, LC, [-1, 0]); // jambs
+    wq(Hw, [-145.11, ZL], [OX0, ZL], FL, LC, [0, 1]); wq(Hw, [OX1, ZL], [XE + 0.39, ZL], FL, LC, [0, 1]); // lounge side
   }
-  { const x0 = -141.8, x1 = -136.6, zf = -419.8, yt = FL + 3.0, d0 = -139.3, d1 = -137.5;
-    if (!dry) {
-      const V = B('vest');
-      wq(V, [x0, zf], [x0, ZS], FL, yt, [-1, 0]); wq(V, [x1, zf], [x1, ZS], FL, yt, [1, 0]);
-      fillShape(V, [[x0, zf], [x1, zf], [x1, ZS], [x0, ZS]], [], yt);
-      wq(V, [x0, zf], [-139.8, zf], FL, yt, [0, -1]); wq(V, [-137.0, zf], [x1, zf], FL, yt, [0, -1]);
-      wq(V, [-139.8, zf], [-137.0, zf], FL + 2.4, yt, [0, -1]);
-      wq(B('lit'), [-139.8, zf + 0.6], [-137.0, zf + 0.6], FL, FL + 2.4, [0, -1]); // lit lobby beyond the glass
-      wq(B('ceiling'), [-139.8, zf], [-139.8, zf + 0.6], FL, FL + 2.4, [1, 0]); wq(B('ceiling'), [-137.0, zf], [-137.0, zf + 0.6], FL, FL + 2.4, [-1, 0]);
-      wq(B('glass'), [-139.8, zf + 0.04], [-137.0, zf + 0.04], FL, FL + 2.4, [0, -1]);
-      for (const x of [-139.8, d0, (d0 + d1) / 2, d1, -137.0]) fx(x - 0.03, FL, zf - 0.02, x + 0.03, FL + 2.4, zf + 0.06, 'steel');
-      fx(-139.8, FL + 2.34, zf - 0.02, -137.0, FL + 2.4, zf + 0.06, 'steel'); fx(-139.8, FL, zf - 0.02, -137.0, FL + 0.08, zf + 0.06, 'steel');
-      for (const x of [(d0 + d1) / 2 - 0.18, (d0 + d1) / 2 + 0.18]) fx(x - 0.015, FL + 0.8, zf - 0.08, x + 0.015, FL + 1.7, zf - 0.04, 'steel'); // pulls
-      fx(-139.05, FL + 2.52, zf - 0.07, -138.65, FL + 2.7, zf - 0.01, 'exit');
-    }
-    box(x0, zf, x1, ZS, 0, yt, { surface: 'metal' });
-  }
+  box(-145.3, ZS, OX0, ZL, 0, ROOF, { surface: 'metal' });
+  box(OX1, ZS, XE, ZL, 0, ROOF, { surface: 'metal' });
+  box(OX0, ZS, OX1, ZL, LC, ROOF, { surface: 'metal', noNav: true });
+  yield;
 
   // ---------------------------------------------------------------- bench by the west glass, plaque stand
   fx(-143.9, FL + 0.4, -421.4, -143.4, FL + 0.46, -419.6, 'wood');
@@ -293,6 +342,7 @@ function plan(K, dry, c) {
   fx(-141.0, FL, -421.4, -140.6, FL + 0.03, -421.0, 'dark');
   box(-141.0, -421.4, -140.6, -421.0, 0, FL + 1.07, { surface: 'metal', noNav: true });
 
+  yield;
   // ---------------------------------------------------------------- open stair (thin treads, open risers) to the NE landing
   const yU = (z) => Math.min(LAND + 0.06, FL + SH + ((ZB - z) / TR) * SH + 0.06); // stringer top line (tread nosings + 0.06)
   const z22 = ZB - (NST - 1) * TR;
@@ -325,23 +375,22 @@ function plan(K, dry, c) {
     beam('dark', p, [CAP[0] + Math.sin(a) * 2.6, 16.5, CAP[2] + Math.cos(a) * 2.6], 0.025);
   }
 
-  // ---------------------------------------------------------------- downlights (landing soffit, deck rim), lights (8), pools
+  // ---------------------------------------------------------------- downlights (landing soffit, deck rim), lights (3), pools
   if (!dry) {
     const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a1 = (i / 8) * Math.PI * 2, a0 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
     for (const x of [-131.0, -129.6]) for (const z of [-431.2, -429.9, -428.8]) disc(x, z, LAND - 0.356);
     for (let x = -143.5; x < -128.5; x += 2.5) for (const z of [-430.9, -419.0]) if (x < -131.5 || z > -425) disc(x, z, DECK - 0.006, 0.16);
     for (const z of [-428.5, -426, -423.5, -421]) disc(-133.0, z, DECK - 0.006, 0.16);
-    disc(-138.4, -419.0, FL + 2.99);
   }
   const lt = (x, y, z, i, d, col = 0xfff2e2) => K.light(x, y, z, { intensity: i, distance: d, color: col, decay: 1.6 });
-  lt(-137.6, 12.5, -424.6, 30, 24);
-  lt(-143, 14, -429, 20, 22); lt(-143, 14, -420, 20, 22); lt(-132, 14, -429, 20, 22); lt(-132, 14, -420, 20, 22);
-  lt(-130, 3.9, -430, 8, 8); lt(-139.2, 2.8, -419.0, 10, 8); lt(-130, 7.5, -430, 12, 12);
-  for (const [x, z, r] of [[-137.6, -424.6, 4.5], [-142.5, -428.5, 3], [-142.5, -420.5, 3], [-133, -421, 3], [-130.4, -430.1, 2.2], [-139, -418.9, 2]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.2 });
+  lt(-137.6, 12.5, -424.6, 30, 24); lt(-138, 14, -424.5, 40, 30); lt(-130, 3.9, -430, 8, 8); // 3 here + 5 in the wing = 8
+  for (const [x, z, r] of [[-137.6, -424.6, 4.5], [-142.5, -428.5, 3], [-142.5, -420.5, 3], [-133, -421, 3], [-130.4, -430.1, 2.2]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: 0.2 });
   K.lightPool(-129.9, -430.1, 1.6, { y: LAND + 0.012, intensity: 0.18 });
 
   // ---------------------------------------------------------------- camera containment, nav
   K.interior({ x0: -145.2, z0: -425, x1: XE, z1: ZS }, 0, ROOF);
   K.interior({ x0: -146.0, z0: -432.4, x1: XE, z1: -425 }, 0, ROOF);
   if (dry) K.navOpen.push([-144, -425, -131, -425, 12]);
+  yield;
+  yield* planWing(K, dry, c, { fillShape, wq });
 }

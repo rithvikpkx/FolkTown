@@ -92,7 +92,7 @@ The wow levers, in order of impact:
 4. **Vegetation, the biggest gap today:**
    - realistic trees at the 540 real OSM positions, with bark and leaf textures and wind sway (for example from EZ-Tree, an open-source three.js tree generator);
    - grass near the camera, hedges and flower beds.
-5. **Eye-level props:** Purdue's real benches, bins and bike racks (with bikes), lamp posts with Old Gold banners, building signs, blue-light emergency phones, scooters, planters, the Block P. Use free models where they exist, otherwise model them in Blender.
+5. **Eye-level props:** Purdue's real benches, bins and bike racks (with bikes), lamp posts with Old Gold banners, building signs, blue-light emergency phones, scooters, planters, the Block P. Use free models where they exist, otherwise model them in Blender. (Note: Blender is no longer used (owner decision, Ojas, 7 December 2026; see `AGENTS.md`); build missing props in code instead.)
 6. **Life and sound:**
    - **motion:** flags, banners, birds, falling leaves, the pond surface;
    - **sound:** **Bell Tower chimes**, footsteps that change by surface, echo between buildings.

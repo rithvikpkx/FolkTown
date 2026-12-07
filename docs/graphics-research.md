@@ -90,7 +90,7 @@ All rows reported, not tested. Nothing was generated and no account was made.
 
 Judgment: AI meshes are useful for one-off props (a statue, a sign, a piece of plaza furniture). They are a poor fit for guns and buildings, where straight edges, exact parts and correct proportions are the whole point, and a free scanned-grade asset usually beats them. No local model is practical on the baseline machine.
 
-If one is used, the clean-up is: decimate or retopologise in Blender, unwrap, bake the high-poly normals onto the low-poly mesh, fix roughness and metalness, then compress with glTF-Transform. Estimate one to three hours per asset; this needs Blender, which is not installed on this machine (`which blender` finds nothing) and was not installed.
+If one is used, the clean-up is: decimate or retopologise in Blender, unwrap, bake the high-poly normals onto the low-poly mesh, fix roughness and metalness, then compress with glTF-Transform. Estimate one to three hours per asset; this needs Blender, which is not installed on this machine (`which blender` finds nothing) and was not installed. **Note:** Blender is no longer used (owner decision, Ojas, 7 December 2026; see `AGENTS.md`); do this clean-up with node tools (`gltf-transform` simplify/weld, `ktx`) instead.
 
 ## 5. Purdue buildings: routes ranked
 
@@ -189,7 +189,7 @@ Steps 1 and 2 are the cheapest large gains and need no decision from the owner.
 2. **Photograph the landmarks?** Four sides plus details for WALC, the Bell Tower and the Engineering Mall fronts. This is the main lever for buildings.
 3. **Accept a 30 fps floor for High and Ultra,** keeping 45 fps at Medium?
 4. **Paid routes:** none is needed now. Meshy Pro is $20 a month if AI props are wanted later; realistic rigged soldiers are the one place a paid asset may be worth it.
-5. **Install Blender and the `ktx` tool** on the build machine? Both are free. Blender is needed for decimating heavy models and any bake.
+5. **Install Blender and the `ktx` tool** on the build machine? Both are free. Blender is needed for decimating heavy models and any bake. **Answered:** no Blender (owner decision, Ojas, 7 December 2026; see `AGENTS.md`); `ktx` and node tools only.
 6. **Megascans:** worth an Epic account only if Epic confirms browser delivery is allowed.
 
 ## 12. Evidence gaps

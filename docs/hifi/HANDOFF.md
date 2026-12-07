@@ -99,7 +99,7 @@ Per-team reports, with stats, ledgers and gaps: `docs/hifi/<team>*.md`. Render-v
 - `tools/hifi/set-views.py <viewpoints.json>`: the source of truth for fast-travel eyes, entered as `id: (eyeX, eyeZ, lookX, lookZ, centre)`, which it converts to yaw and distance. Edit the VIEWS dict rather than the JSON.
 - `tools/hifi/batch.sh <team...>`: merges the `hifi/<team>` tips, applies the viewpoints, runs both checks one after the other, and pushes only if both pass.
 - Shots and poses: `tools/saltline-hotspot-shots.mjs` with `tools/hifi-poses/<team>.json`; `tools/hotspot-sidebyside.py`.
-- Other tools: Blender at `/opt/homebrew/bin/blender`; gh at `/opt/homebrew/bin/gh`.
+- Other tools: gh at `/opt/homebrew/bin/gh`. Blender is no longer used (owner decision, Ojas, 7 December 2026; see `AGENTS.md`).
 - Coordinate system: origin at the Bell Tower centroid; x east, z south, metres (`docs/hifi-map.md`). Hotspot contract: `docs/hifi-map.md`.
 - Antigravity permissions: this is an enterprise account and the admin has disabled Turbo mode. Allow rules are in `~/.gemini/config/config.json` (backups `.bak-20261201` and `.bak2-20261201`). Do not try to bypass the policy. Avoid `regex:` file-glob grants, which cause a "globs not supported" sandbox error.
 

@@ -74,7 +74,7 @@ entrances and signage must match the reference photos. Workflow per building:
 - Holes check: `node tools/hotspot-holes.mjs` (see the file for args).
 - Full game checks: `npx -y pnpm@12.18.0 --filter @folktown/saltline build`, then
   `node tools/saltline-check.mjs` and `PAGE='index.html?walk=1' node tools/saltline-check.mjs`.
-- Blender is at `/opt/homebrew/bin/blender` (headless `blender -b -P script.py`).
+- Blender is no longer used (owner decision, Ojas, 7 December 2026; see `AGENTS.md`): no Blender models, scenes, scripts or bakes, even though a copy is still at `/opt/homebrew/bin/blender`.
 
 ## Assets
 

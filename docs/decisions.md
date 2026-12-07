@@ -31,7 +31,7 @@ Current decisions only. Where a later choice replaced an earlier one, only the l
 |---|---|
 | Baseline machine | MacBook Air M1, 16 GB. 45 fps floor |
 | Resolution | A pixel budget of about 1.2 million pixels by default (1× on the baseline machine). The render scale drops automatically when frames run long |
-| Assets | Assets first, code second. Any freely downloadable asset may be used without tracking licences in the repo. No bypassing paywalls, logins, DRM or scraping protection, and no ripping from commercial games or purchases. Many real photographs per building for reference and textures. Tools (Blender, `ktx`...) may be installed. Frame floor: Medium 45 fps, High and Ultra 30 fps |
+| Assets | Assets first, code second. Any freely downloadable asset may be used without tracking licences in the repo. No bypassing paywalls, logins, DRM or scraping protection, and no ripping from commercial games or purchases. Many real photographs per building for reference and textures. Tools (`ktx`...) may be installed, but Blender is not used for anything: no Blender models, scenes, scripts or bakes (owner decision, Ojas, 7 December 2026). Frame floor: Medium 45 fps, High and Ultra 30 fps |
 | Fidelity target | Textured surfaces with depth, real-time shadows, ambient occlusion, bloom, film tone mapping; proven by the prototype in `reference/` |
 | Visual reference | Saltline, a browser shooter built all in code. FolkTown should feel like it graphically. The parts in use are in `reference/saltline/`. See `docs/saltline-findings.md` |
 | Rendering pipeline | Saltline's: eye adaptation, wide bloom, ambient-only occlusion, contact-hardening shadows, ray-marched haze with light shafts, GPU-generated textures, and a start-up self test with fallbacks |

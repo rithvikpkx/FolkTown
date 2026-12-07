@@ -30,6 +30,8 @@ Measured in-engine (`window.__stats`), with no console errors:
 | near (≤200 m) | 74,878 (figure 69,764 + pedestal, shrubs, light, railings, ground) | 11 | `statue.glb` 433 KB |
 | far (>200 m) | 2,782 (figure 2,600 + pedestal loft + pole + ground) | 6 | `statue-far.glb` 24 KB |
 
+> **Note:** Blender is no longer used (owner decision, Ojas, 7 December 2026; see `AGENTS.md`). Do not rerun the Blender rebuild below; it is kept as a record of how the shipped GLBs were made. For a Blender-free route, see the numpy port in `tools/alt-academic-eng/armstrong-statue.py`.
+
 **Rebuilding the GLBs.** The Blender script reads the MakeHuman files from `/tmp/g7s/mh/`, which is not in the repo. Re-download them first (URLs in the ledger), then run:
 
 ```sh

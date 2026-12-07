@@ -50,7 +50,7 @@ The campus frame matches `makeProjector` (origin Bell Tower, lat 40.42729, lon -
 
 ## Viewing the result
 
-Open `data/google/mall-area.glb` in any glTF viewer (https://gltf-viewer.donmccurdy.com or Blender, File, Import, glTF). Look at `mall-area-topdown.png` for the footprint overlay. `report.json` `alignment` gives how far the Google geometry is from `data/campus.json` (`google = campus + (dx, dz)` metres, rough: it compares cells taller than 8 m, so trees add noise, and reports the overlap score before and after).
+Open `data/google/mall-area.glb` in any glTF viewer (https://gltf-viewer.donmccurdy.com or Blender, File, Import, glTF; agents: not Blender, which is no longer used (owner decision, Ojas, 7 December 2026; see `AGENTS.md`)). Look at `mall-area-topdown.png` for the footprint overlay. `report.json` `alignment` gives how far the Google geometry is from `data/campus.json` (`google = campus + (dx, dz)` metres, rough: it compares cells taller than 8 m, so trees add noise, and reports the overlap score before and after).
 
 ## What to send back to the orchestrator
 

@@ -7,6 +7,8 @@ loads it, tints it with the team colour, puts a weapon in its right hand and a n
 and plays its clips. If a file breaks a rule here, the game falls back to the built-in figure (the one
 the bots use).
 
+Agents must not use Blender for anything (owner decision, Ojas, 7 December 2026; see `AGENTS.md`); the Blender steps on this page are for the humans making avatars.
+
 Check every file before you hand it over:
 
 ```sh

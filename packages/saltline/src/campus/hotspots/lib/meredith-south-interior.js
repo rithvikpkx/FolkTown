@@ -46,19 +46,9 @@ function acoTex(base, grid, dots) { // 1.2 m: 2 x 2 lay-in fissured tiles (0.6 m
   g.fillStyle = grid; for (const k of [0, 128]) { g.fillRect(k, 0, 3, 256); g.fillRect(0, k, 256, 3); }
   return tex(c, 1 / 1.2, 1 / 1.2);
 }
-const acoCTex = () => acoTex('#45474a', '#2b2c2e', ['rgba(20,20,22,.3)', 'rgba(130,130,134,.16)']); // ms-13: charcoal
-const acoWTex = () => acoTex('#ebe9e3', '#cfcbc2', ['rgba(120,112,98,.2)', 'rgba(255,255,255,.35)']); // ms-14: white
-function tileTex() { // ms-13 backsplash: tumbling-block mosaic (white top, grey and charcoal sides), 0.15 m hexagons; 0.3 x 0.52 m
-  const W = 128, H = 222, w = 64, r = 37, c = cv(W, H), g = c.getContext('2d');
-  g.fillStyle = '#c8c8c4'; g.fillRect(0, 0, W, H); g.strokeStyle = '#d4d4d0'; g.lineWidth = 2; g.lineJoin = 'round';
-  const face = (pts, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); g.fill(); g.stroke(); };
-  for (let j = -1; j <= 5; j++) for (let i = -1; i <= 2; i++) {
-    const cx = i * w + (j & 1 ? w / 2 : 0), cy = j * 1.5 * r, P = [cx, cy];
-    const T = [cx, cy - r], UR = [cx + w / 2, cy - r / 2], LR = [cx + w / 2, cy + r / 2], Bo = [cx, cy + r], LL = [cx - w / 2, cy + r / 2], UL = [cx - w / 2, cy - r / 2];
-    face([P, UL, T, UR], '#f4f4f0'); face([P, UL, LL, Bo], '#b4b4b0'); face([P, Bo, LR, UR], '#76767a');
-  }
-  return tex(c, 1 / 0.3, 1 / 0.5196);
-}
+// one canvas for both lay-in ceilings (perf: interior textures <= 6): drawn white (ms-14); the charcoal kitchen ceiling (ms-13)
+// is the same canvas under a material tint (materials()) that maps its base colour exactly onto the charcoal
+const acoWTex = () => acoTex('#ebe9e3', '#cfcbc2', ['rgba(120,112,98,.2)', 'rgba(255,255,255,.35)']);
 // atlas 1024 x 512: EXIT, the lobby TV, the kitchen bulletin board, the lobby sign, the study whiteboard
 const AW = 1024, AH = 512, auv = (x0, y0, x1, y1) => { const u0 = (x0 + 1) / AW, u1 = (x1 - 1) / AW, v1 = 1 - (y0 + 1) / AH, v0 = 1 - (y1 - 1) / AH; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 const UV = { exit: auv(0, 0, 128, 48), tv: auv(0, 64, 512, 352), board: auv(512, 0, 1024, 320), sign: auv(512, 320, 1024, 384), wb: auv(0, 352, 512, 512) };
@@ -99,7 +89,7 @@ function atlasTex() {
   g.fillStyle = '#b8261e'; g.font = `20px ${mk}`; g.fillText('Floor meeting FRI 9 PM!', 290, 482);
   const t = tex(c); t.wrapS = t.wrapT = ClampToEdgeWrapping; t.anisotropy = 4; return t;
 }
-const TEXF = { acoC: acoCTex, acoW: acoWTex, tile: tileTex, at: atlasTex };
+const TEXF = { aco: acoWTex, at: atlasTex };
 const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
 /** materials, keyed for the kit (only called in build() or its warm-up) */
 function materials() {
@@ -112,15 +102,15 @@ function materials() {
     paint: std({ color: 0xf1f0eb, roughness: 0.88 }), pc: std({ vertexColors: true, roughness: 0.7 }),
     conc: std({ map: ft('hifi/g5-farwest/concrete034-c.jpg', 1 / 2.5), color: 0xa4a6a8, roughness: 0.32 }), // polished concrete (ms-13)
     carpet: std({ map: ft('hifi/dn-interiors/ms-carpet.jpg', 1), roughness: 0.95 }),
-    acoC: std({ map: tx('acoC'), roughness: 0.95 }), acoW: std({ map: tx('acoW'), roughness: 0.95 }),
+    acoC: std({ map: tx('aco'), roughness: 0.95 }), acoW: std({ map: tx('aco'), roughness: 0.95 }),
     quartz: std({ map: ft('hifi/dn-interiors/ms-quartz.jpg', 1 / 1.2), roughness: 0.2 }),
     gwood: std({ map: ft('hifi/dn-interiors/ms-greywood.jpg', 1), roughness: 0.55 }), maple: std({ map: ft('hifi/dn-interiors/ms-maple.jpg', 1), roughness: 0.5 }),
-    walnut: std({ map: ft('hifi/univ/oak.jpg', 1), color: 0x6a4a34, roughness: 0.55 }), tile: std({ map: tx('tile'), roughness: 0.25 }),
+    walnut: std({ map: ft('hifi/dn-interiors/ms-maple.jpg', 1), color: 0x512e16, roughness: 0.55 }), tile: std({ vertexColors: true, roughness: 0.25 }),
     steel: std({ color: 0xb4b8bc, roughness: 0.3, metalness: 0.75 }), frame: std({ color: 0x1c1d1f, roughness: 0.5, metalness: 0.3 }),
     bronze: std({ color: 0x8a6a44, roughness: 0.35, metalness: 0.8 }),
     glass, light: glow(0xfff6ea, null, 1.6), prints: std({ map: at, roughness: 0.5 }), screens: glow(0xffffff, at, 1.0),
   };
-  M.screens.color.set(0x111111); M.screens.map = at;
+  M.screens.color.set(0x111111); M.screens.map = at; { const c = M.acoC.color, w = c.clone().set(0xebe9e3); c.set(0x45474a); c.setRGB(c.r / w.r, c.g / w.g, c.b / w.b); } // #ebe9e3 -> #45474a
   for (const [k, m] of Object.entries(M)) { m.name = 'mersouth_' + k; if (k !== 'glass' && k !== 'light') m.userData.interior = true; }
   return M;
 }
@@ -128,7 +118,7 @@ function materials() {
 // ---------------------------------------------------------------- the plan (runs twice: dry kit now, meshOnly kit in build)
 function* plan(K) {
   const PI = Math.PI, R = rng(97), RJ = rng(211), WH = [1, 1, 1];
-  const Bk = (k) => (typeof k === 'string' ? K.buf(k, k === 'pc') : k);
+  const Bk = (k) => (typeof k === 'string' ? K.buf(k, k === 'pc' || k === 'tile') : k);
   const qn = (b, a, bb, c, d, n, uvs, col) => { if (b.c && !col) col = WH; if (dot(crs(sub(bb, a), sub(c, a)), n) >= 0) b.q(a, bb, c, d, 1, 1, uvs, col); else b.q(a, d, c, bb, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
   const obx = (k, cx, cy, cz, sx, sy, sz, ry, col) => { const b = Bk(k); K.box(b, cx, cy, cz, sx, sy, sz, ry, col ?? (b.c ? WH : undefined)); };
   const bx = (k, x0, y0, z0, x1, y1, z1, col) => obx(k, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, col);
@@ -178,6 +168,30 @@ function* plan(K) {
       if (dot(crs(sub(p1, p0), sub(p2, p0)), N(gx, gy, gz)) >= 0) Bb.tri(p0, p1, p2, z2, z2, z2, cc); else Bb.tri(p0, p2, p1, z2, z2, z2, cc);
     }
   };
+  // ms-13 backsplash at x = xb facing -x: tumbling-block mosaic (white top, grey and charcoal sides; 0.15 m hexagons, 0.3 x 0.5196 m
+  // repeat) as vertex-coloured faces over a grout quad, clipped to z0..z1 x y0..y1 (was a repeating 128 x 222 canvas; same layout)
+  const backsplash = (xb, z0, z1, y0, y1) => {
+    const b = Bk('tile'), n = [-1, 0, 0], sx = 0.3 / 128, sy = 0.5196 / 222, w = 64, r = 37, k = 0.9376; // px scale; faces inset by the 1 px grout
+    qn(b, [xb + 0.003, y0, z0], [xb + 0.003, y0, z1], [xb + 0.003, y1, z1], [xb + 0.003, y1, z0], n, undefined, lin(0xd4d4d0));
+    const clip = (poly, ax, v, keepLess) => { // Sutherland-Hodgman against one edge; points [z, y]
+      const o = [], inn = (p) => (keepLess ? p[ax] <= v : p[ax] >= v);
+      poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; if (inn(p)) o.push(p); if (inn(p) !== inn(q)) { const t = (v - p[ax]) / (q[ax] - p[ax]); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } });
+      return o;
+    };
+    const face = (pts, col) => {
+      const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+      let poly = pts.map(([px, py]) => [(cx + (px - cx) * k) * sx, -(cy + (py - cy) * k) * sy]);
+      for (const [ax, v, lt] of [[0, z0, false], [0, z1, true], [1, y0, false], [1, y1, true]]) if (poly.length) poly = clip(poly, ax, v, lt);
+      const P = poly.map(([z, y]) => [xb, y, z]);
+      for (let i = 1; i + 1 < P.length; i++) if (dot(crs(sub(P[i], P[0]), sub(P[i + 1], P[0])), n) >= 0) b.tri(P[0], P[i], P[i + 1], [0, 0], [0, 0], [0, 0], col); else b.tri(P[0], P[i + 1], P[i], [0, 0], [0, 0], [0, 0], col);
+    };
+    const TOP = lin(0xf4f4f0), LEFT = lin(0xb4b4b0), RIGHT = lin(0x76767a);
+    for (let j = Math.floor(-y1 / sy / (1.5 * r)) - 1; j <= Math.ceil(-y0 / sy / (1.5 * r)) + 1; j++) for (let i = Math.floor(z0 / sx / w) - 1; i <= Math.ceil(z1 / sx / w) + 1; i++) {
+      const cx = i * w + (j & 1 ? w / 2 : 0), cy = j * 1.5 * r, P = [cx, cy];
+      const T = [cx, cy - r], UR = [cx + w / 2, cy - r / 2], LR = [cx + w / 2, cy + r / 2], Bo = [cx, cy + r], LL = [cx - w / 2, cy + r / 2], UL = [cx - w / 2, cy - r / 2];
+      face([P, UL, T, UR], TOP); face([P, UL, LL, Bo], LEFT); face([P, Bo, LR, UR], RIGHT);
+    }
+  };
   const downlight = (x, z, y, trim = 'paint') => { disc(trim, x, y - 0.002, z, 0.1, true, 12); disc('light', x, y - 0.008, z, 0.075, true, 12); };
 
   // ================================================================ floors, walls, ceilings
@@ -185,7 +199,7 @@ function* plan(K) {
   hp('carpet', SX0, SZ0, SX1, SZ1, F); hp('pc', LX0, SZ0, SX0, SZ1, F, false, C.lfloor);
   wallH('paint', 'z', KX0 + E, KZ0, KZ1, 0, CL, 1); // kitchen west
   wallH('paint', 'x', KZ0 + E, KX0, KX1, 0, CL, 1, [[SF[0], 0, SF[1], 3.0]]); hp('paint', SF[0], 174.22, SF[1], KZ0 + E, 3.0, true); // north, storefront
-  wallH('paint', 'z', KX1 - E, KZ0, KZ1, 0, CL, -1, [[174.9, 0, 178.96, 3.0]]); vq('tile', [KX1 - E - 0.004, 174.9], [KX1 - E - 0.004, 178.96], 0.92, 3.0, [-1, 0, 0], 174.9); // east, backsplash
+  wallH('paint', 'z', KX1 - E, KZ0, KZ1, 0, CL, -1, [[174.9, 0, 178.96, 3.0]]); backsplash(KX1 - E - 0.004, 174.9, 178.96, 0.92, 3.0); // east
   const PH_ = [[PX[0], 0, PX[1], PH], [WX[0], WY[0], WX[1], WY[1]]];
   wallH('paint', 'x', KZ1 - E, KX0, KX1, 0, CL, -1, PH_); // partition, kitchen face
   wallH('paint', 'x', SZ0 + E, LX0 + E, SX1 - E, 0, CL, 1, PH_); // partition, study and lobby face

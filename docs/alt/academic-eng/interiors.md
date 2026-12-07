@@ -9,22 +9,40 @@ Budget per building: 40 draws, 150k tris, 8 lights.
 Lib: `lib/alt-academic-eng-int-lawson.js`. Anchor (-241, -34), radius 120, show 40. Floor y 0.95 (the raised ground
 floor), gallery y 4.1, Commons ceiling 8.35 m above floor.
 
-Spaces
-- SE lobby behind the silver storefront on the chamfer: two pairs of glass doors (navOpen through both), 3.75 m soffit,
-  maple-clad walls, a bench.
-- CS Commons, double height. Six brushed stainless columns on black bases. The dropped S-curve soffit has the blue backlit
-  cove along its edge. Pebble carpet sits in terrazzo. There are blue tub chairs, orange cafe chairs and tables, a cafe
-  counter and bulletin boards. S and W galleries have a maple fascia, glass guards and a wood handrail, with dark lab
-  glazing behind.
-- Open maple stair: two straight runs with open treads and maple stringers. A half-round landing sits on a steel column.
-  Steps are 0.21 m or less and every step has a collider.
-- Study alcove inside the E curtain wall (tables along the glass). The upper floor of the curved wall is reachable from
-  the gallery.
+Plan-based layout (December 7, from the FMS floor plans LWSN floors 1 and 2; the plans are internal and not committed)
+- Registration: floor 1 world X = -226.46 - py, Z = -13.79 - px (plan metres); floor 2 X = -229.64 - py, same Z. The plan
+  W wall lands on x -251.0, the E wall on -233.8, the commons N wall on z -56.4. The plan's N end is 0.6 m longer than
+  the game footprint, so the plan is aligned to the S (storefront) end.
+- Entry (1H04) behind the silver storefront on the chamfer: two pairs of glass doors (navOpen through both), 3.75 m
+  soffit, maple walls, one bench.
+- Cafe 1114 (plan): quarter-round wall, centre (-249.75, -19.0), r 5.6, glazed on its N three segments, E wall at
+  x -244.15 with the door from the entry. Counter along x -249.6, cooler, menu boards, two tables.
+- Lobby 1H01 under 2H01 (plan): the 1122/1124 restroom block (x -242.4..-233.6, z -38.3..-25.9) is a closed solid with
+  the curved maple SW corner (centre (-236.7, -31.27), r 5.67) and closed doors (1118, 1120, two on the W face). The W wall
+  has bulletin boards, maple doors and the 1123 office glass.
+- Stair (plan): a U. Run 1 (x -247.15..-245.45) climbs N from z -34.7 to the half-round landing (centre (-245.1, -38.9),
+  R 2.2, y 2.05 on a steel column); run 2 (x -244.75..-243.05) climbs S back to z -34.7 at the 2nd floor (4.1). Ten
+  0.205 m steps per run, open treads, maple stringers, glass guard round the landing.
+- CS Commons (plan): double height (ceiling 8.35) N of the stair, between the W gallery and the curtain wall. Brushed
+  stainless columns at x -247.6 (z -34.5, -42.8, -52.0) carry the gallery edge. The dropped S-curve soffit (7.85) with the
+  blue backlit cove runs N of z = -45.6 + 2.6 sin(2pi(x + 247.3)/13.5). Pebble carpet set in terrazzo, four blue lounge
+  groups, round cafe tables along the curtain wall, meeting room 1142's doors (closed) in the N wall.
+- 2nd floor (plan): lobby 2H01 over the 1H01 lobby (x -251.0..-242.4, z -34.7..-25.6, ceiling 7.1, maple fascia along the
+  void), with doors to 2121, the 2116 suite, 2122 and 2123 (closed). The W gallery (x -251.0..-247.3) runs N to the
+  commons N wall in front of the 2133 lab glass (x -250.45), with the glass guard and wood rail at x -247.33.
+- Ways through: storefront -> entry -> cafe door; entry -> lobby -> run 1 -> landing -> run 2 -> 2H01 -> gallery; lobby ->
+  W aisle under 2H01 and the gallery -> commons -> curtain wall.
+- Lights (8): entry, cafe, lobby, stair void, commons S, two under the dropped soffit, 2H01. 9 interiorBoxes, 3 navDiscs.
 
 Exterior changes (`lawson.js`)
 - The storefront and curtain-wall glass are in a veil group that hides while the interior is shown.
-- The old full-footprint prism was replaced by perimeter colliders plus y-ranged solids: gallery decks, the core block,
-  the drum and the terrace deck. Collision changed, so the bake is stale for `lawson`.
+- Perimeter colliders plus y-ranged solids. With the plan layout the P1 prism now leaves the whole walk-in volume
+  (x -251.3..-233.6, z -15..-56.4) open, and the y-ranged solids are: cafe/entry block above the soffit, the pavilion and
+  its block, the tower, the restroom block (soffit to the top), the W wall strip, the 2H01 block above its ceiling, the
+  core over the gallery and the commons block above the commons ceiling. The old full-height S-wing block and the
+  under-gallery solid are gone. Exterior visuals are unchanged.
+- Collision changed (lawson.js and the interior lib), so the `lawson` bake is stale. Rect: x -251.3..-231.7,
+  z -56.4..-13.9.
 
 Polish pass (coordinator review, December 5)
 - The S-curve cove now glows clearly: emissive blue fascia strip, an emissive lip on the soffit underside, and an additive
@@ -38,11 +56,16 @@ Polish pass (coordinator review, December 5)
 - Black and white horizontal band with blue dots at gallery level.
 - Interior meshes cast no sun shadows (`castShadow = false`, same for cl50 and arms).
 
-Numbers (`tools/hifi/interior-perf.mjs lawson`, after the polish)
-- Interior: 21 meshes (draws), about 9.5k tris, 8 lights, lazy.
-- Inside, the whole scene is 879 calls and 2.08M tris at 77 fps (headless).
-- At 50 m, shipped is 1023 calls against 910 for the build with no interior (noisy baseline, see cl50).
-- Approach: worst frame 34.3 ms, no frame over 50 ms, 1 new program.
+Numbers (`tools/hifi/interior-perf.mjs lawson`, after the plan layout; the polish numbers before it were 21 meshes, 9.5k
+tris, 8 lights)
+- Interior: 21 meshes (draws), about 7.8k tris, 8 lights, lazy.
+- Inside, the whole scene is 830 to 882 calls and 1.67 to 1.81M tris at 85 to 94 fps (headless). The old layout measured
+  883 calls and 1.82M tris at 88 fps in the same run.
+- Approach: worst frame 34.5 to 35.2 ms, no frame over 50 ms, 0 new programs (old layout 34.7 ms). One of three runs
+  showed 2 frames just over 50 ms (53 ms); it did not repeat.
+- Capsule walk (in-page `G.physics.moveCapsule`): storefront -> entry -> cafe; lobby -> run 1 -> landing (+2.05) -> run 2
+  -> 2H01 (+4.1) -> gallery N end; lobby -> W aisle -> commons -> curtain wall. Stops only at furniture, the gallery guard
+  and the closed restroom block.
 
 References
 - `reference/hifi-v2/interiors/lawson/lobby-notes.md`.
@@ -58,11 +81,17 @@ The ceiling tile, pebble carpet and board textures are canvas generated.
 
 Gaps
 - The real stair is a continuous curved cantilever. Ours is two straight runs around the half-round landing.
-- The upper floors beyond the galleries are not modelled. The lab windows are dark glass with nothing behind them.
+- The real 1H04 entry is a diamond glass vestibule about 1.6 m inside the game chamfer; the game storefront is kept.
+- The cafe is clipped at x -251.0 (the game's W wall); the real one runs on to about -253.8.
+- The 1123 office front is flat glass; the real one is curved.
+- Rooms behind closed doors (restrooms, offices, 1142, the 2nd-floor rooms and labs) are not modelled. The lab windows
+  are dark glass with nothing behind them.
 - The north wing door (LWSN-N1) is not opened.
 - Under the raised floor, the curtain wall shows a dark band from outside.
 
-Shots: `docs/alt/shots/academic-eng/int-lawson-*.jpg` (photo pair, stair, cove, gallery, entry day, entry night).
+Shots: `docs/alt/shots/academic-eng/int-lawson-*.jpg` (photo pair, stair, cove, gallery, entry day, entry night; from
+before the plan layout) and `int-lawson-plan-*.jpg` (plan layout: entry, cafe, lobby-stair, commons, atrium, gallery,
+2h01, and `int-lawson-plan-before-after.jpg`).
 
 ## Class of 1950 Lecture Hall (`cl50`)
 

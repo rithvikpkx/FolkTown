@@ -1,27 +1,36 @@
-// Lawson Computer Science Building: enterable ground-floor lobby + the double-height CS Commons (team alt/academic-eng).
+// Lawson Computer Science Building: enterable ground floor (entry, cafe, lobby, CS Commons) + the second-floor lobby and
+// west gallery (team alt/academic-eng). Laid out on Purdue's FMS floor plans LWSN floors 1-2 (docs/alt/academic-eng/interiors.md).
 // Lazy interior (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy). lawsonInterior(ctx) runs plan() once on a
 // DRY interior kit (colliders, interiorBoxes, navOpen, light descriptors) and returns build(), which re-runs plan() on a
 // MESH-ONLY kit with the real materials the first time the camera comes near. plan() is deterministic (seeded rng).
 // Frame: kit origin [0, 0], yaw 0 (local x/z = world x/z), baseY 0.95 = the raised ground floor (Y.pl in lawson.js).
-// Spaces (reference/hifi-v2/interiors/lawson/lobby-notes.md, reference/alt/lawson/interior/, docs/alt/academic-eng/interiors.md):
-//  - SE lobby behind the silver storefront (two pairs of glass doors on the chamfer), 3.75 m soffit, maple-clad walls;
-//  - CS Commons: double height (8.35 m), brushed stainless columns, wavy S-curve dropped soffit with a blue backlit cove,
-//    galleries on the S and W sides (maple fascia, glass guards), lab windows behind them, the curved maple open stair with a
-//    half-round landing, pebble carpet set in terrazzo, blue tub chairs, orange cafe chairs, cafe counter, bulletin boards;
-//  - the study alcove inside the E curtain wall (tables along the glass).
+// Plan -> world: floor 1 X = -226.46 - py, Z = -13.79 - px; floor 2 X = -229.64 - py (plan metres, FMS SF-fitted scale).
+// Spaces (plan room numbers; reference/hifi-v2/interiors/lawson/lobby-notes.md, reference/alt/lawson/interior/):
+//  - entry behind the silver storefront (two pairs of glass doors on the chamfer; the real 1H04 glass vestibule is the gap);
+//  - 1114 cafe behind its quarter-round wall (glass at the N end, door from the entry), counter, cooler, menu boards;
+//  - 1H01 lobby under the 2nd floor: the 1122/1124 restroom block behind the curved maple wall (closed doors), office 1123's
+//    glass front, the maple U stair 1S02/2S02 with its half-round landing rising to 2H01;
+//  - 1130 the CS Commons: double height (8.35 m), brushed stainless columns on the gallery line, wavy dropped soffit with a
+//    blue backlit cove, pebble carpet set in terrazzo, blue tub chairs, orange cafe chairs along the curtain wall;
+//  - floor 2: lobby 2H01 over the lobby and the west gallery (maple fascia, glass guard) in front of 2133's lab glass.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector2 } from 'three';
 import { createInterior } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
 
-const BY = 0.95, F1 = 4.1, SOF = 3.75, CEIL = 8.35, DROP = 7.85, GRD = -BY; // local heights (GRD = module ground 0)
-// exterior heights in this frame (lawson.js: pavilion roof 5.6, S parapet 16.1, E parapet 16.3, curtain-wall head 16.8)
-const PAV = 5.6 - BY, TS = 16.1 - BY, TE = 16.3 - BY, TCW = 16.8 - BY;
-// S-curve of the dropped cove soffit (the soffit is on its N side)
-const curveZ = (x) => -33 + 3 * Math.sin((2 * Math.PI * (x + 247.5)) / 13.5);
-const CX0 = -247.5, CX1 = -233.8;
-const CARPET = [[-242.2, -27.2], [-237.4, -27.2], [-237.4, -43.3], [-247.6, -43.3], [-247.6, -34.2], [-242.2, -34.2]];
+const BY = 0.95, F1 = 4.1, SOF = 3.75, L2C = 7.1, CEIL = 8.35, DROP = 7.85, GRD = -BY; // local heights (GRD = module ground 0)
+// exterior heights in this frame (lawson.js: pavilion roof 5.6, S parapet 16.1, curtain-wall head 16.8)
+const PAV = 5.6 - BY, TS = 16.1 - BY, TCW = 16.8 - BY;
+// plan lines (world x / z): W wall, E wall, commons N wall, lobby S edge, 2H01 S wall, stair S edge, restroom block W / N,
+// gallery edge (column line), 2nd-floor lab glass
+const XW = -251.0, XE = -233.8, ZN = -56.4, ZL = -25.6, Z2 = -25.9, ZST = -34.7, XR = -242.4, ZR = -38.3, XG = -247.3, XL = -250.3;
+const CAFE_C = [-249.75, -19.0], CAFE_R = 5.6, CAFE_X = -244.15; // 1114: quarter-round NE corner, straight E wall
+const RR_C = [-236.7, -31.27], RR_R = 5.67; // 1122/1124 block: quarter-round SW corner
+// S-curve of the dropped cove soffit over the commons (the soffit is on its N side)
+const CX0 = XG, CX1 = XE;
+const curveZ = (x) => -45.6 + 2.6 * Math.sin((2 * Math.PI * (x - CX0)) / 13.5);
+const CARPET = [[-244.6, -41.4], [-236.6, -41.4], [-236.6, -50.2], [-241.2, -50.2], [-241.2, -55.4], [-246.6, -55.4], [-246.6, -44.0], [-244.6, -44.0]];
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
 function pebbleTex() {
@@ -74,7 +83,10 @@ function materials() {
   };
 }
 let WASH = null; // additive blue cove wash (vertex colours, unlit)
-const washMaterial = () => WASH || (WASH = new MeshBasicMaterial({ name: 'lawson_cove_wash', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+const washMaterial = () => {
+  if (!WASH) WASH = new MeshBasicMaterial({ name: 'lawson_cove_wash', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return WASH;
+};
 
 // ---------------------------------------------------------------- geometry helpers
 /** flat polygon (with holes) at local y into bucket B, facing up (or down), uv = metres */
@@ -115,6 +127,8 @@ function arcWall(B, x, z, r0, r1, a0, a1, y0, y1, seg = 8) {
 }
 const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 const arc = (c, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; });
+/** offset point p by d along the outward normal of circle c */
+const radial = (c, p, d) => { const dx = p[0] - c[0], dz = p[1] - c[1], l = Math.hypot(dx, dz); return [p[0] + (dx / l) * d, p[1] + (dz / l) * d]; };
 
 /**
  * @param ctx { Lp(t, d): chamfer frame point, L: chamfer length, s0, s1: storefront ends, xs: storefront mullions (s), CW: {c, r, a} }
@@ -126,7 +140,7 @@ export function lawsonInterior(ctx) {
   plan(D, true, ctx);
   const res = D.finish();
   const interior = {
-    anchor: [-241, -34], radius: 120, show: 40,
+    anchor: [-242, -38], radius: 120, show: 40,
     entrances: [[...ctx.Lp(-1.35, -0.6), BY + 1.2], [...ctx.Lp(1.35, -0.6), BY + 1.2], [-232.2, -47.2, BY + 4]],
     build: () => {
       const K = createInterior({ ...o, meshOnly: true, materials: materials() });
@@ -149,30 +163,37 @@ function plan(K, dry, ctx) {
   const sAtZ = (z, d) => { const a = Lc(0, d), b = Lc(1, d); return (z - a[1]) / (b[1] - a[1]); };
   const sAtX = (x, d) => { const a = Lc(0, d), b = Lc(1, d); return (x - a[0]) / (b[0] - a[0]); };
   const box = (x0, z0, x1, z1, y0, y1, op = {}) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, op);
+  /** thin collider along a polyline (half-width hw) */
+  const lineColl = (pts, y0, y1, hw = 0.08, op = {}) => { for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = (-dz / l) * hw, nz = (dx / l) * hw; K.collide([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], y0, y1, op); } };
   const DI = -0.8, DG = -0.57; // chamfer inner wall face, storefront glass plane
   const sQ1 = sAtZ(-14.35, DI), sQ2 = sAtX(-232.75, DI), Q1 = Lc(sQ1, DI), Q2 = Lc(sQ2, DI);
   const Q1f = Lc(sAtZ(-14.35, -0.62), -0.62), Q2f = Lc(sAtX(-232.75, -0.62), -0.62);
-  const cwIn = arc(CW.c, CW.r - 0.1, CW.a, -CW.a, 18).filter(([, z]) => z >= -56.45);
-  const cwA = arc(CW.c, CW.r - 0.1, CW.a, Math.asin((-56.4 - CW.c[1]) / (CW.r - 0.1)), 16); // to the alcove's N wall
+  const cwIn = arc(CW.c, CW.r - 0.1, CW.a, -CW.a, 18).filter(([, z]) => z >= ZN - 0.05);
+  const cwA = arc(CW.c, CW.r - 0.1, CW.a, Math.asin((ZN - CW.c[1]) / (CW.r - 0.1)), 16); // to the commons N wall
+  // curved walls: cafe (N end -> E end) and restroom block (W end -> S end)
+  const cafeArc = arc(CAFE_C, CAFE_R, -Math.PI / 2, 0, 10); // (-249.75, -24.6) -> (-244.15, -19.0)
+  // arc() runs from +x toward +z; the restroom corner is the quarter facing -x / +z (W and S): angles PI -> PI/2
+  const rr = arc(RR_C, RR_R, Math.PI, Math.PI / 2, 10); // (-242.37, -31.27) -> (-236.7, -25.6)
+  const RB = [[XR, ZR], ...rr.map(([x, z]) => [Math.max(x, XR), z]), [-233.6, ZL], [-233.6, ZR]]; // block outline (closed rooms)
 
-  // ---------------------------------------------------------------- floors (terrazzo + pebble carpet), colliders
-  const FLOOR = [[-248, -15.4], [-244.4, -15.4], [-244.4, -14.35], Q1f, Q2f, [-232.75, -25.55], [-233.8, -25.55], [-233.8, -37.7], ...cwA.slice(1), [-238.5, -56.4], [-238.5, -44], [-248, -44]];
+  // ---------------------------------------------------------------- ground floor (terrazzo + pebble carpet), colliders
+  const FLOOR = [[XW, -15.4], [-244.4, -15.4], [-244.4, -14.35], Q1f, Q2f, [-232.75, -25.55], [XE, -25.55], [XE, -37.7], ...cwA.slice(1), [XW, ZN]];
   if (!dry) { fillShape(B('floor'), FLOOR, [CARPET], 0); fillShape(B('carpet'), CARPET, [], 0.004); }
   const fl = { noNav: true, surface: 'concrete' };
-  box(-248, -26, -244.4, -15.4, GRD, 0, fl);
+  box(XW, -26, -244.4, -15.4, GRD, 0, fl);
   K.collide([[-244.4, -26], [-244.4, -14.35], Lc(sAtZ(-14.35, -0.62), -0.62), Lc(sAtX(-232.55, -0.62), -0.62), [-232.55, -26]], GRD, 0, fl);
-  box(-248, -44, -233.8, -26, GRD, 0, fl);
-  K.collide([[-238.5, -56.4], [-238.5, -37.7], ...cwA], GRD, 0, fl);
+  box(XW, ZN, XE, -26, GRD, 0, fl);
+  K.collide([[XE, ZN], [XE, -37.7], ...cwA], GRD, 0, fl);
 
-  // ---------------------------------------------------------------- perimeter walls (faces + colliders, ground to ceiling)
+  // ---------------------------------------------------------------- perimeter walls (faces + colliders)
   const W = { surface: 'concrete', noProxy: true };
   const WP = { surface: 'concrete' }; // perimeter walls: up to the exterior heights, in the far proxy
-  // lobby S + W: maple cladding; notch; pavilion S
+  // S wall (cafe + entry: maple), notch, pavilion S
   if (!dry) {
-    vq(B('wood'), [-248, -15.4], [-244.4, -15.4], 0, SOF); vq(B('wood'), [-244.4, -15.4], [-244.4, -14.35], 0, SOF);
+    vq(B('wood'), [XW, -15.4], [-244.4, -15.4], 0, SOF); vq(B('wood'), [-244.4, -15.4], [-244.4, -14.35], 0, SOF);
     vq(B('wood'), [-244.4, -14.35], Q1, 0, SOF);
   }
-  box(-248.3, -15.4, -244.4, -15.0, GRD, TS, WP); box(-244.8, -15.4, -244.4, -13.9, GRD, PAV, WP); box(-244.8, -14.35, -239.1, -13.9, GRD, PAV, WP);
+  box(-251.3, -15.4, -244.4, -15.0, GRD, TS, WP); box(-244.8, -15.4, -244.4, -13.9, GRD, PAV, WP); box(-244.8, -14.35, -239.1, -13.9, GRD, PAV, WP);
   // chamfer: inner face with the storefront opening, jambs, head; piers + fixed glass colliders (door spans open)
   if (!dry) {
     const Wl = B('wall');
@@ -193,42 +214,77 @@ function plan(K, dry, ctx) {
   K.collide([Lc(s1, DI), Lc(sQ2 + 0.15, DI), Lc(sQ2 + 0.15, 0.1), Lc(s1, 0.1)], GRD, PAV, WP);
   for (const [a, b] of [[s0, xs[1]], [xs[2], xs[3]], [xs[4], s1]]) K.collide([Lc(a, -0.66), Lc(b, -0.66), Lc(b, -0.5), Lc(a, -0.5)], GRD, 2.95, W);
   for (const [a, b] of [[xs[1], xs[2]], [xs[3], xs[4]]]) K.collide([Lc(a, -0.66), Lc(b, -0.66), Lc(b, -0.5), Lc(a, -0.5)], 2.3, 2.95, W); // transoms
-  // E side of the lobby (pavilion E face + its N return), E pier (commons E wall; full height, and the S gallery's E end)
-  if (!dry) {
-    const Wl = B('wall');
-    vq(Wl, Q2, [-232.75, -25.55], 0, SOF); vq(Wl, [-232.75, -25.55], [-233.8, -25.55], 0, SOF);
-    vq(Wl, [-233.8, -25.55], [-233.8, -37.7], 0, CEIL); vq(Wl, [-233.8, -22], [-233.8, -25.55], SOF, CEIL);
-  }
-  box(-232.75, -26.0, -232.3, -22.3, GRD, PAV, WP); box(-233.8, -26.0, -232.3, -25.55, GRD, PAV, WP);
-  box(-233.8, -37.7, -233.6, -25.55, GRD, TE, WP); box(-233.8, -25.55, -233.6, -22, SOF, CEIL, W);
-  // W ground wall (lobby + commons, under the W gallery): maple in the lobby, white with boards along the commons
-  if (!dry) { vq(B('wood'), [-248, -15.4], [-248, -26], 0, SOF); vq(B('wall'), [-248, -26], [-248, -44], 0, SOF); }
-  box(-248.3, -44, -248, -15.4, GRD, SOF, W);
-  // N wall of the commons + W gallery end, alcove W + N walls (lawson.js's block solid P1 collides there)
-  if (!dry) {
-    vq(B('wall'), [-251, -44], [-238.5, -44], 0, CEIL); vq(B('wall'), [-238.5, -44], [-238.5, -56.4], 0, CEIL);
-    vq(B('wall'), [-238.5, -56.4], cwA[cwA.length - 1], 0, CEIL);
-  }
+  // E side of the entry: pavilion E face + its N return (the restroom block's S face carries on W)
+  if (!dry) { const Wl = B('wall'); vq(Wl, Q2, [-232.75, -25.55], 0, SOF); vq(Wl, [-232.75, -25.55], [XE, -25.55], 0, SOF); }
+  box(-232.75, -26.0, -232.3, -22.3, GRD, PAV, WP); box(XE, -26.0, -232.3, -25.55, GRD, PAV, WP);
+  // W wall (cafe, lobby, under the gallery), ground to the 2nd-floor slab; the lab glass wall stands on the slab above
+  if (!dry) { vq(B('wall'), [XW, -15.4], [XW, ZN], 0, SOF); }
+  box(-251.3, ZN, XW, -15.4, GRD, SOF, W);
+  // commons N wall (meeting room 1142 behind), full height; P1 in lawson.js is solid N of it
+  if (!dry) vq(B('wall'), [XW, ZN], cwA[cwA.length - 1], 0, CEIL);
   // curtain wall: tinted clear glass inside the exterior one (whose dark skin lawson.js masks while the camera is inside)
   if (!dry) vstrip(B('cwglass'), cwIn, 0, CEIL);
   { const a = arc(CW.c, CW.r - 0.35, CW.a, -CW.a, 10), b = arc(CW.c, CW.r + 0.05, CW.a, -CW.a, 10);
     for (let i = 0; i < 10; i++) K.collide([a[i], a[i + 1], b[i + 1], b[i]], GRD, TCW, WP); }
 
-  // ---------------------------------------------------------------- lobby soffit, gallery slabs, commons ceiling + cove
-  const LOBBY_SOF = [[-248, -15.4], [-244.4, -15.4], [-244.4, -14.35], Q1, Q2, [-232.75, -25.55], [-233.8, -25.55], [-233.8, -22], [-248, -22]];
+  // ---------------------------------------------------------------- 1114 cafe: quarter-round wall (glass N end), E wall + door
+  const cafeGlass = cafeArc.slice(0, 4), cafeWall = cafeArc.slice(3);
+  if (!dry) {
+    vq(B('wood'), [XW, -24.6], cafeArc[0], 0, SOF);
+    vstrip(B('glass'), cafeGlass, 0, 2.7); vstrip(B('wood'), cafeGlass, 2.7, SOF);
+    for (const p of cafeGlass) K.beam(B('steel'), [p[0], 0, p[1]], [p[0], 2.7, p[1]], 0.05);
+    vstrip(B('wood'), cafeWall, 0, SOF); vstrip(B('wood'), cafeWall.map((p) => radial(CAFE_C, p, -0.15)), 0, SOF);
+    vq(B('wood'), [CAFE_X, -19.0], [CAFE_X, -18.25], 0, SOF); vq(B('wood'), [CAFE_X, -16.6], [CAFE_X, -15.4], 0, SOF);
+    vq(B('wood'), [CAFE_X, -18.25], [CAFE_X, -16.6], 2.3, SOF); vq(B('dark'), [CAFE_X + 0.01, -18.3], [CAFE_X + 0.01, -16.55], 2.3, 2.38);
+  }
+  box(XW, -24.7, cafeArc[0][0], -24.5, 0, SOF, W);
+  lineColl(cafeArc, 0, SOF, 0.08, W);
+  box(CAFE_X - 0.15, -19.0, CAFE_X + 0.05, -18.25, 0, SOF, W); box(CAFE_X - 0.15, -16.6, CAFE_X + 0.05, -15.4, 0, SOF, W);
+  box(CAFE_X - 0.15, -18.25, CAFE_X + 0.05, -16.6, 2.3, SOF, { ...W, noNav: true });
+  if (dry) K.navOpen.push([CAFE_X - 1.4, -17.4, CAFE_X + 1.4, -17.4, 1.4]);
+  K.counter([-249.6, -23.4], [-249.6, -16.4], { h: 1.05, depth: 0.7, mat: 'wood', topMat: 'white', kickMat: 'dark' });
+  if (!dry) {
+    const x = XW + 0.015, Dk = B('dark'), Lg = B('labg'), Pp = B('paper');
+    for (const [za, zb] of [[-16.2, -18.4], [-18.8, -21.0], [-21.4, -23.6]]) { vq(Dk, [x, za], [x, zb], 1.9, 2.9); vq(Pp, [x + 0.01, za - 0.15], [x + 0.01, zb + 0.15], 2.55, 2.75); }
+    K.box(Lg, -250.55, 1.0, -24.0, 0.8, 2.0, 0.9); // drinks cooler
+  }
+  box(-250.95, -24.45, -250.15, -23.55, 0, 2.0, { surface: 'metal', noNav: true });
+  for (const [x, z] of [[-246.9, -21.9], [-246.6, -17.6]]) K.table(x, z, { r: 0.4, h: 0.74, chairs: 2, mat: 'white', chairMat: 'orange', legMat: 'steel', seg: 14, yaw: 1.2 });
+
+  // ---------------------------------------------------------------- 1122/1124 restroom block (closed): curved maple wall + doors
+  if (!dry) {
+    const Wd = B('wood'), Wl = B('wall'), Dk = B('dark'), Fb = B('fabric');
+    vq(Wl, [XE, ZL], rr[rr.length - 1], 0, SOF); // S face (1118)
+    vstrip(Wd, rr.slice().reverse(), 0, SOF);
+    vq(Wl, [XR, rr[0][1]], [XR, ZST], 0, SOF); vq(Wl, [XR, ZST], [XR, ZR], 0, CEIL); // W face: lobby, then the stair void
+    vq(Wl, [XR, ZR], [-233.45, ZR], 0, CEIL); // N face onto the commons (full height), to the curtain wall
+    // closed doors: maple leaves in dark frames, restroom signs (blue plates)
+    const door = (a, b) => { vq(Dk, a, b, 0, 2.3); const ax = a[0] + (b[0] - a[0]) * 0.04, az = a[1] + (b[1] - a[1]) * 0.04, bx = b[0] - (b[0] - a[0]) * 0.04, bz = b[1] - (b[1] - a[1]) * 0.04; vq(Wd, [ax, az], [bx, bz], 0, 2.22); };
+    const xo = XR - 0.02;
+    door([xo, -32.5], [xo, -33.5]); door([xo, -36.3], [xo, -37.3]);
+    for (const z of [-33.95, -35.85]) vq(Fb, [xo - 0.005, z + 0.15], [xo - 0.005, z - 0.15], 1.45, 1.75);
+    door(radial(RR_C, rr[4], 0.03), radial(RR_C, rr[6], 0.03)); // 1120
+    door([-235.05, ZL + 0.02], [-235.95, ZL + 0.02]); // 1118
+  }
+  K.collide(RB, GRD, SOF, { surface: 'concrete', noProxy: true });
+
+  // ---------------------------------------------------------------- ceilings: entry + cafe soffit, 2nd-floor slab, commons
+  const LOBBY_SOF = [[XW, -15.4], [-244.4, -15.4], [-244.4, -14.35], Q1, Q2, [-232.75, -25.55], [rr[rr.length - 1][0], -25.55], ...rr.slice().reverse().slice(1), [XR, ZL], [XW, ZL]];
   if (!dry) fillShape(B('ceiling'), LOBBY_SOF, [], SOF, true);
   const slabO = { thick: F1 - SOF, mat: 'galc', soffit: 'ceiling', edge: 'wood', surface: 'concrete' };
-  K.slab({ x0: -251, z0: -26, x1: -233.8, z1: -22 }, F1, slabO);
-  K.slab({ x0: -251, z0: -44, x1: -247.85, z1: -26 }, F1, slabO);
-  K.slab({ x0: -247.85, z0: -26.4, x1: -246.35, z1: -26 }, F1, slabO);
-  const CEILP = [[-251, -22], [-233.8, -22], [-233.8, -37.7], ...arc(CW.c, CW.r - 0.06, CW.a, Math.asin((-56.4 - CW.c[1]) / (CW.r - 0.06)), 16).slice(1), [-238.5, -56.4], [-238.5, -44], [-251, -44]];
+  K.slab({ x0: XW, z0: ZST, x1: XR, z1: ZL }, F1, slabO); // 2H01 over the lobby
+  K.slab({ x0: XW, z0: ZN, x1: XG, z1: ZST }, F1, slabO); // the W gallery over the commons' W aisle
+  const CEILP = [[XL, ZST], [XR, ZST], [XR, ZR], ...arc(CW.c, CW.r - 0.06, Math.asin((ZR - CW.c[1]) / (CW.r - 0.06)), Math.asin((ZN - CW.c[1]) / (CW.r - 0.06)), 16), [XL, ZN]];
   const curve = []; for (let i = 0; i <= 24; i++) { const x = CX0 + ((-234 - CX0) * i) / 24; curve.push([x, curveZ(x)]); } curve.push([CX1, curveZ(-234)]);
-  const DROPP = [...curve, [CX1, -43.95], [CX0, -43.95]];
+  const DROPP = [...curve, [CX1, ZN + 0.05], [CX0, ZN + 0.05]];
   if (!dry) {
     fillShape(B('ceiling'), CEILP, [], CEIL, true);
     fillShape(B('ceiling'), DROPP, [], DROP, true);
     vstrip(B('white'), curve, DROP + 0.1, CEIL); vstrip(B('cove'), curve, DROP, DROP + 0.1);
-    vq(B('white'), [CX0, curveZ(CX0)], [CX0, -43.95], DROP, CEIL);
+    vq(B('white'), [CX0, curveZ(CX0)], [CX0, ZN + 0.05], DROP, CEIL);
+    // 2H01 ceiling and the white fascia from it up to the commons ceiling along the stair void
+    fillShape(B('ceiling'), [[XL, Z2], [XR, Z2], [XR, ZST], [XL, ZST]], [], L2C, true);
+    vq(B('white'), [XL, ZST], [XR, ZST], L2C, CEIL);
     // blue wash on the upper ceiling S of the curve: additive vertex-colour gradient, one draw
     const P = [], C = [], blue = [0.3, 0.62, 1.0];
     for (let i = 0; i + 1 < curve.length; i++) {
@@ -249,18 +305,20 @@ function plan(K, dry, ctx) {
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeBoundingSphere();
     const m = new Mesh(g, washMaterial()); m.name = 'lawson_cove_wash'; m.renderOrder = 1; m.castShadow = m.receiveShadow = false; K.group.add(m);
-    // recessed downlights (emissive discs) on the ceilings and the lobby soffit
+    // recessed downlights (emissive discs) on the ceilings and soffits
     const Lt = B('light'), disc = (x, z, y, r = 0.13) => { for (let i = 0; i < 8; i++) { const a1 = (i / 8) * Math.PI * 2, a0 = ((i + 1) / 8) * Math.PI * 2; Lt.tri([x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
-    for (let x = -249.9; x < -234.3; x += 1.7) for (let z = -23.0; z > -43.6; z -= 1.7) { // dense recessed cans (the photo)
-      const north = x > CX0 && x < CX1 && z < curveZ(Math.min(x, -234)) - 0.4, south = z > curveZ(Math.min(Math.max(x, CX0), -234)) + 0.6 || x < CX0;
+    for (let x = -246.6; x < -234.3; x += 1.7) for (let z = -35.4; z > -56; z -= 1.7) { // dense recessed cans (the photo)
+      if (x > XR && z > ZR) continue;
+      const cz = curveZ(Math.min(Math.max(x, CX0), -234)), north = z < cz - 0.4, south = z > cz + 0.6;
       if (north) disc(x, z, DROP - 0.006, 0.15); else if (south) disc(x, z, CEIL - 0.006, 0.15);
     }
-    for (let x = -237.2; x < -234.5; x += 1.7) for (let z = -45.6; z > -56; z -= 1.7) disc(x, z, CEIL - 0.006, 0.15);
-    for (let x = -246.9; x < -233.5; x += 2.4) for (let z = -16.6; z > -21.6; z -= 2.4) if (inPoly(x, z, LOBBY_SOF) && inPoly(x + 0.4, z - 0.4, LOBBY_SOF) && inPoly(x - 0.4, z + 0.4, LOBBY_SOF)) disc(x, z, SOF - 0.006, 0.11);
-    for (let x = -246.9; x < -234; x += 2.4) disc(x, -24, SOF - 0.006, 0.11);
+    for (let z = -36.2; z > -56; z -= 2.4) disc(-248.8, z, CEIL - 0.006, 0.13); // over the gallery
+    for (let x = -250.0; x < XR; x += 2.4) for (let z = -27.0; z > ZST; z -= 2.4) { disc(x, z, SOF - 0.006, 0.11); disc(x, z, L2C - 0.006, 0.11); }
+    for (let z = -36.0; z > ZN; z -= 2.4) disc(-249.2, z, SOF - 0.006, 0.11); // under the gallery
+    for (let x = -250.0; x < -233.5; x += 2.4) for (let z = -16.6; z > -25.2; z -= 2.4) if (inPoly(x, z, LOBBY_SOF) && inPoly(x + 0.4, z - 0.4, LOBBY_SOF) && inPoly(x - 0.4, z + 0.4, LOBBY_SOF)) disc(x, z, SOF - 0.006, 0.11);
   }
 
-  // ---------------------------------------------------------------- gallery edges: maple fascia, glass guards, stainless rails
+  // ---------------------------------------------------------------- 2nd-floor edges: maple fascia, glass guards, stainless rails
   const guard = (a, b, y, coll = true) => {
     if (!dry) {
       vq(B('wood'), a, b, y - (F1 - SOF), y + 0.3);
@@ -269,11 +327,12 @@ function plan(K, dry, ctx) {
     }
     if (coll) { const x0 = Math.min(a[0], b[0]) - 0.05, x1 = Math.max(a[0], b[0]) + 0.05, z0 = Math.min(a[1], b[1]) - 0.05, z1 = Math.max(a[1], b[1]) + 0.05; box(x0, z0, x1, z1, y, y + 1.1, { surface: 'metal', noNav: true, noProxy: true }); }
   };
-  guard([-246.35, -26.03], [-233.8, -26.03], F1);
-  guard([-246.35, -26.4], [-246.35, -26.03], F1);
-  guard([-247.88, -26.4], [-247.88, -44], F1);
+  const R1 = [-247.15, -245.45], R2 = [-244.75, -243.05]; // stair runs (x ranges): up N on the W, back S on the E
+  guard([XG - 0.03, ZST], [XG - 0.03, ZN], F1); // gallery edge
+  guard([XG, ZST - 0.03], [R2[0], ZST - 0.03], F1); // stair void S edge (over run 1)
+  guard([R2[1], ZST - 0.03], [XR, ZST - 0.03], F1);
 
-  // ---------------------------------------------------------------- curved maple open stair: two runs + half-round landing
+  // ---------------------------------------------------------------- maple U stair 1S02 -> 2S02: two open runs + half-round landing
   // open run (axis-aligned: dir 0 or PI): thin maple treads, open risers, a continuous sloped maple stringer each side;
   // one collider per step exactly as kit stairs() (step 0.205 m, tread 0.42)
   const openRun = (x, z, dir, y0, rise, width = 1.5, tread = 0.42) => {
@@ -293,99 +352,112 @@ function plan(K, dry, ctx) {
       }
     }
   };
-  openRun(-244.1, -26.4, Math.PI, 0, 2.05);
-  openRun(-247.1, -30.6, 0, 2.05, 2.05);
-  const LC = [-245.6, -31], LR = 2.25, LY = 2.05, LT = 0.3;
-  const half = arc(LC, LR, Math.PI, 2 * Math.PI, 16); // x -247.85 -> -243.35 via z -33.25 (angles measured from +x toward +z)
-  const LAND = [[-247.85, -30.6], [-243.35, -30.6], [-243.35, -31], ...half.slice().reverse().slice(1, -1), [-247.85, -31]];
+  const ZT = ZST - 10 * 0.42; // -38.9: top of run 1 / foot of run 2 (10 steps of 0.205 each)
+  openRun((R1[0] + R1[1]) / 2, ZST, Math.PI, 0, 2.05, R1[1] - R1[0]);
+  openRun((R2[0] + R2[1]) / 2, ZT, 0, 2.05, 2.05, R2[1] - R2[0]);
+  const LC = [-245.1, ZT], LR = 2.2, LY = 2.05, LT = 0.3;
+  const half = arc(LC, LR, Math.PI, 2 * Math.PI, 16); // x -247.3 -> -242.9 via z -41.1 (angles measured from +x toward +z)
   if (!dry) {
-    fillShape(B('galc'), LAND, [], LY); fillShape(B('plaster'), LAND, [], LY - LT, true);
-    vstrip(B('wood'), [[-247.85, -30.6], [-247.85, -31], ...half.slice(1, -1), [-243.35, -31], [-243.35, -30.6]], LY - LT, LY + 0.25);
+    fillShape(B('galc'), half, [], LY); fillShape(B('plaster'), half, [], LY - LT, true);
+    vstrip(B('wood'), half, LY - LT, LY + 0.25);
     // glass guard round the landing + the well edge between the runs; stainless handrail
-    const G = B('gguard'), S = B('steel'), ring = [[-247.85, -31], ...half.slice(1, -1), [-243.35, -31]];
-    vstrip(G, ring, LY + 0.25, LY + 1.04);
-    for (let i = 0; i + 1 < ring.length; i++) K.beam(S, [ring[i][0], LY + 1.06, ring[i][1]], [ring[i + 1][0], LY + 1.06, ring[i + 1][1]], 0.05);
-    for (let i = 0; i < ring.length; i += 2) K.beam(S, [ring[i][0], LY + 0.25, ring[i][1]], [ring[i][0], LY + 1.06, ring[i][1]], 0.025); // standoff posts
-    vq(G, [-246.35, -30.62], [-244.85, -30.62], LY, LY + 1.04); K.beam(S, [-246.35, LY + 1.06, -30.62], [-244.85, LY + 1.06, -30.62], 0.05);
+    const G = B('gguard'), S = B('steel');
+    vstrip(G, half, LY + 0.25, LY + 1.04);
+    for (let i = 0; i + 1 < half.length; i++) K.beam(S, [half[i][0], LY + 1.06, half[i][1]], [half[i + 1][0], LY + 1.06, half[i + 1][1]], 0.05);
+    for (let i = 0; i < half.length; i += 2) K.beam(S, [half[i][0], LY + 0.25, half[i][1]], [half[i][0], LY + 1.06, half[i][1]], 0.025); // standoff posts
+    vq(G, [R1[1], ZT + 0.02], [R2[0], ZT + 0.02], LY, LY + 1.04); K.beam(S, [R1[1], LY + 1.06, ZT + 0.02], [R2[0], LY + 1.06, ZT + 0.02], 0.05);
     // side guards along both runs (glass parallelograms on the stringer line) + handrails
     const runG = (x, zA, yA, zB, yB) => { G.q([x, yA + 0.12, zA], [x, yB + 0.12, zB], [x, yB + 1.0, zB], [x, yA + 1.0, zA]); K.beam(S, [x, yA + 1.02, zA], [x, yB + 1.02, zB], 0.05); };
-    for (const x of [-244.86, -243.34]) runG(x, -26.4, 0, -30.6, 2.05);
-    for (const x of [-247.86, -246.34]) runG(x, -30.6, 2.05, -26.4, 4.1);
+    for (const x of [R1[0] + 0.01, R1[1] - 0.01]) runG(x, ZST, 0, ZT, LY);
+    for (const x of [R2[0] + 0.01, R2[1] - 0.01]) runG(x, ZT, LY, ZST, F1);
   }
   // landing colliders (AABB rows inside the half disc), guard colliders on the open sides
-  box(-247.85, -31, -243.35, -30.6, LY - LT, LY, fl);
-  for (const [za, zb] of [[-31, -31.75], [-31.75, -32.5], [-32.5, -33.1]]) { const hw = Math.sqrt(Math.max(0, LR * LR - (zb - LC[1]) ** 2)); box(LC[0] - hw, zb, LC[0] + hw, za, LY - LT, LY, fl); }
-  { const ring = [[-247.85, -31], ...half.slice(1, -1), [-243.35, -31]];
-    for (let i = 0; i + 1 < ring.length; i++) { const a = ring[i], b = ring[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = (-dz / l) * 0.05, nz = (dx / l) * 0.05; K.collide([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], LY, LY + 1.1, { surface: 'metal', noNav: true, noProxy: true }); } }
-  box(-246.35, -30.68, -244.85, -30.56, LY, LY + 1.1, { surface: 'metal', noNav: true });
-  box(-244.95, -30.6, -244.85, -26.4, 0, 3.15, { surface: 'metal', noNav: true }); box(-243.35, -30.6, -243.25, -26.4, 0.9, 3.15, { surface: 'metal', noNav: true });
-  box(-246.35, -30.6, -246.25, -26.4, LY, F1 + 1.1, { surface: 'metal', noNav: true });
+  for (const [za, zb] of [[ZT, ZT - 0.75], [ZT - 0.75, ZT - 1.5], [ZT - 1.5, ZT - 2.1]]) { const hw = Math.sqrt(Math.max(0, LR * LR - (zb - LC[1]) ** 2)); box(LC[0] - hw, zb, LC[0] + hw, za, LY - LT, LY, fl); }
+  lineColl(half, LY, LY + 1.1, 0.05, { surface: 'metal', noNav: true, noProxy: true });
+  box(R1[1], ZT - 0.04, R2[0], ZT + 0.08, LY, LY + 1.1, { surface: 'metal', noNav: true });
+  box(R1[1], ZT, R1[1] + 0.1, ZST, 0, 3.15, { surface: 'metal', noNav: true }); box(R1[0] - 0.1, ZT, R1[0], ZST, 0.9, 3.15, { surface: 'metal', noNav: true });
+  box(R2[0] - 0.1, ZT, R2[0], ZST, LY, F1 + 1.1, { surface: 'metal', noNav: true }); box(R2[1], ZT, R2[1] + 0.1, ZST, LY, F1 + 1.1, { surface: 'metal', noNav: true });
 
-  // ---------------------------------------------------------------- brushed stainless columns (dark collars)
-  for (const [x, z, y1] of [[-247.4, -36.5, CEIL], [-247.4, -43, DROP], [-240.5, -26.45, CEIL], [-236, -26.45, CEIL], [-240, -36.4, DROP], [-245.6, -32, LY - LT]]) {
+  // ---------------------------------------------------------------- brushed stainless columns (dark collars) on the gallery line
+  for (const [x, z, y1] of [[-247.6, -34.5, CEIL], [-247.6, -42.8, CEIL], [-247.6, -52.0, CEIL], [-245.1, -40.4, LY - LT]]) {
     K.column(x, z, { r: 0.3, seg: 20, y0: 0, y1, mat: 'steel', surface: 'metal' });
     if (!dry && y1 > 3) cyl(B('dark'), x, z, 0.33, 0, 0.9, 20, true);
   }
 
-  // ---------------------------------------------------------------- galleries: lab windows, closed maple doors
+  // ---------------------------------------------------------------- 2nd floor: 2133 lab glass behind the gallery, 2H01 walls + doors
   const win = (n, L0, L1) => Array.from({ length: n }, (_, i) => ({ u: L0 + ((L1 - L0) * (i + 0.5)) / n, width: 2.2, y0: F1 + 0.95, y1: F1 + 2.55, glass: 'labg' }));
-  K.wallWithOpenings([-251, -22.15], [-233.8, -22.15], { y0: F1, y1: CEIL, thick: 0.3, mat: 'wall', revealMat: 'white', frameMat: 'dark', windows: win(4, 3.2, 17.2), caps: false });
-  K.wallWithOpenings([-251.15, -44], [-251.15, -22], { y0: F1, y1: CEIL, thick: 0.3, mat: 'wall', revealMat: 'white', frameMat: 'dark', windows: win(5, 1.0, 19.5), caps: false });
+  K.wallWithOpenings([XL - 0.15, ZN], [XL - 0.15, ZST], { y0: F1, y1: CEIL, thick: 0.3, mat: 'wall', revealMat: 'white', frameMat: 'dark', windows: win(5, 1.0, 20.0), caps: false });
   if (!dry) {
-    const Wd = B('wood'), Dk = B('dark');
-    for (const x of [-249.6, -235.6]) { vq(Wd, [x - 0.5, -22.0], [x + 0.5, -22.0], F1, F1 + 2.3); vq(Dk, [x - 0.58, -21.99], [x + 0.58, -21.99], F1 + 2.3, F1 + 2.38); }
-    // upper band: charcoal strip with blue dots along the gallery walls (the CS "bit" frieze)
-    vq(Dk, [-251, -22.0], [-233.8, -22.0], CEIL - 0.7, CEIL - 0.4); vq(Dk, [-251.0, -44], [-251.0, -22], CEIL - 0.7, CEIL - 0.4);
+    const Wl = B('wall'), Wd = B('wood'), Dk = B('dark');
+    vq(Wl, [XL, Z2], [XL, ZST], F1, L2C); vq(Wl, [XL, Z2], [XR, Z2], F1, L2C); vq(Wl, [XR, Z2], [XR, ZST], F1, L2C);
+    const door = (a, b) => { vq(Dk, a, b, F1, F1 + 2.38); vq(Wd, [a[0] + Math.sign(b[0] - a[0]) * 0.05, a[1] + Math.sign(b[1] - a[1]) * 0.05], [b[0] - Math.sign(b[0] - a[0]) * 0.05, b[1] - Math.sign(b[1] - a[1]) * 0.05], F1, F1 + 2.3); };
+    door([XL + 0.02, -30.2], [XL + 0.02, -31.2]); // 2121
+    door([-248.6, Z2 - 0.02], [-247.6, Z2 - 0.02]); door([-245.0, Z2 - 0.02], [-244.0, Z2 - 0.02]); // 2116 suite
+    door([XR - 0.02, -28.0], [XR - 0.02, -29.0]); door([XR - 0.02, -32.6], [XR - 0.02, -33.6]); // 2122 / 2123
+    door([-249.4, ZN + 0.02], [-248.2, ZN + 0.02]); // gallery N end
+    // 2H01 notice boards between the doors (S wall, W wall)
+    const Ck = B('cork'), Pp = B('paper');
+    const board = (a, b, n, ox, oz) => { vq(Dk, a, b, F1 + 0.95, F1 + 2.25); vq(Ck, [a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz], F1 + 1.0, F1 + 2.2);
+      for (let k = 0; k < n; k++) { const t = 0.08 + (R() * 0.84), y = F1 + 1.1 + R() * 0.75, w = 0.21 + R() * 0.1, h = 0.28 + R() * 0.08, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), p0 = [a[0] + dx * t + ox * 2, a[1] + dz * t + oz * 2];
+        vq(Pp, p0, [p0[0] + (dx / l) * w, p0[1] + (dz / l) * w], y, y + h); } };
+    board([-247.25, Z2 - 0.015], [-245.35, Z2 - 0.015], 6, 0, -0.01);
+    board([XL + 0.015, -31.7], [XL + 0.015, -34.1], 7, 0.01, 0);
+    // upper band: charcoal strip with blue dots (the CS "bit" frieze) on the lab glass wall and the 2H01 fascia
+    vq(Dk, [XL + 0.005, ZN], [XL + 0.005, ZST], CEIL - 0.7, CEIL - 0.4); vq(Dk, [XL, ZST + 0.005], [XR, ZST + 0.005], CEIL - 0.7, CEIL - 0.4);
   }
 
-  // ---------------------------------------------------------------- W ground wall: bulletin boards, maple doors, charcoal band + blue dots
+  // ---------------------------------------------------------------- ground W wall: bulletin boards, maple doors, 1123 glass, band + dots
   if (!dry) {
-    const x = -247.985, Ck = B('cork'), Dk = B('dark'), Wd = B('wood'), Pp = B('paper'), Cv = B('cove');
-    for (const [za, zb] of [[-27.4, -30.2], [-35.4, -38.4], [-40.0, -42.6]]) {
+    const x = XW + 0.015, Ck = B('cork'), Dk = B('dark'), Wd = B('wood'), Pp = B('paper'), Cv = B('cove'), Lg = B('labg');
+    for (const [za, zb] of [[-26.4, -28.2], [-39.0, -41.8], [-43.6, -46.6], [-48.0, -50.6]]) {
       vq(Dk, [x, za + 0.05], [x, zb - 0.05], 0.95, 2.25); vq(Ck, [x + 0.01, za], [x + 0.01, zb], 1.0, 2.2);
       for (let k = 0; k < 7; k++) { const z = za - 0.2 - R() * (za - zb - 0.6), y = 1.1 + R() * 0.8, w = 0.21 + R() * 0.12, h = 0.28 + R() * 0.1; vq(Pp, [x + 0.02, z], [x + 0.02, z - w], y, y + h); }
     }
-    for (const z of [-32.6, -39.2]) { vq(Wd, [x, z + 0.55], [x, z - 0.55], 0, 2.3); vq(Dk, [x + 0.005, z + 0.6], [x + 0.005, z - 0.6], 2.3, 2.38); }
-    // the black / white band with round blue dots under the gallery (the photo), round the corner onto the N wall
-    const Wh = B('white'), zN = -43.985;
-    vq(Dk, [x, -26], [x, -44], 3.12, 3.4); vq(Wh, [x + 0.004, -26], [x + 0.004, -44], 2.72, 3.12); vq(Wd, [x - 0.005, -15.4], [x - 0.005, -26], 3.0, 3.4);
-    vq(Dk, [-248, zN], [-238.5, zN], 3.12, 3.4); vq(Wh, [-248, zN + 0.004], [-238.5, zN + 0.004], 2.72, 3.12);
+    for (const z of [-29.4, -53.4]) { vq(Wd, [x, z + 0.55], [x, z - 0.55], 0, 2.3); vq(Dk, [x + 0.005, z + 0.6], [x + 0.005, z - 0.6], 2.3, 2.38); }
+    // office 1123's glass front (the real one bows out; flat here) with mullions
+    vq(Lg, [x + 0.01, -32.3], [x + 0.01, -37.2], 0.1, 2.7);
+    for (let z = -32.3; z >= -37.25; z -= 1.225) K.box(Dk, x + 0.03, 1.4, z, 0.05, 2.6, 0.06);
+    // the black / white band with round blue dots under the 2nd floor (the photo), round the corner onto the N wall
+    const Wh = B('white'), zN = ZN + 0.015;
+    vq(Dk, [x, ZL], [x, ZN], 3.12, 3.4); vq(Wh, [x + 0.004, ZL], [x + 0.004, ZN], 2.72, 3.12); vq(Wd, [x - 0.005, -15.4], [x - 0.005, -24.6], 3.0, 3.4);
+    vq(Dk, [XW, zN], [XE, zN], 3.12, 3.4); vq(Wh, [XW, zN + 0.004], [XE, zN + 0.004], 2.72, 3.12);
     const dot = (p, q, r = 0.075, yc = 2.92) => { for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2, a1 = ((i + 1) / 10) * Math.PI * 2;
       Cv.tri([p[0], yc, p[1]], [p[0] + q[0] * Math.cos(a0) * r, yc + Math.sin(a0) * r, p[1] + q[1] * Math.cos(a0) * r], [p[0] + q[0] * Math.cos(a1) * r, yc + Math.sin(a1) * r, p[1] + q[1] * Math.cos(a1) * r], [0, 0], [0, 0], [0, 0]); } };
-    for (let z = -27.0; z > -43.6; z -= 2.2) dot([x + 0.01, z], [0, 1]);
-    for (let xx = -246.9; xx < -238.8; xx += 2.2) dot([xx, zN + 0.01], [1, 0]);
+    for (let z = -26.6; z > ZN + 0.4; z -= 2.2) dot([x + 0.01, z], [0, 1]);
+    for (let xx = -249.9; xx < XE - 0.4; xx += 2.2) dot([xx, zN + 0.01], [1, 0]);
+    // 1142 meeting room doors in the commons N wall (closed), glass sidelight
+    for (const xc of [-243.6, -238.2]) { vq(Dk, [xc - 0.98, zN + 0.008], [xc + 0.98, zN + 0.008], 0, 2.42); vq(Wd, [xc - 0.92, zN + 0.012], [xc + 0.92, zN + 0.012], 0, 2.36); }
+    vq(Lg, [-241.9, zN + 0.01], [-240.0, zN + 0.01], 0.1, 2.4);
   }
 
-  // ---------------------------------------------------------------- furniture: tub chairs + ottomans on the carpet, cafe, alcove
+  // ---------------------------------------------------------------- furniture: tub chairs + ottomans on the carpet, cafe tables
+  const LOUNGES = [[-239.6, -43.8, 4, 1.05], [-244.2, -47.8, 4, 1.05], [-239.2, -48.9, 3, 0.95], [-244.0, -53.4, 5, 1.15]];
   if (!dry) {
     const Fb = B('fabric'), St = B('steel');
     const tub = (x, z, yaw) => { cyl(Fb, x, z, 0.4, 0.05, 0.43, 12); cyl(St, x, z, 0.2, 0, 0.05, 8); arcWall(Fb, x, z, 0.28, 0.4, yaw - 1.75, yaw + 1.75, 0.43, 0.76, 8); };
-    const lounge = (cx, cz, n = 4, rr = 1.05) => { cyl(Fb, cx, cz, 0.32, 0, 0.4, 12); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.4; tub(cx + Math.sin(a) * rr, cz + Math.cos(a) * rr, a); } };
-    lounge(-239.8, -30.2); lounge(-244.6, -37.6); lounge(-240.6, -40.8, 5, 1.15); lounge(-239.6, -34.2, 3, 0.95);
+    const lounge = (cx, cz, n = 4, rr0 = 1.05) => { cyl(Fb, cx, cz, 0.32, 0, 0.4, 12); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.4; tub(cx + Math.sin(a) * rr0, cz + Math.cos(a) * rr0, a); } };
+    for (const [cx, cz, n, r0] of LOUNGES) lounge(cx, cz, n, r0);
   }
-  for (const [cx, cz] of [[-239.8, -30.2], [-244.6, -37.6], [-240.6, -40.8], [-239.6, -34.2]]) box(cx - 1.3, cz - 1.3, cx + 1.3, cz + 1.3, 0, 0.45, { surface: 'wood', noNav: true });
-  for (const z of [-28.4, -31.7, -35.0, -38.3, -41.6]) K.table(-235.7, z, { r: 0.45, h: 0.74, chairs: 3, mat: 'white', chairMat: 'orange', legMat: 'steel', seg: 14, yaw: 0.5 });
-  K.counter([-247.4, -43.95], [-242.2, -43.95], { h: 1.05, depth: 0.7, mat: 'wood', topMat: 'white', kickMat: 'dark' });
-  for (const [x, z] of [[-245.8, -41.6], [-243.6, -41.6]]) K.table(x, z, { r: 0.35, h: 1.05, chairs: 0, mat: 'white', legMat: 'steel' });
-  K.tableGrid({ x0: -237.9, z0: -55.6, x1: -234.6, z1: -45.2 }, { w: 1.5, d: 0.8, chairs: 2, mat: 'wood', chairMat: 'orange', legMat: 'steel', gapX: 1.2, gapZ: 1.5 });
-  // lobby: two benches along the maple S wall, a planter
-  K.table(-246.2, -16.3, { w: 3.0, d: 0.5, h: 0.45, chairs: 0, mat: 'wood', legMat: 'steel' });
-  K.table(-246.8, -20.2, { w: 0.5, d: 2.4, h: 0.45, chairs: 0, mat: 'wood', legMat: 'steel' });
+  for (const [cx, cz, , r0] of LOUNGES) { const e = r0 + 0.3; box(cx - e, cz - e, cx + e, cz + e, 0, 0.45, { surface: 'wood', noNav: true }); }
+  for (const z of [-40.6, -43.8, -47.0, -50.2, -53.4]) K.table(-235.5, z, { r: 0.45, h: 0.74, chairs: 3, mat: 'white', chairMat: 'orange', legMat: 'steel', seg: 14, yaw: 0.5 });
+  // lobby: a maple bench under the W wall's bulletin board
+  K.table(-250.5, -27.3, { w: 0.5, d: 2.0, h: 0.45, chairs: 0, mat: 'wood', legMat: 'steel' });
 
   // ---------------------------------------------------------------- lights (8; the hifi/lights.js pool shows the nearest)
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xfff2e2, decay: 1.6 });
-  lt(-240.2, SOF - 0.35, -19.4, 14, 15); lt(-245.6, SOF - 0.35, -23.2, 12, 13);
-  lt(-244.2, CEIL - 0.9, -30.6, 22, 22); lt(-237.8, CEIL - 0.9, -30.4, 22, 22);
-  lt(-244.2, DROP - 0.8, -39.6, 20, 20); lt(-238.4, DROP - 0.8, -39.6, 20, 20);
-  lt(-235.6, CEIL - 0.9, -50.2, 18, 18); lt(-249.5, CEIL - 0.9, -33, 14, 16);
+  lt(-239.4, SOF - 0.35, -19.6, 14, 15); lt(-247.6, SOF - 0.35, -20.2, 10, 10); lt(-246.5, SOF - 0.35, -30.2, 12, 13);
+  lt(-245.0, CEIL - 0.9, -37.5, 20, 20); lt(-239.6, CEIL - 0.9, -41.5, 22, 22);
+  lt(-243.8, DROP - 0.8, -51.0, 20, 20); lt(-237.2, DROP - 0.8, -51.5, 20, 20); lt(-246.3, L2C - 0.3, -30.2, 10, 12);
 
   // ---------------------------------------------------------------- camera containment boxes
-  K.interior({ x0: -248, z0: -26, x1: -240, z1: -15.4 }, 0, SOF);
+  K.interior({ x0: XW, z0: -26, x1: -240, z1: -15.4 }, 0, SOF);
   K.interior({ x0: -240, z0: -26, x1: -237, z1: -17.9 }, 0, SOF);
-  K.interior({ x0: -237, z0: -26, x1: -233.8, z1: -21.8 }, 0, SOF);
-  K.interior({ x0: -251, z0: -44, x1: -233.8, z1: -26 }, 0, CEIL);
-  K.interior({ x0: -251, z0: -26, x1: -233.8, z1: -22 }, SOF, CEIL);
-  K.interior({ x0: -238.5, z0: -56.4, x1: -233.8, z1: -44 }, 0, CEIL);
-  K.interior({ x0: -233.8, z0: -56.4, x1: -231.75, z1: -37.7 }, 0, CEIL); // the curtain-wall wedge
-  if (dry) K.navDisc(-240.5, -34, 7);
+  K.interior({ x0: -237, z0: -26, x1: XE, z1: -21.8 }, 0, SOF);
+  K.interior({ x0: XW, z0: ZR, x1: XR, z1: ZL }, 0, SOF);
+  K.interior({ x0: XG, z0: ZR, x1: XR, z1: ZST }, 0, CEIL);
+  K.interior({ x0: XW, z0: ZN, x1: XE, z1: ZR }, 0, CEIL);
+  K.interior({ x0: XE, z0: ZN, x1: -231.75, z1: -37.7 }, 0, CEIL); // the curtain-wall wedge
+  K.interior({ x0: XL, z0: ZST, x1: XR, z1: Z2 }, SOF, L2C);
+  K.interior({ x0: XW, z0: ZN, x1: XG, z1: ZST }, SOF, CEIL);
+  if (dry) { K.navDisc(-241, -47, 7); K.navDisc(-246.5, -30, 4.5); K.navDisc(-239, -21, 4); }
 }

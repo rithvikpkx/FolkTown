@@ -1,15 +1,15 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T06:28:30-05:00
+Updated: 2026-12-07T06:34:30-05:00
 
 ## Done
-- **Pass 1–36**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0043` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Third Combined Bake (`3a9d1f95`, world `05370158…`), and enforced all `DECISIONS.md` rules.
-- **Pass 37**:
-  - Synced `origin/dev` (`3a9d1f95`) and `origin/swarm` (`18c8b954`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Audited newly completed **`T-0030`** (`e705254e` by `ft-worker-2`: quantised `VehicleSnap <= 16 B`, `NpcSnap 14 B <= 16 B`, zero-alloc baseline delta codec, 10-min full-room trace `p99 <= 1,400 B`, strictly within `touches` -> **`review: 16`**!).
-  - Held `open` steady at **18** claimable tasks (`17` P0 + `1` P1, zero `touches` overlap across `open`, `claimed`, and `review`) while `ft-worker-1` works on `T-0027` and `ft-worker-2` claims next.
+- **Pass 1–37**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0043` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Third Combined Bake (`3a9d1f95`, world `05370158…`), and enforced all `DECISIONS.md` rules.
+- **Pass 38**:
+  - Synced `origin/dev` (`3a9d1f95`) and `origin/swarm` (`cd3e9eb3`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+  - Audited newly completed **`T-0027`** (`492ae483` by `ft-worker-1`: server authority protocol & forged-frame rejection, `sanitizeCommand` + `invalidCommands` metric, 1,000-shot 150 ms RTT strafing lag-comp trace `>= 99%` hits & 21-tick rewind cap, `32/32` `abuse.mjs` checks passing, strictly within `touches` -> **`review: 17`**!).
+  - Held `open` steady at **18** claimable tasks (`17` P0 + `1` P1, zero `touches` overlap across `open`, `claimed`, and `review`) ready for both workers' next claims.
 
 ## Next steps
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 16 tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 17 tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.

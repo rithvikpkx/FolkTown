@@ -67,8 +67,11 @@ search (off by default: Matthews registered mirrored by mistake).
 | hawkins         | HAWK | 269.5° | .840 | .990 / .971 | 520   | 68    | 697       |
 | hull-band       | 1818 | 272°   | .833 | .946 / .865 | 16    | 6     | 56        |
 | frieda-parker   | PKRF | 270°   | .844 | .983 / .936 | 399   | 62    | 635       |
+| cov-haas        | HAAS | 266°   | .720 | .891 / .839 | 447   | 60    | 767       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
+cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a
+plan office.
 
 Skipped: kozuch (KFPC). Its ground floor is a corridor-and-rooms strip about 140 × 30 m with a weight room about 50 m
 deep at one end, but the module's office block is 71 m deep along its whole length. The best registration (that block

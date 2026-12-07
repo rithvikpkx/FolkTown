@@ -9,7 +9,7 @@ touches: [packages/shared/src/net/codec.ts, packages/shared/test/net/codec.test.
 depends: []
 owner: ft-worker-2
 claimed_at: 2026-12-07T11:07:01Z
-heartbeat: 2026-12-07T11:07:01Z
+heartbeat: 2026-12-07T11:23:41Z
 attempts: 0
 branch: 
 sha: 

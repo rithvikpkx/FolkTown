@@ -277,22 +277,27 @@ export function* plan(K, P, o = {}) {
         tb = last ? Math.max(pc.u1, s.e1) : pc.u1 + (pc.rec ? 0.3 : 0);
       const ds = s.doors.filter((d) => (d.u0 + d.u1) / 2 >= pc.u0 && (d.u0 + d.u1) / 2 <= pc.u1);
       const ws = pc.rec ? [] : s.wins.filter((w) => w.u1 > pc.u0 && w.u0 < pc.u1);
-      // colliders: full height between doors, lintel above, sill below
-      const ca = first ? Math.min(0, s.e0) : pc.u0,
-        cb = last ? Math.max(s.len, s.e1) : pc.u1;
+      // colliders: full height between doors, lintel above, sill below. A corner end stops 7 mm short (still inside the
+      // neighbour's skin): on the corner itself its end face would lie in the footprint edge's plane (the plinth and upper
+      // mass faces), and at a re-entrant corner in the neighbour's inner face (a ray hitting either would tie)
+      // The outer face stands 57 mm proud of the shell line, not 50: the facade modules' upper-storey solids end 50 mm out
+      const SKO = 0.057,
+        ca = first ? Math.min(0, s.e0) + 0.007 : pc.u0,
+        cb = last ? Math.max(s.len, s.e1) - 0.007 : pc.u1;
       let t = ca;
       for (const d of [...ds].sort((p, q) => p.u0 - q.u0)) {
-        K.collide(segPoly(s, t, d.u0, pc.off - 0.05, inner), bot, s.top);
-        K.collide(segPoly(s, d.u0, d.u1, pc.off - 0.05, inner), d.y1, s.top, NN);
+        K.collide(segPoly(s, t, d.u0, pc.off - SKO, inner), bot, s.top);
+        K.collide(segPoly(s, d.u0, d.u1, pc.off - SKO, inner), d.y1, s.top, NN);
         if (d.y0 > bot + 0.02)
-          K.collide(segPoly(s, d.u0, d.u1, pc.off - 0.05, inner), bot, d.y0, NOP);
+          K.collide(segPoly(s, d.u0, d.u1, pc.off - SKO, inner), bot, d.y0, NOP);
         t = d.u1;
       }
-      K.collide(segPoly(s, t, cb, pc.off - 0.05, inner), bot, s.top);
+      K.collide(segPoly(s, t, cb, pc.off - SKO, inner), bot, s.top);
       if (pc.rec) {
-        // return walls at the recess ends
-        K.collide(segPoly(s, pc.u0 - 0.3, pc.u0, 0, inner), bot, s.top);
-        K.collide(segPoly(s, pc.u1, pc.u1 + 0.3, 0, inner), bot, s.top);
+        // return walls at the recess ends: 7 mm into the recess, 20 mm out past the shell line and 7 mm short of the recessed
+        // piece's inner face, so no face of theirs lies in a neighbour's end plane, the footprint edge's or a notch wall's
+        K.collide(segPoly(s, pc.u0 - 0.3, pc.u0 + 0.007, -0.02, inner - 0.007), bot, s.top);
+        K.collide(segPoly(s, pc.u1 - 0.007, pc.u1 + 0.3, -0.02, inner - 0.007), bot, s.top);
       }
       if (dry) continue;
       // inner face with openings: vertical strips between hole edges

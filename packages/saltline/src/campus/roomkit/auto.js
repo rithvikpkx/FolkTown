@@ -389,19 +389,30 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
     pos.push(...a, ...b, ...c, ...a, ...c, ...d);
     for (let i = 0; i < 6; i++) nor.push(...n);
   };
+  // entrances on one wall whose stoops would overlap share one (two overlapping slabs would put coplanar faces in the
+  // colliders, and a ray hitting them ties)
+  const runs = [];
   for (const d of exits) {
     const H = FY - (d.g ?? grade);
     if (H <= 0.2 || d.stoop === false) continue;
     const S = { land, run, rise: 0.18, pad: 0.4, mesh: true, ...d.stoop },
-      nR = Math.ceil(H / S.rise - 1e-6),
+      key = JSON.stringify([d.g ?? grade, d.stoop || null]),
+      u0 = d.u0 - S.pad,
+      u1 = d.u1 + S.pad,
+      o = runs.find((r) => r.d.s === d.s && r.key === key && u0 < r.u1 && u1 > r.u0);
+    if (o) {
+      o.u0 = Math.min(o.u0, u0);
+      o.u1 = Math.max(o.u1, u1);
+    } else runs.push({ d, S, H, key, u0, u1 });
+  }
+  for (const { d, S, H, u0, u1 } of runs) {
+    const nR = Math.ceil(H / S.rise - 1e-6),
       rise = H / nR,
       gr = d.g ?? grade;
-    const u0 = d.u0 - S.pad,
-      u1 = d.u1 + S.pad,
-      w = (u, o, y) => {
-        const p = toW(...P.P(d.s, u, o));
-        return [p[0], y, p[1]];
-      };
+    const w = (u, o, y) => {
+      const p = toW(...P.P(d.s, u, o));
+      return [p[0], y, p[1]];
+    };
     const nW = (() => {
         const a = toW(...P.P(d.s, 0, 0)),
           b = toW(...P.P(d.s, 0, 1));

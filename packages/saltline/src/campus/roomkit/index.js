@@ -124,18 +124,31 @@ export function roomkit(K, L, o = {}) {
       runPlan(plan(D, P, { dry: true }));
       const out = D.finish();
       for (const l of out.lights) l.position.y -= baseY; // light descriptors: module-local y
-      // outside entrance flights
+      // outside entrance flights. A landing another flight's landing already covers (same face, depth and height) is
+      // trimmed to the uncovered spans: two overlapping slabs would put coplanar faces in the colliders (a ray tie)
+      const landings = [];
       for (const [f, s0, s1, land, nR, rise, run] of steps) {
         const H = nR * rise,
-          poly = (o0, o1) =>
-            [f.P(s0, 0, o0), f.P(s1, 0, o0), f.P(s1, 0, o1), f.P(s0, 0, o1)].map(xz);
-        out.solids.push({
-          poly: poly(-0.05, land),
-          baseY: baseY - 0.4,
-          topY: baseY + H,
-          surface: 'concrete',
-          noProxy: true,
-        });
+          poly = (o0, o1, a = s0, b = s1) =>
+            [f.P(a, 0, o0), f.P(b, 0, o0), f.P(b, 0, o1), f.P(a, 0, o1)].map(xz);
+        let spans = [[s0, s1]];
+        for (const g of landings)
+          if (g.f === f && Math.abs(g.land - land) < 1e-6 && Math.abs(g.H - H) < 1e-6)
+            spans = spans.flatMap(([a, b]) =>
+              [
+                [a, Math.min(b, g.s0)],
+                [Math.max(a, g.s1), b],
+              ].filter(([p, q]) => q - p > 0.01),
+            );
+        landings.push({ f, s0, s1, land, H });
+        for (const [a, b] of spans)
+          out.solids.push({
+            poly: poly(-0.05, land, a, b),
+            baseY: baseY - 0.4,
+            topY: baseY + H,
+            surface: 'concrete',
+            noProxy: true,
+          });
         for (let i = 1; i < nR; i++)
           out.solids.push({
             poly: poly(land + (i - 1) * run, land + i * run),
@@ -250,23 +263,65 @@ export function roomkit(K, L, o = {}) {
       // later (a deferred module's lift) raised it.
       let T = null,
         groundW = 0;
+      // door aprons (world polygons outside each entrance that gets no stoop)
+      const aprons = (opts.doorPads === false ? [] : P.exits)
+        .filter(
+          (d) =>
+            !(
+              opts.auto &&
+              opts.stoops !== false &&
+              FY - (d.g ?? (opts.grade || 0)) > 0.2 &&
+              d.stoop !== false
+            ),
+        )
+        .map((d) => [
+          D.toW(...P.P(d.s, d.u0 - 0.4, -0.06)),
+          D.toW(...P.P(d.s, d.u1 + 0.4, -0.06)),
+          D.toW(...P.P(d.s, d.u1 + 0.4, -1.8)),
+          D.toW(...P.P(d.s, d.u0 - 0.4, -1.8)),
+        ]);
       const prevLift = h.afterLift;
       h.afterLift = (a) => {
         if (typeof prevLift === 'function') prevLift(a);
         T = a.terrain;
-        groundW = (a.baseY || 0) + baseY;
+        // a sprawling module is lifted per part: the shell's part is the one under its rings (baseAt), as the loader takes
+        // for the interior (its anchor); a compact one has one baseY everywhere
+        const bb = rings
+          .flat()
+          .reduce(
+            (q, p) => [
+              Math.min(q[0], p[0]),
+              Math.min(q[1], p[1]),
+              Math.max(q[2], p[0]),
+              Math.max(q[3], p[1]),
+            ],
+            [Infinity, Infinity, -Infinity, -Infinity],
+          );
+        groundW =
+          (typeof a.baseAt === 'function'
+            ? a.baseAt((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)
+            : a.baseY || 0) + baseY;
         queueMicrotask(() => {
           if (!T?.flattenPoly) return;
           // opts.relevel: the module's own site (world polygons drawn on its base: plaza, ramps, stoops). A neighbour lifted
           // later can flatten its larger pad over it and leave the site and the entrances' steps hanging (potr: Lambertus'
           // pad at -1.58 under Potter's east wing and plaza, base -0.77): level them back when the ground sits 0.2 m+ below
           for (const r of opts.relevel || [])
-            if (terrainOver(T, [r]).min < groundW - 0.2) T.flattenPoly(r, groundW, opts.relevelBlend ?? 4);
-          if (terrainOver(T, rings).max <= groundW + FY - 0.06) return;
-          // out by one grid cell: heightAt (and the ground mesh) interpolate across the ring from the first point outside
-          const g = T.levels?.[0],
-            d = Math.min(6, (g ? Math.max(g.dx, g.dz) : 2) + 0.3);
-          for (const r of rings) T.flattenPoly(inflate(r, d), groundW, 1.5);
+            if (terrainOver(T, [r]).min < groundW - 0.2)
+              T.flattenPoly(r, groundW, opts.relevelBlend ?? 4);
+          if (terrainOver(T, rings).max > groundW + FY - 0.06) {
+            // out by one grid cell: heightAt (and the ground mesh) interpolate across the ring from the first point outside
+            const g = T.levels?.[0],
+              d = Math.min(6, (g ? Math.max(g.dx, g.dz) : 2) + 0.3);
+            for (const r of rings) T.flattenPoly(inflate(r, d), groundW, 1.5);
+          }
+          // an entrance without steps whose ground ended up 0.2 m+ below the floor (the module's pad, or a neighbour's,
+          // came out lower than the plan's floor: fst-west's 0.42 m lip): raise a door apron to just under the floor
+          for (const ap of aprons) {
+            const lo = terrainOver(T, [ap], 0.5).min,
+              y = groundW + FY - 0.07;
+            if (lo < y - 0.13 && lo > y - 1.5) T.flattenPoly(ap, y, 3);
+          }
         });
       };
       const build0 = interior.build;

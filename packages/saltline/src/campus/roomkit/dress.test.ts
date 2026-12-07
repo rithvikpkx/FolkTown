@@ -4,6 +4,7 @@ import { MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Buf } from '../hotspots/lib/common.js';
 import { chairMesh, doorTris, drawDoor, drawPiece, pieceTris, rectIndex } from './dress.js';
+import { rsubAll } from './geom.js';
 import { DRESS_CAP, prep, shellTris } from './prep.js';
 
 // the dress pass (dress.js, furniture.js, prep.js rooms): door sets, paint / floors and furniture stay geometry-only,
@@ -130,15 +131,13 @@ describe('room-kit dress pass', () => {
         for (const rm of P.rooms)
           for (const p of rm.furn) {
             const b = p.b as Rect;
+            // inside the union of the room's rects (furniture fills the
+            // largest rect inscribed in the union, which may span several)
+            const g = 0.05;
+            const out = rsubAll([[b[0] + g, b[1] + g, b[2] - g, b[3] - g]], rm.rects, 0.01);
             expect(
-              rm.rects.some(
-                (r: Rect) =>
-                  b[0] >= r[0] - 0.05 &&
-                  b[2] <= r[2] + 0.05 &&
-                  b[1] >= r[1] - 0.05 &&
-                  b[3] <= r[3] + 0.05,
-              ),
-            ).toBe(true);
+              out.reduce((a: number, r: Rect) => a + (r[2] - r[0]) * (r[3] - r[1]), 0),
+            ).toBeLessThan(0.01);
             if (P.core) expect(hit(P.core.rect, b)).toBe(false);
           }
       });

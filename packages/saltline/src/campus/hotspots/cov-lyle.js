@@ -5,6 +5,8 @@
 //  - a long west wing, a north-south spine and a square east block, punched windows in regular bays, limestone base;
 //  - a low tiled south porch block, and a glazed one-storey bump on the west face.
 import { covModule, rect } from './lib/alt-academic-core-cov.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/cov-lyle.json';
 
 const EAVE = 13.6;
 const FP = [[-264, 671.3], [-264.2, 681.9], [-271.8, 681.7], [-272.1, 695.4], [-270.1, 695.5], [-266.3, 695.5], [-266.4, 698.5], [-264.3, 698.6], [-264.4, 705.4], [-260.3, 705.5], [-260.4, 709], [-259, 709.1], [-259.1, 712.7], [-257.8, 712.7], [-257.9, 716.7], [-241.1, 717], [-241, 713], [-239.9, 713], [-239.9, 710.4], [-238.4, 710.4], [-238.3, 706.3], [-229, 706.5], [-228.9, 704.4], [-222.4, 704.5], [-222.6, 715.4], [-218, 715.5], [-214.8, 715.5], [-215.2, 735], [-208.2, 735.2], [-208.2, 737.8], [-208.3, 741.1], [-185.1, 741.6], [-184, 694.6], [-183.7, 682.3], [-206.4, 681.8], [-206.5, 684.8], [-212.6, 684.7], [-212.5, 681.5], [-215, 681.4], [-214.8, 673.1], [-216.7, 673], [-219.5, 673], [-219.7, 681.3], [-220.1, 681.2], [-220, 675.7], [-228.3, 675.5], [-228.2, 672.1]];
@@ -14,7 +16,7 @@ const HIPS = [[-264.2, 671.3, -228.3, 678.5], [-264.2, 671.3, -257, 706], [-264.
 const hip = (r) => ({ ring: rect(...r), h: EAVE, walls: false, solid: false, simplify: false, roof: { type: 'hip', mat: 'tile', slope: 0.8, oh: 0.6, fascia: 'trim', fh: 0.25, soffit: 'soffit' } });
 
 export async function build() {
-  return covModule({
+  const r = await covModule({
     id: 'cov-lyle', osm: ['way/886348186'], c: [-224, 706], footprint: FP,
     parts: [
       {
@@ -30,4 +32,6 @@ export async function build() {
     pads: [rect(-200, 741.5, -192, 748)],
     view: { x: -176, z: 770, tx: -205, tz: 725 },
   });
+  // ground floor from the FMS plan (room kit, auto mode): the east block's south door and the west bump's door
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

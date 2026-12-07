@@ -13,6 +13,8 @@ import { westSite, signTex, SU, SV } from './lib/alt-dorms-w-modern.js';
 import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { fernMat, ferns, leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/fst-central.json';
 
 const AX = -888.6, T = 19.1, FL = [0, 3.85, 6.85, 9.85, 12.85, 15.85];
 const WN = { y0: 5.6, f0: 2, peek: true }, UP = { y0: 5.6 }, HD = { plain: true, flank: [-3.35, 3.35] }, HN = { sw: 0.85 }; // HN: north heads carry one limestone strip of tall single windows (flickr-48712066906)
@@ -52,6 +54,12 @@ const SPEC = {
 const FSTC_SOLID = [[-912.69, 264.65], [-912.71, 277.31], [-905.61, 277.02], [-905.61, 277.33], [-901.52, 277.13], [-901.52, 276.41], [-902.27, 276.41], [-902.26, 273.47], [-894.74, 273.6], [-894.95, 277.14], [-882.41, 277.16], [-882.39, 273.5], [-875.09, 273.52], [-875.1, 276.46], [-875.85, 276.45], [-875.85, 277.18], [-871.75, 277.39], [-871.75, 277.08], [-864.66, 277.4], [-864.71, 264.53], [-861.01, 264.54], [-860.8, 260.9], [-851.58, 260.92], [-851.87, 253.8], [-851.56, 253.8], [-851.56, 250.44], [-859.6, 250.4], [-859.56, 249.35], [-858.65, 249.35], [-858.63, 240.15], [-865.73, 240.44], [-865.73, 240.13], [-869.07, 240.13], [-869.09, 253.3], [-869.92, 253.3], [-869.92, 253.9], [-869.1, 253.91], [-869.1, 257.38], [-882.09, 257.35], [-882.09, 256.95], [-884.4, 256.94], [-884.4, 255.57], [-885.26, 255.57], [-885.26, 256.63], [-888.71, 256.62], [-888.71, 255.56], [-892.76, 255.55], [-892.76, 256.93], [-895.19, 256.92], [-895.19, 257.33], [-908.18, 257.31], [-908.15, 240.06], [-918.59, 240.04], [-918.61, 249.24], [-917.66, 249.26], [-917.7, 250.32], [-925.71, 250.3], [-925.72, 253.66], [-925.41, 253.66], [-925.42, 257.43], [-925.73, 257.43], [-925.73, 260.79], [-916.3, 260.73], [-916.3, 264.44]];
 // the north community base (arcade + portal) is not in the GIS footprint (it is a canopy-level structure in the survey): own solids
 const N_BASE = [[[-908.15, 253.6], [-894.8, 253.6], [-894.8, 252.6], [-882.4, 252.6], [-882.4, 253.6], [-869.1, 253.6], [-869.1, 257.3], [-908.15, 257.3]]];
+// its colliders leave the portal open: the vestibule under the arch, and the passage from the door in its back wall (z 255.3) to
+// the room-kit ground floor, whose shell takes the GIS inner-vestibule bump (stair to z 255.55, the plan's vestibule to z 256.62)
+const N_SOLID = [
+  [[-908.15, 253.6], [-894.8, 253.6], [-894.8, 252.6], [-892.6, 252.6], [-892.6, 255.3], [-888.15, 255.3], [-888.15, 256.62], [-888.71, 256.62], [-888.71, 255.56], [-892.76, 255.55], [-892.76, 256.93], [-895.19, 256.92], [-895.19, 257.33], [-908.18, 257.31]],
+  [[-884.6, 252.6], [-882.4, 252.6], [-882.4, 253.6], [-869.1, 253.6], [-869.1, 257.38], [-882.09, 257.35], [-882.09, 256.95], [-884.4, 256.94], [-884.4, 255.57], [-885.26, 255.57], [-885.26, 255.3], [-884.6, 255.3]],
+];
 
 // segmental arch points in a face's (s, y) plane, from s = c - hw (springing ys) over the crown yc to c + hw
 const arc = (c, hw, ys, yc, n = 14, grow = 0) => {
@@ -91,9 +99,7 @@ function baseFace(K, S, f, { top, ops, oh = 3.5, warm = false }) {
 const F_FAR = new WeakSet();
 
 export async function build() {
-  const M = fstMats({ storey: 3.18, seed: 72, extra: { plum: fernMat({ base: [96, 44, 66], seed: 7 }), plum2: fernMat({ base: [70, 34, 50], seed: 11 }), lobbyW: std({ color: 0xb8976a, emissive: 0x6a4a26, emissiveIntensity: 0.5, roughness: 0.8 }), lobbyC: std({ color: 0xf0e8da, emissive: 0x5a4c38, emissiveIntensity: 0.5, roughness: 0.8 }),
-      lobbyF: std({ color: 0x9a8670, emissive: 0x2e2418, roughness: 0.25, metalness: 0.1 }), lamp: std({ color: 0xfff2d8, emissive: 0xffe2b0, emissiveIntensity: 1.3 }),
-      desk: std({ color: 0x4a3426, roughness: 0.5 }), lobbyArt: std({ color: 0x6a7e8c, emissive: 0x1e262c, roughness: 0.6 }),
+  const M = fstMats({ storey: 3.18, seed: 72, extra: { plum: fernMat({ base: [96, 44, 66], seed: 7 }), plum2: fernMat({ base: [70, 34, 50], seed: 11 }), lobbyW: std({ color: 0xb8976a, emissive: 0x6a4a26, emissiveIntensity: 0.5, roughness: 0.8 }),
       clear: std({ color: 0xa8b4ba, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.4, depthWrite: false }), bush: fernMat({ base: [62, 92, 46], seed: 21 }), brick2: std({ map: brickTex(73, [128, 64, 54]), roughness: 0.92 }), board: std({ map: signTex('First Street Towers', { sub: 'Purdue University Residences', font: 'bold 104px Georgia, "Times New Roman", serif' }), roughness: 0.6 }) } });
   const K = kit('fst-central', M, { FAR: 250 }); leafyShrubs(K); F_FAR.add(K);
   const S = fstKit(K, { floors: FL, slope: 0.745, storey: 3.18 });
@@ -123,10 +129,10 @@ export async function build() {
     for (let i = 0; i + 1 < A.length; i++) { const [sa, ya, ta] = A[i], [sb, yb, tb] = A[i + 1], tm = (ta + tb) / 2; S.qd(B.stone, f.P(sa, ya, 0), f.P(sb, yb, 0), f.P(sb, yb, -D), f.P(sa, ya, -D), [-f.e[0] * Math.sin(tm), -Math.cos(tm), -f.e[1] * Math.sin(tm)]); }
     S.qd(B.stone, f.P(c - hw, y0, 0), f.P(c - hw, y0, -D), f.P(c - hw, ys, -D), f.P(c - hw, ys, 0), [f.e[0], 0, f.e[1]]);
     S.qd(B.stone, f.P(c + hw, y0, 0), f.P(c + hw, y0, -D), f.P(c + hw, ys, -D), f.P(c + hw, ys, 0), [-f.e[0], 0, -f.e[1]]);
-    // vestibule back wall: stone, door set (left) and window (right) with a frieze above (stock3, ratio-portal)
-    const fb = S.shift(f, -D), dh = [c - hw + 0.55, 0, c - 0.35, 2.95], wh = [c + 0.45, 0.45, c + hw - 0.55, 2.95];
+    // vestibule back wall: stone, window (left) and door (right, onto the plan's inner vestibule) with a frieze above (stock3, ratio-portal)
+    const fb = S.shift(f, -D), wh = [c - hw + 0.55, 0.45, c - 0.35, 2.95], dh = [c + 0.45, 0, c + hw - 0.66, 2.95];
     S.faceShape(B.stone, fb, [[c - hw, y0], [c + hw, y0], [c + hw, ys], ...A.slice().reverse().map(([s, y]) => [s, y]), [c - hw, ys]], [S.rectHole(dh[0], dh[1], dh[2], dh[3]), S.rectHole(wh[0], wh[1], wh[2], wh[3])], 0, 0.5, 0.5);
-    // clear storefront glazing (stock3): stone reveals, thin bronze frame, mullions and a transom, see-through glass onto the lit lobby
+    // clear storefront glazing (stock3): stone reveals, thin bronze frame, mullions and a transom
     const clearWin = (r, cols, tr) => {
       const [s0, y0w, s1, y1] = r, dep = 0.15, fw = 0.065, g0 = -dep, g1 = -dep + 0.06;
       for (const q of [[s0 - 0.02, y0w, s0, y1], [s1, y0w, s1 + 0.02, y1], [s0, y1, s1, y1 + 0.02], [s0, y0w - 0.02, s1, y0w]]) K.blk(B.stone, fb, q[0], q[1], q[2], q[3], -dep, 0);
@@ -135,19 +141,14 @@ export async function build() {
       for (let i = 1; i < cols; i++) { const s = s0 + ((s1 - s0) * i) / cols; K.blk(B.bronze, fb, s - fw / 2, y0w, s + fw / 2, y1, g0, g1); }
       for (let i = 1; i < cols + 1; i++) { const s = s0 + ((s1 - s0) * (i - 0.5)) / cols; K.blk(B.bronze, fb, s - 0.025, tr, s + 0.025, y1, g0, g1 - 0.02); } // transom splits
     };
-    clearWin(dh, 3, 2.3); clearWin(wh, 2, 2.3);
-    for (const s of [dh[0] + 1.0, dh[0] + 1.6]) K.blk(B.steel, fb, s - 0.18, 1.0, s + 0.18, 1.05, -0.12, -0.06); // push bars
+    // the door is an open doorway: a 1.3 m stone-lined passage to the room-kit shell (z 256.62); the window is backed by warm lit
+    // plaster just short of the stair behind it
+    for (const q of [[dh[0] - 0.12, 0, dh[0], dh[3]], [dh[2], 0, dh[2] + 0.12, dh[3]], [dh[0] - 0.12, dh[3], dh[2] + 0.12, dh[3] + 0.1]]) K.blk(B.stone, fb, q[0], q[1], q[2], q[3], -1.34, 0);
+    clearWin(wh, 2, 2.3);
+    K.blk(B.lobbyW, fb, wh[0], wh[1], wh[2], wh[3], -0.24, -0.2);
     K.blk(B.stone, fb, c - hw, 3.0, c + hw, 3.12, 0, 0.08);
-    // the lobby behind: polished floor, warm plaster walls, ceiling with light panels, reception desk, a second glazed door pair
-    { const a = c - hw + 0.2, b = c + hw - 0.2, LD = 5.2;
-      K.fillPoly(B.lobbyF, [fb.P(a, 0, -0.15), fb.P(b, 0, -0.15), fb.P(b, 0, -LD), fb.P(a, 0, -LD)].map((p) => [p[0], p[2]]), 0.02, 0.4);
-      K.blk(B.lobbyW, fb, a, 0, b, 3.4, -LD - 0.1, -LD); for (const s of [a, b]) K.blk(B.lobbyW, fb, s - 0.1, 0, s + 0.1, 3.4, -LD, -0.16);
-      K.blk(B.lobbyC, fb, a, 3.3, b, 3.4, -LD, -0.16);
-      for (let s = a + 0.9; s < b - 0.5; s += 1.6) for (const o of [-1.2, -3.0, -4.6]) K.blk(B.lamp, fb, s - 0.3, 3.27, s + 0.3, 3.3, o - 0.3, o + 0.3);
-      K.blk(B.desk, fb, c + 0.6, 0, c + 2.8, 1.05, -3.6, -2.9); K.blk(B.lobbyC, fb, c + 0.55, 1.05, c + 2.85, 1.1, -3.65, -2.85);
-      K.blk(B.lobbyArt, fb, c - 2.6, 1.2, c - 0.6, 2.4, -LD, -LD + 0.03); // framed art on the back wall
-    }
     K.fillPoly(B.stone, [f.P(c - hw, 0, 0), f.P(c + hw, 0, 0), f.P(c + hw, 0, -D), f.P(c - hw, 0, -D)].map((p) => [p[0], p[2]]), 0.05, 0.5);
+    K.fillPoly(B.stone, [fb.P(dh[0], 0, 0.05), fb.P(dh[2], 0, 0.05), fb.P(dh[2], 0, -1.36), fb.P(dh[0], 0, -1.36)].map((p) => [p[0], p[2]]), 0.05, 0.5);
     // "First Street Towers" individual metal letters on the brick above the arch, sconces either side of the arch
     B.sign.q(f.P(c - 3.35, 5.05, 0.04), f.P(c + 3.35, 5.05, 0.04), f.P(c + 3.35, 5.7, 0.04), f.P(c - 3.35, 5.7, 0.04), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     for (const s of [c - hw - 1.15, c + hw + 1.15]) { K.blk(B.bronze, f, s - 0.14, 2.2, s + 0.14, 2.62, -0.02, 0.14); K.blk(B.warm, f, s - 0.1, 2.26, s + 0.1, 2.56, 0.14, 0.15); }
@@ -169,7 +170,7 @@ export async function build() {
   // ---------------------------------------------------------------- site
   const lamps = [[-905, 229.2], [-872, 229.2], [-899.5, 246.5], [-877.7, 246.5], [-906, 283.5], [-871, 283.5], [-920, 283], [-857, 283], [-930.5, 247], [-846.5, 247]];
   const site = westSite(K, {
-    id: 'fst-central', centre: [-888, 258], r: 62, rect: [-940, 220, -836, 330], avoid: [FSTC_SOLID, N_BASE[0]],
+    id: 'fst-central', centre: [-888, 258], r: 62, rect: [-940, 220, -836, 330], avoid: [FSTC_SOLID, ...N_SOLID],
     lamps, racks: [[-903.5, 247.6, 0, 5], [-873.7, 247.6, 0, 5], [-915.5, 270.5, Math.PI / 2, 4]],
     benches: [[-899, 281.3, 0], [-878.2, 281.3, 0], [-893.5, 247.3, Math.PI], [-883.7, 247.3, Math.PI]],
   });
@@ -192,6 +193,7 @@ export async function build() {
     K.box(B.signboard, x - 1.5, 0, z - 0.12, x + 1.5, 0.35, z + 0.12); for (const s of [-1.35, 1.35]) K.box(B.signboard, x + s - 0.08, 0.35, z - 0.08, x + s + 0.08, 1.75, z + 0.08);
     K.box(B.signboard, x - 1.42, 0.55, z - 0.06, x + 1.42, 1.62, z + 0.04); B.board.q(g.P(0, 0.58, 0.07), g.P(g.L, 0.58, 0.07), g.P(g.L, 1.59, 0.07), g.P(0, 1.59, 0.07), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
 
-  const h = K.finish({ solids: [FSTC_SOLID, ...N_BASE], centre: [-888, 258], trees: site.trees, stats: {} });
-  return { ...h, view: { x: AX, z: 216, yaw: Math.PI }, replaces: ['way/283274998'] };
+  const h = K.finish({ solids: [FSTC_SOLID, ...N_SOLID], centre: [-888, 258], trees: site.trees, stats: {} });
+  // ground floor from the FMS plan (room kit, auto mode): the two stair-slot doors and the south base's centre door
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: AX, z: 216, yaw: Math.PI }, replaces: ['way/283274998'] }, { auto: true, stoops: false });
 }

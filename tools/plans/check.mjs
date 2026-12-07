@@ -223,9 +223,14 @@ for (const id of IDS) {
     const lines = new Map(),
       pairs = [];
     l.solids.forEach((s, i) => {
+      // the solid's side of an edge from the ring's winding (a centroid misjudges concave rings)
       const n = s.poly.length,
-        cx = s.poly.reduce((t, p) => t + p[0], 0) / n,
-        cz = s.poly.reduce((t, p) => t + p[1], 0) / n;
+        wind = Math.sign(
+          s.poly.reduce(
+            (t, p, k) => t + p[0] * s.poly[(k + 1) % n][1] - s.poly[(k + 1) % n][0] * p[1],
+            0,
+          ),
+        );
       for (let k = 0; k < n; k++) {
         const a = s.poly[k],
           b = s.poly[(k + 1) % n];
@@ -235,12 +240,13 @@ for (const id of IDS) {
         if (len < 1e-4) continue;
         dx /= len;
         dz /= len;
+        let side = wind;
         if (dx < -1e-9 || (Math.abs(dx) <= 1e-9 && dz < 0)) {
           dx = -dx;
           dz = -dz;
+          side = -side;
         }
         const off = -dz * a[0] + dx * a[1], // signed distance of the line from the origin
-          side = Math.sign(-dz * cx + dx * cz - off),
           t0 = dx * a[0] + dz * a[1],
           t1 = dx * b[0] + dz * b[1],
           e = `${Math.atan2(dz, dx).toFixed(5)}|${off.toFixed(3)}`,
@@ -255,9 +261,30 @@ for (const id of IDS) {
         lines.get(e).push(me);
       }
     });
-    const u = [...new Set(pairs.map((p) => p.join(',')))].map((p) => p.split(',').map(Number));
-    // interior walls must be clean; the shell skin's corner overlaps are reported (a follow-up), not yet failed
-    (u.length === 0 ? ok : (m) => results.push(`  ! ${m}`))(
+    // a pair of the facade module's own solids (its covers, by value) predates the room-kit and is not judged here
+    const pk = (poly) => poly.map((p) => p.map((v) => v.toFixed(2)).join(',')).join(';'),
+      own = new Set((l.covers || []).map((c) => pk(c.poly || c))),
+      all = [...new Set(pairs.map((p) => p.join(',')))].map((p) => p.split(',').map(Number)),
+      u = all.filter(([a, b]) => !own.has(pk(l.solids[a].poly)) || !own.has(pk(l.solids[b].poly)));
+    if (all.length > u.length)
+      results.push(
+        `  · ${all.length - u.length} coplanar pairs among the facade module's own solids`,
+      );
+    if (VERBOSE)
+      for (const [a, b] of u)
+        console.log(
+          '    pair',
+          JSON.stringify(
+            [a, b].map((k) => [
+              l.solids[k].poly.map((p) => p.map((v) => +v.toFixed(4))),
+              +l.solids[k].base.toFixed(2),
+              +l.solids[k].top.toFixed(2),
+              l.solids[k].surface,
+            ]),
+          ),
+        );
+    check(
+      u.length === 0,
       `no coincident collider faces: ${u.length} solid pairs share a face${u.length ? ` (first ${JSON.stringify(u.slice(0, 2).map(([a, b]) => [a, b].map((k) => [l.solids[k].poly.map((p) => p.map((v) => +v.toFixed(2))), +l.solids[k].base.toFixed(2), +l.solids[k].top.toFixed(2), l.solids[k].surface])))})` : ''}`,
     );
   }

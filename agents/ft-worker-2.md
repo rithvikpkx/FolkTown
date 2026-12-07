@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T13:42:00Z -->
+<!-- updated 2026-12-07T13:56:19Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T08:41:00-05:00
+Updated: 2026-12-07T08:56:00-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0049` pushed & submitted to `review` at `99ffcb524c066655bc7d49b10bfdc82e5d01634d` on `task/T-0049-hud-overlays`).
-- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0050`, `T-0054`, `T-0053`, `T-0042`, `T-0021`, `T-0037`) on the next turn.
+- No active claimed task (`T-0056` pushed & submitted to `review` at `7a5bf48a42d13bb553b3ec38c2ad4c41967de113` on `task/T-0056-match-phase-room-settings-tdm-ffa`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0055`, `T-0054`, `T-0053`, `T-0042`, `T-0021`, `T-0037`) on the next turn.
 - Submitted / merged tasks by `ft-worker-2`:
+  - `T-0056` (`7a5bf48a` — `in review`, `[V-MODE-003, V-MODE-005, V-MODE-007, V-MODE-010, V-MODE-011, V-MODE-012]`)
   - `T-0049` (`99ffcb52` — `in review`, `[V-UI-020, V-UI-023, V-UI-024, V-UI-028, V-UI-029, V-UI-030]`)
   - `T-0046` (`5b42e548` — `in review`, `[V-AUD-007, V-AUD-010, V-AUD-012, V-AUD-013]`)
   - `T-0045` (`34670464` — `in review`, `[V-GAME-011, V-GAME-015]`)
@@ -25,18 +26,16 @@ Updated: 2026-12-07T08:41:00-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0049` (`[V-UI-020, V-UI-023, V-UI-024, V-UI-028, V-UI-029, V-UI-030]`), cut `task/T-0049-hud-overlays` from `origin/dev`, and implemented `packages/saltline/src/ui/hud-overlays.js` + `packages/saltline/src/ui/hud-overlays.test.ts`:
-  - `createConnectionQualityHud` (`V-UI-020`): online warning icon strictly above `RTT > 250 ms || loss > 5% || snapshotGap > 250 ms`, hover/`F3` numeric readout, and `>= 6,000 ms` silence `"Connection lost — reconnecting"` banner with attempt counter.
-  - `createInteractionPromptHud` (`V-UI-023`): nearest-only usable candidate selection, live remappable binding glyph (`"[F] Open door"`), and `<= 100 ms` out-of-range hide.
-  - `evaluateNameplateVisibility` & `updateNameplatesDom` (`V-UI-024`): teammates within `120 m` (with team colour & health bar) and opponents strictly when `hasDirectLineOfSight === true && distanceM <= 40` (never through walls).
-  - `createKillFeedHud` (`V-UI-028`): `<= 5` entries, `5,000 ms` TTL, `HEADSHOT`/`wallbang`/`vehicle`/`destruction` tags, team colours, and `.ft-killfeed-local` highlight when local player is killer or victim.
-  - `createScoreboardHud` (`V-UI-029`): synchronous single-frame `Tab` open/close, 16-player rows sorted descending by `score`, `BOT` badges, `Old Gold` vs `Black` team totals, and online-only `Mute`/`Report` moderation buttons.
-  - `createMatchPhaseHud` (`V-UI-030`): warm-up, live score-race + match clock, final-`30 s` alert, respawn countdown, and spawn-protection indicator driven exclusively by `matchRules` with zero hard-coded durations.
-- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `hud-overlays.test.ts` (`6/6` in `58 ms`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0049-hud-overlays` (`99ffcb52`) and marked `T-0049` ready (`in review`).
+- Claimed `T-0056` (`[V-MODE-003, V-MODE-005, V-MODE-007, V-MODE-010, V-MODE-011, V-MODE-012]`), cut `task/T-0056-match-phase-room-settings-tdm-ffa` from `origin/dev`, and implemented `packages/sim/src/saltline/mode-rules.ts` + `packages/sim/test/saltline/mode-rules.test.ts`:
+  - `createMatchPhaseController` (`V-MODE-003`): `15.0 s` warmup (zero score/stat mutations) -> `live` -> exact score/time-limit `scoreboard` (`10.0 s`) -> automatic rollover into fresh `warmup` with scores reset and scoreboard joiners activated; open `'open'` phase for `'free-roam'` and `'sandbox'`.
+  - `resolveRoomSettings`, `mapOpenMeteoWeatherCode`, & `mapHourToTimeOfDay` (`V-MODE-005`): full room setting resolution with West Lafayette Open-Meteo defaults, host overrides, and competitive `playlistPinnedClearWeather` forcing `'clear'`.
+  - `resolveJoinPlacement` & `onParticipantDeathAutoBalance` (`V-MODE-007`): mode-aware mid-match joins and TDM `>= 2` death auto-balance (`6 vs 4 -> 5 vs 5`, `5 vs 4` untouched).
+  - `rankFfaParticipants` (`V-MODE-008`, `V-MODE-010`), `10.0 s` bullet-hit combat attribution for 31-bot single-player Mall Brawl (`V-MODE-011`), and `8v8` TDM friendly-fire protection, `selectTdmRespawnPoint`, and `canSeeTeammateNameplateThroughWalls` (`<= 60 m`, `V-MODE-012`).
+- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `mode-rules.test.ts` (`6/6` in `247 ms`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0056-match-phase-room-settings-tdm-ffa` (`7a5bf48a`) and marked `T-0056` ready (`in review`).
 
 ## Next steps
-1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0050`, `T-0054`, `T-0053`, or `T-0042`).
+1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task with non-overlapping `touches` (e.g. `T-0055`, `T-0054`, `T-0053`, or `T-0042`).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md`, 2026-12-07, Ojas)**:

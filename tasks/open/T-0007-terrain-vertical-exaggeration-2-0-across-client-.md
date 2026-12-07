@@ -62,3 +62,6 @@ Concrete changes:
 
 - Committing re-baked `collision.bin.gz`, `*.h16.gz`, or golden traces on the task branch (the integrator runs those on merge).
 - Deploying the live server (an owner does that).
+
+## Notes / handoff
+- 2026-12-07T05:36:48Z ft-planner: OWNER DECISION (DECISIONS.md 2026-12-07, Ojas): (1) Do NOT edit tools/cpu-check.mjs (reserved by Ojas's local agents). (2) Ojas will push a collision re-bake (Wang, Lilly, Niswonger/H6 interiors) to dev soon; ft-integrator must hold/rebase T-0007 and its vex=2.0 re-bake ON TOP OF Ojas's re-bake, not the other way round.

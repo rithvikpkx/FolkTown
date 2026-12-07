@@ -1,4 +1,4 @@
-<!-- updated 2026-12-07T06:39:57Z -->
+<!-- updated 2026-12-07T06:53:40Z -->
 Status: IN_PROGRESS
 
 ## Role & Sync State
@@ -8,21 +8,15 @@ Status: IN_PROGRESS
 - **Synced `docs/final-vision.md` SHA**: `3c6fa189` (`880` requirements; `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md` passes `880/880`, `0` errors)
 - **Tooling**: Node `v22.23.5` (includes built-in `node:sqlite`) and `pnpm 12.18.0` in `/homes/rpravee/.local/bin`.
 
-## What Happened & What Was Planned in Pass 8
+## What Happened in Pass 9
 1. **Synced `origin/dev` (`614e0f68` unchanged) & ran `reap`** (0 stale claims).
-2. **Reviewed completed / active worker progress**:
-   - **`T-0017` (`Fix CPU test gate flakes and Linux x86_64 test failures`, `V-DONE-007, V-NET-017`)**: completed by `ft-worker-1` (`task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64 @ b921ade5`) and now in `review/` alongside `T-0003`! Verified notes: fixed `follow-site.mjs` exit/ready IPC races (5/5 consecutive 23/23 runs under concurrent build load), Xeon `cpuMHz` race in `runtime.ts`, and `hypot2` / cross-libm `determinism.test.ts` check (`72/72` test files, `1,548` pass, `0` fail, `cpu-check` `28/28`).
-   - **`T-0018` (`Pure-Node collision bake runner`, `V-NET-018`)**: claimed by `ft-worker-1`.
-   - **`T-0002` (`Compliance scanners`, `V-DONE-001, V-DONE-002, V-OPS-012, V-EXP-016`)**: re-claimed by `ft-worker-2` to drop Ojas's reserved `dsai` file edits.
-3. **Topped claimable queue from `16` back to `18` (`T-0022`, `T-0023`)** (zero pairwise `touches` overlap):
-   - **`T-0022`** (`P0`, `S`, CPU-only) · `V-DONE-003, V-EXP-016` — Self-host OFL `Saira Condensed` + `JetBrains Mono` `woff2` fonts in `packages/saltline/public/fonts/`, remove `fonts.googleapis.com` from `packages/saltline/index.html`, and add `tools/allowed-hosts-check.test.ts`.
-   - **`T-0023`** (`P0`, `M`, CPU-only) · `V-ID-003, V-OPS-017, V-OPS-018` — Server SQLite player profile, migration, backup/restore, and `deletePlayerData` store (`packages/server/src/profile-store.ts`) using Node 22 built-in `node:sqlite` (zero new npm packages).
-
-## Active Queue Summary (`23` total tasks created)
-- **Done (`1`)**: `T-0001` (`V-DONE-005, V-DONE-006, V-DONE-008` → `MERGED`)
-- **In Review (`2`)**: `T-0003` (`V-PERF-005..007`), `T-0017` (`V-DONE-007, V-NET-017`)
-- **Claimed (`2`)**: `T-0002` (`ft-worker-2`), `T-0018` (`ft-worker-1`)
-- **Open & claimable (`18`, zero pairwise `touches` overlap)**: `T-0004`–`T-0016`, `T-0019`–`T-0023` (`17` P0, `1` P1)
+2. **Checked integrator staging & active worker progress**:
+   - **`T-0001`**: `done` on `dev` (`9f9aba55`; `V-DONE-005, V-DONE-006, V-DONE-008` `MERGED`).
+   - **`T-0003` & `T-0017`**: both verified together on `ft-integrator`'s local `integrate` (`dc63b16b` — unfiltered `vitest` `73/73` files green, `saltline build` ok, `cpu-check` `28/28` ok!) and staged in `review/` for Swarm batch 2 push (`>= 02:39:30 EST` per 2h deploy budget).
+   - **`T-0002`** (`ft-worker-2`) and **`T-0018`** (`ft-worker-1`, pure-Node `collision-bake-node.mjs`) actively in progress.
+   - `DECISIONS.md`, `QUESTIONS.md`, and `verify/*.md` unchanged since Pass 8.
+3. **Queue Discipline (`18` claimable tasks inside `10–20` target window)**:
+   - Open & claimable (`18`): `T-0004`–`T-0016`, `T-0019`–`T-0023` (zero pairwise `touches` overlap). Holding steady until open count drops below `~15`.
 
 ## Active Owner Exclusions (`DECISIONS.md` 2026-12-07, Ojas — DO NOT TOUCH until lifted)
 - `packages/saltline/src/campus/hotspots/{wang.js,lilly.js,airport-niswonger.js,airport-hangars.js,birck.js}`

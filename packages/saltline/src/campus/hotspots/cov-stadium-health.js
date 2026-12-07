@@ -14,6 +14,10 @@
 // (.scratch/aer/hc.jpg, hcol.jpg, h251.jpg, h867.jpg, reference only), lidar tops.
 import { covMerged, greekHouse as house, frames, rect, simplify, panel } from './lib/alt-academic-core-cov.js';
 import { offsetRing } from './lib/g3-southwest-kit.js';
+import { roomkit } from '../roomkit/index.js';
+import L_HEINE from '../roomkit/layouts/cov-heine.json';
+import L_JNSN from '../roomkit/layouts/cov-jnsn.json';
+import L_PUSH from '../roomkit/layouts/cov-push.json';
 
 const segD = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
 const nearF = (FR, p) => FR.reduce((b, f) => (segD(p, f.a, f.b) < segD(p, b.a, b.b) ? f : b));
@@ -155,5 +159,16 @@ const HOUSES = [
 
 export async function build(G = {}) {
   const houses = HOUSES.map((o) => ({ ...house(o), id: 'cov-stadium-' + o.id }));
-  return covMerged('cov-stadium-health', [[heine, nursing, push], houses], G, { x: -112, z: -318, tx: -150, tz: -285 });
+  // each building's terrain base, as covMerged takes it (median round its footprint bbox), for its room-kit interior
+  const Tr = G && G.terrain && !G.terrain.flat ? G.terrain : null;
+  const baseOf = (fp) => {
+    if (!Tr) return 0;
+    const xs = fp.map((q) => q[0]), zs = fp.map((q) => q[1]);
+    return Tr.footprintBaseY(rect(Math.min(...xs) - 0.5, Math.min(...zs) - 0.5, Math.max(...xs) + 0.5, Math.max(...zs) + 0.5));
+  };
+  const bases = [heine, nursing, push].map((s) => baseOf(s.footprint));
+  const r = covMerged('cov-stadium-health', [[heine, nursing, push], houses], G, { x: -112, z: -318, tx: -150, tz: -285 });
+  // plan-driven room-kit interiors (tools/plans/buildings/cov-heine.json, cov-jnsn.json, cov-push.json)
+  [L_HEINE, L_JNSN, L_PUSH].forEach((L, i) => roomkit(null, L, { baseY: bases[i] }).finish(r, { auto: true, stoops: false }));
+  return r;
 }

@@ -863,6 +863,20 @@ function extract(B) {
         : {}),
     });
   }
+  // "doors": [{ a, b }] (world ends on a plan wall): interior doors the sheet's symbols don't give (or give only as a
+  // diagonal leaf the capsule can't pass), carved room to room like the detected ones
+  for (const e of B.doors || []) {
+    const [ax, ay] = W2L(e.a),
+      [bx, by] = W2L(e.b),
+      L = Math.hypot(bx - ax, by - ay);
+    const { carved } = carveDoor(G, ax, ay, bx, by, -(by - ay) / L, (bx - ax) / L, 1.0);
+    for (const [i, j] of carved) G.set(i, j, DOOR);
+    doors.push({
+      c: [(ax + bx) / 2, (ay + by) / 2],
+      w: L,
+      axis: Math.abs(bx - ax) > Math.abs(by - ay) ? 'x' : 'z',
+    });
+  }
   widenDiagonalDoors(G);
   // "exitSeeds": true in buildings/<id>.json also floods from the rooms the exits open into, not just the largest
   // circulation room: for blocks split by an outdoor breezeway, which the main flood can't reach. Off by default so

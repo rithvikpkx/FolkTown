@@ -22,6 +22,8 @@ import {
 
 /** room types that open up past the ground ceiling into the roof (a church nave): see the hall block in prep() */
 export const HALL = new Set(['worship']);
+/** rooms a hall's roof carries on over where they adjoin it (a chancel), as far as the roof stands high enough */
+export const HALL_ANNEX = new Set(['chancel']);
 /** a hall's ceiling springs from at most this far over its floor (and 2 m under the roof) */
 export const HALL_H = 8.5;
 
@@ -47,7 +49,7 @@ export function flats(L, rooms, core) {
     tris += 2 * (rm.flat.quads.length + rm.flat.rest.length);
     if (rm.hall) {
       hole.push(...rm.hall.rects);
-      tris += 8 * rm.hall.rects.length + 8 * rm.hall.edges.length + 400;
+      tris += 8 * rm.hall.rects.length + 8 * rm.hall.edges.length + 400 + 64 * rm.hall.wins.length;
     }
   }
   const all = L.mass.map((m) => m.slice(0, 4)),
@@ -462,15 +464,77 @@ export function prep(L, rec) {
     if (!rects.length) continue;
     const ax = f[3] - f[1] >= f[2] - f[0] ? 0 : 1,
       half = (f[ax + 2] - f[ax]) / 2;
+    // annex rooms touching the hall (a chancel): their parts under a roof at HY + 1 or higher join the hall's rects (the
+    // timber ceiling runs on over them; the lower apse beyond keeps the ground ceiling behind a band over its arch)
+    // (kept 0.5 m off the lower roofs' masses: the module's wall up from them stands on the tall mass's edge)
+    const tall = L.mass.filter((m) => m[4] >= HY + 1).map((m) => m.slice(0, 4)),
+      low = L.mass.filter((m) => m[4] < HY + 1).map((m) => rgrow(m.slice(0, 4), 0.5)),
+      annex = [];
+    for (const o of rooms) {
+      if (!HALL_ANNEX.has(o.t) || !o.rects.some((r) => rects.some((q) => rhit(rgrow(r, 0.15), q))))
+        continue;
+      const own = rsubAll(
+        o.rects.flatMap((r) => rsubAll([r], rsubAll([r], tall, 0.005), 0.005)),
+        low,
+        0.005,
+      ).filter((r) => r[2] - r[0] > 0.3 && r[3] - r[1] > 0.3);
+      if (!own.length) continue;
+      annex.push(...own);
+      o.underHall = rm;
+    }
+    const all = [...rects, ...annex];
     rm.hall = {
-      rects,
-      edges: unionEdges(rects),
+      rects: all,
+      edges: unionEdges(all),
       HY,
       ax,
       vr: (f[ax] + f[ax + 2]) / 2,
       half,
       rise: Math.max(0, Math.min(0.5 * half, T - 0.8 - HY)),
+      boxes: [f, ...(annex.length ? [maxRectUnion(annex)] : [])],
+      wins: [],
     };
+    // tall windows on the side walls (rec.hallWins: the facade's, world centres): each one a wall's whole width of the
+    // hall covers, set just in front of the innermost of the wall's steps and the shell's inner face over its width (+-sg: the side along ax)
+    const lo = 1 - ax;
+    for (const hw of rec.hallWins || []) {
+      const c = F.toL(hw.c[0], hw.c[1]),
+        sg = Math.sign(c[ax] - rm.hall.vr) || 1,
+        l = c[lo],
+        h = hw.w / 2 + 0.15;
+      let pv = sg > 0 ? Infinity : -Infinity;
+      for (let t = l - h; t <= l + h + 1e-6; t += 0.05) {
+        const on = all.filter((r) => r[lo] <= t && r[lo + 2] >= t);
+        if (!on.length) {
+          pv = null;
+          break;
+        }
+        const b =
+          sg > 0 ? Math.max(...on.map((r) => r[ax + 2])) : Math.min(...on.map((r) => r[ax]));
+        pv = sg > 0 ? Math.min(pv, b) : Math.max(pv, b);
+        // and the shell's inner face (below CY it stands proud of the band)
+        for (const s of segs) {
+          if (s.n[ax] * sg > -0.9) continue;
+          const u = (t - s.a[lo]) / s.u[lo];
+          if (!(u >= 0 && u <= s.len)) continue;
+          const pc = s.pcs.find((q) => u >= q.u0 && u <= q.u1),
+            iv = s.a[ax] + s.u[ax] * u + s.n[ax] * ((pc?.off || 0) + s.din);
+          if (Math.abs(iv - c[ax]) < 1.5) pv = sg > 0 ? Math.min(pv, iv) : Math.max(pv, iv);
+        }
+      }
+      if (pv == null || Math.abs(pv - c[ax]) > 1.5) continue;
+      rm.hall.wins.push({
+        v: pv,
+        sg,
+        l,
+        w: hw.w,
+        y0: hw.y0,
+        y1: hw.y1,
+        arch: !!hw.arch,
+        cols: hw.cols || 1,
+        rows: hw.rows || [],
+      });
+    }
   }
   // pews face away from the entrance (the nearest one: furniture's ctx.back)
   const backOf = (r) => {

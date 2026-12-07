@@ -30,7 +30,8 @@ export async function build(G = {}) {
   const K = kit(ID, {
     ...SP.sportsMats(),
     brick: pbr('bricks085', { color: 0xd99a84, ns: 0.9 }),
-    roofG: SP.corrMat(0x9aa3ab, { rough: 0.45, metal: 0.55 }),
+    roofG: SP.corrMat(0xa4a8aa, { rough: 0.5, metal: 0.3 }), // mid-grey standing seam (metal 0.55 mirrored the sky and read blue)
+    stone: pbr('concrete034', { color: 0xf0e2c0, rough: 0.85, ns: 0.5 }), // cream cast stone (tower tops read grey-green in shade)
     canopy: std({ color: 0xefefeb, metalness: 0.2, roughness: 0.5 }),
     under: SP.corrMat(0xe8e8e4, { rough: 0.6, metal: 0.15 }),
     door: std({ color: 0x8c8676, roughness: 0.6, metalness: 0.3 }),
@@ -130,11 +131,11 @@ export async function build(G = {}) {
   for (const [x0, z0, z1] of TW) {
     const ring = rect(x0, z0, -2136.4, z1), TH = 10.4;
     for (const f of K.ringFaces(ring)) {
-      const Lf = f.L, west = f.n[0] < -0.7, slot = west ? [[Lf / 2 - 0.4, 1.2, Lf / 2 + 0.4, 7.6]] : [];
+      const Lf = f.L, west = f.n[0] < -0.7, slot = west ? [[Lf / 2 - 0.65, 0.9, Lf / 2 + 0.65, 7.7]] : [];
       K.wall(B.brick, f, 0, 0.6, Lf, 8.0, slot, BSU, BSV); K.blk(B.stone, f, 0, FL, Lf, 0.6, 0, 0.06);
       K.blk(B.stone, f, -0.12, 8.0, Lf + 0.12, TH, 0, 0.12);
       K.blk(B.stone, f, -0.25, TH, Lf + 0.25, TH + 0.3, 0, 0.25);
-      if (west) { K.curtain(f, Lf / 2 - 0.4, 1.2, Lf / 2 + 0.4, 7.6, { bay: 0.8, dep: 0.2, rows: [2.4, 3.6, 4.8, 6.0], mbuf: B.frame, tint: [0.12, 0.14, 0.17] }); }
+      if (west) { K.curtain(f, Lf / 2 - 0.65, 0.9, Lf / 2 + 0.65, 7.7, { bay: 1.3, dep: 0.2, rows: [1.75, 2.6, 3.45, 4.3, 5.15, 6.0, 6.85], mbuf: B.white, tint: [0.12, 0.14, 0.17] }); K.blk(B.stone, f, Lf / 2 - 0.8, 7.7, Lf / 2 + 0.8, 7.9, 0, 0.08); } // tall glazed slot, white mullions (photo 04)
       if (!(f.n[0] > 0.7)) B.medal.q(f.P(Lf / 2 - 0.6, 8.6, 0.14), f.P(Lf / 2 + 0.6, 8.6, 0.14), f.P(Lf / 2 + 0.6, 9.8, 0.14), f.P(Lf / 2 - 0.6, 9.8, 0.14), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     const er = rect(x0 - 0.3, z0 - 0.3, -2136.1, z1 + 0.3), cx = (x0 - 2136.4) / 2, cz = (z0 + z1) / 2, ap = [cx, TH + 3.9, cz];
@@ -252,6 +253,8 @@ export async function build(G = {}) {
   SP.fill(B.conc, rect(-2124.0, -1109.4, -2141.6, -1100.5).reverse(), 0.035, 0.3);
   SP.line(B.conc, [[-2035.0, -1236.0], [-2035.0, -1104.0], [-2124.0, -1104.0]], 2.4, 0.035);
   SP.line(B.conc, [[-2141.6, -1104.0], [-2222.0, -1104.0]], 2.4, 0.035);
+  const noGrass = [GAME, PRAC, rect(XW, ZN0, XE, ZS1), rect(-2142.2, -1179, -2136.4, -1160), rect(-2125.3, ZN0 - 3, -2117.3, ZS1 + 3), // pitches, building, stands
+    [[-2143.6, -1207.5], [-2120.0, -1207.5], [-2120.0, -1205.6], [XE, -1205.6], [XE, ZS1], [-2120.0, ZS1], [-2120.0, -1110.0], [-2143.6, -1110.0]], rect(-2122.4, -1234.0, -2119.6, -1207.5), rect(-2141.6, -1109.4, -2124.0, -1100.5)];
   const trees = [];
   for (const [x, z] of [[-2140.5, -1133.5], [-2134.5, -1132.5], [-2128.0, -1133.0], [-2140.0, -1125.5], [-2134.0, -1124.0], [-2127.5, -1125.0], [-2140.5, -1117.0], [-2128.0, -1116.5]]) trees.push([x, z, undefined, 0.55]);
 
@@ -259,7 +262,7 @@ export async function build(G = {}) {
   res.group.position.y = baseY;
   const view = { x: -2062, z: -1118 };
   view.yaw = Math.atan2(-(-2125 - view.x), -(-1170 - view.z));
-  return { ...res, terrainAware: true, replaces: ['way/283069984', 'way/283069983', 'way/383449914'], clear: [SITE], view };
+  return { ...res, terrainAware: true, replaces: ['way/283069984', 'way/283069983', 'way/383449914'], clear: [SITE], noGrass, view };
 }
 
 function gl(y) { return y; }

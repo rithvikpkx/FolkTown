@@ -1,0 +1,114 @@
+{
+ "bit-cf": {
+  "x": -2190,
+  "eye": 1.7,
+  "z": -969,
+  "tx": -2240,
+  "ty": 8,
+  "tz": -1020,
+  "fov": 50,
+  "wait": 9000
+ },
+ "bit-rf": {
+  "x": -2222,
+  "eye": 1.7,
+  "z": -958,
+  "tx": -2238,
+  "ty": 8,
+  "tz": -1018,
+  "fov": 55,
+  "wait": 6000
+ },
+ "bit-entr": {
+  "x": -2262,
+  "eye": 1.7,
+  "z": -1062,
+  "tx": -2247,
+  "ty": 8,
+  "tz": -1036,
+  "fov": 62,
+  "wait": 6000
+ },
+ "bit-air": {
+  "x": -2150,
+  "eye": 110,
+  "z": -930,
+  "tx": -2215,
+  "ty": 0,
+  "tz": -995,
+  "fov": 55,
+  "wait": 6000,
+  "js": "const S=window.__G.scene; let n=0; S&&S.traverse(o=>{if(o.name==='campus_grass'){o.visible=false;n++}}); return 'grass hidden '+n"
+ },
+ "folk-field": {
+  "x": -2092,
+  "eye": 1.7,
+  "z": -1176,
+  "tx": -2128,
+  "ty": 6,
+  "tz": -1169,
+  "fov": 55,
+  "wait": 7000
+ },
+ "folk-rear": {
+  "x": -2166,
+  "eye": 1.7,
+  "z": -1182,
+  "tx": -2139,
+  "ty": 6,
+  "tz": -1169,
+  "fov": 62,
+  "wait": 6000
+ },
+ "folk-corner": {
+  "x": -2108,
+  "eye": 1.7,
+  "z": -1126,
+  "tx": -2130,
+  "ty": 5,
+  "tz": -1150,
+  "fov": 62,
+  "wait": 6000
+ },
+ "folk-air": {
+  "x": -2040,
+  "eye": 120,
+  "z": -1090,
+  "tx": -2110,
+  "ty": 0,
+  "tz": -1170,
+  "fov": 55,
+  "wait": 6000,
+  "js": "const S=window.__G.scene; let n=0; S&&S.traverse(o=>{if(o.name==='campus_grass'){o.visible=false;n++}}); return 'grass hidden '+n"
+ },
+ "bit-stand": {
+  "x": -2224,
+  "eye": 1.7,
+  "z": -1003,
+  "tx": -2238,
+  "ty": 3.5,
+  "tz": -1017,
+  "fov": 60,
+  "wait": 6000
+ },
+ "bit-far": {
+  "x": -2100,
+  "eye": 1.7,
+  "z": -880,
+  "tx": -2235,
+  "ty": 10,
+  "tz": -1015,
+  "fov": 40,
+  "wait": 6000
+ },
+ "bit-3b": {
+  "x": -2205,
+  "eye": 6.5,
+  "z": -1024,
+  "tx": -2236,
+  "ty": 12,
+  "tz": -1022,
+  "fov": 60,
+  "wait": 6000
+ }
+}

@@ -320,12 +320,16 @@ export async function build(G, zone) {
   let cx0 = 0, cy0 = 40; const ROW = 96, FONT = '700 72px "Arial Narrow", Arial, Helvetica, sans-serif';
   const SOLID = { u0: 2 / AW, u1: 30 / AW, v0: 1 - 30 / AH, v1: 1 - 2 / AH }; // dark sign body
   const slots = new Map();
+  // panel width from a fixed Arial Narrow Bold advance table (1/1000 em), not measureText: the sign colliders follow the
+  // panel width, and font metrics differ between machines (the pure-Node bake must match Chrome's, V-NET-018)
+  const ADV = { I: 228, J: 456, M: 683, W: 774, G: 638, O: 638, Q: 638, E: 547, P: 547, S: 547, V: 547, X: 547, Y: 547, F: 501, L: 501, T: 501, Z: 501, '-': 273, ' ': 228, '/': 228, '.': 228, ',': 228 };
+  const textW = (s) => Math.ceil([...s].reduce((a, ch) => a + (ADV[ch] ?? (/[0-9]/.test(ch) ? 456 : /[A-Z]/.test(ch) ? 592 : 550)), 0) * 0.072);
   const slot = (kind, text) => {
     const key = kind + '|' + text; if (slots.has(key)) return slots.get(key);
     // 'dir' text is "<taxiway>|<octant>": the octant (-3..3, 45° steps, negative = left, 0 = ahead) picks the arrow,
     // drawn on the side of the turn (AC 150/5340-18); 'blank' is the plain black back of a direction array
     const [dref, doct] = kind === 'dir' ? text.split('|') : [text, 0], oct = +doct, AR = 64;
-    ax.font = FONT; const tw = kind === 'blank' ? 40 : Math.ceil(ax.measureText(dref).width) + (kind === 'dir' ? AR + 14 : 0), pad = kind === 'paint' ? 40 : 30, w = tw + pad * 2, hh = kind === 'paint' ? ROW * 2 : ROW;
+    ax.font = FONT; const tw = kind === 'blank' ? 40 : textW(dref) + (kind === 'dir' ? AR + 14 : 0), pad = kind === 'paint' ? 40 : 30, w = tw + pad * 2, hh = kind === 'paint' ? ROW * 2 : ROW;
     if (cx0 + w > AW) { cx0 = 0; cy0 += ROW * 2 + 4; }
     const x = cx0, y = cy0; cx0 += w + 4;
     const bg = { mand: '#c8102e', paint: '#b5121b', loc: '#111', dist: '#111', dir: '#f2c200', blank: '#1a1a1a' }[kind], fg = { mand: '#fff', paint: '#f4f4f4', loc: '#f2c200', dist: '#fff', dir: '#111', blank: '#1a1a1a' }[kind];
@@ -336,10 +340,10 @@ export async function build(G, zone) {
     ax.save(); ax.fillStyle = fg; ax.textAlign = 'center'; ax.textBaseline = 'middle';
     if (kind === 'dir') {
       const left = oct < 0, lw = tw - AR - 14, ax0 = left ? x + pad + AR / 2 : x + pad + lw + 14 + AR / 2;
-      ax.fillText(dref, left ? x + pad + AR + 14 + lw / 2 : x + pad + lw / 2, y + hh / 2 + 4);
+      ax.fillText(dref, left ? x + pad + AR + 14 + lw / 2 : x + pad + lw / 2, y + hh / 2 + 4, lw);
       ax.translate(ax0, y + hh / 2); ax.rotate((oct * Math.PI) / 4);
       ax.fillRect(-5, -10, 10, 36); ax.beginPath(); ax.moveTo(0, -30); ax.lineTo(19, -6); ax.lineTo(-19, -6); ax.closePath(); ax.fill();
-    } else if (kind === 'paint') { ax.translate(x + w / 2, y + hh / 2 + 4); ax.scale(1, 2.1); ax.fillText(text, 0, 0); } else if (kind !== 'blank') ax.fillText(text, x + w / 2, y + hh / 2 + 4);
+    } else if (kind === 'paint') { ax.translate(x + w / 2, y + hh / 2 + 4); ax.scale(1, 2.1); ax.fillText(text, 0, 0, tw); } else if (kind !== 'blank') ax.fillText(text, x + w / 2, y + hh / 2 + 4, tw);
     ax.restore();
     const s = { u0: x / AW, u1: (x + w) / AW, v0: 1 - (y + hh) / AH, v1: 1 - y / AH, wm: (w / ROW) * 0.76 };
     slots.set(key, s); return s;

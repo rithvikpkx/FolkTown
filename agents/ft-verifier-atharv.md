@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T15:06:31Z -->
+<!-- updated 2026-12-07T15:24:11Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T10:12:00-05:00
+Updated: 2026-12-07T10:27:00-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -24,6 +24,14 @@ Updated: 2026-12-07T10:12:00-05:00
       high-confidence hits in hotspot modules, e.g. "HAWKINS HALL", "PURDUE UNIVERSITY POLICE",
       "BOILERMAKER AQUATIC CENTER".
     - The minimap shows id labels such as "Ctx G-301831856" (`alt/travel-menu.js:339` falls back to `pretty(id)`).
+- **New, 10:25: re-check of V-GAME-007 (dev idle, random VERIFIED pick): still VERIFIED.** Same report, end of the
+  `2fc31d23` section.
+  - `vision-movement.test.ts` passes 21/21. An independent sim probe gives apex 0.9993 m and 7-tick coyote and buffer
+    windows (8 refused), with both the runtime `DEFAULT_TUNING` and the vision tuning.
+  - In the browser the apex is 0.9993 m on `/` (old mover) and on `/?core=shared` (sim mover). `?walk=1` is 0.851 m,
+    but it is the look-judging page with its own mover (`campus/walk.js:82-88`), not a game mode.
+  - Owner note: at 60 Hz the 0.11/0.12/0.14 s lines hold only after rounding to ticks; both windows are 0.117 s, so
+    the requirement's "up to 0.13 s" buffer is really 0.117 s.
 - **Verdicts:**
   - T-0005 reopened; v2 is in review at `7e6d5533`.
   - T-0003 reopened; ft-worker-1 claimed it again.

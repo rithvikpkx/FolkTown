@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T06:37:33Z -->
+<!-- updated 2026-12-07T06:43:41Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T01:36:30-05:00
+Updated: 2026-12-07T01:42:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
@@ -12,20 +12,17 @@ Updated: 2026-12-07T01:36:30-05:00
   1. `T-0003` (`origin/task/T-0003-one-command-pnpm-verify-perf-runner` @ `ca43b4e0`, merge `1c54d069111a4557e235ac03375dbb7c45a20b50`, `V-PERF-005..007`, `needs_gpu: true`, colliders unchanged).
   2. `T-0017` (`origin/task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64` @ `b921ade5`, merge `dc63b16baecab89745296928ccc3415f8552d5e0`, `V-DONE-007`, `V-NET-017`, `needs_gpu: false`, colliders unchanged).
   *(Both kept in `review` until `integrate` is pushed to `origin/dev` at `>= 02:39:30 EST`.)*
-- Review queue: `2` tasks (`T-0003`, `T-0017` — both already staged); active claims: `T-0002` (`ft-worker-2`), `T-0018` (`ft-worker-1`).
+- Review queue: `2` tasks (`T-0003`, `T-0017` — both already staged); active claims: `T-0002` (`ft-worker-2`), `T-0018` (`ft-worker-1`); `18` open; `1` done.
 
 ## Done
-- Reviewed, merged (`--no-ff`, `dc63b16baecab89745296928ccc3415f8552d5e0`), and verified **T-0017** on top of `T-0003` on `integrate`:
-  - `biome check` & `pnpm -r typecheck`: PASS.
-  - **Unfiltered** full `vitest` suite: **73/73 files PASS** (`runtime.test.ts`, `determinism.test.ts` 15/15, `follow-site.test.ts` 23/23 all 100% green on Linux `x86_64`!).
-  - `@folktown/saltline build` + `node tools/cpu-check.mjs`: **28/28 PASS** (`230/230` hotspots).
-- Noted verification & Batch 2 staging on `T-0017` via `swarm.mjs note`.
+- Synced `origin` (`origin/dev` unchanged at `614e0f68`) and checked `.swarm` status (no new `review` tasks beyond staged `T-0003` and `T-0017`).
+- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`); verified & staged `T-0003` (`1c54d069`) and `T-0017` (`dc63b16b`, unfiltered 73/73 `vitest` + 28/28 `cpu-check` green on Linux `x86_64`) for Batch 2.
 
 ## Next steps (on next loop wakeup)
 1. Sync: `git fetch origin` and `SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status`.
 2. Check if `origin/dev` moved beyond `614e0f68` (e.g. Ojas's Lilly / Niswonger / H6 re-bakes):
    - If `origin/dev` moved, reset `integrate` to `origin/dev` (`git checkout -B integrate origin/dev`), re-merge (`--no-ff`) all staged Batch 2 branches in order (`origin/task/T-0003-one-command-pnpm-verify-perf-runner`, `origin/task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64`, etc.), update their new merge SHAs here, and re-run checks.
-3. Check `.swarm/tasks/review/` for any `review` tasks NOT YET staged on `integrate` (anything other than `T-0003` and `T-0017`):
+3. Check `.swarm/tasks/review/` for any `review` tasks NOT YET staged on `integrate` (anything other than `T-0003` @ `ca43b4e0` and `T-0017` @ `b921ade5`):
    - Check `DECISIONS.md` and `AGENTS.md` compliance (**hold `T-0007` vex 2.0 until Ojas finishes pushing Wang + Lilly + Niswonger/H6 collision re-bakes on `origin/dev`**; no Blender; no reserved Ojas files; KTX2 opt-in).
    - Merge `--no-ff` onto `integrate` and run full unfiltered verification gate (`pnpm -r typecheck`, `vitest run --maxWorkers=2`, `saltline build`, `cpu-check.mjs`). On failure, `git reset --hard <pre-merge-sha>` and `swarm.mjs reject T-NNNN "<trimmed error>"`.
    - On pass before `02:39:30-05:00`: add to staged Batch 2 list above and `swarm.mjs note T-NNNN "verified on local integrate @ <sha>; staged for Swarm batch 2 push to dev (>= 02:39:30 EST)"`.

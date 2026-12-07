@@ -403,14 +403,29 @@ describe('processCpu', () => {
 describe('hostInfo', () => {
   it('names the CPU, the OS and Node, and reads the clock source and no-steal-acc', () => {
     const linux = fakeLinux();
-    const paths = { procDir: linux.procDir, sysDir: join(dirname(linux.procDir), 'sys') };
+    const fakeCpus: os.CpuInfo[] = [
+      {
+        model: '  Intel(R) Xeon(R) Platinum 8164 CPU @ 2.00GHz  ',
+        speed: 2000,
+        times: { user: 1, nice: 0, sys: 1, idle: 10, irq: 0 },
+      },
+      {
+        model: 'Intel(R) Xeon(R) Platinum 8164 CPU @ 2.00GHz',
+        speed: 1800,
+        times: { user: 1, nice: 0, sys: 1, idle: 10, irq: 0 },
+      },
+    ];
+    const paths = {
+      procDir: linux.procDir,
+      sysDir: join(dirname(linux.procDir), 'sys'),
+      cpus: () => fakeCpus,
+    };
     linux.write('proc/cmdline', 'BOOT_IMAGE=/vmlinuz root=/dev/vda1 ro no-steal-acc quiet\n');
     linux.write('sys/devices/system/clocksource/clocksource0/current_clocksource', 'kvm-clock\n');
-    const first = os.cpus()[0];
     expect(hostInfo(paths)).toEqual({
-      cpuModel: first === undefined || first.model.trim() === '' ? null : first.model.trim(),
-      cpuMHz: first === undefined || first.speed <= 0 ? null : first.speed,
-      cpus: os.cpus().length,
+      cpuModel: 'Intel(R) Xeon(R) Platinum 8164 CPU @ 2.00GHz',
+      cpuMHz: 2000,
+      cpus: 2,
       usableCpus: os.availableParallelism(),
       os: os.type(),
       release: os.release(),
@@ -421,6 +436,14 @@ describe('hostInfo', () => {
     });
     linux.write('proc/cmdline', 'BOOT_IMAGE=/vmlinuz root=/dev/vda1 ro quiet\n');
     expect(hostInfo(paths).noStealAcc).toBe(false);
+
+    // Live os.cpus() read (without racing dynamic cpufreq MHz shifts between two syscalls)
+    const live = hostInfo({
+      procDir: linux.procDir,
+      sysDir: join(dirname(linux.procDir), 'sys'),
+    });
+    expect(live.cpus).toBe(os.cpus().length);
+    expect(live.cpuMHz === null || (Number.isFinite(live.cpuMHz) && live.cpuMHz > 0)).toBe(true);
   });
 
   it("gives null for the files it can't read, as on macOS", () => {

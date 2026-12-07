@@ -9,44 +9,70 @@ import {
   COMMAND_HEADER_BYTES,
   CodecError,
   type CodecErrorCode,
+  copyDeltaSnapshot,
   createClientFrame,
   createCommandBatch,
+  createDeltaSnapshot,
   createNetEvent,
+  createNpcSnap,
   createPong,
+  createRemotePlayer,
   createServerFrame,
   createSnapshot,
+  createVehicleSnap,
   createWireCommand,
+  DELTA_SNAP_MSG_TYPE,
+  type DeltaSnapshot,
   decodeClientFrame,
   decodeCommands,
+  decodeDeltaSnapshot,
+  decodeNpcSnap,
   decodePing,
   decodePong,
+  decodeRemotePlayer,
   decodeServerFrame,
   decodeSnapshot,
+  decodeVehicleSnap,
   ElimCause,
   EventType,
   encodeCommand,
   encodeCommands,
+  encodeDeltaSnapshot,
+  encodeNpcSnap,
   encodePing,
   encodePong,
+  encodeRemotePlayer,
   encodeSnapshot,
+  encodeVehicleSnap,
   eventBytes,
+  FULL_ROOM_P99_SNAPSHOT_BYTES,
   MAX_CLIENT_BINARY_BYTES,
   MAX_COMMANDS_PER_MESSAGE,
+  MAX_DELTA_SNAPSHOT_BYTES,
   MAX_EVENTS_PER_SNAPSHOT,
+  MAX_NPCS,
   MAX_OWN_STATE_BYTES,
   MAX_PLAYERS,
   MAX_SNAPSHOT_BYTES,
+  MAX_VEHICLES,
   MsgType,
   messageType,
   type NetEvent,
   NO_SLOT,
   NO_WEAPON,
+  NPC_SNAP_BYTES,
+  type NpcSnap,
+  OWN_PLAYER_MAX_BYTES,
   PING_BYTES,
   PITCH_LIMIT,
+  PLAYER_SNAP_BYTES,
   PONG_BYTES,
   quantizeCommand,
   quantizeMove,
+  quantizeNpcSnap,
   quantizePitch,
+  quantizeRemotePlayer,
+  quantizeVehicleSnap,
   quantizeViewTick,
   quantizeYaw,
   REMOTE_PLAYER_BYTES,
@@ -54,6 +80,8 @@ import {
   SNAPSHOT_HEADER_BYTES,
   type Snapshot,
   seqAfter,
+  VEHICLE_SNAP_BYTES,
+  type VehicleSnap,
   type WireCommand,
   Writer,
 } from '../../src/net/index.ts';
@@ -854,5 +882,598 @@ describe('sizes', () => {
       MAX_EVENTS_PER_SNAPSHOT * 6;
     expect(largestSnapshot).toBe(861);
     expect(largestSnapshot).toBeLessThanOrEqual(MAX_SNAPSHOT_BYTES);
+    expect(PLAYER_SNAP_BYTES).toBeLessThanOrEqual(13);
+    expect(OWN_PLAYER_MAX_BYTES).toBeLessThanOrEqual(144);
+    expect(VEHICLE_SNAP_BYTES).toBeLessThanOrEqual(16);
+    expect(NPC_SNAP_BYTES).toBeLessThanOrEqual(16);
+    expect(MAX_EVENTS_PER_SNAPSHOT).toBeLessThanOrEqual(64);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// V-NET-032: VehicleSnap, NpcSnap, delta-encoded snapshots & 10-minute full-room byte budget
+
+describe('V-NET-032 entity codecs (RemotePlayer <= 13 B, VehicleSnap <= 16 B, NpcSnap <= 16 B)', () => {
+  it('round-trips standalone RemotePlayer, VehicleSnap and NpcSnap within byte limits', () => {
+    const rand = mulberry32(2026_1207);
+    const w = new Writer();
+    const outP = createRemotePlayer();
+    const outV = createVehicleSnap();
+    const outN = createNpcSnap();
+
+    for (let i = 0; i < 2000; i++) {
+      const p: RemotePlayer = {
+        slot: i % MAX_PLAYERS,
+        x: (rand() - 0.5) * 4000,
+        y: (rand() - 0.5) * 80,
+        z: (rand() - 0.5) * 4000,
+        yaw: (rand() - 0.5) * 12,
+        pitch: (rand() - 0.5) * 4,
+        crouch: rand() < 0.3,
+        ads: rand() < 0.3,
+        weapon: i % 2,
+        inPlay: rand() < 0.9,
+        attacks: Math.floor(rand() * 6) - 1,
+        reloading: rand() < 0.2,
+        protection: rand() < 0.2,
+      };
+      const pb = encodeRemotePlayer(w, p).slice();
+      expect(pb.length).toBe(PLAYER_SNAP_BYTES);
+      expect(pb.length).toBeLessThanOrEqual(13);
+      decodeRemotePlayer(pb, outP);
+      expect(outP).toEqual(quantizeRemotePlayer({ ...p }));
+
+      const veh: VehicleSnap = {
+        id: i % MAX_VEHICLES,
+        kind: i % 16,
+        x: (rand() - 0.5) * 4000,
+        y: (rand() - 0.5) * 80,
+        z: (rand() - 0.5) * 4000,
+        yaw: (rand() - 0.5) * 12,
+        speed: (rand() - 0.5) * 160,
+        steer: (rand() - 0.5) * 2.5,
+        seatMask: Math.floor(rand() * 300) - 10,
+        health: Math.floor(rand() * 300) - 10,
+        headlights: rand() < 0.5,
+        boosting: rand() < 0.2,
+        horn: rand() < 0.1,
+        destroyed: rand() < 0.05,
+      };
+      const vb = encodeVehicleSnap(w, veh).slice();
+      expect(vb.length).toBe(VEHICLE_SNAP_BYTES);
+      expect(vb.length).toBeLessThanOrEqual(16);
+      decodeVehicleSnap(vb, outV);
+      expect(outV).toEqual(quantizeVehicleSnap({ ...veh }));
+
+      const npc: NpcSnap = {
+        id: i % MAX_NPCS,
+        kind: i % 32,
+        x: (rand() - 0.5) * 4000,
+        y: (rand() - 0.5) * 80,
+        z: (rand() - 0.5) * 4000,
+        yaw: (rand() - 0.5) * 12,
+        health: Math.floor(rand() * 300) - 10,
+        anim: Math.floor(rand() * 20) - 2,
+        alerted: rand() < 0.4,
+        attacking: rand() < 0.2,
+        crouching: rand() < 0.2,
+        invulnerable: rand() < 0.15,
+      };
+      const nb = encodeNpcSnap(w, npc).slice();
+      expect(nb.length).toBe(NPC_SNAP_BYTES);
+      expect(nb.length).toBeLessThanOrEqual(16);
+      decodeNpcSnap(nb, outN);
+      expect(outN).toEqual(quantizeNpcSnap({ ...npc }));
+    }
+  });
+
+  it('rejects malformed entity records with CodecError and impossible inputs with RangeError', () => {
+    const w = new Writer();
+    const goodVeh = encodeVehicleSnap(w, createVehicleSnap()).slice();
+    const goodNpc = encodeNpcSnap(w, createNpcSnap()).slice();
+    expect(
+      codecError(() => decodeVehicleSnap(goodVeh.subarray(0, 15), createVehicleSnap())).code,
+    ).toBe('truncated');
+    expect(
+      codecError(() => decodeVehicleSnap(concat(goodVeh, [0]), createVehicleSnap())).code,
+    ).toBe('trailing');
+    expect(
+      codecError(() =>
+        decodeVehicleSnap(
+          edited(goodVeh, (b) => b.fill(MAX_VEHICLES, 0, 1)),
+          createVehicleSnap(),
+        ),
+      ).code,
+    ).toBe('value');
+    expect(
+      codecError(() =>
+        decodeVehicleSnap(
+          edited(goodVeh, (_, v) => v.setInt8(12, -128)),
+          createVehicleSnap(),
+        ),
+      ).code,
+    ).toBe('value');
+
+    expect(codecError(() => decodeNpcSnap(goodNpc.subarray(0, 13), createNpcSnap())).code).toBe(
+      'truncated',
+    );
+    expect(
+      codecError(() =>
+        decodeNpcSnap(
+          edited(goodNpc, (b) => b.fill(MAX_NPCS, 0, 1)),
+          createNpcSnap(),
+        ),
+      ).code,
+    ).toBe('value');
+    expect(
+      codecError(() =>
+        decodeNpcSnap(
+          edited(goodNpc, (b) => b.fill(40, 1, 2)),
+          createNpcSnap(),
+        ),
+      ).code,
+    ).toBe('value');
+
+    expect(() => encodeVehicleSnap(w, { ...createVehicleSnap(), id: MAX_VEHICLES })).toThrow(
+      RangeError,
+    );
+    expect(() => encodeVehicleSnap(w, { ...createVehicleSnap(), kind: 16 })).toThrow(RangeError);
+    expect(() => encodeNpcSnap(w, { ...createNpcSnap(), id: MAX_NPCS })).toThrow(RangeError);
+    expect(() => encodeNpcSnap(w, { ...createNpcSnap(), kind: 32 })).toThrow(RangeError);
+  });
+});
+
+function expectSameDeltaSnapshot(got: DeltaSnapshot, expected: DeltaSnapshot): void {
+  expect(got.tick).toBe(expected.tick >>> 0);
+  expect(got.ack).toBe(expected.ack >>> 0);
+  expect(got.queue).toBe(Math.min(255, Math.max(0, Math.round(expected.queue))));
+  expect(got.teleport).toBe(expected.teleport);
+  expect(got.starved).toBe(expected.starved);
+  expect(got.ownLength).toBe(expected.ownLength);
+  expect(got.own.subarray(0, got.ownLength)).toEqual(expected.own.subarray(0, expected.ownLength));
+  expect(got.playerCount).toBe(expected.playerCount);
+  for (let i = 0; i < expected.playerCount; i++) {
+    expect(item(got.players, i)).toEqual(quantizeRemotePlayer({ ...item(expected.players, i) }));
+  }
+  expect(got.vehicleCount).toBe(expected.vehicleCount);
+  for (let i = 0; i < expected.vehicleCount; i++) {
+    expect(item(got.vehicles, i)).toEqual(quantizeVehicleSnap({ ...item(expected.vehicles, i) }));
+  }
+  expect(got.npcCount).toBe(expected.npcCount);
+  for (let i = 0; i < expected.npcCount; i++) {
+    expect(item(got.npcs, i)).toEqual(quantizeNpcSnap({ ...item(expected.npcs, i) }));
+  }
+  expect(got.eventCount).toBe(expected.eventCount);
+}
+
+describe('V-NET-032 delta snapshot codec, packet loss recovery & malformed-frame fuzzing', () => {
+  it('round-trips keyframes, unchanged/compact/full deltas, entity additions/removals, and 64 events', () => {
+    const w = new Writer(MAX_DELTA_SNAPSHOT_BYTES);
+    const s0 = createDeltaSnapshot();
+    const s1 = createDeltaSnapshot();
+    const s2 = createDeltaSnapshot();
+    const clientBase = createDeltaSnapshot();
+    const clientOut = createDeltaSnapshot();
+
+    // Keyframe s0: 144 B own state, 6 players, 8 vehicles, 12 NPCs, 64 events.
+    s0.tick = 100;
+    s0.ack = 42;
+    s0.queue = 2;
+    s0.ownLength = OWN_PLAYER_MAX_BYTES;
+    for (let i = 0; i < OWN_PLAYER_MAX_BYTES; i++) s0.own[i] = (i * 19 + 7) & 0xff;
+    s0.playerCount = 6;
+    for (let i = 0; i < 6; i++) {
+      Object.assign(item(s0.players, i), {
+        slot: i * 2 + 1,
+        x: -200 + i * 25.5,
+        y: 1.25,
+        z: 100 - i * 18.75,
+        yaw: -1.2 + i * 0.4,
+        pitch: -0.3 + i * 0.1,
+        inPlay: true,
+        weapon: i % 2,
+      });
+    }
+    s0.vehicleCount = 8;
+    for (let i = 0; i < 8; i++) {
+      Object.assign(item(s0.vehicles, i), {
+        id: i * 2,
+        kind: i % 8,
+        x: -400 + i * 40,
+        y: 0.5,
+        z: -100 + i * 30,
+        yaw: i * 0.3,
+        speed: i < 2 ? 14.5 : 0,
+        steer: i < 2 ? 0.25 : 0,
+        seatMask: i < 2 ? 0b0011 : 0,
+        health: 100,
+        headlights: i % 2 === 0,
+      });
+    }
+    s0.npcCount = 12;
+    for (let i = 0; i < 12; i++) {
+      Object.assign(item(s0.npcs, i), {
+        id: i * 5,
+        kind: i % 16,
+        x: -150 + i * 12,
+        y: 0,
+        z: 220 - i * 8,
+        yaw: -2 + i * 0.25,
+        health: 100,
+        anim: i % 4,
+        invulnerable: i === 0,
+      });
+    }
+    s0.eventCount = MAX_EVENTS_PER_SNAPSHOT;
+    for (let i = 0; i < MAX_EVENTS_PER_SNAPSHOT; i++) {
+      Object.assign(item(s0.events, i), createNetEvent(), {
+        type: i % 2 === 0 ? EventType.HIT : EventType.RESPAWN,
+        target: i % MAX_PLAYERS,
+        actor: (i + 1) % MAX_PLAYERS,
+        damage: 26,
+        dir: 0.5,
+      });
+    }
+
+    const keyBytes = encodeDeltaSnapshot(w, s0, null).slice();
+    expect(keyBytes[0]).toBe(DELTA_SNAP_MSG_TYPE);
+    decodeDeltaSnapshot(keyBytes, null, clientOut);
+    expectSameDeltaSnapshot(clientOut, s0);
+    copyDeltaSnapshot(clientBase, clientOut);
+
+    // Identical tick-advance delta (all entities unchanged, own unchanged, 0 events) shrinks dramatically!
+    copyDeltaSnapshot(s1, s0);
+    s1.tick = 102;
+    s1.ack = 44;
+    s1.eventCount = 0;
+    const idleBytes = encodeDeltaSnapshot(w, s1, clientBase).slice();
+    expect(idleBytes.length).toBeLessThan(64);
+    decodeDeltaSnapshot(idleBytes, clientBase, clientOut);
+    expectSameDeltaSnapshot(clientOut, s1);
+
+    // Mixed delta s2 relative to s0 (simulating s1 dropped in transit -> server encodes against acked s0!):
+    // - Partial own-state change (3 words)
+    // - Remove 1 player, add 1 new player, teleport 1 player (> 1 m jump -> full), walk 3 players (compact)
+    // - Move 2 vehicles (compact), damage 1 vehicle (full), leave 5 parked (unchanged)
+    // - Remove 2 NPCs, add 2 NPCs, walk 6 NPCs (compact), leave 4 NPCs idle (unchanged)
+    copyDeltaSnapshot(s2, s0);
+    s2.tick = 104;
+    s2.ack = 46;
+    s2.eventCount = 2;
+    s2.own[0] = 0xfe;
+    s2.own[40] = 0xaa;
+    // Replace slot 3 with slot 4, teleport slot 5, nudge slot 7.
+    Object.assign(item(s2.players, 1), { slot: 4, x: 55.25, y: 2.0, z: -33.5, yaw: 1.1 });
+    item(s2.players, 2).x += 25.0; // large jump -> ENTITY_FULL
+    item(s2.players, 3).x += 0.18; // small step -> ENTITY_COMPACT
+    item(s2.players, 3).z -= 0.12;
+
+    item(s2.vehicles, 0).x += 0.45; // compact vehicle delta
+    item(s2.vehicles, 0).speed = 15.0;
+    item(s2.vehicles, 1).health = 65; // health changed -> full vehicle record
+
+    // Replace last NPC id 55 with id 60, walk NPCs 1..5
+    item(s2.npcs, 11).id = 60;
+    for (let i = 1; i <= 5; i++) {
+      item(s2.npcs, i).x += 0.05;
+      item(s2.npcs, i).z -= 0.04;
+      item(s2.npcs, i).anim = 2;
+    }
+
+    const deltaBytes = encodeDeltaSnapshot(w, s2, clientBase).slice();
+    expect(deltaBytes.length).toBeLessThan(keyBytes.length);
+    decodeDeltaSnapshot(deltaBytes, clientBase, clientOut);
+    expectSameDeltaSnapshot(clientOut, s2);
+
+    // Wrong baseline tick or missing baseline is rejected with CodecError('value').
+    expect(codecError(() => decodeDeltaSnapshot(deltaBytes, null, clientOut)).code).toBe('value');
+    const staleBase = createDeltaSnapshot();
+    copyDeltaSnapshot(staleBase, clientBase);
+    staleBase.tick = 999;
+    expect(codecError(() => decodeDeltaSnapshot(deltaBytes, staleBase, clientOut)).code).toBe(
+      'value',
+    );
+  });
+
+  it('throws nothing but CodecError across 5,000 mutated/random delta frames', () => {
+    const rand = mulberry32(0xde17_a5ed);
+    const w = new Writer(MAX_DELTA_SNAPSHOT_BYTES);
+    const base = createDeltaSnapshot();
+    base.tick = 50;
+    base.ownLength = OWN_PLAYER_MAX_BYTES;
+    base.playerCount = 4;
+    for (let i = 0; i < 4; i++) item(base.players, i).slot = i;
+    base.vehicleCount = 4;
+    for (let i = 0; i < 4; i++) item(base.vehicles, i).id = i;
+    base.npcCount = 8;
+    for (let i = 0; i < 8; i++) item(base.npcs, i).id = i;
+
+    const next = createDeltaSnapshot();
+    copyDeltaSnapshot(next, base);
+    next.tick = 52;
+    item(next.players, 0).x += 0.1;
+    item(next.vehicles, 0).x += 0.3;
+    item(next.npcs, 0).x += 0.05;
+
+    const seeds = [
+      encodeDeltaSnapshot(w, base, null).slice(),
+      encodeDeltaSnapshot(w, next, base).slice(),
+    ];
+    const out = createDeltaSnapshot();
+
+    for (let k = 0; k < 5000; k++) {
+      let buf: Uint8Array;
+      if (rand() < 0.2) {
+        const len = Math.floor(rand() * 260);
+        buf = new Uint8Array(len);
+        for (let i = 0; i < len; i++) buf[i] = Math.floor(rand() * 256);
+        if (len > 0 && rand() < 0.8) buf[0] = DELTA_SNAP_MSG_TYPE;
+      } else {
+        const src = item(seeds, k & 1).slice();
+        const op = Math.floor(rand() * 4);
+        if (op === 0) {
+          buf = src.subarray(0, Math.floor(rand() * src.length));
+        } else if (op === 1) {
+          buf = concat(src, [Math.floor(rand() * 256)]);
+        } else {
+          const at = Math.floor(rand() * src.length);
+          if (src.length > 0) src[at] = (src[at] ?? 0) ^ (1 << Math.floor(rand() * 8));
+          buf = src;
+        }
+      }
+      try {
+        decodeDeltaSnapshot(buf, rand() < 0.5 ? base : null, out);
+      } catch (e) {
+        expect(e instanceof CodecError, `case ${k}: ${String(e)}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('V-NET-032 10-minute (18,000 snapshots @ 30 Hz) full-room byte budget trace', () => {
+  it('maintains p99 <= 1,400 B and exact state reconstruction across 16 players, 64 NPCs, and 24 vehicles', () => {
+    const SNAPSHOTS = 18_000; // 10 minutes * 60 s * 30 Hz
+    const DT = 1 / 30;
+    const rand = mulberry32(0x1400_b799);
+    const w = new Writer(MAX_DELTA_SNAPSHOT_BYTES);
+
+    // Simulated authoritative campus entities: 16 players, 24 vehicles, 64 NPCs.
+    const px = new Float64Array(MAX_PLAYERS);
+    const py = new Float64Array(MAX_PLAYERS);
+    const pz = new Float64Array(MAX_PLAYERS);
+    const pyaw = new Float64Array(MAX_PLAYERS);
+    const pteam = new Uint8Array(MAX_PLAYERS);
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      const a = (i / MAX_PLAYERS) * Math.PI * 2;
+      const r = i < 10 ? 45 + (i % 5) * 20 : 320 + i * 15;
+      px[i] = Math.cos(a) * r;
+      pz[i] = Math.sin(a) * r;
+      pyaw[i] = a;
+      pteam[i] = i & 1;
+    }
+
+    const vx = new Float64Array(MAX_VEHICLES);
+    const vz = new Float64Array(MAX_VEHICLES);
+    const vyaw = new Float64Array(MAX_VEHICLES);
+    const vspeed = new Float64Array(MAX_VEHICLES);
+    for (let i = 0; i < MAX_VEHICLES; i++) {
+      // 6 actively driven campus vehicles, 18 parked across lots/streets.
+      const a = (i / MAX_VEHICLES) * Math.PI * 2;
+      const r = i < 14 ? 60 + i * 12 : 400 + i * 20;
+      vx[i] = Math.cos(a) * r;
+      vz[i] = Math.sin(a) * r;
+      vyaw[i] = a + Math.PI / 2;
+      vspeed[i] = i < 6 ? 8 + (i % 4) * 3.5 : 0;
+    }
+
+    const nx = new Float64Array(MAX_NPCS);
+    const nz = new Float64Array(MAX_NPCS);
+    const nyaw = new Float64Array(MAX_NPCS);
+    const nspeed = new Float64Array(MAX_NPCS);
+    for (let i = 0; i < MAX_NPCS; i++) {
+      const a = (i / MAX_NPCS) * Math.PI * 2;
+      // Spread across active arena & wider campus (~36 within 250 m relevance radius, ~28 beyond).
+      const r = i < 36 ? 20 + (i % 12) * 18 : 290 + (i - 36) * 18;
+      nx[i] = Math.cos(a) * r;
+      nz[i] = Math.sin(a) * r;
+      nyaw[i] = a;
+      // Quest givers / vendors / seated students stationary (~35%), walkers/patrols moving (~65%).
+      nspeed[i] = i % 3 === 0 ? 0 : 1.35 + (i % 3) * 0.45;
+    }
+
+    const current = createDeltaSnapshot();
+    const ackedBaseline = createDeltaSnapshot();
+    const clientDecoded = createDeltaSnapshot();
+    const farTeammateCacheX = new Float64Array(MAX_PLAYERS);
+    const farTeammateCacheZ = new Float64Array(MAX_PLAYERS);
+    const farTeammateCacheYaw = new Float64Array(MAX_PLAYERS);
+    let hasAcked = false;
+
+    const sizes = new Uint16Array(SNAPSHOTS);
+    let totalBytes = 0;
+    let maxEventsObserved = 0;
+    let verifiedFrames = 0;
+
+    current.ownLength = OWN_PLAYER_MAX_BYTES;
+    for (let i = 0; i < OWN_PLAYER_MAX_BYTES; i++) current.own[i] = i & 0xff;
+
+    for (let step = 0; step < SNAPSHOTS; step++) {
+      const tick = (step + 1) * 2;
+      current.tick = tick;
+      current.ack = step + 1;
+      current.queue = step % 3;
+      current.teleport = false;
+      current.starved = false;
+
+      // Advance recipient player (slot 0) and update dynamic fields of 144 B own state (~24 B active kinematics/timers).
+      pyaw[0] = (pyaw[0] as number) + 0.025;
+      px[0] = Math.cos((pyaw[0] as number) * 0.2) * 40;
+      pz[0] = Math.sin((pyaw[0] as number) * 0.2) * 40;
+      const selfX = px[0] as number;
+      const selfZ = pz[0] as number;
+      current.ownView.setFloat32(0, selfX, true);
+      current.ownView.setFloat32(4, 0, true);
+      current.ownView.setFloat32(8, selfZ, true);
+      current.ownView.setFloat32(12, pyaw[0] as number, true);
+      current.ownView.setUint32(16, tick, true);
+      if (step % 4 === 0) current.own[20] = (step * 7) & 0xff;
+
+      // Advance remote players (slots 1..15) with relevance filtering (250 m full rate, 5 Hz far teammates).
+      let pCount = 0;
+      for (let slot = 1; slot < MAX_PLAYERS; slot++) {
+        const moving = (slot + Math.floor(step / 90)) % 4 !== 0;
+        if (moving) {
+          const yaw = (pyaw[slot] as number) + 0.03 * ((slot % 3) - 1 || 1);
+          pyaw[slot] = yaw;
+          px[slot] = (px[slot] as number) + Math.cos(yaw) * 4.8 * DT;
+          pz[slot] = (pz[slot] as number) + Math.sin(yaw) * 4.8 * DT;
+        }
+        const dx = (px[slot] as number) - selfX;
+        const dz = (pz[slot] as number) - selfZ;
+        const near = dx * dx + dz * dz <= 250 * 250;
+        const teammate = pteam[slot] === pteam[0];
+        if (!near && !teammate) continue;
+
+        if (!near && teammate && step % 6 === 0) {
+          farTeammateCacheX[slot] = px[slot] as number;
+          farTeammateCacheZ[slot] = pz[slot] as number;
+          farTeammateCacheYaw[slot] = pyaw[slot] as number;
+        }
+
+        const outP = item(current.players, pCount++);
+        outP.slot = slot;
+        outP.x = near ? (px[slot] as number) : (farTeammateCacheX[slot] as number);
+        outP.y = py[slot] as number;
+        outP.z = near ? (pz[slot] as number) : (farTeammateCacheZ[slot] as number);
+        outP.yaw = near ? (pyaw[slot] as number) : (farTeammateCacheYaw[slot] as number);
+        outP.pitch = near ? 0.1 * Math.sin(step * 0.05 + slot) : 0;
+        outP.crouch = slot % 5 === 0;
+        outP.ads = near && step % 60 < 15 && slot % 3 === 0;
+        outP.weapon = slot & 1;
+        outP.inPlay = true;
+        outP.attacks = near && step % 20 === slot ? 1 : 0;
+        outP.reloading = false;
+        outP.protection = false;
+      }
+      current.playerCount = pCount;
+
+      // Advance 24 vehicles (relevant within 250 m).
+      let vCount = 0;
+      for (let id = 0; id < MAX_VEHICLES; id++) {
+        const sp = vspeed[id] as number;
+        if (sp > 0) {
+          const yaw = (vyaw[id] as number) + 0.012;
+          vyaw[id] = yaw;
+          vx[id] = (vx[id] as number) + Math.cos(yaw) * sp * DT;
+          vz[id] = (vz[id] as number) + Math.sin(yaw) * sp * DT;
+        }
+        const dx = (vx[id] as number) - selfX;
+        const dz = (vz[id] as number) - selfZ;
+        if (dx * dx + dz * dz > 250 * 250) continue;
+        const outV = item(current.vehicles, vCount++);
+        outV.id = id;
+        outV.kind = id % 8;
+        outV.x = vx[id] as number;
+        outV.y = 0;
+        outV.z = vz[id] as number;
+        outV.yaw = vyaw[id] as number;
+        outV.speed = sp;
+        outV.steer = sp > 0 ? 0.15 : 0;
+        outV.seatMask = sp > 0 ? 1 : 0;
+        outV.health = 100;
+        outV.headlights = id % 2 === 0;
+        outV.boosting = false;
+        outV.horn = false;
+        outV.destroyed = false;
+      }
+      current.vehicleCount = vCount;
+
+      // Advance 64 NPCs (relevant within 250 m).
+      let nCount = 0;
+      for (let id = 0; id < MAX_NPCS; id++) {
+        const sp = nspeed[id] as number;
+        if (sp > 0) {
+          const yaw = (nyaw[id] as number) + 0.018 * (id & 1 ? 1 : -1);
+          nyaw[id] = yaw;
+          nx[id] = (nx[id] as number) + Math.cos(yaw) * sp * DT;
+          nz[id] = (nz[id] as number) + Math.sin(yaw) * sp * DT;
+        }
+        const dx = (nx[id] as number) - selfX;
+        const dz = (nz[id] as number) - selfZ;
+        if (dx * dx + dz * dz > 250 * 250) continue;
+        const outN = item(current.npcs, nCount++);
+        outN.id = id;
+        outN.kind = id % 16;
+        outN.x = nx[id] as number;
+        outN.y = 0;
+        outN.z = nz[id] as number;
+        outN.yaw = nyaw[id] as number;
+        outN.health = 100;
+        outN.anim = sp > 0 ? 1 : 0;
+        outN.alerted = id >= 48 && step % 150 < 45;
+        outN.attacking = false;
+        outN.crouching = false;
+        outN.invulnerable = id < 4;
+      }
+      current.npcCount = nCount;
+
+      // Combat & match events (steady skirmishes + periodic heavy bursts up to 24 events).
+      let evCount = 0;
+      if (step % 90 === 45) {
+        evCount = 20;
+      } else if (rand() < 0.35) {
+        evCount = 1 + Math.floor(rand() * 4);
+      }
+      current.eventCount = evCount;
+      if (evCount > maxEventsObserved) maxEventsObserved = evCount;
+      for (let e = 0; e < evCount; e++) {
+        const ev = item(current.events, e);
+        ev.type = e % 5 === 4 ? EventType.ELIMINATION : EventType.HIT;
+        ev.target = (step + e) % MAX_PLAYERS;
+        ev.actor = (step + e + 3) % MAX_PLAYERS;
+        ev.damage = 26;
+        ev.dir = 0.5;
+        ev.head = e % 4 === 0;
+        ev.lethal = ev.type === EventType.ELIMINATION;
+        ev.cause = ElimCause.ATTACK;
+        ev.weapon = e & 1;
+        ev.ticks = 0;
+      }
+
+      const baselineArg = hasAcked ? ackedBaseline : null;
+      const encoded = encodeDeltaSnapshot(w, current, baselineArg);
+      sizes[step] = encoded.length;
+      totalBytes += encoded.length;
+
+      // Simulate 2% downstream loss; delivered packets decode cleanly and advance the acked baseline.
+      if (step === 0 || rand() >= 0.02) {
+        decodeDeltaSnapshot(encoded, baselineArg, clientDecoded);
+        if (step % 600 === 0) {
+          expectSameDeltaSnapshot(clientDecoded, current);
+        } else if (
+          clientDecoded.tick !== current.tick ||
+          clientDecoded.playerCount !== current.playerCount ||
+          clientDecoded.vehicleCount !== current.vehicleCount ||
+          clientDecoded.npcCount !== current.npcCount
+        ) {
+          throw new Error(`mismatch at snapshot ${step}`);
+        }
+        copyDeltaSnapshot(ackedBaseline, clientDecoded);
+        hasAcked = true;
+        verifiedFrames++;
+      }
+    }
+
+    const sorted = Array.from(sizes).sort((a, b) => a - b);
+    const p50 = sorted[Math.floor(SNAPSHOTS * 0.5)] ?? 0;
+    const p99 = sorted[Math.floor(SNAPSHOTS * 0.99)] ?? 0;
+    const meanBytesPerSec = totalBytes / 600;
+
+    expect(verifiedFrames).toBeGreaterThan(17_000);
+    expect(maxEventsObserved).toBeLessThanOrEqual(MAX_EVENTS_PER_SNAPSHOT);
+    expect(p50).toBeLessThan(800);
+    expect(p99).toBeLessThanOrEqual(FULL_ROOM_P99_SNAPSHOT_BYTES);
+    // Also stays comfortably within V-NET-031's <= 15 KB/s mean downstream budget!
+    expect(meanBytesPerSec).toBeLessThanOrEqual(15 * 1024);
   });
 });

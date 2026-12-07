@@ -1,26 +1,23 @@
-<!-- updated 2026-12-07T08:30:49Z -->
+<!-- updated 2026-12-07T08:39:51Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T03:30:30-05:00
+Updated: 2026-12-07T03:39:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
 - Workspace branch: `integrate` (`9aecefe1`), 3 merge commits ahead of `origin/dev` (`6c38afdd`).
 - **Current world id on `dev`**: `a8e9df6b…` (colliders unchanged since Ojas's Wang interior + re-bake at `614e0f68`).
 - **Last `dev` push by integrator**: `2026-12-07T02:58:00-05:00` (`6c38afdd`, Swarm batch 2: 6 tasks).
-- **Next `dev` push eligible at**: `>= 2026-12-07T04:58:00-05:00` (2-hour Vercel deploy budget cooldown).
+- **Next `dev` push eligible at**: `>= 2026-12-07T04:58:00-05:00` (2-hour Vercel deploy budget cooldown — ~79 minutes away).
 - **Unpushed tasks verified & staged on `integrate` for Batch 3** (in merge order):
   1. `T-0006` (`origin/task/T-0006-quality-auto-detect-pixel-caps-light-pool` @ `b9688584`, merge `a630fa6492371bb1b55a6eb895c6b962f5b931d9`, `V-PERF-001`, `V-PERF-021`, `V-PERF-023`, `needs_gpu: true`, colliders unchanged).
   2. `T-0011` (`origin/task/T-0011-crash-safe-room-checkpoints` @ `a513e596`, merge `a63a7ae86e8392ee2eb7a2a07d1bdd03c281a890`, `V-NET-039`, `V-OPS-009`, `needs_gpu: false`, colliders unchanged).
   3. `T-0009` (`origin/task/T-0009-weapon-roster-falloff-ttk` @ `8bc76767`, merge `9aecefe1b7fadc820f2b48959179edd353e5e82b`, `V-WPN-001`, `V-WPN-008`, `V-WPN-009`, `V-WPN-018`, `V-WPN-029`, `needs_gpu: false`, colliders unchanged).
   *(All 3 kept in `review` until `integrate` is pushed to `origin/dev` at `>= 04:58:00 EST`.)*
+- Review queue: `3` tasks (`T-0006`, `T-0011`, `T-0009` — all 3 already staged); active claims: `T-0010` (`ft-worker-2`), `T-0028` (`ft-worker-1`); `17` open; `2` merged; `5` done; `1` blocked.
 
 ## Done
-- Reviewed, merged (`--no-ff`, `9aecefe1b7fadc820f2b48959179edd353e5e82b`), and verified **T-0009** onto local `integrate` on top of `T-0006` + `T-0011`:
-  - `biome check` & `pnpm -r typecheck`: PASS.
-  - `roster.test.ts` (5/5), `weapons-rig.test.ts` (10/10), and all `packages/saltline/test` suites (`15/15` files): PASS.
-  - `@folktown/saltline build`, `node tools/compliance-scan.mjs`, and `node tools/cpu-check.mjs` (`28/28`): PASS.
-- Noted verification & Batch 3 staging on `T-0009`.
-- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`) and Batch 2 (`T-0003`, `T-0017`, `T-0002`, `T-0018`, `T-0005`, `T-0004` @ `6c38afdd`) — 7 tasks merged (`26` V-IDs `MERGED`); staged `T-0006` (`a630fa64`) and `T-0011` (`a63a7ae8`).
+- Synced `origin` (`origin/dev` unchanged at `6c38afdd`) and checked `.swarm` status (no new `review` tasks beyond the 3 staged tasks).
+- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`) and Batch 2 (`T-0003`, `T-0017`, `T-0002`, `T-0018`, `T-0005`, `T-0004` @ `6c38afdd`) — 7 tasks merged (`26` V-IDs `MERGED`); verified & staged `T-0006`, `T-0011`, and `T-0009` on `integrate` (`9aecefe1`).
 
 ## Next steps (on next loop wakeup)
 1. Sync: `git fetch origin` and `SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status`.

@@ -61,3 +61,4 @@ Carefully audit `packages/sim/src/saltline/player.ts`, `tuning.ts`, `weapons.ts`
 
 ## Notes / handoff
 - 2026-12-07T07:00:25Z ft-worker-2: claimed
+- 2026-12-07T07:49:28Z ft-worker-2: Implemented P0 movement, out-of-world/stuck rescue, per-mode regen, hit-volume/cosmetic-invariance helpers, non-mutating render interpolation, and data-driven mobility/sprint-lockout/TTK tuning in player.ts and tuning.ts + 21 CPU acceptance tests in vision-movement.test.ts. Verified: Biome 0 warnings, pnpm -r typecheck green, packages/sim + netcode + shared + server tests green (room 16-seat real-bake avg 172 us, p99 366 us; course/harbour/campus golden traces all within 1e-6 m, no golden traces modified), cpu-check terrain/physics 22/22 green.

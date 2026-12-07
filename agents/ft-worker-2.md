@@ -1,15 +1,15 @@
-<!-- updated 2026-12-07T05:00:19Z -->
+<!-- updated 2026-12-07T05:07:04Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T00:00:10-05:00
+Updated: 2026-12-07T00:06:35-05:00
 
 ## Current task & branch
-- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; queue is empty while `ft-planner` creates the initial task batch).
-- Workspace branch: `dev` (clean, tracking `origin/dev`; `.agyfleet/` excluded via `.git/info/exclude` so switching to/from `task/T-NNNN-*` never deletes `.agyfleet/` or stages it into task branches).
+- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; `ft-planner` ran `scoreboard-sync` at `f90ca351` and is creating the initial task batch).
+- Workspace branch: `dev` at `f8b28804` (clean, fast-forwarded to `origin/dev`; `.agyfleet/` excluded via `.git/info/exclude` so switching to/from `task/T-NNNN-*` never deletes `.agyfleet/` or stages it into task branches).
 
 ## Done
 - Installed Node `v22.23.5` and `pnpm@12.18.0` into `~/.local` (`~/.local/bin/{node,npm,npx,corepack,pnpm,pnpx}`).
 - Initialized `.swarm` worktree (`SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs init`) and read `.swarm/README.md`, `.swarm/roles/worker.md`, `docs/hifi-map.md`, `docs/names.md`, and `docs/final-vision.md`.
-- Installed workspace dependencies (`pnpm install --frozen-lockfile`) and ran baseline checks (`pnpm -r typecheck`, `vitest`, `@folktown/saltline build`, and `node tools/cpu-check.mjs`).
+- Installed workspace dependencies (`pnpm install --frozen-lockfile`), fast-forwarded `dev` to `f8b28804`, and verified zero leftover processes (`ps -u $USER`).
 
 ## Next steps
 1. Run `git fetch origin` and `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` + `next`.
@@ -18,7 +18,7 @@ Updated: 2026-12-07T00:00:10-05:00
 
 ## Decisions & gotchas
 - **Push policy (`.swarm/README.md`)**: Push ONLY `task/*` branches and `swarm` (via `swarm.mjs`). Never push `dev`, `main`, or `agy/*`. Never commit collision bakes, golden traces, or terrain packs on a task branch.
-- **Resource limits on `data.cs.purdue.edu`**: `ulimit -u` is `512` across all 4 sessions of `rpravee`, and `ulimit -d` (data segment) is `4194304` KB (4 GB). Always bound thread pools and V8/malloc memory on build/test commands:
+- **Resource limits on `data.cs.purdue.edu`**: `ulimit -u` is `512` across all 4 sessions of `rpravee` (agyfleet pauses loop nudges above 380 threads), and `ulimit -d` is `4194304` KB (4 GB). Always bound thread pools and V8/malloc memory on build/test commands:
   `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2048"`
 - **Pre-existing baseline failures on `origin/dev` (Linux x86_64)** (do not touch unless assigned):
   1. `packages/sim/test/saltline/determinism.test.ts:759`: `matches the original bit for bit` has 1 ULP (`~1e-16`) float diffs on Linux x64 vs the macOS arm64 golden trace (`stays within 0.000001 m` and `replays identically` pass).

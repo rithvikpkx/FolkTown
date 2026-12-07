@@ -58,6 +58,9 @@ search (off by default: Matthews registered mirrored by mistake).
 | harrison   | HARR | 269.5° | .826 | .987 / .981 | 967   | 138   | 1374      |
 | mccutcheon | MCUT | 90.4°  | .840 | .987 / .983 | 915   | 143   | 1417      |
 | potr       | POTR | −1°    | .792 | .929 / .982 | 540   | 70    | 956       |
+| owen       | OWEN | 0°     | .855 | .978 / .995 | 963   | 173   | 1487      |
+| tarkington | TARK | 0°     | .864 | .966 / .902 | 999   | 173   | 1526      |
+| hamp       | HAMP | 51°    | .764 | .983 / .984 | 1294  | 135   | 1935      |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 

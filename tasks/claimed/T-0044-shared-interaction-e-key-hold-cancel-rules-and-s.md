@@ -7,9 +7,9 @@ vision: [V-GAME-017, V-GAME-041]
 needs_gpu: false
 touches: [packages/sim/src/saltline/interaction.ts, packages/sim/test/saltline/interaction.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T12:21:52Z
+heartbeat: 2026-12-07T12:21:52Z
 attempts: 0
 branch: 
 sha: 
@@ -72,3 +72,6 @@ Follow the strict `packages/sim/src/saltline/` portability & determinism rules (
 ## Out of scope
 
 - Editing `packages/sim/src/saltline/index.ts` or server WebSocket frame handlers (`packages/server/`).
+
+## Notes / handoff
+- 2026-12-07T12:21:52Z ft-worker-2: claimed

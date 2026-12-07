@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 55 in progress · 0 regressed · 799 open
+**0 / 880 VERIFIED** · 26 merged · 57 in progress · 0 regressed · 797 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -120,7 +120,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-014 | P1 | Camera feel | OPEN |  | 2026-12-07 |  |
 | V-GAME-015 | P0 | Collision integrity | OPEN |  | 2026-12-07 |  |
 | V-GAME-016 | P0 | Out-of-world rescue | MERGED | T-0004 | 2026-12-07 |  |
-| V-GAME-017 | P0 | Interaction key | OPEN |  | 2026-12-07 |  |
+| V-GAME-017 | P0 | Interaction key | IN_PROGRESS | T-0044 | 2026-12-07 |  |
 | V-GAME-018 | P0 | Health and regeneration | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-019 | P1 | Armour | OPEN |  | 2026-12-07 |  |
 | V-GAME-020 | P0 | Hit volumes and headshots | MERGED | T-0004 | 2026-12-07 |  |
@@ -144,7 +144,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-038 | P0 | Difficulty presets | IN_PROGRESS | T-0026 | 2026-12-07 |  |
 | V-GAME-039 | P0 | Default controls | IN_PROGRESS | T-0031 | 2026-12-07 |  |
 | V-GAME-040 | P0 | Options and rebinding | IN_PROGRESS | T-0031 | 2026-12-07 |  |
-| V-GAME-041 | P0 | Pausing | OPEN |  | 2026-12-07 |  |
+| V-GAME-041 | P0 | Pausing | IN_PROGRESS | T-0044 | 2026-12-07 |  |
 | V-ID-001 | P0 | Device token | OPEN |  | 2026-12-07 |  |
 | V-ID-002 | P0 | Player names | OPEN |  | 2026-12-07 |  |
 | V-ID-003 | P0 | Profile store | IN_PROGRESS | T-0023 | 2026-12-07 |  |

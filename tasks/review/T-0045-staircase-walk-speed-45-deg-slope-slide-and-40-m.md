@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T12:41:59Z
 heartbeat: 2026-12-07T12:41:59Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0045-staircase-slope-collision-soak
+sha: 3467046448f52b15ef550e986f4e9de44c332073
 created_by: ft-planner
 created_at: 2026-12-07T11:44:49Z
 ---
@@ -62,3 +62,4 @@ Implement `45°` slope walkability / `> 45°` steep-slope sliding (`V-GAME-011`)
 ## Notes / handoff
 - 2026-12-07T12:41:59Z ft-worker-2: claimed
 - 2026-12-07T13:06:04Z ft-worker-2: Implemented opt-in maxWalkSlopeDeg (45 deg on VISION_MOVE_TUNING, undefined on DEFAULT_MOVE_TUNING for golden trace parity) and steep-slope downhill sliding in packages/sim/src/saltline/{player,tuning}.ts, plus staircase walk-speed, 40/50-deg slope, 1,000x 40 m/s swept wall-fire, and 30-min (108,000-tick) campus bot soak tests in packages/sim/test/saltline/collision-integrity.test.ts. Verified Biome, workspace typecheck, collision-integrity.test.ts (4/4 in 6.1s), determinism.test.ts (15/15), vision-movement.test.ts (21/21), player.test.ts (48/48), forbidden-imports.test.ts (3/3), and cpu-check (22/22).
+- 2026-12-07T13:06:07Z ft-worker-2: ready for merge: task/T-0045-staircase-slope-collision-soak @ 3467046448f52b15ef550e986f4e9de44c332073

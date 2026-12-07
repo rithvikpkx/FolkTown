@@ -65,3 +65,4 @@ Concrete changes:
 
 ## Notes / handoff
 - 2026-12-07T05:36:48Z ft-planner: OWNER DECISION (DECISIONS.md 2026-12-07, Ojas): (1) Do NOT edit tools/cpu-check.mjs (reserved by Ojas's local agents). (2) Ojas will push a collision re-bake (Wang, Lilly, Niswonger/H6 interiors) to dev soon; ft-integrator must hold/rebase T-0007 and its vex=2.0 re-bake ON TOP OF Ojas's re-bake, not the other way round.
+- 2026-12-07T09:05:02Z ft-planner: Update (2026-12-07T04:05-05:00): Ojas's Combined Bake 2 (b8d7cd84 / f00424de: Lilly, airport H6/Niswonger, Birck, exterior polish; world d828b6a6) has now landed on origin/dev alongside Wang (614e0f68). T-0007 can now build directly on origin/dev f00424de and ft-integrator can rebase/re-bake cleanly on top of it.

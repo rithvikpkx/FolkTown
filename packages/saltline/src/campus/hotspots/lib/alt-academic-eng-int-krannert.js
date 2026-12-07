@@ -139,12 +139,12 @@ function* materialSteps() {
   };
   /** clone sharing the Source (one canvas, one upload); Texture.copy bumps source.version, put it back */
   const clone = (t) => { const v = t.source.version, c = t.clone(); c.source.version = v; return c; };
-  // carpet: light-grey field with darker curling swirls (photos 4351 / 4374; 512 px = 3 m), in three steps
+  // carpet: blue-grey field with navy curling swirls (photos 4351 / 4374; 512 px = 3 m), in three steps
   const cp = sheet(512, 512);
   {
     const { g, w, h } = cp;
-    g.fillStyle = '#a7acb4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(70,78,94,0.14)' : 'rgba(225,228,234,0.18)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.fillStyle = '#7a8bab'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(50,62,92,0.14)' : 'rgba(205,214,230,0.16)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
     g.lineCap = 'round';
   }
   yield;
@@ -152,7 +152,7 @@ function* materialSteps() {
     const { g, w, h } = cp;
     for (let k = 0; k < n; k++) {
       const cx = R() * w, cy = R() * h, r0 = 4 + R() * 9, turns = 1.2 + R() * 1.3, a0 = R() * Math.PI * 2, dir = R() < 0.5 ? 1 : -1;
-      g.strokeStyle = R() < 0.7 ? 'rgba(62,70,88,0.55)' : 'rgba(92,100,118,0.45)'; g.lineWidth = 1.1 + R() * 0.9;
+      g.strokeStyle = R() < 0.7 ? 'rgba(40,52,82,0.55)' : 'rgba(70,84,112,0.45)'; g.lineWidth = 1.1 + R() * 0.9;
       g.beginPath();
       for (let s = 0; s <= 40; s++) { const t = s / 40, a = a0 + dir * t * turns * Math.PI * 2, r = r0 * (1 - 0.75 * t); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (s) g.lineTo(x, y); else g.moveTo(x, y); }
       // tail leaving the curl
@@ -293,7 +293,7 @@ function* materialSteps() {
   const pebble = rep(clone(terr), 1);
   const M = {
     terr: std({ map: terr, roughness: 0.22, envMapIntensity: 0.25, emissive: 0x26221d }),
-    carpet: std({ map: carpet, roughness: 1 }),
+    carpet: std({ map: carpet, color: 0xc8d4ec, roughness: 1 }), // cool tint: the warm cans grey the field otherwise
     band: std({ map: band, color: 0x4d8ef0, roughness: 1 }),
     tile: std({ map: tile, roughness: 0.9, emissive: 0x38342d }),
     vc: std({ vertexColors: true, roughness: 0.85, emissive: 0x1c1915 }),

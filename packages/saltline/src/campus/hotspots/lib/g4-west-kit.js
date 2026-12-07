@@ -18,7 +18,7 @@ export const QS = typeof location !== 'undefined' ? new URLSearchParams(location
 // ashlar: blocks bw x bh m on a tile of `tile` m; joints darker; per-block tone variation and fine speckle (limestone / cast stone)
 export function ashlarTex({ base = [216, 208, 192], tile = 4, bw = 1.33, bh = 0.67, joint = 0.012, vary = 10, seed = 3, px = 512, bond = 0.5 } = {}) {
   return once('ashlar' + base + tile + bw + bh + seed, () => {
-    const R = rng(seed), c = cv(px, px), g = c.getContext('2d'), s = px / tile;
+    const R = rng(seed), c = cv(px, px), g = c.getContext('2d', { willReadFrequently: true }), s = px / tile; // CPU canvas: getImageData below without a GPU readback stall
     g.fillStyle = `rgb(${base.map((v) => v - 40).join(',')})`; g.fillRect(0, 0, px, px);
     const rows = Math.round(tile / bh), cols = Math.round(tile / bw);
     for (let r = 0; r < rows; r++) for (let k = -1; k <= cols; k++) {

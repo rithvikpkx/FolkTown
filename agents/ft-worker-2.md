@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T11:26:52Z -->
+<!-- updated 2026-12-07T11:39:50Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T06:26:30-05:00
+Updated: 2026-12-07T06:39:30-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0030` pushed & submitted to `review` at `e705254e5e01ede6327b18900d626fe69e9d8458` on `task/T-0030-delta-snapshot-codec`).
-- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0040`, `T-0039`, `T-0034`, `T-0027`, `T-0033`, `T-0013`, `T-0031`, `T-0041`, `T-0021`, `T-0037`) on the next turn.
+- No active claimed task (`T-0034` pushed & submitted to `review` at `19ac240eaaca92b6b3ba660215c2e3ab37731317` on `task/T-0034-server-relevance-filtering`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0040`, `T-0039`, `T-0042`, `T-0043`, `T-0033`, `T-0013`, `T-0031`, `T-0041`, `T-0021`, `T-0037`) on the next turn.
 - Submitted / merged tasks by `ft-worker-2`:
+  - `T-0034` (`19ac240e` — `in review`, `[V-NET-033]`)
   - `T-0030` (`e705254e` — `in review`, `[V-NET-032]`)
   - `T-0038` (`d34ffa2b` — `in review`, `[V-DES-001, V-DES-002, V-DES-005]`)
   - `T-0025` (`bbc38842` — `in review`, `[V-GAME-023, V-GAME-024, V-GAME-027]`)
@@ -18,10 +19,14 @@ Updated: 2026-12-07T06:26:30-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Claimed `T-0030` (`[V-NET-032]`), cut `task/T-0030-delta-snapshot-codec` from `origin/dev` (`3a9d1f95`), and implemented binary quantised entity codecs (`RemotePlayer` `13 B`, `VehicleSnap` `16 B`, `NpcSnap` `14 B <= 16 B`, `own` `<= 144 B`, `<= 64` events) plus zero-allocation baseline delta snapshot encoding/decoding (`encodeDeltaSnapshot`, `decodeDeltaSnapshot`, `copyDeltaSnapshot`) in `packages/shared/src/net/codec.ts` while keeping `MsgType.SNAP` 100% backward-compatible.
-- Added round-trip, packet-loss baseline delta, 5,000-frame delta fuzz, and 10-minute (`18,000` snapshots @ `30 Hz`) full-room (`16` players, `64` NPCs, `24` vehicles) budget tests in `packages/shared/test/net/codec.test.ts` verifying `p99 <= 1,400 B` and `<= 15 KB/s` mean downstream bandwidth.
-- Verified Biome (`0` errors/warnings), `pnpm -r typecheck` (`0` errors), `codec.test.ts` (`39/39`), `fuzz.test.ts` (`5/5` / `100,000` binary frames), `protocol.test.ts` (`29/29`), `room.test.ts` (`50/50`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0030-delta-snapshot-codec` (`e705254e`) and marked `T-0030` ready (`in review`).
+- Claimed `T-0034` (`[V-NET-033]`), cut `task/T-0034-server-relevance-filtering` from `origin/dev`, and implemented zero-allocation server relevance filtering in `packages/server/src/relevance.ts`:
+  - `30 Hz` (`tick % 2 === 0`) full-state updates for entities within `250 m`, potentially visible, audible within their sound reveal radius, or revealed by a mode rule;
+  - `5 Hz` (`tick % 12 === 0`) position-only updates (`positionOnly: true`, combat/pose detail stripped) for far teammates (`> 250 m` outside sight/sound);
+  - `0 Hz` omission of far unseen/inaudible enemies, neutral NPCs, and unoccupied vehicles;
+  - Global delivery of `destruction`, `weather`, `elimination`, and `match` events at any distance plus personal hit-marker/damage delivery.
+- Added verification suite in `packages/server/test/relevance.test.ts` covering the 10-second (`600`-tick) `50 m` / `300 m` / `900 m` rate check, `900 m` destruction/weather delivery, LOS/audible/rule promotions, FFA non-leakage, and zero-allocation pooled record reuse.
+- Verified Biome (`0` warnings/errors), `pnpm -r typecheck` (`0` errors), `relevance.test.ts` (`4/4`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0034-server-relevance-filtering` (`19ac240e`) and marked `T-0034` ready (`in review`).
 
 ## Next steps
 1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task.

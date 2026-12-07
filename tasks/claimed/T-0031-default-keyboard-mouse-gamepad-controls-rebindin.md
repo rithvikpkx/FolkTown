@@ -61,3 +61,4 @@ In `packages/saltline/src/ui/controls.js` and `packages/saltline/src/ui/controls
 
 ## Notes / handoff
 - 2026-12-07T11:36:51Z ft-worker-1: claimed
+- 2026-12-07T11:45:36Z ft-worker-1: Implemented default keyboard/mouse/gamepad controls, full rebinding with conflict resolution, sensitivity/hold-toggle/invertY/FOV options, and localStorage + profile persistence in packages/saltline/src/ui/controls.js + controls.test.ts (V-GAME-039, V-GAME-040): covers all 29 canonical actions across keyboard, mouse/wheel, and W3C standard gamepad, allowFastTravel/allowFly gating, rebind releasing old binding & unbinding conflicting actions across reloads under folktown.controls, applyHorizontalFovToCamera (60-110 deg, default 74 deg, exact 110 deg horizontal at 16:9 on Three.js PerspectiveCamera), and renderControlsOptions DOM panel. Verified biome check (0 issues), vitest (3/3), pnpm -r typecheck, saltline build, and cpu-check (28/28).

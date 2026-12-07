@@ -5,6 +5,7 @@ import {
   BUDGET,
   judge,
   KIT_BUDGET,
+  kitScope,
   texBytes,
   waiverFor,
 } from './interior-budget-lib.mjs';
@@ -38,6 +39,19 @@ const ok = {
 const keys = (s: object, b = BUDGET) => judge(s, b).fails.map((f: { key: string }) => f.key);
 
 describe('interior budget', () => {
+  it('counts a file texture named by 2+ campus source files as kit, not own', () => {
+    const refs = (b: string) => ({ 'maple.jpg': 9, 'seal.jpg': 1 })[b] ?? 0;
+    const out = kitScope(
+      [
+        { scope: 'own', url: 'hifi/x/maple.jpg?v=1' },
+        { scope: 'own', url: 'hotspots/a/seal.jpg' },
+        { scope: 'own', url: '' },
+        { scope: 'world', url: 'hifi/x/maple.jpg' },
+      ],
+      refs,
+    );
+    expect(out.map((t: { scope: string }) => t.scope)).toEqual(['kit', 'own', 'own', 'world']);
+  });
   it('estimates GPU texture bytes', () => {
     expect(texBytes({ w: 1024, h: 1024 })).toBe(4 << 20); // RGBA8, no mips
     expect(texBytes({ w: 1024, h: 1024, mips: true })).toBe(Math.round((16 << 20) / 3)); // + 1/3 for the chain

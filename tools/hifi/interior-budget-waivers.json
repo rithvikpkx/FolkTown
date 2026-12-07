@@ -4,10 +4,6 @@
       "max": 15,
       "reason": "baseline 2026-12-07: lights 15 > 8"
     },
-    "tex-count": {
-      "max": 15,
-      "reason": "baseline 2026-12-07: interior-specific textures 15 > 6"
-    },
     "tex-px": {
       "max": 2048,
       "reason": "baseline 2026-12-07: 3 texture(s) over 1024 px: canvas 2048x512, canvas 2048x1024, canvas 2048x1024"
@@ -22,10 +18,6 @@
     }
   },
   "airport-niswonger": {
-    "tex-count": {
-      "max": 12,
-      "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
-    },
     "tex-px": {
       "max": 2048,
       "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
@@ -61,17 +53,7 @@
   "bechtel": {
     "eager": "baseline 2026-12-07: meshes eager (interior.group handed over; no interior.build)"
   },
-  "beering": {
-    "tex-count": {
-      "max": 12,
-      "reason": "baseline 2026-12-07: interior-specific textures 12 > 6"
-    }
-  },
   "bhee": {
-    "tex-count": {
-      "max": 7,
-      "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
-    },
     "tex-px": {
       "max": 2048,
       "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
@@ -84,10 +66,6 @@
     }
   },
   "cl50": {
-    "tex-count": {
-      "max": 7,
-      "reason": "baseline 2026-12-07: interior-specific textures 7 > 6"
-    },
     "slice": {
       "max": 19,
       "reason": "baseline 2026-12-07: build slice 12.2 ms > 8 ms (sync/lamp/slice/tail/warm 6.6 / 0.1 / 0.1 / 1.2 / 12.2)"
@@ -105,8 +83,8 @@
   },
   "dsai": {
     "tex-count": {
-      "max": 9,
-      "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
+      "max": 8,
+      "reason": "baseline 2026-12-07 (kit fix): interior-specific textures 8 > 6"
     },
     "tex-px": {
       "max": 2048,
@@ -134,10 +112,6 @@
     }
   },
   "ford-dining": {
-    "tex-count": {
-      "max": 9,
-      "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
-    },
     "slice": {
       "max": 13,
       "reason": "baseline 2026-12-07: build slice 8.6 ms > 8 ms (sync/lamp/slice/tail/warm 6.2 / 0 / 4.9 / 2.8 / 8.6)"
@@ -154,10 +128,6 @@
     }
   },
   "krannert": {
-    "tex-count": {
-      "max": 13,
-      "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
-    },
     "slice": {
       "max": 24,
       "reason": "baseline 2026-12-07: build slice 15.9 ms > 8 ms (sync/lamp/slice/tail/warm 4.9 / 0 / 0 / 1.2 / 15.9)"
@@ -188,18 +158,6 @@
     "tex-px": {
       "max": 2048,
       "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 1024x2048"
-    }
-  },
-  "me": {
-    "tex-count": {
-      "max": 9,
-      "reason": "baseline 2026-12-07: interior-specific textures 9 > 6"
-    }
-  },
-  "meredith-south": {
-    "tex-count": {
-      "max": 8,
-      "reason": "baseline 2026-12-07: interior-specific textures 8 > 6"
     }
   },
   "msee": {
@@ -233,8 +191,8 @@
   },
   "union": {
     "tex-count": {
-      "max": 13,
-      "reason": "baseline 2026-12-07: interior-specific textures 13 > 6"
+      "max": 10,
+      "reason": "baseline 2026-12-07 (kit fix): interior-specific textures 10 > 6"
     }
   },
   "walc": {
@@ -264,8 +222,8 @@
       "reason": "baseline 2026-12-07: lights 12 > 8"
     },
     "tex-count": {
-      "max": 14,
-      "reason": "baseline 2026-12-07: interior-specific textures 14 > 6"
+      "max": 13,
+      "reason": "baseline 2026-12-07 (kit fix): interior-specific textures 13 > 6"
     },
     "tex-px": {
       "max": 1536,

@@ -47,6 +47,20 @@ export function texBytes(t) {
   return Math.round(t.mips ? (base * 4) / 3 : base);
 }
 
+/**
+ * Kit textures: a file texture used by more than one campus module is not interior-specific. common.js tex() / shareTex
+ * load each url once and hand out clones of one Source, so all users share one GPU texture; a gate run that builds one
+ * interior only sees one user and would call it 'own'. list: page texture infos ({ scope, url? }); refs(basename) =
+ * number of campus source files (tests excluded) that name the file. 'own' + referenced by 2+ files -> 'kit'.
+ */
+export function kitScope(list, refs) {
+  return list.map((t) => {
+    if (t.scope !== 'own' || !t.url) return t;
+    const base = String(t.url).split(/[?#]/)[0].split('/').pop();
+    return base && refs(base) > 1 ? { ...t, scope: 'kit' } : t;
+  });
+}
+
 /** a texture's largest side in px */
 export const texSide = (t) => Math.max(t.w | 0, t.h | 0);
 

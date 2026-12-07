@@ -601,3 +601,111 @@ None:
 - [tss: store end walls across the mall-face lounge](shots/2026-12-07-atharv-1c302fb0-rk-tss-lounge-store-walls.jpg)
 - [hagle: the stair-stepped edge between wood floor and tile](shots/2026-12-07-atharv-1c302fb0-rk-hagle-lobby-floor-edge.jpg)
 - [world-univ-church: classroom furniture in the main hall, worship type planned for B9](shots/2026-12-07-atharv-1c302fb0-rk-world-univ-church-hall.jpg)
+
+### Re-check: V-GAME-016 (random VERIFIED pick while dev is idle; on battery, functional checks only)
+
+- **Why this check.** dev is still at `1c302fb0`, `tasks/merged/` is empty and there is no `perf/*.md`. Per role step 1, I
+  re-checked one VERIFIED requirement picked at random (`random.SystemRandom`, leaving out V-GAME-007, which I checked
+  earlier today): V-GAME-016 (out-of-world rescue).
+  - Acceptance: [cpu] "Teleporting a player 5 m under the ground returns them to a walkable surface within 2.1 s with 88
+    health left from 100."
+- **Verdict: V-GAME-016 stays VERIFIED** (no score change).
+  - The acceptance line holds in `packages/sim`, the mover the authoritative server runs. It holds on flat ground, bumpy
+    ground and the real campus bake.
+  - The rule does break in the client (see the P0 gap below). I kept VERIFIED because the paths that fail are the online
+    client's prediction (V-NET-023, OPEN) and the `?core=shared` dev hook (the seed of V-GAME-001, OPEN). The server and
+    the default single-player game are fine.
+  - If the owners count those client paths as part of V-GAME-016, it should be REGRESSED instead. The evidence below is
+    enough for that.
+
+**1. Sim probe** (`.agyfleet/verifier-tools/vgame016-probe.mjs`). It runs `stepPlayer` at 60 Hz with `DEFAULT_TUNING` and
+with the tests' `createVisionTuning()`, which give identical numbers. rc 0, 0 failed checks.
+- **5 m and 50 m under the ground** (flat ground, a bumpy 9×9 heightfield and a raised 0.6 m slab): rescued on tick 1,
+  exactly onto the walkable height, 0 m sideways. Health 88 on tick 1 and still 88 on tick 126 (2.1 s). 1 rescue, 12
+  damage, grounded afterwards.
+- **Out of bounds past each of the 4 edges:** rescued on tick 1 to 0.4 m inside the edge, 88 health.
+- **Stuck, pinched between two boxes:** rescued on tick 120 (2.0 s), standing idle or holding forward. Leaving the pinch
+  restarts the timer: a second pinch rescues 119 ticks after it starts.
+- **No false rescues** over 10 s each of: standing, pushing into a wall, a corner, a 0.7 m corridor, crouching under a
+  1.3 m beam, stairs, a terrain slope, and jumping into a wall.
+- **A rescue at 10 health** leaves 0 and eliminates the player. The 12 damage is not capped.
+- **Inside a solid block,** depenetration pushes the player out at once, so no rescue is needed.
+
+**2. Real campus bake** (`vgame016-campus.mjs`). It loads `collision.bin.gz` (sha `3682c9e43709`) with the sim's
+`loadBake`, as the server does.
+- **The bake:** bounds x −3350..800, z −2900..2450; terrain −53.0..47.2 m. On a 10 m grid the median height is 3.41 m,
+  and **42.9 % of the play area is below −1 m**.
+- **The server World, at 10 points:** 4 low points (around −51.7 m), 3 mid-low (−5.0 to −2.2 m), the spawn (−0.19 m) and
+  2 high (22.1 and 34.1 m).
+  - 5 m under: rescued on tick 1 with 12 damage, 88 health at every point.
+  - Standing still for 3 s: 0 rescues at every point.
+
+**3. Browser** (`vgame016-browser.mjs` and `vgame016-browser-at.mjs`). Headless Chrome through `tools/chrome.mjs`,
+1440×900, q=medium, Play pressed. Every run had 0 console errors.
+
+| Page and case | Result |
+|---|---|
+| `/?core=shared` (the `packages/sim` mover): spawn (8, −0.19, 0), moved 5 m down | **PASS.** Back on a walkable surface on the first frame (17.5 ms), 88 health at 2.1 s, 1 health drop. It lands at y 0, not the −0.19 surface, and drops 0.19 m on the next frame (the `groundY ?? 0` fallback, below). |
+| `/?core=shared`: standing still on open ground at (−575, 615), terrain −2.21 m | **Dies.** 100 → 88 on the first frame, then −12 every ~0.33 s: 16 health at 2.1 s, dead at 2.67 s after 9 rescues. The player hangs between y 0 and −1 and never reaches the real ground at −2.21. |
+| `/?core=shared`: 5 m under the ground at (−3015, −865), terrain 22.10 m | **No rescue.** Back on the surface after 21.5 ms with 100 health, not 88. |
+| `/` (default single-player, the old `audio.js` mover): standing at (−575, 615) | Not affected: 0 drops, 100 health. |
+
+**P0 gap for the planner: the client MoveWorld wrappers drop `terrain`, `groundY` and `groundHeight`.**
+
+This is not a regression. `packages/sim/src`, `packages/saltline/src/net` and `packages/netcode/src` have not changed
+since `2fc31d23`, where V-GAME-016 was verified, so the defect was already there.
+
+- **The sim's below-the-floor test depends on these optional fields:**
+  - `groundY`, `terrain` and `groundHeight` are optional in `MoveWorld` (`packages/sim/src/saltline/player.ts:201-206`).
+  - `baseFloorAt` falls back to `w.groundY ?? 0` (`player.ts:726-730`).
+  - `isBelowWalkableFloor` is `y < floor − 1` (`:732-735`), checked before every move (`:621-624`).
+  - `tryWalkableAt` places the player at `w.groundY ?? 0` (`:776`), and without `groundHeight` it skips the slab search
+    (`:787-788`).
+- **Neither client wrapper forwards them:**
+  - `surfaceWorld()` (`packages/saltline/src/net/local-player.js:195-221`) is the online prediction world. Path:
+    `online.js:629` → `new NetClient({ world })` (`online.js:669`) → `Predictor` (`packages/netcode/src/client.ts:306-307`)
+    → `stepPlayer(this.world, …)` (`packages/netcode/src/prediction.ts:331`).
+  - `liveWorld()` (`local-player.js:162-189`) is the `?core=shared` world (`installSharedCore`, `:236`).
+- **The result:**
+  - Wherever the floor is below −1 m, the client "rescues" a player who is standing still.
+  - Wherever the floor is 4 m or more above 0, the client does not rescue a player 5 m under it.
+- **Same-bake comparison** (`vgame016-campus.mjs`, using a wrapper with exactly `surfaceWorld()`'s fields):
+  - Standing for 3 s at the 7 low and mid-low points: 9 rescues, 108 damage, dead. The server World: 0 rescues.
+  - 5 m under at the 2 high points: no rescue, 100 health. The server World: 88.
+- **Online:**
+  - The server is authoritative and correct, and health comes from server events, so players do not die.
+  - The predicted position does keep "rescuing" towards y 0 and getting corrected.
+  - All 11 arenas are `usable` match arenas. `vgame016-arenas.mjs` measured how much of each arena's walkable surface is
+    below −1 m (top surface, 2 m grid, radius 110 m):
+    - **3rd & West 77.3 %, Union & Stewart 59 %;**
+    - Krach 27 %, Slayter Hill 21.7 %;
+    - Lawson 9.6 %, Founders 7.6 %, Honors 4.1 %, Bell Tower 2.3 %;
+    - Stadium, Cary and the statue 0 %.
+  - I did not run an online session to see this end to end.
+- **Affects:**
+  - V-NET-023 (OPEN): `pnpm net:checks lag` will not see this unless it includes a low arena such as 3rd & West or Union.
+  - V-GAME-001 (OPEN): single-player on `packages/sim` starts from `installSharedCore`.
+  - The `?core=shared` dev hook: players die standing in low areas.
+- **Likely fix (the planner's call):**
+  - Both wrappers forward `terrain`, `groundY` and `groundHeight`. For `liveWorld`, take them from `G.terrain.heightAt`
+    and the client physics.
+  - Add a test that steps `stepPlayer` through `surfaceWorld(bake.world)` at a low campus point.
+
+**Notes** (not acceptance failures; fix later or owner decision):
+- **"Nearest" is measured at ground level.**
+  - Pinched on an upper floor (slab top at 4.0 m), the rescue moves the player down to the ground, 4.01 m away. A free
+    spot on the same floor is 2.32 m away.
+  - Cause: `tryWalkableAt` tries the terrain or ground height, then one slab up to 1.2 m above it (`player.ts:766-803`).
+  - The requirement says "nearest valid walkable point".
+- **The stuck timer is hidden state.**
+  - It lives in a `WeakMap` (`player.ts:491`, used at `:669-679`) and is not part of `writePlayerState`
+    (`packages/sim/src/saltline/state.ts:216-222`, `MOVE_STATE_BYTES` 111).
+  - A player state copied at tick 60 of a pinch rescues at tick 180, 60 ticks late.
+  - The Predictor's reset-and-replay (`prediction.ts:234-245`: reset to tick 50, then replay 10 commands) rescues at tick
+    110, 10 ticks early.
+  - So server and client can disagree on when a stuck player is rescued (V-NET-023, V-NET-017).
+- **`lastSafe` only updates above y −0.5** (`player.ts:648`). It is the fallback when no walkable point is found near the
+  player, so in low areas it can be stale.
+- **Evidence** (branch `agy/ft-verifier-atharv`, `.agyfleet/verifier-data/1c302fb0/`): `ftv-vgame016-probe.txt`,
+  `ftv-vgame016-campus.txt`, `ftv-vgame016-arenas.txt`, `ftv-vgame016-browser-shared.txt`,
+  `ftv-vgame016-browser-at.txt`, and the per-frame logs `vgame016-browser-*-samples.json`.

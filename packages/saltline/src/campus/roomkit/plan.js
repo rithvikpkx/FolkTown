@@ -6,7 +6,7 @@
 // Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a landing on every
 // floor with a closed door painted on the core wall.
 import { fillPoly } from '../hotspots/lib/common.js';
-import { clipRing, rpoly, rsubAll } from './geom.js';
+import { clipRing, rhit, rpoly, rsubAll } from './geom.js';
 
 const WALL = [0.92, 0.9, 0.85],
   SKIN = [0.9, 0.88, 0.83],
@@ -122,6 +122,24 @@ export function* plan(K, P, o = {}) {
         0,
         col,
       );
+  };
+  /** rbox without the top and bottom faces (a plan wall runs floor to ceiling: both are hidden), same side UVs as K.box */
+  const rsides = (B, r, y0, y1, col) => {
+    const [x0, z0, x1, z1] = r,
+      sx = x1 - x0,
+      sz = z1 - z0,
+      h = y1 - y0;
+    if (h <= 1e-3 || sx <= 1e-3 || sz <= 1e-3) return;
+    const uvS = (w) => [
+      [0, 0],
+      [0, h],
+      [w, h],
+      [w, 0],
+    ];
+    qn(B, [x0, y0, z1], [x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [0, 0, 1], col, uvS(sx));
+    qn(B, [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [0, 0, -1], col, uvS(sx));
+    qn(B, [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [1, 0, 0], col, uvS(sz));
+    qn(B, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [-1, 0, 0], col, uvS(sz));
   };
   const colRect = (r, y0, y1, opts) => K.collide(rpoly(r), y0, y1, opts);
   const quadUp = (B, r, y, col, s = 0.5, dir = 1) =>
@@ -322,7 +340,8 @@ export function* plan(K, P, o = {}) {
   for (let i = 0; i < walls.length; i++) {
     const w = walls[i];
     if (Math.max(w[2] - w[0], w[3] - w[1]) >= 0.45) colRect(w, FY, CY, NOP);
-    if (!dry) rbox(W, w, FY, CY, WALL);
+    // the core shaft has no ground ceiling over it: walls there keep their top face
+    if (!dry) (core && rhit(w, core.rect) ? rbox : rsides)(W, w, FY, CY, WALL);
     if (i % 50 === 49) yield;
   }
   if (CY - FY > 2.25)

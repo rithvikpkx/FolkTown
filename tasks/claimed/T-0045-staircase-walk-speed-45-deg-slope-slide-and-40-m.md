@@ -61,3 +61,4 @@ Implement `45°` slope walkability / `> 45°` steep-slope sliding (`V-GAME-011`)
 
 ## Notes / handoff
 - 2026-12-07T12:41:59Z ft-worker-2: claimed
+- 2026-12-07T13:06:04Z ft-worker-2: Implemented opt-in maxWalkSlopeDeg (45 deg on VISION_MOVE_TUNING, undefined on DEFAULT_MOVE_TUNING for golden trace parity) and steep-slope downhill sliding in packages/sim/src/saltline/{player,tuning}.ts, plus staircase walk-speed, 40/50-deg slope, 1,000x 40 m/s swept wall-fire, and 30-min (108,000-tick) campus bot soak tests in packages/sim/test/saltline/collision-integrity.test.ts. Verified Biome, workspace typecheck, collision-integrity.test.ts (4/4 in 6.1s), determinism.test.ts (15/15), vision-movement.test.ts (21/21), player.test.ts (48/48), forbidden-imports.test.ts (3/3), and cpu-check (22/22).

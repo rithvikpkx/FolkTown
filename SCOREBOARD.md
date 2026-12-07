@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 33 in progress · 0 regressed · 821 open
+**0 / 880 VERIFIED** · 26 merged · 36 in progress · 0 regressed · 818 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -147,7 +147,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-041 | P0 | Pausing | OPEN |  | 2026-12-07 |  |
 | V-ID-001 | P0 | Device token | OPEN |  | 2026-12-07 |  |
 | V-ID-002 | P0 | Player names | OPEN |  | 2026-12-07 |  |
-| V-ID-003 | P0 | Profile store | OPEN |  | 2026-12-07 |  |
+| V-ID-003 | P0 | Profile store | IN_PROGRESS | T-0023 | 2026-12-07 |  |
 | V-ID-004 | P1 | Moving to another device | OPEN |  | 2026-12-07 |  |
 | V-ID-005 | P1 | Offline profile | OPEN |  | 2026-12-07 |  |
 | V-ID-006 | P0 | ID card contents | OPEN |  | 2026-12-07 |  |
@@ -629,8 +629,8 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-OPS-014 | P1 | Logs and error reports | OPEN |  | 2026-12-07 |  |
 | V-OPS-015 | P2 | Counting players | OPEN |  | 2026-12-07 |  |
 | V-OPS-016 | P0 | Abuse resistance | OPEN |  | 2026-12-07 |  |
-| V-OPS-017 | P0 | Player data store | OPEN |  | 2026-12-07 |  |
-| V-OPS-018 | P0 | Selfie privacy | OPEN |  | 2026-12-07 |  |
+| V-OPS-017 | P0 | Player data store | IN_PROGRESS | T-0023 | 2026-12-07 |  |
+| V-OPS-018 | P0 | Selfie privacy | IN_PROGRESS | T-0023 | 2026-12-07 |  |
 | V-OPS-019 | P1 | Reporting and moderation | OPEN |  | 2026-12-07 |  |
 | V-OPS-020 | P0 | Cost ceiling of $0 a month | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-OPS-021 | P1 | Credits and disclaimer | OPEN |  | 2026-12-07 |  |

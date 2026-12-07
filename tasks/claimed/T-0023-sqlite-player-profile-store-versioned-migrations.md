@@ -7,9 +7,9 @@ vision: [V-ID-003, V-OPS-017, V-OPS-018]
 needs_gpu: false
 touches: [packages/server/src/profile-store.ts, packages/server/test/profile-store.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T10:27:24Z
+heartbeat: 2026-12-07T10:27:24Z
 attempts: 0
 branch: 
 sha: 
@@ -61,3 +61,6 @@ Concrete requirements:
 ## Out of scope
 
 - Wiring HTTP/WebSocket endpoints into `packages/server/src/server.ts` or `room.ts` (reserved by `T-0011` and `T-0007`; wire endpoints in a follow-up task once those merge).
+
+## Notes / handoff
+- 2026-12-07T10:27:24Z ft-worker-1: claimed

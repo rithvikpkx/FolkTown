@@ -16,7 +16,7 @@ import { fillPoly, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, parallaxGlass, wallEdges, lodRoot, cv, ctex, hasDOM, archHead, shrubCluster } from './lib/g3-southwest-kit.js';
 import { railing, lathe } from './lib/alt-academic-core-classical.js';
 import { createInterior, runPlan } from './lib/interior-kit.js';
-import { univPlan, univInteriorMats, UI } from './lib/alt-academic-core-univ-interior.js';
+import { univPlan, univInteriorWarm, univShellSolids, UNIV_SEE } from './lib/alt-academic-core-univ-interior.js';
 
 const ID = 'university-hall';
 const OSM = 'way/158307901';
@@ -151,7 +151,7 @@ export async function build(G, zone) {
         }
         const hw = f.w / 2, h = f.v1 - f.v0;
         const tran = f.arch ? [(f.arch.vs - f.v0) / h, (f.arch.vs - f.v0) / 2 / h] : [0.5];
-        const commons = (fc.sec === 'cen' || fc.sec === 'pav') && k !== 'f3';
+        const commons = UNIV_SEE.some((w) => w.f === k && w.ax === (fc.fz ? 'z' : 'x') && Math.abs(w.o - fc.plane) < 0.01 && Math.abs(w.u - c) < 0.01);
         ops.push({ u0: u - hw, u1: u + hw, v0: f.v0, v1: f.v1, depth: 0.24, glass: commons ? 'glassC' : 'glass', frame: 'frame', fw: 0.06, mull: f.mull ? [0.5] : [], tran, recessMat: 'limeP',
           head: f.head ? { mat: 'limeP', h: 0.3, out: 0.07, ext: 0.16 } : undefined });
         if (f.arch) arches.push({ u0: u - hw, u1: u + hw, vs: f.arch.vs, rise: f.arch.rise, key: f.arch.key || 0, tw: f.arch.key ? 0.22 : 0.16, depth: 0.24 });
@@ -321,14 +321,15 @@ export async function build(G, zone) {
       railing(K, 'iron', [xi, zb - S.dz * 0.1], [xi, zt], RS, { h: 0.95, dy: FL1 - RS, sp: 0.12 });
       railing(K, 'iron', [lx1 - 0.04, lz0 + 0.04], [lx1 - 0.04, lz1 - 0.04], FL1, { h: 0.95, sp: 0.12 });
       railing(K, 'iron', [lx1 - 0.04, zc], [lx0, zc], FL1, { h: 0.95, sp: 0.12 });
-      solids.push({ poly: Wr(rect(fx1, Math.min(fz0, lz0), fx1 + 0.1, Math.max(fz1, lz1))), topY: FL1 + 1.0 }, { poly: Wr(rect(lx0, zc - 0.06, lx1, zc + 0.06)), topY: FL1 + 1.0 });
+      // rail colliders inset 1 mm off the step/landing faces (no coplanar collider faces: bake ties, #343)
+      solids.push({ poly: Wr(rect(fx1, Math.min(fz0, lz0) + 0.001, fx1 + 0.1, Math.max(fz1, lz1) - 0.001)), topY: FL1 + 1.0 }, { poly: Wr(rect(lx0 + 0.001, zc - 0.06, lx1 - 0.001, zc + 0.06)), topY: FL1 + 0.999 });
     } else {
       K.steps('step', [fx0, (fz0 + fz1) / 2], [1, 0], FW, NR, RS, TR);
       for (const zr of [fz0 + 0.04, fz1 - 0.04]) railing(K, 'iron', [fx0 + 0.1, zr], [fx1, zr], RS, { h: 0.95, dy: FL1 - RS, sp: 0.12 });
       railing(K, 'iron', [lx0, lz0 + 0.04], [lx1, lz0 + 0.04], FL1, { h: 0.95, sp: 0.12 });
       railing(K, 'iron', [lx0, lz1 - 0.04], [lx1, lz1 - 0.04], FL1, { h: 0.95, sp: 0.12 });
-      for (const [za, zb] of [[fz0, fz0 + 0.08], [fz1 - 0.08, fz1]]) solids.push({ poly: Wr(rect(fx0 + 0.1, za, fx1, zb)), topY: FL1 + 1.0 }); // flight rails
-      for (const [za, zb] of [[lz0, lz0 + 0.08], [lz1 - 0.08, lz1]]) solids.push({ poly: Wr(rect(lx0, za, lx1, zb)), topY: FL1 + 1.0 }); // landing rails
+      for (const [za, zb] of [[fz0 + 0.001, fz0 + 0.08], [fz1 - 0.08, fz1 - 0.001]]) solids.push({ poly: Wr(rect(fx0 + 0.1, za, fx1 - 0.001, zb)), topY: FL1 + 1.0 }); // flight rails (1 mm inset)
+      for (const [za, zb] of [[lz0 + 0.001, lz0 + 0.08], [lz1 - 0.08, lz1 - 0.001]]) solids.push({ poly: Wr(rect(lx0 + 0.001, za, lx1 - 0.001, zb)), topY: FL1 + 1.0 }); // landing rails (1 mm inset)
     }
     // wall lanterns flanking the door
     const px = S.sx * XPV;
@@ -410,32 +411,13 @@ export async function build(G, zone) {
 
   // ================= solids / clear / masks / floor =================
   const ringW = Wr(RING);
-  // Enterable Student Commons (lazy interior, lib/alt-academic-core-univ-interior.js): the footprint prism is split into
-  // explicit solids: the closed north and south ends (partitions at |z| 12.05), the Commons' outer walls (open at the three
-  // pavilion doors, lintels above), the roof/attic over the Commons ceiling and the tower (proxyFrom 0 keeps the far proxy
-  // closed). The interior's own colliders, lights, nav and containment come from a dry pass of the plan.
+  // Enterable ground floor + Student Commons (lazy interior, lib/alt-academic-core-univ-interior.js, from the official
+  // plans): the footprint prism is replaced by the shell solids (the outline minus the interior's rooms: walls, the floor
+  // under them, the slabs between storeys and the roof mass, projectile proxy from the ground) and the tower. The
+  // interior's own colliders, lights, nav and containment come from a dry pass of the plan.
   const S = (poly, o = {}) => solids.push({ poly: Wr(poly), ...o });
-  const RTOP = EAVE + 2.0, DT = UI.DOOR_TOP, DH = UI.DOOR_W / 2;
-  for (const sz of [-1, 1]) S(sz > 0 ? rect(-XW, UI.ZN, XW, ZE) : rect(-XW, -ZE, XW, -UI.ZN), { topY: RTOP });
-  for (const sx of [-1, 1]) {
-    const xo = (a, b) => (sx > 0 ? [a, b] : [-b, -a]);
-    { const [a, b] = xo(UI.XI, XW); S(rect(a, -UI.ZP, b, UI.ZP), { topY: EAVE }); } // centre wall
-    for (const sz of [-1, 1]) {
-      const zo = (a, b) => (sz > 0 ? [a, b] : [-b, -a]);
-      const [ja, jb] = xo(XW, XPV), [pa, pb] = xo(UI.XP, XPV);
-      { const [za, zb] = zo(ZP0, UI.ZP); S(rect(ja, za, jb, zb), { topY: EAVE }); } // pavilion jog
-      { const [za, zb] = zo(UI.ZN, ZP1); S(rect(ja, za, jb, zb), { topY: EAVE }); } // pavilion end
-      const door = DOORS.find((d) => d.sx === sx && Math.sign(d.z) === sz);
-      const [fa, fb] = zo(ZP0, ZP1);
-      if (!door) S(rect(pa, fa, pb, fb), { topY: EAVE });
-      else {
-        S(rect(pa, fa, pb, door.z - DH), { topY: EAVE }); S(rect(pa, door.z + DH, pb, fb), { topY: EAVE });
-        S(rect(pa, door.z - DH, pb, door.z + DH), { baseY: DT, topY: EAVE, noNav: true }); // over the doorway
-      }
-    }
-  }
-  S(rect(-XPV, -UI.ZN, XPV, UI.ZN), { baseY: UI.CL + 0.1, topY: RTOP, proxyFrom: 0 }); // attic + roof over the Commons ceiling
-  S(rect(TX0, TZ0, TX1, TZ1), { baseY: EAVE, topY: TG, proxyFrom: 0 }); // tower
+  for (const { poly, ...o } of univShellSolids(RING)) S(poly, o);
+  S(rect(TX0, TZ0, TX1 - 0.001, TZ1), { baseY: EAVE, topY: TG, proxyFrom: 0 }); // tower (1 mm in off the shell's east face)
   // entrance landings + flights get their own colliders (shooter mode climbs solids, not floor()); step i matches floor()
   for (const St of STAIRS) {
     const [lx0, lz0, lx1, lz1] = St.land, [fx0, fz0, fx1, fz1] = St.flight;
@@ -450,22 +432,22 @@ export async function build(G, zone) {
   const DK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, dry: true, name: ID + '-interior' });
   runPlan(univPlan(DK, true)); // world: unsliced (colliders now)
   const dk = DK.finish();
-  // world: the materials (canvas textures) ahead of the build (hotspots.js warmList), then the build in ~6 ms slices, once
-  let warmM = null, building = null;
-  const iwarm = () => { warmM ??= univInteriorMats(); };
+  // world: the canvases and materials ahead of the build (interior.warm steps), then the build in ~3 ms slices, once
+  const RW = univInteriorWarm();
+  let building = null;
   const ibuild = () => (building ??= (async () => {
-    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: warmM ?? univInteriorMats(), name: ID + '-interior' });
-    warmM = null; await runPlan(univPlan(IK, false), 6);
+    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: RW.mats(), name: ID + '-interior' });
+    await runPlan(univPlan(IK, false), 3);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
     IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     return { group: IK.group };
   })());
   solids.push(...dk.solids);
-  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances: DOORS.map((d) => [...W(d.sx * 10.6, d.z), FL1 + 1.5]), warm: iwarm, build: ibuild };
+  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances: DOORS.map((d) => [...W(d.sx * 10.6, d.z), FL1 + 1.5]), warm: RW.warm, build: ibuild };
   const clear = [ringW, ...STAIRS.map((S) => Wr(rect(Math.min(S.land[0], S.flight[0]) - 0.3, Math.min(S.land[1], S.flight[1]) - 0.3, Math.max(S.land[2], S.flight[2]) + 0.3, Math.max(S.land[3], S.flight[3]) + 0.3)))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
-    [...PADS, ...BEDS].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pad-${i}`, src: ID, poly: Wr(p) }));
+    [...PADS, ...BEDS].forEach((p, i) => { zone.areas.push({ kind: 'plaza', id: `${ID}/pad-${i}`, src: ID, poly: Wr(p) }); });
   }
   const floor = (X, Z) => {
     const [x, z] = L(X, Z);

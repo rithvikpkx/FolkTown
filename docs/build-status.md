@@ -108,6 +108,96 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Fourth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`3a9d1f95`, world `05370158…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Plan-based hero interiors** (laid out from the official floor plans; the plans themselves are not committed):
+  - **Physics** (`?at=phys`): the stair hall, the corridor and two tiered lecture halls, with a walk plinth and steps at the SE door. The terrazzo repeat is 2.0 (chips about 1 cm).
+  - **Knoy** (`?at=knoy`, V-MAP-044). Its covers are the uncut solids, so dev's tree, grass and grade culling is kept.
+  - **Brown** (`?at=brown`): the entrance, 1H01/1H02/1H03 and the tiered BRWN 1154 with its seating chart. The entrance bin is off the doorway axis.
+- **The roomkit** (`ojas/roomkit` up to `e8197cec`): plan layouts → generated ground-floor interiors (walls, doors, stair cores, dress and furniture), checked by `node tools/plans/check.mjs` (determinism, budgets, step rise, entrance walks, flood fill, stair climbs). It covers 16 buildings:
+  - the pilot: Peirce, Stone Hall and Matthews;
+  - batch 1: Young, Grissom, Pao, Shreve, Harrison and McCutcheon;
+  - batch 2: Potter, Biochem, AGAD, Fowler, Hanley, Hansen and Horticulture (Horticulture has the ground floor only).
+- **Render-only:**
+  - MSEE: the stoop cheek pedestals are drawn where their colliders are (they were drawn at z 0), plus the NE stoop balustrade.
+  - Krannert: the blue-grey carpet field.
+  - CL50: a cream bulkhead over the vestibule screens.
+  - The acad-eng provenance is now in per-building source tables.
+
+**It changes the colliders: the Collision bake has world id `180e7fb9…`** (sha256 `180e7fb9f9e6c5b9302b43bb9ba1964322f5c92cf6415a9d34e889e2b8b87b11`; it was `05370158…`). The bake grows from 11.9 MB to 12.9 MB gzipped (boxes 60,849 → 74,878, prisms 18,222 → 31,260). `collision-fixes.json` was spliced per module from raw rect audits. Each audit square has a 32 m margin, and the splice rect includes it. Every module's extent and all of its old adds lie inside its rect, so each one was replaced whole:
+
+| audit squares (x0, z0, x1, z1) | modules: drops / raises / adds, old → new |
+|---|---|
+| −256, 256, −64, 320 | matthews 0/0/33 → 0/0/16; stone-hall none |
+| −128, 0, −64, 128 | peirce none |
+| 256, 384, 320, 576 | young-hall none |
+| −64, 384, 0, 640 | horticulture 0/0/39 → 0/0/39, agad 0/0/5 → 0/0/5 |
+| −320, 448, −128, 576 | hansen 0/0/14 → 0/0/15, biochem 0/0/18 → 0/0/11 |
+| 128, 0, 320, 128 | grissom 0/0/16 → 0/0/17, brown none → 0/2/2 |
+| 0, 448, 192, 576 | pao-hall 1/0/45 → 1/0/49 |
+| 64, −128, 192, 64 | potr 0/0/29 → 0/0/38 (the msee squares give the same 38) |
+| 64, −288, 192, 0 | msee 10/0/11 → none (the drops were the stoop solids that msee-ped now draws) |
+| −1216, 192, −1024, 320 | harrison 0/0/37 → 0/0/37, mccutcheon 0/0/38 → 0/0/31 |
+| −768, 192, −640, 320 | hanley 0/0/10 → 0/0/7, fowler 0/0/13 → 0/0/2 |
+| −960, 0, −896, 96 | shreve 0/0/48 → 0/0/44 |
+| 192, −128, 320, 0 | knoy 0/1/20 → 0/0/17 |
+
+Physics re-audits identical (0/0/13, squares −64, −448, 128, −192).
+
+- Capsule walks on the new bake:
+  - Physics and Brown (the authors' walks) and Knoy (its walk test) pass.
+  - `tools/plans/check.mjs` is OK for all 16 roomkit buildings.
+  - Regression walks pass on world `180e7fb9`: PMU, Hicks, Lilly, Birck, Niswonger, CL50, Rawls, Wang and Math. Their wall pushes all hold.
+- Checks:
+  - `pnpm test`: 1,795 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev`.
+  - `node tools/net/collision-bake.mjs --check`: 22,500 probes exact. `collision-bake-node.mjs --check`: boxes within 1.8e-12 m.
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above (28 checks OK).
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` phys, knoy, brown, msee, krannert, cl50, shreve, pao-hall, harrison, fowler, matthews and young-hall with `interiors=eager`. No console errors.
+
+Not in this bake, and planned for a fifth:
+- roomkit HEAD: Owen, Tarkington and Hampton, outline walls, dress v2, and batch 3 (Bindley, Brees, Hawkins, the Hull band, Frieda Parker; Meredith is over budget);
+- ELLT, Stewart and ARMS;
+- the Meredith South atlas and the Niswonger warm split.
+
+## Third combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`f00424de`, world `d828b6a6…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Plan-based interiors** (laid out from the official floor plans; the plans themselves are not committed):
+  - **PMU** (`?at=union`): the Great Hall, main corridor, imperial stair and main lounges.
+  - **Hicks** (`?at=hicks`): the B/G/1 spaces with the twin stairs, stair-hall door row, lightwells and group rooms; the court, pods and curtain wall stay.
+  - **Hillenbrand** (`?at=hillenbrand`): the dining court after the 2024 renovation, SafeBytes, the octagon; blue-grey tables.
+  - **Wang** (`?at=wang`): the bay-2 entrance, core, 2501, the hub, 2503 and the café, both floors.
+  - **acad-eng:** Lawson, Krannert, BHEE (with the keyhole over the centre door closed), CL50 and Rawls.
+  - **Math** (`?at=math`): the east entrance, corridor 1H03, the passage, lobby 1H02 and MATH 175.
+- **Render-only:** Lilly (finer build slices, planters, split-face block), MSEE and DSAI perf, and the airport perf pass (Niswonger, the hangars and the terminal: shared textures, fewer lights, sliced builds, sign atlases at 1024 px or less).
+- **Texture sharing:** `tex()` and the g3 kit's `T()` load, decode and upload each file once; callers get clones that share the Source. The aquatic and Lambert sign atlases are 1024×512, and the Lambert vestibule sign no longer clips ("AMBERT FIELDHOUS").
+- **Interior dispose** (V-INT-025): built interiors free their GPU side beyond 400 m and come back lazily. **The interior budget gate** (W6, V-INT-022/023): `tools/hifi/interior-budget.mjs`.
+
+**It changes the colliders: the Collision bake has world id `05370158…`** (sha256 `05370158e4ac7efe90e2fd86e71cf19fe6e4075186d56ac0168fe91a23d2c177`; it was `d828b6a6…`). `collision-fixes.json` was spliced per module from raw rect audits. Each rect includes the audit's 32 m margin, because new adds can land in it:
+
+| area | spliced x / z rect | modules | result (drops / raises / adds) |
+|---|---|---|---|
+| north | x 32..352, z 112..384 | union, hicks | union 2 / 0 / 104 (same drops), hicks 3 / 0 / 7 |
+| Wang | x 32..224, z −480..−224 | wang, wang-fence | wang 0 / 1 / 5 (was 109 adds), wang-fence 0 / 0 / 4 |
+| Hillenbrand | x −1184..−992, z −32..160 | hillenbrand | 0 / 0 / 110 (was 112) |
+
+The acad-eng fixes were committed with that branch and re-audit identical (Lawson, Krannert, CL50, Rawls, and BHEE after the keyhole fix). Math has no fixes.
+
+- Capsule walks on the new bake: PMU, Hicks, Math and Wang (both floors, the café and 2503) walk; their wall pushes all hold. Lilly, Birck and Niswonger walk as before.
+- Checks:
+  - `pnpm test`: 1,608 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev` (see the second bake). `compliance-scan.test.ts` failed once while a build was rewriting `dist` beside it and passed when rerun alone.
+  - `node tools/net/collision-bake.mjs --check`: 22,500 probes exact. `collision-bake-node.mjs --check`: terrain, nav, spawns and arenas bit-identical; boxes within 2.8e-12 m.
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above.
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` union, hicks, lilly, hillenbrand, wang, math, krannert, bhee, cl50, rawls, lawson, the three airport modules, aquatic, lambert and elliott with `interiors=eager`. No console errors.
+  - `interior-perf wang`: 93 fps inside; the 25 s approach has one frame over 50 ms (67.7) and no new programs.
+
+Not in this bake: the roomkit pilot and its batches, and the further hero interiors. They follow in a fourth bake.
+
 ## Second combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 This is `dev` (`614e0f68`) plus four pieces of work, absorbed on `ojas/land` and re-baked once. **When `dev` goes to `main`, the release server must be deployed with it.**

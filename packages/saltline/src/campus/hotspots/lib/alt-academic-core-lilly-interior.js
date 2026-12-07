@@ -117,10 +117,15 @@ export const LL_SLOTS = {
   ao: [9, 1],
   terr: [10, 2.0],
 };
-const speck = (g, r, n, w, h, cols, a0, a1, s = 2) => {
-  for (let k = 0; k < n; k++) {
-    g.fillStyle = `rgba(${cols[Math.floor(r() * cols.length)]},${(a0 + r() * (a1 - a0)).toFixed(3)})`;
-    g.fillRect(r() * w, r() * h, 1 + r() * s, 1 + r() * s);
+// specks batched into one path (one fill) per colour x 4 opacity steps: the sheet paints within the warm-item budget
+const speck = (g, r, n, w, h, cols, a0, a1, s = 2, x0 = 0, y0 = 0) => {
+  const nb = cols.length * 4,
+    per = Math.ceil(n / nb);
+  for (let b = 0; b < nb; b++) {
+    g.fillStyle = `rgba(${cols[b % cols.length]},${(a0 + ((Math.floor(b / cols.length) + 0.5) / 4) * (a1 - a0)).toFixed(3)})`;
+    g.beginPath();
+    for (let k = 0; k < per; k++) g.rect(x0 + r() * w, y0 + r() * h, 1 + r() * s, 1 + r() * s);
+    g.fill();
   }
 };
 const TILES = {
@@ -206,20 +211,46 @@ const TILES = {
     speck(g, r, 5200, ST, ST, ['150,140,120', '255,252,244'], 0.08, 0.26, 2.2);
   },
   sfb(g, r) {
-    // split-face block 0.4 x 0.2 m in running bond (0.8 m period = 2 blocks, 4 courses)
-    g.fillStyle = '#9c8a6c';
+    // split-face block 0.4 x 0.2 m in running bond (0.8 m period = 2 blocks, 4 courses): grey-buff fractured faces, each
+    // block a cluster of lit / shadowed facets, a lit top arris and a shadowed underside, recessed dark joints (i03)
+    g.fillStyle = '#5e574c';
     g.fillRect(0, 0, ST, ST);
+    const T = ['168,154,130', '158,146,123', '178,165,141', '149,138,118'];
     for (let j = 0; j < 4; j++)
       for (let i = -1; i < 3; i++) {
         const x = i * 120 + (j % 2 ? 60 : 0),
           y = j * 60,
-          t = r();
-        g.fillStyle = t < 0.33 ? '#c4ad86' : t < 0.66 ? '#bca57e' : '#c9b48f';
-        g.fillRect(x + 2, y + 2, 116, 56);
-        for (let k = 0; k < 120; k++) {
-          g.fillStyle = `rgba(${r() < 0.55 ? '70,56,36' : '240,226,200'},${(0.06 + r() * 0.12).toFixed(3)})`;
-          g.fillRect(x + 3 + r() * 112, y + 3 + r() * 52, 1 + r() * 4, 1 + r() * 3);
+          base = T[Math.floor(r() * T.length)];
+        g.fillStyle = `rgb(${base})`;
+        g.fillRect(x + 3, y + 3, 114, 54);
+        for (let k = 0; k < 14; k++) {
+          // facets: irregular light / dark polygons across the face
+          const cx = x + 6 + r() * 108,
+            cy = y + 6 + r() * 48,
+            rr = 6 + r() * 16,
+            lit = r() < 0.5;
+          g.fillStyle = lit
+            ? `rgba(238,226,204,${(0.1 + r() * 0.14).toFixed(3)})`
+            : `rgba(48,40,30,${(0.1 + r() * 0.16).toFixed(3)})`;
+          g.beginPath();
+          for (let v = 0; v < 5; v++) {
+            const an = (v / 5) * Math.PI * 2 + r() * 0.9,
+              rad = rr * (0.5 + r() * 0.7),
+              px = Math.min(x + 117, Math.max(x + 3, cx + Math.cos(an) * rad)),
+              py = Math.min(y + 57, Math.max(y + 3, cy + Math.sin(an) * rad * 0.7));
+            if (v) g.lineTo(px, py);
+            else g.moveTo(px, py);
+          }
+          g.closePath();
+          g.fill();
         }
+        g.fillStyle = 'rgba(244,234,214,0.35)';
+        g.fillRect(x + 3, y + 3, 114, 3);
+        g.fillStyle = 'rgba(30,26,20,0.38)';
+        g.fillRect(x + 3, y + 52, 114, 5);
+        g.fillStyle = 'rgba(30,26,20,0.18)';
+        g.fillRect(x + 113, y + 3, 4, 54);
+        speck(g, r, 260, 112, 52, ['52,42,30', '246,236,214'], 0.12, 0.34, 3, x + 3, y + 3);
       }
   },
   cork(g, r) {
@@ -242,10 +273,14 @@ const TILES = {
     g.fillStyle = '#c9c0b0';
     g.fillRect(0, 0, ST, ST);
     const P = ['#efe9de', '#a89f90', '#7d7466', '#e2d6bf', '#5e5a54', '#9a8a70'];
-    for (let k = 0; k < 2400; k++) {
-      g.fillStyle = P[Math.floor(r() * P.length)];
-      const s = 1 + r() * 3;
-      g.fillRect(r() * ST, r() * ST, s, s * (0.6 + r() * 0.8));
+    for (const col of P) {
+      g.fillStyle = col;
+      g.beginPath();
+      for (let k = 0; k < 400; k++) {
+        const s = 1 + r() * 3;
+        g.rect(r() * ST, r() * ST, s, s * (0.6 + r() * 0.8));
+      }
+      g.fill();
     }
     g.fillStyle = '#9a7a44';
     g.fillRect(0, 0, ST, 2);
@@ -1101,6 +1136,7 @@ export function* lillyPlan(K, dry = false) {
   // the storefront line's solid walls out to the lobby's side walls (lobby face at z SF)
   WX(SF, 1, LX0 - 0.3, -VX, LC);
   WX(SF, 1, VX, LX1 + 0.3, LC);
+  yield;
   // lobby west wall: the glass screen to stair hall 1S06, the door to the west corridor
   WZ(LX0, 1, SF - 0.3, LZ1 + 0.3, LC, {
     windows: SCREEN(3.2, 9.1),
@@ -1119,6 +1155,7 @@ export function* lillyPlan(K, dry = false) {
   WZ(SX0, 1, LZ1, SZ1 + 0.3, CC);
   WZ(SX1, -1, 15.3, SZ1 + 0.3, CC);
   WX(SZ1, -1, SX0 - 0.3, SX1 + 0.3, CC);
+  yield;
   // west corridor (the 1418 recess off its north side), its end wall
   WX(WZ0, 1, WX0 - 0.3, LX0 - 0.3, CC, { doors: [{ u0: -39.5, u1: -38.3, y1: 2.6 }] });
   WX(WZ1, -1, WX0 - 0.3, LX0 - 0.3, CC);
@@ -1126,6 +1163,7 @@ export function* lillyPlan(K, dry = false) {
   WX(8.45, 1, -39.8, -38.0, 2.6);
   WZ(-39.5, 1, 8.45, WZ0 - 0.3, 2.6);
   WZ(-38.3, -1, 8.45, WZ0 - 0.3, 2.6);
+  yield;
   // east passage (to the east block), the east corridor, the passage to 1105
   WX(EZ0, 1, LX1, EX1 + 0.3, CC);
   WX(EZ1, -1, KX1, EX1 + 0.3, CC);
@@ -1135,6 +1173,7 @@ export function* lillyPlan(K, dry = false) {
   WX(KZ1, -1, KX0, KX1, CC);
   WX(PZ0, 1, KX1, HX0 - 0.3, CC);
   WX(PZ1, -1, KX1, HX0 - 0.3, CC);
+  yield;
   // LILY 1105: the entry pair at stage level on the west wall
   WZ(HX0, 1, HZ0 - 0.3, HZ1 + 0.3, HC, { doors: [{ u0: 35.75, u1: 37.35, y1: 2.3 }] });
   WZ(HX1, -1, HZ0, HZ1, HC);
@@ -1178,6 +1217,7 @@ export function* lillyPlan(K, dry = false) {
     fl('vct', HX0, 34.6, HX1, HZ1); // the stage (tier 0 covers it under the front arc)
     bx('steel', -BW, 0, 0, BW, 0.006, 0.3);
     bx('dark', -1.6, 0, 0.45, 1.6, 0.012, 2.55); // threshold, mat
+    yield;
     // ceilings: plaster in the vestibule and lobby (the high cove band at the storefront), lay-in in the corridors, 1105 dark
     ce('plaster', -VX, 0.3, VX, SF, VC);
     ce('plaster', LX0, SF, LX1, CZ, LC);
@@ -1219,6 +1259,7 @@ export function* lillyPlan(K, dry = false) {
         0.3 + BW,
         DTOP - 0.02,
       );
+    yield;
     closedDoor([-VX, 1.55], [1, 0], 0.92, 2.15, '1405');
     closedDoor([VX, 1.55], [-1, 0], 0.92, 2.15, '1404');
     skirt(
@@ -1233,6 +1274,7 @@ export function* lillyPlan(K, dry = false) {
     skirt([-VX, 0.3], [-VX, SF - 0.3], [1, 0], [[1.05, 2.05]], VC);
     skirt([VX, 0.3], [VX, SF - 0.3], [-1, 0], [[1.05, 2.05]], VC);
     for (const x of [-6.06, -2.02, 2.02, 6.06]) downlight(x, 1.55, VC);
+    yield;
     // the aluminium storefront at z SF: five door pairs on the bays (the centre pair open), fixed glass between, a transom
     const z0 = SF - 0.06,
       z1 = SF + 0.06,
@@ -1263,6 +1305,7 @@ export function* lillyPlan(K, dry = false) {
     }
     const mull = (x, y0 = 0, y1 = VC) =>
       bx('steel', x - 0.03, y0, z0 - 0.02, x + 0.03, y1, z1 + 0.02);
+    yield;
     for (const [a, b] of panes) {
       pan('glass', (a + b) / 2, VC / 2, SF, b - a, VC, [0, 0, 1]);
       mull(a);
@@ -1326,6 +1369,7 @@ export function* lillyPlan(K, dry = false) {
       pprism('dark', chamf(x, z, 0.457), top - 0.34, top - 0.31);
       col(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0, top);
     }
+    yield;
     // the south wall: marble dado with a ledge, the walnut above it, the Wolter mural (decal traced from ow-lobby-0), plants
     const zf = LZ1 - 0.15; // the walnut face
     bx('marble', -8.0, 0, zf - 0.32, 7.8, 0.98, zf);
@@ -1346,23 +1390,67 @@ export function* lillyPlan(K, dry = false) {
           [1, 1],
         ],
       );
+    yield;
+    // planters on the ledge: a tapered round pot with a rolled rim, soil, and arching strap leaves (both faces)
+    const ring = (cx, cz, r, n = 10) =>
+      Array.from({ length: n }, (_, i) => [
+        cx + r * Math.cos((i / n) * Math.PI * 2),
+        cz + r * Math.sin((i / n) * Math.PI * 2),
+      ]);
+    const two = (k, a, b, c, d, n) => {
+      qn(k, a, b, c, d, n);
+      qn(k, a, b, c, d, [-n[0], -n[1], -n[2]]);
+    };
     for (const x of [-7.6, -4.9, 4.4, 7.1]) {
-      bx('dark', x - 0.18, 1.02, zf - 0.3, x + 0.18, 1.26, zf - 0.04);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + x,
-          r = 0.16;
-        rb(
-          'leaf',
-          x + Math.sin(a) * r,
-          1.42 + (i % 2) * 0.1,
-          zf - 0.17 + Math.cos(a) * r * 0.6,
-          0.34,
-          0.26,
-          0.12,
-          a,
+      const cz = zf - 0.17,
+        lo = ring(x, cz, 0.12),
+        hi = ring(x, cz, 0.165);
+      for (let i = 0; i < 10; i++) {
+        const j = (i + 1) % 10,
+          am = ((i + 0.5) / 10) * Math.PI * 2;
+        qn(
+          'dark',
+          [lo[i][0], 1.02, lo[i][1]],
+          [lo[j][0], 1.02, lo[j][1]],
+          [hi[j][0], 1.27, hi[j][1]],
+          [hi[i][0], 1.27, hi[i][1]],
+          [Math.cos(am), 0.18, Math.sin(am)],
         );
       }
-      rb('leaf', x, 1.62, zf - 0.17, 0.26, 0.24, 0.26, x);
+      pprism('dark', ring(x, cz, 0.18), 1.26, 1.3, { top: false });
+      pprism('dark', ring(x, cz, 0.16), 1.26, 1.275, { top: true, sides: false });
+      const n = 13;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + x * 1.7,
+          ca = Math.cos(a),
+          sa = Math.sin(a),
+          L = 0.36 + ((i * 7) % 5) * 0.05,
+          up = 0.32 + ((i * 3) % 4) * 0.07,
+          w = 0.035,
+          tx = -sa * w,
+          tz = ca * w;
+        // base, knee (high, part-way out), tip (out and drooping): two bent quads, a pointed tip
+        const P = (r, y) => [x + ca * r, 1.28 + y, cz + sa * r * 0.75],
+          b0 = P(0.02, 0),
+          k1 = P(L * 0.45, up),
+          t2 = P(L, up * 0.55);
+        two(
+          'leaf',
+          [b0[0] - tx * 0.5, b0[1], b0[2] - tz * 0.5],
+          [b0[0] + tx * 0.5, b0[1], b0[2] + tz * 0.5],
+          [k1[0] + tx, k1[1], k1[2] + tz],
+          [k1[0] - tx, k1[1], k1[2] - tz],
+          [-ca * 0.6, 0.8, -sa * 0.6],
+        );
+        two(
+          'leaf',
+          [k1[0] - tx, k1[1], k1[2] - tz],
+          [k1[0] + tx, k1[1], k1[2] + tz],
+          [t2[0] + tx * 0.1, t2[1], t2[2] + tz * 0.1],
+          [t2[0] - tx * 0.1, t2[1], t2[2] - tz * 0.1],
+          [ca * 0.4, 0.9, sa * 0.4],
+        );
+      }
     }
     skirt([LX0, SF], [-VX - 0.35, SF], [0, 1], [], LC);
     skirt([VX + 0.35, SF], [LX1, SF], [0, 1], [], LC);
@@ -1378,6 +1466,7 @@ export function* lillyPlan(K, dry = false) {
     );
     skirt([LX1, SF], [LX1, EZ0], [-1, 0], [[3.2, 9.1]], 0);
     ao([-8.0, zf - 0.36], [7.8, zf - 0.36], [0, -1], 0, 1, 0, 0.012, 0.3);
+    yield;
     // frieze over both stair screens, the ELEVATOR sign over the west corridor door, the directory, the TV
     cell(LX0 + 0.012, 2.9, 6.15, 5.9, 0.62, [1, 0, 0], LL_ATLAS.frieze);
     cell(LX1 - 0.012, 2.9, 6.15, 5.9, 0.62, [-1, 0, 0], LL_ATLAS.frieze);
@@ -1386,6 +1475,7 @@ export function* lillyPlan(K, dry = false) {
     cell(LX0 + 0.032, 1.55, 13.45, 1.14, 0.94, [1, 0, 0], LL_ATLAS.directory);
     onWall('dark', [10.4, SF], [12.6, SF], [0, 1], 1.5, 2.76, 0.06);
     cell(11.5, 2.13, SF + 0.062, 2.12, 1.18, [0, 0, 1], LL_ATLAS.tv, 'screenL');
+    yield;
     // study benches (MillerKnoll-style units: white table, dark bench, grey upholstered back in a white frame)
     const bench = (x, z, s) => {
       // a bench of 1.6 m on the side s (+1 = +z) of a table at z
@@ -1436,6 +1526,7 @@ export function* lillyPlan(K, dry = false) {
     for (const x of [-8.6, -2.8, 2.8, 8.0]) unit(x, 7.9, [-1, 1]);
     for (const x of [-8.6, 0, 8.0]) unit(x, 10.85, [-1, 1]);
     for (const x of [-6.2, -2.4, 2.4, 6.2]) unit(x, 13.4, [-1]);
+    yield;
     // recessed downlights (photos: a regular grid in the plaster), a pool on the tile
     for (let x = -12; x <= 12.01; x += 2.4) {
       downlight(x, 4.2, LC);
@@ -1557,12 +1648,14 @@ export function* lillyPlan(K, dry = false) {
       w > 1 ? doubleDoor([x, WZ1], S, w, 2.2, t) : closedDoor([x, WZ1], S, w, 2.15, t);
     closedDoor([-38.9, 8.45], N, 0.92, 2.15);
     cell(-40.0, 1.55, WZ0 + 0.012, 0.3, 0.15, [0, 0, 1], LL_ATLAS.roomSign(sign('1418')));
+    yield;
     // the elevator (west hall core): brushed steel doors in a steel frame, call buttons
     onWall('steel', [-16.85, WZ0], [-15.55, WZ0], N, 0, 2.25, 0.03);
     onWall('steel', [-16.75, WZ0], [-15.65, WZ0], N, 0, 2.15, 0.045);
     onWall('dark', [-16.205, WZ0], [-16.195, WZ0], N, 0, 2.15, 0.05);
     onWall('steel', [-15.3, WZ0], [-15.18, WZ0], N, 1.0, 1.24, 0.03);
     cell(-16.2, 2.45, WZ0 + 0.012, 0.3, 0.15, [0, 0, 1], LL_ATLAS.roomSign(sign('ELEV')));
+    yield;
     doubleDoor([WX0, 11.4], [1, 0], 1.8, 2.2, '', true); // the smoke doors at the west end
     cork(WZ0, -33.0, 1.8, N);
     cork(WZ0, -43.0, 1.2, N);
@@ -1574,6 +1667,7 @@ export function* lillyPlan(K, dry = false) {
     onWall('dark', [-18.2, WZ1], [-17.7, WZ1], S, 0, 0.82, 0.42);
     onWall('dark', [-18.8, WZ1], [-18.3, WZ1], S, 0, 0.82, 0.42);
     col(-18.8, WZ1 - 0.42, -16.6, WZ1, 0, 0.98, { surface: 'metal' });
+    yield;
     skirt(
       [WX0, WZ0],
       [LX0, WZ0],
@@ -1597,6 +1691,7 @@ export function* lillyPlan(K, dry = false) {
     for (let x = -58.2; x <= -15.0; x += 2.4) troffer(x, 11.4, CC, 'x');
     for (let x = -57; x <= -16; x += 4.8) K.lightPool(x, 11.4, 1.5, { intensity: 0.07 });
     exitSign(LX0 - 0.3, 2.68, 11.25, [-1, 0]);
+    yield;
     // south-west stub: closed pair to the south wing at its end
     doubleDoor([(SX0 + SX1) / 2, SZ1], S, 1.8, 2.2, '', true);
     skirt([SX0, LZ1], [SX0, SZ1], [1, 0], [], CC);
@@ -1629,12 +1724,14 @@ export function* lillyPlan(K, dry = false) {
       ];
     for (const [t, z] of east) closedDoor([KX1, z], E, 0.92, 2.15, t);
     for (const [t, z] of west) closedDoor([KX0, z], Wn, 0.92, 2.15, t);
+    yield;
     doubleDoor([12.0, KZ1], [0, -1], 1.8, 2.2, '', true);
     doubleDoor([EX1, 11.25], E, 1.8, 2.2, '', true);
     closedDoor([17.8, PZ0], [0, 1], 0.92, 2.15, '1104');
     cell(HX0 - 0.312, 1.55, 35.35, 0.3, 0.15, [-1, 0, 0], LL_ATLAS.roomSign(sign('1105')));
     cork(KX0, 31.0, 1.8, Wn);
     cork(KX1, 19.0, 1.5, E);
+    yield;
     skirt(
       [KX0, 15.5],
       [KX0, KZ1],
@@ -1669,6 +1766,7 @@ export function* lillyPlan(K, dry = false) {
     sfb([HX0, HZ0], [HX1, HZ0], [0, 1]);
     sfb([HX0, HZ1], [HX1, HZ1], [0, -1]);
     sfb([HX1, HZ0], [HX1, HZ1], [-1, 0]);
+    yield;
     sfb([HX0, HZ0], [HX0, DZ0], [1, 0]);
     sfb([HX0, DZ1], [HX0, HZ1], [1, 0]);
     sfb([HX0, DZ0], [HX0, DZ1], [1, 0], 2.3);
@@ -1683,6 +1781,7 @@ export function* lillyPlan(K, dry = false) {
     onWall('oak', [HX0, DZ1], [HX0, DZ1 + 0.07], [1, 0], 0, 2.37, 0.03);
     onWall('oak', [HX0, DZ0 - 0.07], [HX0, DZ1 + 0.07], [1, 0], 2.3, 2.37, 0.03);
     exitSign(HX0, 2.75, (DZ0 + DZ1) / 2, [1, 0]);
+    yield;
     // three sliding whiteboards under the projection screen (i03), chalk trays
     for (const dx of [-3.65, 0, 3.65]) {
       const x = TCX + dx;
@@ -1794,6 +1893,7 @@ export function* lillyPlan(K, dry = false) {
           col(xa, zf - 0.15, xb, zf + 0.5, 0, h, { surface: 'concrete', noNav: true });
         }
       }
+      yield;
     }
   }
   yield;
@@ -1851,7 +1951,7 @@ export function* lillyPlan(K, dry = false) {
         }
       }
     }
-    if (k === 5) yield;
+    yield;
   }
 
   // =============================== lights (8; dry pass only) ===============================

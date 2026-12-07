@@ -10,8 +10,9 @@
 // - the E curtain-wall atrium (dark glass, silver mullions, white frame), the E pier with its three limestone bars;
 // - site: raised S terrace walk with ramp and railing, the S planting bed, the red/grey paver plaza at the corner, lawns,
 //   E walk, lanterns, bikes, the W service drive and brick enclosure;
-// - walk-in interior (lib/alt-academic-eng-int-lawson.js, lazy): SE lobby, double-height CS Commons, galleries and the
-//   maple open stair; the storefront/curtain glass sits in a veil group hidden while the interior is shown.
+// - walk-in interior (lib/alt-academic-eng-int-lawson.js, lazy, laid out on the FMS LWSN floor 1-2 plans): entry, 1114 cafe,
+//   1H01 lobby + maple U stair, the double-height 1130 CS Commons, 2H01 + the W gallery; the storefront/curtain glass sits in
+//   a veil group hidden while the interior is shown.
 // References: reference/hifi/lawson/ (12 photos, see SOURCES.md), reference/alt/lawson/ (Wikimedia Commons, CC BY-SA 4.0);
 // heights from the 2018 Indiana LiDAR DSM; see docs/alt/academic-eng/lawson.md.
 import { Group } from 'three';
@@ -464,25 +465,24 @@ export async function build(G, zone) {
   // floors, stair and furniture from the interior (lib/alt-academic-eng-int-lawson.js); y-ranged volumes over it; the
   // entrance platform, steps, planters and railings at their drawn heights
   const P1 = [
-    [-263.9, -15.0], [-251.3, -15.0], [-251.3, -44], [-238.5, -44], [-238.5, -56.4], [-233.6, -56.4], [-233.6, -56.7],
+    [-263.9, -15.0], [-251.3, -15.0], [-251.3, -56.4], [-233.6, -56.4], [-233.6, -56.7],
     [-233.5, -97.5], [-238.7, -97.5], [-238.7, -99.3], [-243.6, -99.3], [-243.6, -97.4], [-261.5, -97.4], [-261.6, -37.6], [-263.9, -37.6],
   ];
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const quad = (t0, d0, t1, d1) => [Lp(t0, d0), Lp(t1, d0), Lp(t1, d1), Lp(t0, d1)];
   const IN_TOP = Y.pl + 8.35; // the interior's commons ceiling / gallery tops (lib: CEIL 8.35 over the 0.95 floor)
+  const SOF = Y.pl + 3.75, L2C = Y.pl + 7.1; // ground-floor ceiling / 2nd-floor slab soffit, 2H01 ceiling
   const solids = [
     P1,
-    rect(-251.3, -22, -248.3, -15.0), // S wing W of the lobby (full height)
-    { poly: rect(-251.3, -44, -248.3, -22), baseY: -2, topY: Y.pl + 3.75, surface: 'concrete' }, // under the W gallery
-    { poly: rect(-251.3, -22, -244.8, -15.0), baseY: Y.pl + 3.75, topY: TOP.s }, // S wing over the lobby
-    { poly: [[-244.8, -13.9], PA, PB, [-244.8, -22.3]], baseY: Y.pl + 3.75, topY: 5.6 }, // pavilion over the lobby
-    { poly: rect(-233.8, -26, -232.3, -22.3), baseY: Y.pl + 3.75, topY: 5.6 },
-    { poly: [A2, B2, C2, D2, [-233.54, -22.3], [-244.8, -22.3]], baseY: 5.6, topY: Y.tr }, // 2nd-floor block S of the gallery (terrace deck on top)
-    { poly: rect(-244.8, -25.9, -233.6, -22.3), baseY: IN_TOP, topY: Y.tr }, // terrace deck over the S gallery
+    { poly: rect(-251.3, -25.9, -244.8, -15.0), baseY: SOF, topY: TOP.s }, // S wing over the cafe + entry
+    { poly: PR, baseY: SOF, topY: 5.6 }, // pavilion over the entry
+    { poly: BK, baseY: 5.6, topY: Y.tr }, // 2nd-floor block (terrace deck on top)
     { poly: TWR, baseY: Y.tr, topY: 17.5 },
-    { poly: rect(-251.3, -25.9, -244.8, -22.3), baseY: IN_TOP, topY: TOP.s }, // over the S gallery: S wing
-    { poly: rect(-251.3, -44, -246, -27.5), baseY: IN_TOP, topY: TOP.hb }, // taller brick core over the W gallery
-    { poly: [[-251.3, -25.9], [-233.6, -25.9], ...arcPts(CW.c, CW.r, CW.a, -CW.a, 8), [-238.5, -56.4], [-238.5, -44], [-251.3, -44]], baseY: IN_TOP, topY: TOP.e }, // over the commons + alcove
+    { poly: rect(-242.4, -38.3, -233.6, -25.9), baseY: SOF, topY: TOP.e }, // over the restroom block (floors 2+)
+    { poly: rect(-251.3, -56.4, -250.3, -25.9), baseY: SOF, topY: TOP.s }, // behind the 2nd-floor lab glass
+    { poly: rect(-250.3, -34.7, -242.4, -25.9), baseY: L2C, topY: TOP.s }, // over lobby 2H01
+    { poly: rect(-251.3, -56.4, -246, -27.5), baseY: IN_TOP, topY: TOP.hb }, // taller brick core over the gallery
+    { poly: [[-250.3, -34.7], [-233.6, -34.7], ...arcPts(CW.c, CW.r, CW.a, -CW.a, 8), [-250.3, -56.4]], baseY: IN_TOP, topY: TOP.e }, // over the commons + gallery
     { poly: DRUM, baseY: 3.9, topY: 5.6, noNav: true }, // the drum
     // entrance platform + steps (walkable: noNav, the interior's navOpen runs through the doors), planters, railings
     { poly: quad(-6.5, -0.8, 6.0, 2.6), baseY: -2, topY: Y.pl, noNav: true },

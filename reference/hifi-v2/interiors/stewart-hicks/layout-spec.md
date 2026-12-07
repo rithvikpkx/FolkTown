@@ -37,6 +37,7 @@ Read directly from `stewart.js` & `hicks.js`:
 - **NE Wings (`NE`):** `x ∈ [134.8, 173.3]`, `z ∈ [209.7, 258.4]`.
 
 ### B. Hicks Undergraduate Library (`hicks.js`)
+> Interior superseded by §6 (re-layout from the official plans, December 2026).
 - **Surface Entrance Pavilion (`PAV`):** `x ∈ [106.6, 132.2]` (`25.6 m` E–W), `z ∈ [299.5, 312.8]` (`13.3 m` N–S), roof `H = 4.65 m`, wrapped by sloped brick corner ramps (`RD = 2.8 m`), recessed 6-leaf glass storefront on south face `z = 312.2` (`x ∈ [115.7, 122.9]`).
 - **Subterranean Library Footprint (`y = -4.20 m`):** Extends far beyond the surface pavilion under the lawn (`LAWNS`), directly aligning with the sunken lightwell!
   - **Underground Main Hall (`G950` + study wings):** `x ∈ [72.0, 146.0]` (`74.0 m` E–W), `z ∈ [296.0, 326.6]` (`30.6 m` N–S).
@@ -70,6 +71,7 @@ Read directly from `stewart.js` & `hicks.js`:
 | **Hicks Underground Ground Floor (`G950`)** | **`-4.20 m`** *(matches `WELL.y = -4.2` in `hicks.js`!)* | **`-0.50 m`** *(3.70 m clear ceiling; double-height `y = +4.35 m` over stair well)* | Full subterranean reading court illuminated by the 70 m south lightwell (`z = 326.6`)! |
 
 ### Hicks Pavilion-to-Underground Slab Cutout & Grand Stairs
+> Superseded by §6: two stair wells `x 110.62..117.28` / `121.94..128.6`, `z 300.86..305.28`, each a two-flight stair with a landing.
 - **Hicks Atrium / Stairwell Cutout at `y = 0.05 m`:** `[(112.0, 301.5), (126.8, 301.5), (126.8, 309.5), (112.0, 309.5)]` (`14.8 m × 8.0 m` open void directly inside the brick pavilion!).
 - **Twin Symmetrical Grand Stairs Down (from `plan-hicks-ground.png`):**
   - **West Grand Flight:** Starts from north-west pavilion landing `(112.5, 305.5, y=0.05)` descending east/south to `(117.5, 305.5, y=-2.10)` then pivoting or continuing straight down from `(111.0, 305.5, y=0.05)` → `(118.2, 305.5, y=-4.20)` (`run = 7.2 m`, `drop = 4.25 m`, `width = 2.8 m`).
@@ -91,6 +93,7 @@ Read directly from `stewart.js` & `hicks.js`:
 - **Fowler Hall (`x ∈ [52.0, 78.5]`, `z ∈ [275.0, 289.0]`):** 388-seat single-level lecture theater at SW corner.
 
 ### Hicks Undergraduate Library Underground (`y = -4.20 m`)
+> Superseded by §6 (rooms, column grid and furniture now follow the plans).
 - **Hero Reading Court `G950` (`x ∈ [82.0, 136.0]`, `z ∈ [308.0, 326.4]`):** Wide-open underground collaborative study hall with 70 m glazed curtain wall along south lightwell (`z = 326.4`, red-brick exterior piers visible right outside!).
 - **West Quiet Stacks & Carrels (`x ∈ [72.5, 82.0]`, `z ∈ [302.0, 326.4]`):** Rows of individual study carrels (`G912..G923`) + compact undergraduate reference bookstacks (`height 2.15 m`).
 - **East Tech & Group Study Rooms (`x ∈ [136.0, 145.5]`, `z ∈ [300.0, 322.0]`):** Glazed study rooms `G959`, `G965`, `G980C`, `G980D`.
@@ -114,3 +117,61 @@ Read directly from `stewart.js` & `hicks.js`:
   - **Stewart West Lobby:** 3 bright warm-white ceiling skylight coffers at `(58.5, 7.8, 243.5)`, `(58.5, 7.8, 250.6)`, `(58.5, 7.8, 257.7)` (`#fff5e4`, intensity `2.2`, range `16 m`) + mural grazing wash lights.
   - **Stewart South Corridor:** Continuous recessed linear LED strips every `8 m` along `z = 271.5, y = 4.4 m` (`#fff8ee`, intensity `1.2`, range `10 m`).
   - **Hicks `G950`:** Strong cool sky-daylight bounce along south lightwell glass (`z = 325.5, y = -1.5 m`, `#dcebff`, intensity `2.0`, range `16 m` every `10 m`) blended with crisp neutral-white overhead linear fluorescent/LED troffers (`#f7f8fa`, `y = -0.6 m`, intensity `1.1`, range `9 m`).
+
+---
+
+## 6. Hicks H8 re-layout from the official floor plans (December 2026, supersedes the Hicks parts of §2, §4, §5)
+
+The walk-in spaces of `hicks.js` (entrance pavilion floor 1, the twin stairs, ground floor G) are now laid out from Purdue's
+own floor plans of the building (floors B, G and 1; internal reference, not in the repo, occupant names not used). The
+hero features stay: the reading court, the booth pods, the V-fin columns and the curtain wall onto the sunken garden.
+
+**Frames.** Kit `y 0` = the G floor = world `B − 4.2`; lobby floor `LOB 4.25` (world `B + 0.05`); G ceiling `3.7`, roof
+slab underside `3.9`; lobby ceiling `8.55`. Plan registration (world = a + s · plan px, both plans north-up): floor 1
+`x 51.65 + 0.0104 px`, `z 344.43 + 0.0104 py`; G `x 39.84 + 0.018 px`, `z 344.47 + 0.018 py`. Structural grid 7.92 m:
+`x 76.1 + 7.92 i`, `z 300.3 + 7.92 j`. The stair hall is symmetric about `x 119.61` (`MX(x) = 239.22 − x`).
+
+Tags: **[plan]** read off the plans, **[photo]** from the reference photos, **[inferred]** neither shows it.
+
+| Element | World x / z (m), kit y | Tag |
+|---|---|---|
+| G slab, perimeter walls (N `z 300.2`, W `x 76`, E `x 140`, court N wall `z 308.1`) | `x 76..140 × z 300.05..331.4` | plan |
+| Curtain wall + brick piers (11, 0.4 / 0.8 m) | `z 330.7..331.3`, `x 102.3..128.8` | photo (spacing) / survey (line) |
+| Stair hall (glass door row to the court, W / E / N walls) | `x 110.53..128.69 × z 305.28..308.1`; doors `x 116.2..118.9`, `120.3..123.0` | plan |
+| Twin stairs: flight 1 hall → landing, flight 2 landing → lobby (16 + 16 risers of 0.133 m, tread 0.276) | W flight 1 `x 117.28→112.86`, `z 303.29..305.14`; flight 2 `x 112.86→117.28`, `z 300.86..302.85`; landing `x 110.62..112.86`, y 2.125; E mirrored | plan |
+| Stair spine + balustrade (sloped solid walls) | `z 302.85..303.29`, `z 305.14..305.28` | plan |
+| Parapets between landings and lightwells (to lobby rail height) | `x 110.44..110.62`, `x 128.6..128.78` | plan |
+| Lightwells (gravel bed, concrete walls up to the lobby floor) | `x 106.95..110.44` / `128.78..131.28`, `z 300.35..305.45` | inferred (photo windows) |
+| Service / elevator shafts with steel doors on both levels | `x 112.94..115.84` / `123.38..126.28`, `z 307.88..311.71` | plan |
+| North stacks bay (single runs on the walls, 3 back-to-back pairs, h 2.1) | `x 76.2..91.4 × z 304.5..307.3` | plan |
+| North group-study rooms (4, glass fronts, tables, whiteboards) | `x 76..91.6 × z 300.35..303.3` | inferred |
+| East group-study rooms (2) | `x 131.5..139.85 × z 312..316.1` | plan |
+| Columns with oak V-fins (grid rows `z 316.1`, `324.0`; one at `84, 308.2`; plain column `131.5, 316.1`) | `x 84 … 131.5` | plan (grid) / photo (fins) |
+| Study tables (computer desks on the front row) | `x 79.0, 87.95` (6 rows `z 310.9..329.0`), `x 95.85` (2) | plan |
+| Booth pods (6 × 4.6 m, 1 × 3.6 m) | between the column rows, along the curtain wall | photo |
+| Angled study counters (3, one with screens) | `(120.0, 318.9)` 40.7°, `(126.8, 317.2)` 50.6°, `(136.2, 321.8)` −32° | plan |
+| Restroom block (closed doors) | `x 91.5..100.3 × z 329.2..331.1` | plan |
+| Closed office / restroom / lobby room doors (visual leaves only) | court N wall, stair hall, lobby rooms | plan |
+| Lobby slab with holes over the two stair wells and the two lightwells; glass rails | `x 106.65..132.15 × z 299.55..312.75`, y 4.25 | plan |
+| Vestibule glass screen with double door; side vestibules round the lightwells; E vestibule to the E door | screen `z 309.0`, `x 115.7..123.2`; side screens `x 110.53` / `128.78` | plan |
+| Closed lobby rooms (walls only) | `z 307.9`, `x 107.22..112.94` / `126.28..131.58` | plan |
+| Lights: 8 point lights (3 curtain wall, 4 court, 1 stair hall) + light pools | as `contentPlan` | inferred |
+
+**Walk (capsule r 0.32, h 1.8, flat terrain):** storefront → vestibule → glass door → lobby corridor → alcove → W flight 2
+→ landing → flight 1 → stair hall → door row → court → round the counters → curtain wall → west to the stacks and a north
+group room → east group room → hall door → E stair up → lobby → E vestibule → E door: all reached. Blocked as intended:
+the lobby rail at `z 305.31`, the landing rail, the parapet, the curtain wall.
+
+**Deviations from the plans.**
+- The court runs 2.9 m deeper than the plan, so the curtain wall stays on the surveyed sunken garden (`z 331.4`).
+- The north group rooms are inferred (the plan's rooms there are offices).
+- The pods stand between the column rows; the plan shows straight E–W furniture lines at `z ~314 / 324`, kept as booth
+  pods because the photos show them.
+- Not built: the exterior stair, the east restroom block, the tunnel to Stewart, the basement (floor B), the west
+  glazing, the office suites (closed walls and doors only).
+- The lightwells are inferred from the windows in the photos.
+
+**Perf (Medium, M5):**
+- `interior-perf.mjs hicks`: 21 meshes, 44.4k tris, 8 lights.
+- Budget gate (STRICT): ok. 4 own textures (≤512 px), worst build slice 6.4 ms, build 39 ms.
+- Colliders changed, so the world needs a re-bake.

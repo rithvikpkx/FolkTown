@@ -19,7 +19,7 @@ import { rng } from './lib/common.js';
 import { GB, col, cTex, footing, motionPWide, pump, terrainOf } from './lib/alt-airport-kit.js';
 import { frame, qn, sash, wallHoles, wbox } from './lib/alt-airport-arch.js';
 import { BRICK_U, BRICK_V, materials, yielder } from './lib/alt-airport-site.js';
-import { simInterior } from './lib/simcenter-interior.js'; // context: SimCenter wing and simulator bay interior
+import { HANGAR_TEX, simInterior } from './lib/simcenter-interior.js'; // context: SimCenter wing and simulator bay interior
 import { h6Interior, mergeInteriors } from './lib/h6-propulsion-interior.js'; // context: Hangar 6 propulsion lab + test cell
 
 const ID = 'airport-hangars';
@@ -122,10 +122,10 @@ function wallG(gb, F, u0, u1, y0, y1, holes, o) {
   }
 }
 
-/** sign atlas, 1024 x 512 logical (2048 x 1024 px) */
+/** sign atlas, 1024 x 512 (perf, V-INT-023: was drawn at 2x, 2048 x 1024 px; same layout at 1x) */
 function signAtlas() {
-  return cTex(2048, 1024, (cx) => {
-    cx.clearRect(0, 0, 2048, 1024); cx.scale(2, 2);
+  return cTex(1024, 512, (cx) => {
+    cx.clearRect(0, 0, 1024, 512);
     const font = (w, s, f = '"Helvetica Neue", Arial, sans-serif') => `${w} ${s}px ${f}`;
     cx.textAlign = 'center'; cx.textBaseline = 'middle';
     // P (0,0,320,130): wide Motion P, black fill, light keyline, black rim (Hangar 4)
@@ -349,7 +349,7 @@ export async function build(G) {
     const S5 = shed(H5, { eave: 7.0, rise: 2.0, wall: col(0xd9dcdd), roof: col(0xa9b3ba), doors: { 3: [{ u0: 3.2, u1: 27.6, h: 6.4, n: 6, c: col(0xd0d4d5) }] }, pd: { 0: [4, 20], 2: [10] }, win: { 0: [{ u0: 7, u1: 15, v0: 2.4, v1: 3.6 }] } });
     signQ(S5.Fs[3], 14.5, 16.3, S5.b0 + 7.2, S5.b0 + 9.0, 0.05, atlasUV(90, 330, 80, 80));
     // context: the lab interior first (its floor F sets the door opening); same slab datum as shed()
-    HI = h6Interior({ h, q: H6, b0: footing(T, h, H6).base + 0.05, eave: 7.0 });
+    HI = h6Interior({ h, q: H6, b0: footing(T, h, H6).base + 0.05, eave: 7.0, tex: HANGAR_TEX }); // perf: SimCenter's textures
     const pd6 = HI.door; // u0..u1 on face 0, PH tall from HI.F (was the dummy pdoor at u 0.8)
     const S6 = shed(H6, { eave: 7.0, rise: 1.5, wall: PALE, roof: col(0xd6d8d6), doors: { 0: [{ u0: 8.92, u1: 15.69, h: 6.2, n: 2, ns: true }, { u0: 17.29, u1: 27.45, h: 6.2, n: 3, ns: true }] }, pd: {}, holes: { 0: [{ u0: pd6.u0, u1: pd6.u1, v0: HI.F - 3, v1: HI.F + pd6.h }] } });
     solids.splice(solids.indexOf(H6), 1); solids.push(...HI.shell, ...HI.solids); // context: shell + lab colliders

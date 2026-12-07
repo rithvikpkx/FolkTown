@@ -1,17 +1,21 @@
-// Krannert Building: walk-in ground floor "Krannert Drawing Room" behind the north (State Street) entrance (team
-// alt/academic-eng; krannert.js itself is the alt/academic-core hero module). Lazy interior (hifi/hotspots.js "Lazy
-// interiors": colliders eager, meshes lazy): krannertInterior() runs plan() once on a DRY interior kit (colliders,
-// interiorBoxes, navOpen, light descriptors) and returns build(), which re-runs plan() on a MESH-ONLY kit with the real
-// materials the first time the camera comes near. plan() is deterministic. Frame: world metres (kit origin 0,0, yaw 0,
-// baseY 0), so local = world = krannert.js coordinates.
-// Space (reference/alt/krannert/interior/: OfficeWorks project photos of the 2019 Drawing Room, sources.txt). No plan was
-// found, so the layout is INFERRED from the photos and the north facade openings: a 3.7 m tile-ceiling ground floor behind
-// the granite storey (black window band at 3.95 over the window bars), the lobby on the canopy axis with a white helical
-// stair round a pebble planter climbing 5.4 m to a landing stub, a teal currency mural on the lift-core wall behind it, the
-// west lounge (blue wall stub, circle-lattice screen, blue sectional, starburst tub chairs, high-back booths) and the east
-// wing (wood-slat coffers, team rooms with trapezoid openings and booth alcoves under blue LED, a maple-slat pod with a
-// quartz bar, club chairs, the Purdue screen).
-import { Color, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector2 } from 'three';
+// Krannert Building: walk-in ground floor, the Building Commons "Krannert Drawing Room" (room 105) behind the north (State
+// Street) entrance (team alt/academic-eng; krannert.js itself is the alt/academic-core hero module). Lazy interior
+// (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): krannertInterior() runs plan() once on a DRY interior
+// kit (colliders, interiorBoxes, navOpen, light descriptors) and returns build(), which re-runs plan() on a MESH-ONLY kit
+// with the real materials the first time the camera comes near. plan() is deterministic. Frame: world metres (kit origin
+// 0,0, yaw 0, baseY 0), so local = world = krannert.js coordinates.
+// Layout: Purdue FMS floor plan KRAN, floor 1 (the State Street level; read-only reference, never copied into the repo),
+// registered at scale 1, no rotation: world x = plan x + 234.87, world z = 424.89 - plan y (entrance centre on the canopy
+// axis, north wall on krannert.js ZN; the plan's west, east, tower and south faces land within 0.6 m of the module). Rooms,
+// walls, doors and glazing follow the plan: the 1H02 vestibule with two door pairs, the open 105 Commons (x 261..296.9, the
+// full depth of the slab) round the central island (105B and 105A glass rooms between three pairs of back-to-back booth
+// niches, maple end pillars with counters), the solid block in the lobby, rooms 116 / 117 (closed), the 1H01 corridor
+// opening, the 1S01 stair-tower doors in the east wall, and the 1S05 spiral stair in the south-west corner climbing 270
+// degrees to the floor-2 (Parrish Library) landing. Finishes from the 2019 OfficeWorks photos
+// (reference/alt/krannert/interior/): terrazzo, swirl carpet with blue runners, black window band over the window bars, the
+// teal currency mural behind the white helical stair round a pebble planter, the blue wall and circle-lattice screen, blue
+// LED fascia, starburst tubs, blue sectionals and booths, the quartz bar, the Purdue screen.
+import { CanvasTexture, Color, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, Vector2 } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
@@ -20,31 +24,52 @@ import { canvasTex } from './g7-extras-kit.js';
 // ---------------------------------------------------------------- plan (world metres; x east, z south)
 // north facade: outer face ZW (krannert.js ZN), window glass ZG, door glass ZD, inner face ZI, black band edge ZB
 const ZW = 383.4, ZG = 383.55, ZD = 383.65, ZI = 383.75, ZB = 385.0;
+// south facade (krannert.js ZS 405.1): window glass ZSG, door glass ZSD (krannert.js, closed), inner face ZSI, band edge ZSB
+const ZSG = 404.95, ZSD = 404.85, ZSI = 404.8, ZSB = 403.6;
 // heights: floor, tile ceiling, window band, landing level, slab, upper ceiling
 const FL = 0.02, CE = 3.7, CB = 3.95, L2 = 5.4, ST = 0.35, CE2 = 8.9;
-// zones: lounge x XA..XLB (z ZI..ZLS), lobby XLB..XC, east wing XE0..XE1, all to ZS1; lift core CX0..XC x CZ0..CZ1
-const XA = 245.2, XLB = 257.5, XC = 269.5, XE0 = 269.7, XE1 = 297.5, ZLS = 397.0, ZS1 = 398.6;
-const CX0 = 266.6, CZ0 = 389.8, CZ1 = 396.6;
-// stair void (x VX0..CX0, north edge an arc) and the helical stair
-const VX0 = 259.6;
-const zArc = (x) => CZ0 + 0.1247 * (x - 263.4) ** 2;
-const SCX = 262.6, SCZ = 393.8, RI = 1.0, RO = 2.3, NS = 26, TS = Math.PI / 2, TD = 1.5 * Math.PI, DT = TD / NS, SH = (L2 - FL) / NS;
-const yAt = (t) => FL + ((L2 - FL) * (t - TS)) / TD;
-// north wall openings (krannert.js buildNear ground ops)
-const WIN = [[245.65, 250.15], [251.05, 255.55], [277.75, 282.25], [283.15, 287.65], [288.55, 293.05]];
-const GRL = [[259.9, 262.4], [269.8, 271.6]];
-const DOOR = [263.8, 268.0], NARROW = [274.4, 275.3];
-const PIERS = [[250.15, 251.05], [282.25, 283.15], [287.65, 288.55]];
-// team block (x TB0..TB1, front z TF..TF2) and the maple pod
-const TB0 = 273.0, TB1 = 288.5, TF = 394.45, TF2 = 394.7, TM = (TB1 - TB0) / 4;
-// maple pod: x PX0..PX1 in front of the service block (TB1..PX1), ends leaning out: north PZb (floor) to PZt (top PH), south PSb to PSt
-const PX0 = 290.4, PX1 = 293.0, PZb = 387.9, PZt = 387.25, PSb = 392.6, PSt = 393.25, PH = 3.1;
+// 105 Commons: west face XW0, 116 / 117 east face XV, east face XEI (z ZEN..ZES, the 1S01 tower) and XEC at the corners
+const XW0 = 261.0, XV = 265.26, XEI = 296.25, XEC = 296.92, ZEN = 387.24, ZES = 401.15;
+// 116 / 117 block: east face XV to z ZJ1, jog to XJ, to z ZJ2, then the west face XW0 southward
+const ZJ1 = 391.32, XJ = 264.57, ZJ2 = 392.4;
+// 1H01 main corridor: opening in the west face (z HZ0..HZ1), corridor stub to x HX0
+const HZ0 = 395.0, HZ1 = 398.6, HX0 = 257.6;
+// 1H02 vestibule (x XV..VX1, z ZI..VZ) and its outer / inner door pairs
+const VX1 = 270.83, VZ = 386.92, DP = [[265.83, 267.5], [268.62, 270.29]];
+// solid block in the open floor (no room on the plan; donor wall on its north face)
+const BK = [266.54, 393.43, 269.59, 394.94];
+// island: x IX0..IX1, end pillars to z IZN / IZS, north / south faces (outer planes FN / FS, 0.1 thick), niches recess to
+// NBN / NBS; rooms [x0, x1, plaque]
+const IX0 = 273.61, IX1 = 291.8, IZN = 391.47, IZS = 396.92, FN = 391.72, FS = 396.66, NBN = 393.49, NBS = 394.9;
+const FNi = FN + 0.1, FSi = FS - 0.08;
+const NICHE = [[274.1, 276.66], [281.42, 283.97], [288.73, 291.29]];
+const ROOMS = [[276.86, 281.22, 1], [284.18, 288.53, 0]]; // 105B, 105A
+// stair void (x XW0..VX, z VZ0..ZSI, open to CE2) and the landing stub at L2 (z SZ0..VZ0)
+const VX = 268.15, VZ0 = 398.3, SZ0 = 396.4;
+// spiral stair 1S05: centre, radii; bottom tread at angle A0 (x east, z south), climbing clockwise on plan (angle falling)
+// through 270 degrees to the top at A0 - TD, under the floor-2 landing quadrant
+const SCX = 264.2, SCZ = 401.0, RI = 1.35, RO = 2.65, NS = 26, A0 = (223 * Math.PI) / 180, TD = 1.5 * Math.PI, DT = TD / NS, SH = (L2 - FL) / NS;
+const yAt = (t) => FL + ((L2 - FL) * t) / TD; // t = A0 - angle
+const ang = (t) => A0 - t;
+const pt = (r, t) => [SCX + r * Math.cos(ang(t)), SCZ + r * Math.sin(ang(t))];
+// north wall openings (krannert.js buildNear ground ops) and piers
+const GRL = [271.5, 274.7];
+const WIN = [[277.75, 282.25], [283.15, 287.65], [288.55, 293.05]];
+const PIERS = [[274.78, 275.92], [282.25, 283.15], [287.65, 288.55]];
+// south wall: windows (1.0..3.9), the former door bay and the courtyard door (krannert.js doors, closed), piers, deep pier
+const SWIN = [[270.25, 274.75], [284.85, 289.35], [292.15, 296.65]];
+const SBAY = [279.2, 282.0], SDOOR = [265.4, 267.4];
+const SPIERS = [[274.78, 275.92], [282.08, 283.25], [289.39, 290.56]];
+const DPIER = [267.46, 402.09, 268.61];
+// sign atlas regions [u0, v0, u1, v1]: Purdue screen, posters, team slide, room plaques (105A, 105B, 116, 117)
+const T_PURDUE = [0, 0.4375, 1, 1], T_DANIELS = [0, 0, 0.25, 0.4375], T_DRAW = [0.25, 0, 0.5, 0.4375], T_SLIDE = [0.5, 46 / 512, 1, 0.4375];
+const PLQ = (k) => [(256 + 64 * k) / 512, 0, (320 + 64 * k) / 512, 42 / 512];
 
 const c3 = (h) => new Color(h).toArray();
 const WH = c3(0xeeeeea), BLU = c3(0x2a5bb3), NAV = c3(0x1c2a4c), GRY = c3(0x8e9194), PIER = c3(0xd9d9d5), BLK = c3(0x121315);
 const QZ = c3(0xf3f1ec), TEAL = c3(0x63b7d6), ORG = c3(0xd2602a), LIME = c3(0xa8c834), FBL = c3(0x4079c8), FBD = c3(0x3064b2);
 const SEAM = c3(0x22467f);
-const GOLD = c3(0xf0c860), GRN = c3(0x5f9a4a), STEEL = c3(0xbfc3c7), DST = c3(0x3a3d41), RIM = c3(0xdcd9d2), MAT = c3(0x3a3c40), CHAIR = c3(0x55606e);
+const GRN = c3(0x5f9a4a), STEEL = c3(0xbfc3c7), DST = c3(0x3a3d41), RIM = c3(0xdcd9d2), MAT = c3(0x3a3c40);
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -81,17 +106,6 @@ function wallRect(B, axis, c, u0, u1, v0, v1, holes, n, col) {
     }
   }
 }
-/** wall in plane z=c from an (x, y) outline with polygon holes (ShapeGeometry), facing n */
-function shapeZ(B, c, outer, holes, n, col) {
-  const sh = new Shape(outer.map(([x, y]) => new Vector2(x, y)));
-  for (const h of holes) sh.holes.push(new Path(h.map(([x, y]) => new Vector2(x, y))));
-  const g = new ShapeGeometry(sh), p = g.attributes.position, ix = g.index.array;
-  for (let i = 0; i < ix.length; i += 3) {
-    const v = [0, 1, 2].map((k) => [p.getX(ix[i + k]), p.getY(ix[i + k]), c]);
-    tn(B, v[0], v[1], v[2], [0, 0, n], [v[0][0], v[0][1]], [v[1][0], v[1][1]], [v[2][0], v[2][1]], col);
-  }
-  g.dispose();
-}
 /** vertical cylinder (n sides) r over y0..y1, optional top cap; inward = faces point at the axis */
 function cyl(B, cx, cz, r, y0, y1, n, col, { top = true, inward = false } = {}) {
   for (let i = 0; i < n; i++) {
@@ -109,20 +123,36 @@ const L = (cx, cz, ry, lx, lz) => [cx + lx * Math.cos(ry) + lz * Math.sin(ry), c
 const face = (dx, dz) => Math.atan2(-dx, -dz);
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
-// world: a generator that yields after each canvas, so the loader's warm list paints them one per slice ahead of the
-// build (same order, same shared rng, so the same pixels); build() runs whatever is left in one go
+// world: a generator that yields after every paint step (a canvas, or part of one), so the loader's warm list paints them
+// one per slice ahead of the build (same order, same shared rng, so the same pixels); build() runs whatever is left in one
+// go. Budget (V-INT-022/023): six interior-specific texture sources, none over 1024 px, no step over ~4 ms here. The four
+// unrepeated pictures (sign, donor wall, mural, starburst) share one atlas (clones with their own offset / repeat), the
+// blue runner is the carpet tinted, the planter pebbles are the terrazzo tinted, the sectional fabric is the upholstery print.
 function* materialSteps() {
   const R = rng(4351);
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
-  // carpet: grey-blue with dark meandering "map" lines (512 px = 3 m)
-  const carpet = canvasTex(512, 512, (g, w, h) => {
-    // light-grey field with darker curling swirls (photos 4351 / 4374)
-    g.fillStyle = '#a7acb4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(70,78,94,0.14)' : 'rgba(225,228,234,0.18)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+  /** a canvas painted over several steps; tex() wraps it the way canvasTex does */
+  const sheet = (w, h) => {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const tex = (repeat = true) => { const t = new CanvasTexture(cv); if (repeat) t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; return t; };
+    return { g: cv.getContext('2d'), w, h, tex };
+  };
+  /** clone sharing the Source (one canvas, one upload); Texture.copy bumps source.version, put it back */
+  const clone = (t) => { const v = t.source.version, c = t.clone(); c.source.version = v; return c; };
+  // carpet: blue-grey field with navy curling swirls (photos 4351 / 4374; 512 px = 3 m), in three steps
+  const cp = sheet(512, 512);
+  {
+    const { g, w, h } = cp;
+    g.fillStyle = '#7a8bab'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(50,62,92,0.14)' : 'rgba(205,214,230,0.16)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
     g.lineCap = 'round';
-    for (let k = 0; k < 320; k++) {
+  }
+  yield;
+  const curls = (n) => {
+    const { g, w, h } = cp;
+    for (let k = 0; k < n; k++) {
       const cx = R() * w, cy = R() * h, r0 = 4 + R() * 9, turns = 1.2 + R() * 1.3, a0 = R() * Math.PI * 2, dir = R() < 0.5 ? 1 : -1;
-      g.strokeStyle = R() < 0.7 ? 'rgba(62,70,88,0.55)' : 'rgba(92,100,118,0.45)'; g.lineWidth = 1.1 + R() * 0.9;
+      g.strokeStyle = R() < 0.7 ? 'rgba(40,52,82,0.55)' : 'rgba(70,84,112,0.45)'; g.lineWidth = 1.1 + R() * 0.9;
       g.beginPath();
       for (let s = 0; s <= 40; s++) { const t = s / 40, a = a0 + dir * t * turns * Math.PI * 2, r = r0 * (1 - 0.75 * t); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (s) g.lineTo(x, y); else g.moveTo(x, y); }
       // tail leaving the curl
@@ -130,7 +160,11 @@ function* materialSteps() {
       g.moveTo(x, y); for (let s = 0; s < 6; s++) { a += (R() - 0.5) * 0.8; x += Math.cos(a) * 5; y += Math.sin(a) * 5; g.lineTo(x, y); }
       g.stroke();
     }
-  });
+  };
+  curls(160);
+  yield;
+  curls(160);
+  const carpet = cp.tex();
   yield;
   // printed upholstery (grey, tinted by vertex colour), 0.5 m tile. Density pass: a heathered weave of long horizontal
   // light / dark dashes with channel seams every 0.125 m (photo 4374), so the print still reads as texture at 10 m+,
@@ -146,72 +180,14 @@ function* materialSteps() {
     for (let y = 0; y < h; y += 64) { g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, y + 3, w, 2); }
   });
   yield;
-  // donor wall: navy panel, gold title, rows of names (512 x 256 = 3.9 m x 1.95 m)
-  const donor = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#16233f'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#cfb991'; g.fillRect(24, 22, w - 48, 3); g.fillRect(24, 64, w - 48, 1.5);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 24px Georgia, serif'; g.fillText('THE KRANNERT DRAWING ROOM', w / 2, 44);
-    g.font = '600 10px Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)';
-    const N = ['Krannert', 'Daniels', 'Rawls', 'Jerry S. Rawls', 'Class of 1975', 'Class of 1988', 'Ross', 'Young', 'Mitchell', 'Purdue Research Foundation', 'Mackey', 'Lilly Endowment', 'Hockema', 'Boilermaker Fund', 'Elliott', 'Dauch', 'Stewart', 'Hicks', 'Lambert', 'Mollenkopf'];
-    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) g.fillText(N[(r * 4 + c * 3 + r) % N.length], 72 + c * 123, 90 + r * 22);
-    g.fillStyle = '#cfb991'; g.fillRect(24, h - 22, w - 48, 2);
-  }, { repeat: false });
-  // band: saturated blue runner with light rectangles (512 x 256 = 4 m x 1.8 m)
-  const band = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#2f5fae'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { g.fillStyle = R() < 0.5 ? 'rgba(20,40,100,0.35)' : 'rgba(110,150,220,0.25)'; g.fillRect(R() * w, R() * h, 6 + R() * 18, 1.5); }
-    g.fillStyle = '#a7b0bf'; for (const [x, y, rw] of [[40, 70, 70], [210, 150, 95], [380, 50, 60]]) g.fillRect(x, y, rw, 34);
-  }, { repeat: true });
-  yield;
-  // ceiling tile: 2 x 2 tiles of 0.6 m (256 px = 1.2 m)
-  const tile = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#efeeea'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1400; i++) { g.fillStyle = 'rgba(120,118,110,0.10)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
-    g.fillStyle = '#cfcdc6'; g.fillRect(0, 0, w, 3); g.fillRect(0, h / 2 - 1, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w / 2 - 1, 0, 3, h);
-  });
-  // mural: teal, double height, currency symbols (512 x 640 = 6.8 m x 8.9 m)
-  const mural = canvasTex(512, 640, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1d4855'); gr.addColorStop(0.5, '#2b6670'); gr.addColorStop(1, '#183f4c');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(160,220,215,0.12)'; g.lineWidth = 1.5;
-    for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 18); g.stroke(); }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    const sy = ['$', '€', '£', '¥', '₹', '₩', '元', '¢', '₿', '₣'];
-    for (let i = 0; i < 34; i++) {
-      const s = 40 + R() * 120; g.font = `600 ${s | 0}px Georgia, "Times New Roman", serif`;
-      g.fillStyle = `rgba(${140 + (R() * 60) | 0},${200 + (R() * 40) | 0},${195 + (R() * 40) | 0},${0.18 + R() * 0.3})`;
-      g.fillText(sy[(R() * sy.length) | 0], R() * w, R() * h);
-    }
-    g.fillStyle = 'rgba(210,240,235,0.10)'; g.beginPath(); g.ellipse(360, 330, 70, 95, 0, 0, Math.PI * 2); g.fill(); g.fillRect(270, 420, 180, 220);
-  }, { repeat: false });
-  yield;
-  // fabric weave (tinted by vertex colour)
-  const weave = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { g.fillStyle = ((x + y) / 4) % 2 ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.12)'; g.fillRect(x, y, 4, 2); }
-  });
-  // starburst upholstery (tub chairs)
-  const star = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#2d5fae'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 14; i++) {
-      const x = R() * w, y = R() * h, r = 14 + R() * 24, col = ['#7fd0e6', '#f0f4f8', '#b9d94a', '#1b3f86'][i % 4];
-      g.strokeStyle = col; g.lineWidth = 2.5;
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
-    }
-  });
-  // circle lattice (alpha): overlapping rings, 0.45 m tile
-  const lattice = canvasTex(128, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 7;
-    for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]]) { g.beginPath(); g.arc(x, y, w * 0.42, 0, Math.PI * 2); g.stroke(); }
-    g.beginPath(); g.arc(w / 2, h / 2, w * 0.18, 0, Math.PI * 2); g.stroke();
-  });
-  // pebbles
-  const pebble = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#5a5a58'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 160; i++) { const v = 110 + ((R() * 110) | 0); g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.beginPath(); g.ellipse(R() * w, R() * h, 3 + R() * 5, 2 + R() * 4, R() * 3, 0, Math.PI * 2); g.fill(); }
-  });
-  // sign atlas: Purdue screen (top 288 rows), Daniels poster, Drawing Room poster, team-room slide (bottom row)
-  const sign = canvasTex(512, 512, (g) => {
+  // picture atlas, 1024 x 768 (canvas px, y down): sign 0,0 512x512 | mural 512,0 512x512 (drawn 512 x 640, squeezed 0.8 so
+  // the texel aspect matches the 6.8 x 8.9 m wall) | donor 0,512 512x256 | starburst 512,512 256x256 (1 m) | free 768,512
+  const AT = sheet(1024, 768);
+  const cell = (x, y, w, h, sy, draw) => { const { g } = AT; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.scale(1, sy); draw(g, w, h / sy); g.restore(); };
+  /** atlas clone showing cell (x, y, w, h) over uv 0..1 (canvas textures are flipY: v = 1 is canvas row 0) */
+  const atl = (x, y, w, h) => { const t = clone(AT.t); t.repeat.set(w / AT.w, h / AT.h); t.offset.set(x / AT.w, 1 - (y + h) / AT.h); return t; };
+  // sign: Purdue screen (top 288 rows), Daniels poster, Drawing Room poster, team-room slide, room-number plaques (bottom row)
+  cell(0, 0, 512, 512, 1, (g) => {
     g.fillStyle = '#0d0e10'; g.fillRect(0, 0, 512, 288);
     const gr = g.createLinearGradient(0, 0, 512, 288); gr.addColorStop(0, 'rgba(207,185,145,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 512, 288);
@@ -228,27 +204,97 @@ function* materialSteps() {
     g.fillStyle = '#16171a'; g.font = 'bold 19px Georgia, serif'; g.fillText('Krannert', 192, 350); g.fillText('Drawing', 192, 378); g.fillText('Room', 192, 406);
     g.font = '11px Helvetica, Arial, sans-serif'; g.fillText('PURDUE BUSINESS', 192, 470);
     // team-room slide (x 256..512)
-    g.fillStyle = '#1e3f7a'; g.fillRect(256, 288, 256, 224); g.fillStyle = '#ffffff';
-    g.font = 'bold 20px Helvetica, Arial, sans-serif'; g.fillText('Team Project', 384, 330);
-    for (let i = 0; i < 5; i++) g.fillRect(290, 360 + i * 22, 140 + ((i * 37) % 50), 6);
-  }, { repeat: false });
+    g.fillStyle = '#1e3f7a'; g.fillRect(256, 288, 256, 178); g.fillStyle = '#ffffff';
+    g.font = 'bold 20px Helvetica, Arial, sans-serif'; g.fillText('Team Project', 384, 322);
+    for (let i = 0; i < 5; i++) g.fillRect(290, 346 + i * 22, 140 + ((i * 37) % 50), 6);
+    // room-number plaques (x 256 + 64k, y 470..512): plan room numbers only, no occupant names
+    ['105A', '105B', '116', '117'].forEach((t, k) => {
+      const x = 256 + 64 * k;
+      g.fillStyle = '#cfb991'; g.fillRect(x + 1, 471, 62, 40);
+      g.fillStyle = '#1a1c20'; g.fillRect(x + 4, 474, 56, 34);
+      g.fillStyle = '#ffffff'; g.font = 'bold 20px Helvetica, Arial, sans-serif'; g.fillText(t, x + 32, 492);
+    });
+  });
   yield;
-  // terrazzo: polished cream matrix with fine tan/white/grey chips (photo 4351; 512 px = 2 m)
-  const terr = canvasTex(512, 512, (g, w, h) => {
+  // donor wall: navy panel, gold title, rows of names (512 x 256 = 3.9 m x 1.95 m)
+  cell(0, 512, 512, 256, 1, (g, w, h) => {
+    g.fillStyle = '#16233f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#cfb991'; g.fillRect(24, 22, w - 48, 3); g.fillRect(24, 64, w - 48, 1.5);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 24px Georgia, serif'; g.fillText('THE KRANNERT DRAWING ROOM', w / 2, 44);
+    g.font = '600 10px Helvetica, Arial, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.85)';
+    const N = ['Krannert', 'Daniels', 'Rawls', 'Jerry S. Rawls', 'Class of 1975', 'Class of 1988', 'Ross', 'Young', 'Mitchell', 'Purdue Research Foundation', 'Mackey', 'Lilly Endowment', 'Hockema', 'Boilermaker Fund', 'Elliott', 'Dauch', 'Stewart', 'Hicks', 'Lambert', 'Mollenkopf'];
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) g.fillText(N[(r * 4 + c * 3 + r) % N.length], 72 + c * 123, 90 + r * 22);
+    g.fillStyle = '#cfb991'; g.fillRect(24, h - 22, w - 48, 2);
+  });
+  // starburst upholstery (tub chairs): 256 px = 1 m (box uv is metres, the biggest face 0.68 m), the old 0.625 m density
+  cell(512, 512, 256, 256, 1, (g, w, h) => {
+    g.fillStyle = '#2d5fae'; g.fillRect(0, 0, w, h);
+    g.lineWidth = 1.6;
+    for (let i = 0; i < 36; i++) {
+      const x = R() * w, y = R() * h, r = (14 + R() * 24) / 1.6, col = ['#7fd0e6', '#f0f4f8', '#b9d94a', '#1b3f86'][i % 4];
+      g.strokeStyle = col;
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+    }
+  });
+  yield;
+  // mural: teal, double height, currency symbols (drawn 512 x 640 = 6.8 m x 8.9 m)
+  cell(512, 0, 512, 512, 0.8, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1d4855'); gr.addColorStop(0.5, '#2b6670'); gr.addColorStop(1, '#183f4c');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(160,220,215,0.12)'; g.lineWidth = 1.5;
+    for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 18); g.stroke(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // only glyphs Georgia / Times carry: a fallback-font glyph (rupee, won, yuan, bitcoin) costs a ~45 ms font search
+    const sy = ['$', '€', '£', '¥', '¢'];
+    for (let i = 0; i < 34; i++) {
+      const s = 40 + R() * 120; g.font = `600 ${s | 0}px Georgia, "Times New Roman", serif`;
+      g.fillStyle = `rgba(${140 + (R() * 60) | 0},${200 + (R() * 40) | 0},${195 + (R() * 40) | 0},${0.18 + R() * 0.3})`;
+      g.fillText(sy[(R() * sy.length) | 0], R() * w, R() * h);
+    }
+    g.fillStyle = 'rgba(210,240,235,0.10)'; g.beginPath(); g.ellipse(360, 330, 70, 95, 0, 0, Math.PI * 2); g.fill(); g.fillRect(270, 420, 180, 220);
+  });
+  AT.t = AT.tex(false);
+  const sign = atl(0, 0, 512, 512), mural = atl(512, 0, 512, 512), donor = atl(0, 512, 512, 256), star = atl(512, 512, 256, 256);
+  yield;
+  // ceiling tile: 2 x 2 tiles of 0.6 m (256 px = 1.2 m)
+  const tile = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#efeeea'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { g.fillStyle = 'rgba(120,118,110,0.10)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.fillStyle = '#cfcdc6'; g.fillRect(0, 0, w, 3); g.fillRect(0, h / 2 - 1, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w / 2 - 1, 0, 3, h);
+  });
+  // circle lattice (alpha): overlapping rings, 0.45 m tile
+  const lattice = canvasTex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 7;
+    for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]]) { g.beginPath(); g.arc(x, y, w * 0.42, 0, Math.PI * 2); g.stroke(); }
+    g.beginPath(); g.arc(w / 2, h / 2, w * 0.18, 0, Math.PI * 2); g.stroke();
+  });
+  yield;
+  // terrazzo: polished cream matrix with fine tan/white/grey chips (photo 4351; 512 px = 2 m), in two steps
+  const tz = sheet(512, 512);
+  const C = ['#c9b99c', '#f6f2e8', '#a99a82', '#bfae90', '#d8ccb4', '#8a7f70', '#efe6d4'];
+  const chips = (n) => { const { g, w, h } = tz; for (let i = 0; i < n; i++) { g.fillStyle = C[(R() * (R() < 0.04 ? 7 : 5)) | 0]; const s = 1 + R() * R() * 3.2; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); } };
+  {
+    const { g, w, h } = tz;
     g.fillStyle = '#ede7dd'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,250,238,0.10)' : 'rgba(190,176,150,0.08)'; g.beginPath(); g.ellipse(R() * w, R() * h, 30 + R() * 70, 20 + R() * 50, R() * 3, 0, Math.PI * 2); g.fill(); }
-    const C = ['#c9b99c', '#f6f2e8', '#a99a82', '#bfae90', '#d8ccb4', '#8a7f70', '#efe6d4'];
-    for (let i = 0; i < 9000; i++) { g.fillStyle = C[(R() * (R() < 0.04 ? 7 : 5)) | 0]; const s = 1 + R() * R() * 3.2; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
-  });
+    chips(4500);
+  }
+  yield;
+  chips(4500);
+  const terr = tz.tex();
   yield;
   rep(terr, 1 / 2);
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   rep(print, 2);
-  rep(carpet, 1 / 3); rep(tile, 1 / 1.2); rep(weave, 2); rep(star, 1.6); rep(lattice, 1 / 0.45); rep(pebble, 1 / 0.4);
+  rep(carpet, 1 / 3); rep(tile, 1 / 1.2); rep(lattice, 1 / 0.45);
+  // runner quads carry uv = metres / 4 along, 0..1 across the 1.5 m strip: the carpet's 3 m tile at the same scale
+  const band = rep(clone(carpet), 4 / 3, 1.5 / 3);
+  // pebbles: the terrazzo at 1 m (chips 2..12 mm), tinted mid-grey
+  const pebble = rep(clone(terr), 1);
   const M = {
     terr: std({ map: terr, roughness: 0.22, envMapIntensity: 0.25, emissive: 0x26221d }),
-    carpet: std({ map: carpet, roughness: 1 }),
-    band: std({ map: band, roughness: 1 }),
+    carpet: std({ map: carpet, color: 0xc8d4ec, roughness: 1 }), // cool tint: the warm cans grey the field otherwise
+    band: std({ map: band, color: 0x4d8ef0, roughness: 1 }),
     tile: std({ map: tile, roughness: 0.9, emissive: 0x38342d }),
     vc: std({ vertexColors: true, roughness: 0.85, emissive: 0x1c1915 }),
     // bright room finishes behind the team-room glass (same program as vc: only the emissive colour differs)
@@ -256,7 +302,7 @@ function* materialSteps() {
     print: std({ vertexColors: true, map: print, roughness: 0.95, emissive: 0x0c0a08 }),
     donor: std({ map: donor, emissiveMap: donor, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
     vcS: std({ vertexColors: true, roughness: 0.35, metalness: 0.6 }),
-    fab: std({ vertexColors: true, map: weave, roughness: 0.95, emissive: 0x080808 }),
+    fab: std({ vertexColors: true, map: print, roughness: 0.95, emissive: 0x080808 }),
     star: std({ map: star, roughness: 0.95 }),
     mural: std({ map: mural, emissiveMap: mural, emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.55 }),
     wood: std({ map: maple, color: 0xffd6a0, roughness: 0.5, emissive: 0x1a0d04 }),
@@ -267,7 +313,7 @@ function* materialSteps() {
     frost: std({ color: 0xf2f4f5, transparent: true, opacity: 0.42, roughness: 0.3, depthWrite: false }),
     lattice: std({ map: lattice, alphaTest: 0.5, color: 0xf0f0ee, metalness: 0.3, roughness: 0.45 }),
     sign: std({ map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 }),
-    pebble: std({ map: pebble, roughness: 0.9 }),
+    pebble: std({ map: pebble, color: 0x8f8c86, roughness: 0.9 }),
   };
   for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = 'kran_int_' + k; if (k !== 'glass' && k !== 'light' && k !== 'frost') m.userData.interior = true; }
   return M;
@@ -286,14 +332,14 @@ export function krannertInterior() {
   let steps = null, warmM = null, building = null;
   const step = () => { if (warmM) return; steps ??= materialSteps(); const r = steps.next(); if (r.done) warmM = r.value; };
   const interior = {
-    anchor: [278, 390], radius: 120, show: 40,
-    entrances: [[265.9, 383.0, 1.2], [252, 383.0, 1.2], [285, 383.0, 1.2]],
-    warm: Array.from({ length: 9 }, () => step),
+    anchor: [279, 394], radius: 120, show: 40,
+    entrances: [[268.05, 383.0, 1.2], [285.4, 383.0, 1.2], [280.6, 405.4, 1.2], [272.5, 405.4, 1.2]],
+    warm: Array.from({ length: 12 }, () => step),
     build: () => (building ??= (async () => {
       while (!warmM) step();
       const materialsReady = warmM;
       const K = createInterior({ ...o, meshOnly: true, materials: materialsReady });
-      await runPlan(plan(K, false), 6);
+      await runPlan(plan(K, false), 4);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // no sun shadow inside (collider-only shell)
@@ -320,95 +366,215 @@ function* plan(K, dry) { // world: generator (kit runPlan)
   const hitR = (cx, cz, sx, sz, ry, y0, y1, op = {}) => hitP([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => L(cx, cz, ry, (a * sx) / 2, (b * sz) / 2)), y0, y1, op);
   const fl = { noNav: true };
   const dl = (x, z, y, r = 0.12) => { if (dry) return; const Lt = B('light'); for (let i = 0; i < 8; i++) { const a1 = (i / 8) * Math.PI * 2, a0 = ((i + 1) / 8) * Math.PI * 2; tn(Lt, [x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, -1, 0]); } };
-
-  // ---------------------------------------------------------------- floors (+ the floor collider)
-  Q('terr', 'y', FL, XLB, XC, ZI, ZS1, 1);
-  Q('terr', 'y', FL, DOOR[0], DOOR[1], ZW, ZI, 1); // threshold
-  Q('terr', 'y', FL, XC, XE0, 385.4, 389.6, 1); // lobby -> east wing opening
-  Q('carpet', 'y', FL, XA, XLB, ZI, ZLS, 1);
-  Q('carpet', 'y', FL, XE0, XE1, ZI, ZS1, 1);
-  Q('band', 'y', FL + 0.004, XE0, 295.6, 392.6, 394.4, 1, null, [[XE0 / 4, 0], [295.6 / 4, 0], [295.6 / 4, 1], [XE0 / 4, 1]]);
-  Q('band', 'y', FL + 0.004, 293.0, 295.6, 386.2, 392.6, 1, null, [[386.2 / 4, 0], [386.2 / 4, 1], [392.6 / 4, 1], [392.6 / 4, 0]]); // bar aisle (photo 4383)
-  Q('band', 'y', FL + 0.004, 252.0, XLB, 391.3, 393.1, 1, null, [[0, 0], [5.5 / 4, 0], [5.5 / 4, 1], [0, 1]]);
-  Q('vc', 'y', FL + 0.005, 264.2, 267.6, ZI, 385.6, 1, MAT); // walk-off mat
-  hit(XA, ZW, XE1, ZS1, -0.3, FL, fl);
-
-  yield;
-  // ---------------------------------------------------------------- north wall (inner face), reveals, glass, door
-  const holesN = [...WIN.map(([a, b]) => [a, 1.0, b, 3.9]), ...GRL.map(([a, b]) => [a, 0.25, b, 3.7]), [DOOR[0], 0, DOOR[1], 3.9], [NARROW[0], 0.3, NARROW[1], 3.7]];
-  if (!dry) {
-    wallRect(B('vc'), 'z', ZI, XA, XE1, FL, CB, holesN, 1, WH);
+  /** texture-region quad (reg [u0, v0, u1, v1]) that reads unmirrored from the front: u runs right-to-left on -z / +x faces */
+  const SQ = (k, axis, c, u0, u1, v0, v1, n, reg = [0, 0, 1, 1]) => {
+    const [a, b, e, d] = reg, flip = (axis === 'z' && n < 0) || (axis === 'x' && n > 0);
+    Q(k, axis, c, u0, u1, v0, v1, n, null, flip ? [[e, b], [a, b], [a, d], [e, d]] : [[a, b], [e, b], [e, d], [a, d]]);
+  };
+  /** axis-aligned box given along a wall: plane coordinate c0..c1 on `axis`, u0..u1 along the wall */
+  const fxA = (axis, c0, c1, u0, u1, y0, y1, k, col) => (axis === 'x' ? fx(Math.min(c0, c1), y0, u0, Math.max(c0, c1), y1, u1, k, col) : fx(u0, y0, Math.min(c0, c1), u1, y1, Math.max(c0, c1), k, col));
+  /** closed door leaf on the wall plane axis = c (facing n), u0..u1 along it: leaf, dark frame, lever */
+  const shut = (axis, c, u0, u1, n, k = 'wood', col, y0 = FL, h = 2.25) => {
+    const d = c + n * 0.02;
+    Q(k, axis, d, u0, u1, y0, y0 + h, n, col);
+    fxA(axis, c, d + n * 0.01, u0 - 0.07, u0, y0, y0 + h + 0.07, 'vc', DST); fxA(axis, c, d + n * 0.01, u1, u1 + 0.07, y0, y0 + h + 0.07, 'vc', DST);
+    fxA(axis, c, d + n * 0.01, u0, u1, y0 + h, y0 + h + 0.07, 'vc', DST);
+    fxA(axis, d, d + n * 0.06, u1 - 0.2, u1 - 0.08, y0 + 1.0, y0 + 1.04, 'vcS', STEEL);
+  };
+  const shut2 = (axis, c, u0, u1, n, k, col, y0, h) => { const m = (u0 + u1) / 2; shut(axis, c, u0, m - 0.005, n, k, col, y0, h); shut(axis, c, m + 0.005, u1, n, k, col, y0, h); };
+  /** reveals of the holes [a, v0, b, v1] in a z wall, from the inner face zi to the plane zo(hole) */
+  const revealsZ = (holes, zi, zo) => {
+    if (dry) return;
     const V = B('vc');
-    for (const [a, v0, b, v1] of holesN) {
-      const z0 = a === DOOR[0] ? ZW : ZG - 0.02, y0 = Math.max(FL, v0);
-      qn(V, [a, y0, z0], [a, y0, ZI], [a, v1, ZI], [a, v1, z0], [1, 0, 0], undefined, WH);
-      qn(V, [b, y0, z0], [b, y0, ZI], [b, v1, ZI], [b, v1, z0], [-1, 0, 0], undefined, WH);
-      qn(V, [a, v1, z0], [b, v1, z0], [b, v1, ZI], [a, v1, ZI], [0, -1, 0], undefined, WH);
-      if (y0 > FL + 0.01) qn(V, [a, y0, z0], [b, y0, z0], [b, y0, ZI], [a, y0, ZI], [0, 1, 0], undefined, WH);
+    for (const h of holes) {
+      const [a, v0, b, v1] = h, z0 = zo(h), y0 = Math.max(FL, v0);
+      qn(V, [a, y0, z0], [a, y0, zi], [a, v1, zi], [a, v1, z0], [1, 0, 0], undefined, WH);
+      qn(V, [b, y0, z0], [b, y0, zi], [b, v1, zi], [b, v1, z0], [-1, 0, 0], undefined, WH);
+      qn(V, [a, v1, z0], [b, v1, z0], [b, v1, zi], [a, v1, zi], [0, -1, 0], undefined, WH);
+      if (y0 > FL + 0.01) qn(V, [a, y0, z0], [b, y0, z0], [b, y0, zi], [a, y0, zi], [0, 1, 0], undefined, WH);
     }
-    const G = B('glass');
-    for (const [a, b] of WIN) aq(G, 'z', ZG, a, b, 1.0, 3.9, 1);
-    aq(G, 'z', ZG, NARROW[0], NARROW[1], 0.3, 3.7, 1);
-    for (const [a, b] of GRL) { aq(G, 'z', ZG, a, b, 0.25, 3.7, 1); aq(B('lattice'), 'z', 383.62, a, b, 0.25, 3.7, 1, [[0, 0], [b - a, 0], [b - a, 3.45], [0, 3.45]]); }
-    // door: fixed outer leaves, centre pair swung open inward; transom glass; frames
-    aq(G, 'z', ZD, 263.85, 264.85, FL, 2.4, 1); aq(G, 'z', ZD, 266.95, 267.95, FL, 2.4, 1);
-    aq(G, 'x', 264.9, ZD, ZD + 1.0, FL, 2.4, 1); aq(G, 'x', 266.9, ZD, ZD + 1.0, FL, 2.4, 1);
-    aq(G, 'z', ZD, DOOR[0], DOOR[1], 2.45, 3.85, 1);
-  }
-  { const S = 'vcS', y1 = 3.9;
-    for (const x of [DOOR[0], 264.85, 266.95, DOOR[1] - 0.05]) fx(x, FL, ZD - 0.04, x + 0.05, y1, ZD + 0.04, S, STEEL);
-    fx(DOOR[0], 2.4, ZD - 0.04, DOOR[1], 2.46, ZD + 0.04, S, STEEL); fx(DOOR[0], y1 - 0.05, ZD - 0.04, DOOR[1], y1, ZD + 0.04, S, STEEL);
-    for (const x of [264.88, 266.92]) { fx(x - 0.03, FL, ZD + 0.95, x + 0.03, 2.4, ZD + 1.02, S, STEEL); fx(x - 0.03, 2.34, ZD, x + 0.03, 2.4, ZD + 1.0, S, STEEL); beam(S, [x, 0.9, ZD + 0.85], [x, 1.6, ZD + 0.85], 0.03, STEEL); }
-  }
-  hit(DOOR[0], ZW, 264.85, ZI, 0, 2.4); hit(266.95, ZW, DOOR[1], ZI, 0, 2.4);
-  hit(264.86, ZD, 264.94, ZD + 1.0, 0, 2.4); hit(266.86, ZD, 266.94, ZD + 1.0, 0, 2.4);
-
-  yield;
-  // ---------------------------------------------------------------- window bars, piers, drum lamps, linear pendants
-  for (const [a, b] of PIERS) { fx(a, FL, ZI, b, CB, 384.3, 'vc', PIER); hit(a, ZI, b, 384.3, 0, CB); }
+  };
+  /** glass door pair in a storefront at z (a..b), both leaves swung open 90 degrees toward d (+-1 in z); transom, frame */
+  const doorPair = (z, a, b, d) => {
+    const w = (b - a) / 2, z1 = z + d * w, za = Math.min(z, z1), zb = Math.max(z, z1);
+    if (!dry) {
+      const G = B('glass');
+      for (const x of [a + 0.05, b - 0.05]) aq(G, 'x', x, za, zb, FL + 0.08, 2.32, 1);
+      aq(G, 'z', z, a, b, 2.46, 3.85, 1); // transom
+    }
+    for (const x of [a, b - 0.05]) fx(x, FL, z - 0.04, x + 0.05, 3.9, z + 0.04, 'vcS', STEEL);
+    fx(a, 2.4, z - 0.04, b, 2.46, z + 0.04, 'vcS', STEEL); fx(a, 3.85, z - 0.04, b, 3.9, z + 0.04, 'vcS', STEEL);
+    for (const x of [a + 0.05, b - 0.05]) {
+      fx(x - 0.03, FL, Math.min(z1, z1 - d * 0.06), x + 0.03, 2.4, Math.max(z1, z1 - d * 0.06), 'vcS', STEEL); // free stile
+      fx(x - 0.03, 2.32, za, x + 0.03, 2.4, zb, 'vcS', STEEL); fx(x - 0.03, FL, za, x + 0.03, FL + 0.1, zb, 'vcS', STEEL);
+      beam('vcS', [x + (x < (a + b) / 2 ? 0.06 : -0.06), 0.95, z + d * w * 0.8], [x + (x < (a + b) / 2 ? 0.06 : -0.06), 1.55, z + d * w * 0.8], 0.03, STEEL);
+      hit(x - 0.04, za, x + 0.04, zb, 0, 2.4); // open leaf
+    }
+  };
   const stool = (x, z, ry, h = 0.75) => {
     rb(x, h, z, 0.38, 0.05, 0.36, ry, 'vc', TEAL);
     const bk = L(x, z, ry, 0, 0.17); rb(bk[0], h + 0.2, bk[1], 0.36, 0.34, 0.04, ry, 'vc', TEAL);
     beam('vcS', [x, FL, z], [x, h - 0.03, z], 0.05, STEEL);
     rb(x, FL + 0.01, z, 0.4, 0.02, 0.4, ry, 'vcS', DST); rb(x, h - 0.45, z, 0.34, 0.02, 0.34, ry, 'vcS', STEEL);
   };
-  WIN.forEach(([a, b]) => {
+  /** chair whose front is local +z */
+  const chair = (cx, cz, ry, col) => {
+    rb(cx, 0.45, cz, 0.44, 0.06, 0.42, ry, 'vc', col); const bk = L(cx, cz, ry, 0, -0.2); rb(bk[0], 0.75, bk[1], 0.44, 0.5, 0.05, ry, 'vc', col);
+    beam('vcS', [cx, FL, cz], [cx, 0.42, cz], 0.04, STEEL);
+  };
+  /** wall display facing -x on the plane x = xw, black bezel, glowing team-project slide */
+  const wallScreen = (xw, z0, z1) => {
+    fx(xw - 0.04, 1.3, z0, xw - 0.005, 2.05, z1, 'vc', BLK);
+    SQ('sign', 'x', xw - 0.042, z0 + 0.04, z1 - 0.04, 1.34, 2.01, -1, T_SLIDE);
+  };
+  /** white drum pendant (lit underside) on a cable from the ceiling at yc */
+  const pendant = (x, z, yc) => {
+    CY('shade', x, z, 0.24, 2.12, 2.32, 12); Q('light', 'y', 2.118, x - 0.15, x + 0.15, z - 0.15, z + 0.15, -1);
+    beam('vcS', [x, 2.32, z], [x, yc, z], 0.012, DST);
+  };
+  /** seat-height stools (front local -z) along a window counter a..b at z, facing ry */
+  const counterStools = (a, b, z, ry) => { for (const f of [1 / 6, 1 / 2, 5 / 6]) stool(a + (b - a) * f, z, ry); };
+
+  // ---------------------------------------------------------------- floors (+ the floor collider)
+  // terrazzo: thresholds, vestibule, lobby (x < 273), corridor stub; carpet in the 105 Commons east of x 273
+  Q('terr', 'y', FL, XV, 273.0, ZI, ZSI, 1);
+  Q('terr', 'y', FL, XJ, XV, ZJ1, ZJ2, 1);
+  Q('terr', 'y', FL, XW0, XV, ZJ2, ZSI, 1);
+  Q('terr', 'y', FL, HX0, XW0, HZ0, HZ1, 1);
+  for (const [a, b] of DP) Q('terr', 'y', FL, a, b, ZW, ZI, 1);
+  Q('carpet', 'y', FL, 273.0, XEC, ZI, ZSI, 1);
+  for (const [z0, z1] of [[389.7, 391.2], [397.4, 398.9]]) Q('band', 'y', FL + 0.004, 274.0, 291.4, z0, z1, 1, null, [[274.0 / 4, 0], [291.4 / 4, 0], [291.4 / 4, 1], [274.0 / 4, 1]]);
+  Q('vc', 'y', FL + 0.005, XV + 0.25, VX1 - 0.25, ZI + 0.1, VZ - 0.2, 1, MAT); // walk-off mat in the vestibule
+  hit(HX0, ZW, XEC, ZSI, -0.3, FL, fl);
+
+  yield;
+  // ---------------------------------------------------------------- north wall (inner face), reveals, glass, door pairs
+  const holesN = [...DP.map(([a, b]) => [a, 0, b, 3.9]), [GRL[0], 0.25, GRL[1], 3.7], ...WIN.map(([a, b]) => [a, 1.0, b, 3.9])];
+  if (!dry) {
+    wallRect(B('vc'), 'z', ZI, XV, XEC, FL, CB, holesN, 1, WH);
+    const G = B('glass');
+    for (const [a, b] of WIN) aq(G, 'z', ZG, a, b, 1.0, 3.9, 1);
+    aq(G, 'z', ZG, GRL[0], GRL[1], 0.25, 3.7, 1);
+    aq(B('lattice'), 'z', 383.62, GRL[0], GRL[1], 0.25, 3.7, 1, [[0, 0], [GRL[1] - GRL[0], 0], [GRL[1] - GRL[0], 3.45], [0, 3.45]]);
+  }
+  revealsZ(holesN, ZI, (h) => (h[1] === 0 ? ZW : ZG - 0.02));
+  for (const [a, b] of DP) { doorPair(ZD, a, b, 1); fx(a, FL, ZD - 0.04, b, 0.02, ZI, 'vcS', DST); } // outer pairs (1H02), sill
+  for (const [a, b] of PIERS) { fx(a, FL, ZI, b, CB, 384.29, 'vc', PIER); hit(a, ZI, b, 384.29, 0, CB); }
+  // window bars: grey base, quartz top, frosted dividers, drum lamp, linear pendant; stools at the outer two (photo 4351)
+  WIN.forEach(([a, b], i) => {
     fx(a, FL, ZI, b, 1.02, 384.22, 'vc', GRY); fx(a, 1.02, ZI, b, 1.07, 384.3, 'vc', QZ);
     hit(a, ZI, b, 384.3, 0, 1.07);
     for (const f of [1 / 3, 2 / 3]) { const x = a + (b - a) * f; fx(x - 0.01, 1.07, ZI + 0.02, x + 0.01, 1.55, 384.2, 'frost'); }
-    for (const f of [1 / 6, 1 / 2, 5 / 6]) stool(a + (b - a) * f, 384.75, 0);
-    // drum lamp at the west end; linear pendant along the windows (photo 4351)
+    if (i !== 1) counterStools(a, b, 384.75, 0);
     const lx = a + 0.32; beam('vcS', [lx, 1.07, 384.0], [lx, 1.32, 384.0], 0.03, STEEL); CY('shade', lx, 384.0, 0.21, 1.32, 1.68, 10);
     fx(a + 0.25, 3.2, 385.85, b - 0.25, 3.26, 385.95, 'vc', WH); Q('light', 'y', 3.199, a + 0.28, b - 0.28, 385.86, 385.94, -1);
     for (const x of [a + 0.6, b - 0.6]) beam('vcS', [x, 3.26, 385.9], [x, CE, 385.9], 0.012, DST);
   });
 
   yield;
-  // ---------------------------------------------------------------- ceilings: black window band, tile, lobby plaster, downlights
-  Q('vc', 'y', CB, XA, XE1, ZI, ZB, -1, BLK);
-  Q('vc', 'z', ZB, XA, XE1, CE, CB, -1, WH);
-  Q('tile', 'y', CE, XA, XLB, ZB, ZLS, -1);
-  const COF = [[270.6, 386.4, 274.4, 390.4], [275.6, 386.4, 281.0, 390.4], [283.0, 386.4, 288.4, 390.4]];
-  if (!dry) wallRect(B('tile'), 'y', CE, XE0, XE1, ZB, ZS1, COF, -1);
-  Q('vc', 'y', CE, XLB, XC, ZB, CZ0, -1, WH);
-  Q('vc', 'y', CE, XLB, VX0, CZ0, ZS1, -1, WH);
-  Q('vc', 'y', CE, VX0, XC, CZ1, ZS1, -1, WH);
-  const NA = 14, ax = (i) => VX0 + ((CX0 - VX0) * i) / NA;
-  for (let i = 0; i < NA; i++) {
-    const x0 = ax(i), x1 = ax(i + 1), z0 = zArc(x0), z1 = zArc(x1), n = [-(z1 - z0), 0, x1 - x0];
-    QN('vc', [x0, CE, CZ0], [x1, CE, CZ0], [x1, CE, z1], [x0, CE, z0], [0, -1, 0], WH); // arc fill
-    QN('vc', [x0, 3.4, z0], [x1, 3.4, z1], [x1, CE, z1], [x0, CE, z0], n, NAV); // navy downstand
-    QN('vc', [x0, 3.4, z0 - 0.08], [x1, 3.4, z1 - 0.08], [x1, 3.4, z1], [x0, 3.4, z0], [0, -1, 0], NAV);
-    QN('vc', [x0, CE, z0], [x1, CE, z1], [x1, CE2, z1], [x0, CE2, z0], n, WH); // void fascia to the upper ceiling
+  // ---------------------------------------------------------------- 1H02 vestibule: inner storefront at VZ, east glass at VX1
+  {
+    const [[a0, b0], [a1, b1]] = DP, fixed = [[XV, a0], [b0, a1], [b1, VX1]];
+    if (!dry) { const G = B('glass'); for (const [a, b] of fixed) aq(G, 'z', VZ, a, b, FL, CE, -1); aq(G, 'x', VX1, ZI, VZ, FL, CE, 1); aq(G, 'x', VX1, ZI, ZB, CE, CB, 1); }
+    for (const [a, b] of DP) doorPair(VZ, a, b, 1);
+    for (const x of [XV, VX1 - 0.05]) fx(x, FL, VZ - 0.04, x + 0.05, CE, VZ + 0.04, 'vcS', STEEL);
+    for (const z of [ZI, VZ - 0.05]) fx(VX1 - 0.025, FL, z, VX1 + 0.025, CE, z + 0.05, 'vcS', STEEL);
+    fx(VX1 - 0.025, FL, ZI, VX1 + 0.025, 0.1, VZ, 'vcS', STEEL); fx(VX1 - 0.025, 2.4, ZI, VX1 + 0.025, 2.45, VZ, 'vcS', STEEL);
+    for (const [a, b] of fixed) { fx(a, FL, VZ - 0.04, b, 0.1, VZ + 0.04, 'vcS', STEEL); hit(a, VZ - 0.04, b, VZ + 0.04, 0, CE); }
+    for (const [a, b] of DP) hit(a, VZ - 0.04, b, VZ + 0.04, 2.4, CE, fl);
+    hit(VX1 - 0.04, ZI, VX1 + 0.04, VZ + 0.04, 0, CB);
   }
-  Q('vc', 'x', VX0, zArc(VX0), CZ1, 3.4, CE, 1, NAV); Q('vc', 'y', 3.4, VX0 - 0.08, VX0, zArc(VX0), CZ1, -1, NAV);
-  Q('wood', 'x', VX0 + 0.01, zArc(VX0), ZS1, CE, CE2, 1); // maple-clad void walls
-  for (let z = zArc(VX0) + 1.2; z < ZS1 - 0.2; z += 1.2) Q('vc', 'x', VX0 + 0.015, z - 0.012, z + 0.012, CE, CE2, 1, BLK);
-  Q('vc', 'z', CZ1, VX0, SCX, CE, L2, -1, WH); Q('vc', 'z', CZ1, SCX, CX0, CE, L2 - ST, -1, WH);
-  Q('wood', 'z', ZS1 - 0.01, VX0, CX0, L2, CE2, -1);
-  for (let x = VX0 + 1.2; x < CX0 - 0.2; x += 1.2) Q('vc', 'z', ZS1 - 0.015, x - 0.012, x + 0.012, L2, CE2, -1, BLK);
-  Q('vc', 'x', CX0, CZ1, ZS1, L2, CE2, -1, WH);
-  Q('tile', 'y', CE2, VX0, CX0, CZ0, ZS1, -1);
+
+  yield;
+  // ---------------------------------------------------------------- rooms 116 / 117 (closed), the blue wall, lattice screen
+  Q('vc', 'x', XV, ZI, ZJ1, FL, CB, 1, WH);
+  Q('vc', 'z', ZJ1, XJ, XV, FL, CE, 1, WH);
+  Q('vc', 'x', XJ, ZJ1, ZJ2, FL, CE, 1, WH);
+  Q('vc', 'z', ZJ2, XW0, XJ, FL, 3.4, 1, BLU); Q('vc', 'z', ZJ2, XW0, XJ, 3.4, CE, 1, NAV);
+  Q('vc', 'x', XW0, ZJ2, HZ0, FL, 3.4, 1, BLU); Q('vc', 'x', XW0, ZJ2, HZ0, 3.4, CE, 1, NAV);
+  hit(XW0, ZI, XV, ZJ1, 0, CB); hit(XW0, ZJ1, XJ, ZJ2, 0, CB);
+  shut('x', XV, 389.0, 389.85, 1); shut('x', XV, 390.2, 391.1, 1);
+  SQ('sign', 'x', XV + 0.012, 388.5, 388.82, 1.42, 1.63, 1, PLQ(2)); // 116
+  SQ('sign', 'z', ZJ1 + 0.012, 264.75, 265.07, 1.42, 1.63, 1, PLQ(3)); // 117
+  Q('lattice', 'x', 262.2, 392.7, 394.5, 0.3, 3.4, -1, null, [[0, 0], [1.8, 0], [1.8, 3.1], [0, 3.1]]);
+  fx(262.17, 0.25, 392.65, 262.23, 3.45, 392.7, 'vcS', STEEL); fx(262.17, 0.25, 394.5, 262.23, 3.45, 394.55, 'vcS', STEEL);
+  fx(262.17, 3.4, 392.65, 262.23, 3.45, 394.55, 'vcS', STEEL); fx(262.17, 0.25, 392.65, 262.23, 0.3, 394.55, 'vcS', STEEL);
+  beam('vcS', [262.2, 3.45, 393.6], [262.2, CE, 393.6], 0.02, STEEL);
+  hit(262.15, 392.65, 262.25, 394.55, 0, 3.45);
+
+  yield;
+  // ---------------------------------------------------------------- 1H01 corridor stub: lift, 1S02 door, corridor doors, poster
+  Q('vc', 'z', HZ0, HX0, XW0, FL, CE, 1, WH); Q('vc', 'z', HZ1, HX0, XW0, FL, CE, -1, WH); Q('vc', 'x', HX0, HZ0, HZ1, FL, CE, 1, WH);
+  Q('tile', 'y', CE, HX0, XW0, HZ0, HZ1, -1);
+  shut2('x', HX0, 395.9, 397.7, 1, 'vcS', GRY, FL, 2.4);
+  { const x0 = 258.1;
+    fx(x0, FL, HZ0, x0 + 1.4, 2.55, HZ0 + 0.05, 'vcS', STEEL);
+    Q('vcS', 'z', HZ0 + 0.055, x0 + 0.1, x0 + 0.69, FL, 2.4, 1, c3(0xa9adb1)); Q('vcS', 'z', HZ0 + 0.055, x0 + 0.71, x0 + 1.3, FL, 2.4, 1, c3(0xa9adb1));
+    fx(x0 + 1.5, 1.0, HZ0, x0 + 1.6, 1.25, HZ0 + 0.03, 'vcS', STEEL);
+  }
+  SQ('sign', 'z', HZ0 + 0.03, 259.95, 260.75, 0.75, 2.15, 1, T_DANIELS); fx(259.91, 0.71, HZ0, 260.79, 2.19, HZ0 + 0.025, 'vcS', DST);
+  shut('z', HZ1, 258.5, 259.45, -1, 'vcS', GRY); // 1S02
+  dl(259.3, 396.8, CE - 0.005);
+
+  yield;
+  // ---------------------------------------------------------------- stair hall (1S05 void): mural, downstands, fascias, upper walls
+  SQ('mural', 'x', XW0 + 0.01, HZ1, ZSI, FL, CE2, 1);
+  Q('vc', 'x', XW0 + 0.01, VZ0, HZ1, CE, CE2, 1, WH);
+  Q('vc', 'z', VZ0, XW0, VX, 3.4, CE, 1, NAV); Q('vc', 'y', 3.4, XW0, VX, VZ0 - 0.08, VZ0, -1, NAV);
+  Q('vc', 'z', VZ0, XW0, VX, CE, L2, 1, WH);
+  Q('vc', 'x', VX, VZ0, ZSB, 3.4, CE, -1, NAV); Q('vc', 'y', 3.4, VX, VX + 0.08, VZ0, ZSB, -1, NAV);
+  Q('vc', 'x', VX, VZ0, ZSB, CE, L2, -1, WH); Q('vc', 'x', VX, ZSB, ZSI, CB, L2, -1, WH);
+  Q('wood', 'x', VX - 0.01, VZ0, ZSI, L2, CE2, -1);
+  for (let z = VZ0 + 1.2; z < ZSI - 0.2; z += 1.2) Q('vc', 'x', VX - 0.015, z - 0.012, z + 0.012, L2, CE2, -1, BLK);
+  Q('wood', 'z', ZSI - 0.01, XW0, VX, CB, CE2, -1);
+  for (let x = XW0 + 1.2; x < VX - 0.2; x += 1.2) Q('vc', 'z', ZSI - 0.015, x - 0.012, x + 0.012, CB, CE2, -1, BLK);
+  Q('tile', 'y', CE2, XW0, VX, SZ0, ZSI, -1);
+  for (const [x, z] of [[262.4, 397.4], [266.8, 397.4], [262.4, 403.4], [266.8, 401.0], [264.2, 403.6]]) dl(x, z, CE2 - 0.005, 0.16);
+  // floor-2 landing stub (z SZ0..VZ0): Parrish Library doors (closed), Drawing Room poster, east door
+  Q('terr', 'y', L2, XW0, VX, SZ0, VZ0, 1);
+  hit(XW0, SZ0, VX, VZ0, L2 - ST, L2, fl);
+  if (!dry) wallRect(B('vc'), 'z', SZ0, XW0, VX, L2, CE2, [], 1, WH);
+  Q('vc', 'x', XW0 + 0.01, SZ0, VZ0, L2, CE2, 1, WH); Q('vc', 'x', VX - 0.01, SZ0, VZ0, L2, CE2, -1, WH);
+  shut2('z', SZ0, 263.4, 265.2, 1, 'wood', undefined, L2, 2.4);
+  SQ('sign', 'z', SZ0 + 0.03, 263.65, 264.95, L2 + 2.55, L2 + 2.95, 1, [0.0, 0.4375 + 0.2, 1, 0.4375 + 0.36]); // PURDUE band over the doors
+  SQ('sign', 'x', XW0 + 0.03, 396.8, 397.9, L2 + 0.55, L2 + 2.47, 1, T_DRAW); fx(XW0 + 0.01, L2 + 0.51, 396.76, XW0 + 0.025, L2 + 2.51, 397.94, 'vcS', DST);
+  shut('x', VX - 0.01, 396.85, 397.85, -1);
+  dl(264.3, 397.35, CE2 - 0.005, 0.16);
+
+  yield;
+  // ---------------------------------------------------------------- east wall (the 1S01 tower bulge), credenza, Purdue screen
+  { const P = [[XEC, ZI], [XEC, 386.4], [XEI, ZEN], [XEI, ZES], [XEC, 402.0], [XEC, ZSI]];
+    for (let i = 0; i + 1 < P.length; i++) { const [px, pz] = P[i], [qx, qz] = P[i + 1]; QN('vc', [px, FL, pz], [qx, FL, qz], [qx, CB, qz], [px, CB, pz], [-(qz - pz), 0, qx - px], WH); }
+    hitP([[XEI, ZEN], [XEC, 386.4], [XEC, 402.0], [XEI, ZES]], 0, CB);
+  }
+  shut2('x', XEI, 392.0, 393.8, -1, 'vcS', GRY, FL, 2.3); shut2('x', XEI, 394.6, 396.4, -1, 'vcS', GRY, FL, 2.3);
+  fx(XEI - 0.5, FL, 387.7, XEI, 0.74, 391.5, 'wood'); fx(XEI - 0.53, 0.74, 387.67, XEI, 0.77, 391.53, 'vc', QZ); hit(XEI - 0.53, 387.67, XEI, 391.53, 0, 0.77);
+  fx(XEI - 0.07, 1.3, 387.95, XEI, 3.15, 391.25, 'vc', BLK);
+  SQ('sign', 'x', XEI - 0.075, 388.0, 391.2, 1.35, 3.1, -1, T_PURDUE);
+
+  yield;
+  // ---------------------------------------------------------------- south wall: windows, closed doors, piers, counters
+  const holesS = [[SDOOR[0], 0, SDOOR[1], 3.4], [SBAY[0], 0, SBAY[1], 3.4], ...SWIN.map(([a, b]) => [a, 1.0, b, 3.9])];
+  if (!dry) { wallRect(B('vc'), 'z', ZSI, XW0, XEC, FL, CB, holesS, -1, WH); for (const [a, b] of SWIN) aq(B('glass'), 'z', ZSG, a, b, 1.0, 3.9, -1); }
+  revealsZ(holesS, ZSI, (h) => (h[1] === 0 ? ZSD : ZSG + 0.02));
+  for (const [a, b] of [SDOOR, SBAY]) { const m = (a + b) / 2; for (const x of [m - 0.25, m + 0.25]) beam('vcS', [x, 0.95, ZSD - 0.06], [x, 1.6, ZSD - 0.06], 0.03, STEEL); hit(a, ZSI, b, ZSD + 0.02, 0, 3.4); }
+  for (const [a, b] of SPIERS) { fx(a, FL, 404.26, b, CB, ZSI, 'vc', PIER); hit(a, 404.26, b, ZSI, 0, CB); }
+  { const [a, z0, b] = DPIER; fx(a, FL, z0, b, CE2, ZSI, 'vc', PIER); hit(a, z0, b, ZSI, 0, CE2); }
+  SWIN.forEach(([a, b]) => {
+    fx(a, FL, 404.2, b, 1.02, ZSI, 'vc', GRY); fx(a, 1.02, 404.12, b, 1.07, ZSI, 'vc', QZ); hit(a, 404.12, b, ZSI, 0, 1.07);
+    counterStools(a, b, 403.75, Math.PI);
+  });
+  // low wall closing the stair's south side (1.05 high)
+  { const p = [265.58, 403.38], q = [265.35, ZSI], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
+    rb((p[0] + q[0]) / 2, 0.535, (p[1] + q[1]) / 2, len, 1.03, 0.16, ry, 'vc', WH); hitR((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, len, 0.16, ry, 0, 1.05); }
+
+  yield;
+  // ---------------------------------------------------------------- ceilings: black window bands, tile, coffers, downlights
+  Q('vc', 'y', CB, XV, XEC, ZI, ZB, -1, BLK); Q('vc', 'z', ZB, XV, XEC, CE, CB, -1, WH);
+  Q('vc', 'y', CB, VX, XEC, ZSB, ZSI, -1, BLK); Q('vc', 'z', ZSB, VX, XEC, CE, CB, 1, WH);
+  const COF = [[275.2, 385.8, 281.4, 389.4], [283.4, 385.8, 289.6, 389.4], [275.2, 398.0, 281.4, 402.4], [283.4, 398.0, 289.6, 402.4]];
+  const ISL = [IX0, FN - 0.3, IX1, FS + 0.3];
+  if (!dry) wallRect(B('tile'), 'y', CE, XW0, XEC, ZB, ZSB, [[XW0, ZB, XV, ZJ1], [XW0, ZJ1, XJ, ZJ2], [XW0, VZ0, VX, ZSB], ISL, ...COF], -1);
   // coffers: black recess, maple slats (running east-west), LED lines
   for (const [x0, z0, x1, z1] of COF) {
     Q('vc', 'y', 3.92, x0, x1, z0, z1, -1, BLK);
@@ -416,296 +582,177 @@ function* plan(K, dry) { // world: generator (kit runPlan)
     for (let z = z0 + 0.08; z < z1 - 0.05; z += 0.11) fx(x0, 3.82, z, x1, 3.88, z + 0.07, 'wood');
     for (const z of [z0 + 0.03, z1 - 0.03]) Q('light', 'y', 3.915, x0 + 0.1, x1 - 0.1, z - 0.015, z + 0.015, -1);
   }
-  // lounge: suspended maple-slat cloud with LED edges over the deep lounge
-  const CL = [248.0, 391.4, 255.6, 395.6], CLY = 3.42;
-  { const [x0, z0, x1, z1] = CL;
-    Q('vc', 'y', CLY + 0.06, x0, x1, z0, z1, -1, BLK);
-    for (const [ax2, c, a, b, n] of [['z', z0, x0, x1, -1], ['z', z1, x0, x1, 1], ['x', x0, z0, z1, -1], ['x', x1, z0, z1, 1]]) Q('vc', ax2, c, a, b, CLY - 0.04, CLY + 0.06, n, BLK);
-    for (let z = z0 + 0.06; z < z1 - 0.05; z += 0.11) fx(x0 + 0.05, CLY - 0.03, z, x1 - 0.05, CLY + 0.03, z + 0.07, 'wood');
-    for (const z of [z0 + 0.12, z1 - 0.12]) Q('light', 'y', CLY - 0.035, x0 + 0.2, x1 - 0.2, z - 0.015, z + 0.015, -1);
-    for (const [x, z] of [[x0 + 0.3, z0 + 0.3], [x1 - 0.3, z0 + 0.3], [x0 + 0.3, z1 - 0.3], [x1 - 0.3, z1 - 0.3]]) beam('vcS', [x, CLY + 0.06, z], [x, CE, z], 0.01, DST);
-  }
-  for (let x = 246.4; x < XLB; x += 2.4) for (const z of [386.4, 388.8, 391.2, 393.6, 396.0]) {
-    if (x > CL[0] - 0.2 && x < CL[2] + 0.2 && z > CL[1] - 0.2 && z < CL[3] + 0.2) continue;
+  const inR = (x, z, [a, b, c, d], m = 0.25) => x > a - m && x < c + m && z > b - m && z < d + m;
+  for (let x = 262.4; x < XEC - 0.3; x += 2.4) for (let z = 386.2; z < ZSB; z += 2.4) {
+    if (COF.some((r) => inR(x, z, r)) || inR(x, z, ISL) || inR(x, z, BK) || inR(x, z, [XW0, VZ0 - 0.2, VX, ZSI]) || (x < XV + 0.3 && z < ZJ2 + 0.3)) continue;
+    if (x > XEI - 0.4 || (x > XV - 0.3 && x < VX1 + 0.3 && z < VZ + 0.3)) continue;
     dl(x, z, CE - 0.005);
   }
-  for (let x = 271.0; x < XE1; x += 2.4) for (const z of [386.4, 388.8, 391.2, 393.6]) {
-    if (COF.some(([a, b, c, d]) => x > a - 0.2 && x < c + 0.2 && z > b - 0.2 && z < d + 0.2)) continue;
-    if (z > 393 && x > TB0 - 0.3 && x < 293.6) continue;
-    dl(x, z, CE - 0.005);
-  }
-  for (const x of [258.6, 261.0, 263.4, 265.8, 268.2]) for (const z of [386.0, 388.4]) dl(x, z, CE - 0.005);
-  for (const x of [258.6, 261.1, 265.8, 268.2]) dl(x, 397.6, CE - 0.005);
-  for (const [x, z] of [[261.0, 392.4], [264.6, 392.0], [260.6, 397.6], [264.0, 397.6], [265.2, 395.2]]) dl(x, z, CE2 - 0.005, 0.16);
+  for (const x of [266.6, 269.5]) dl(x, 385.4, CE - 0.005); // vestibule
 
   yield;
-  // ---------------------------------------------------------------- walls: lounge, lobby, corridor, core + mural, partition, east wing
-  Q('vc', 'x', XA, ZI, ZLS, FL, CB, 1, WH);
-  Q('vc', 'z', ZLS, XA, XLB, FL, CE, -1, WH);
-  // blue wall stub (west face blue under a navy band, east face white, navy end) and the circle-lattice screen
-  Q('vc', 'x', 257.4, ZI, 388.0, FL, 3.4, -1, BLU); Q('vc', 'x', 257.4, ZI, 388.0, 3.4, CB, -1, NAV);
-  Q('vc', 'x', 257.6, ZI, 388.0, FL, CB, 1, WH); Q('vc', 'z', 388.0, 257.4, 257.6, FL, CE, 1, NAV);
-  hit(257.4, ZI, 257.6, 388.0, 0, CB);
-  Q('lattice', 'x', XLB, 388.4, 390.2, 0.3, 3.4, -1, null, [[0, 0], [1.8, 0], [1.8, 3.1], [0, 3.1]]);
-  fx(257.47, 0.25, 388.35, 257.53, 3.45, 388.4, 'vcS', STEEL); fx(257.47, 0.25, 390.2, 257.53, 3.45, 390.25, 'vcS', STEEL);
-  fx(257.47, 3.4, 388.35, 257.53, 3.45, 390.25, 'vcS', STEEL); fx(257.47, 0.25, 388.35, 257.53, 0.3, 390.25, 'vcS', STEEL);
-  beam('vcS', [257.5, 3.45, 389.3], [257.5, CE, 389.3], 0.02, STEEL);
-  hit(257.45, 388.35, 257.55, 390.25, 0, 3.45);
-  Q('vc', 'x', XLB, ZLS, ZS1, FL, CE, 1, WH);
-  // corridor: south wall with two lifts, east end with the Daniels poster
-  Q('vc', 'z', ZS1, XLB, XC, FL, CE, -1, WH);
-  // donor wall west of the lifts: maple backer, navy name panel, gold rail
-  Q('wood', 'z', ZS1 - 0.02, 257.8, 263.3, 0.35, 3.3, -1);
-  Q('donor', 'z', ZS1 - 0.04, 258.6, 262.5, 0.95, 2.9, -1, null, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  fx(258.55, 0.9, ZS1 - 0.05, 262.55, 0.95, ZS1 - 0.02, 'vcS', c3(0xcfb991)); fx(258.55, 2.9, ZS1 - 0.05, 262.55, 2.95, ZS1 - 0.02, 'vcS', c3(0xcfb991));
-  for (const x0 of [263.6, 267.4]) {
-    fx(x0, FL, ZS1 - 0.05, x0 + 1.4, 2.55, ZS1, 'vcS', STEEL);
-    Q('vcS', 'z', ZS1 - 0.055, x0 + 0.1, x0 + 0.69, FL, 2.4, -1, c3(0xa9adb1)); Q('vcS', 'z', ZS1 - 0.055, x0 + 0.71, x0 + 1.3, FL, 2.4, -1, c3(0xa9adb1));
-    fx(x0 + 1.5, 1.0, ZS1 - 0.03, x0 + 1.6, 1.25, ZS1, 'vcS', STEEL);
-  }
-  Q('vc', 'x', XC, CZ1, ZS1, FL, CE, -1, WH);
-  Q('sign', 'x', XC - 0.03, 397.0, 398.2, 0.7, 2.75, -1, null, [[0, 0], [0.25, 0], [0.25, 0.4375], [0, 0.4375]]);
-  fx(XC - 0.03, 0.66, 396.96, XC, 2.79, 398.24, 'vcS', DST);
-  // lift core: north and south faces, mural west face (double height)
-  Q('vc', 'z', CZ0, CX0, XC, FL, CE, -1, WH);
-  Q('vc', 'z', CZ1, CX0, XC, FL, CE, 1, WH);
-  Q('mural', 'x', CX0, CZ0, CZ1, FL, CE2, -1, null, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-  // lobby / east wing partition (opening z 385.4..389.6, head 3.0)
-  if (!dry) {
-    wallRect(B('vc'), 'x', XC, ZI, CZ0, FL, CB, [[385.4, 0, 389.6, 3.0]], -1, WH);
-    wallRect(B('vc'), 'x', XE0, ZI, ZS1, FL, CB, [[385.4, 0, 389.6, 3.0]], 1, WH);
-    const V = B('vc');
-    aq(V, 'z', 385.4, XC, XE0, FL, 3.0, 1, undefined, WH); aq(V, 'z', 389.6, XC, XE0, FL, 3.0, -1, undefined, WH); aq(V, 'y', 3.0, XC, XE0, 385.4, 389.6, -1, undefined, WH);
-  }
-  hit(XC, ZI, XE0, 385.4, 0, CB); hit(XC, 389.6, XE0, ZS1, 0, CB); hit(XC, 385.4, XE0, 389.6, 3.0, CB, fl);
-  Q('vc', 'x', XE1, ZI, ZS1, FL, CB, -1, WH);
-  Q('vc', 'z', ZS1, XE0, XE1, FL, CE, -1, WH);
-
-  yield;
-  // ---------------------------------------------------------------- the helical stair, planter and sculpture
-  const SP = (r, t, y) => [SCX + r * Math.cos(t), y, SCZ + r * Math.sin(t)];
+  // ---------------------------------------------------------------- the 1S05 helical stair (270 degrees to L2), planter, sculpture
+  const SP = (r, t, y) => { const [x, z] = pt(r, t); return [x, y, z]; };
+  const TN = (t) => [Math.sin(ang(t)), 0, -Math.cos(ang(t))]; // climbing direction
+  const RN = (t) => [Math.cos(ang(t)), 0, Math.sin(ang(t))]; // radial, outward
+  const ng = (v) => [-v[0], -v[1], -v[2]];
   const ys = (t) => yAt(t) - 0.3;
   for (let k = 0; k < NS; k++) {
-    const t0 = TS + k * DT, t1 = t0 + DT, tm = (t0 + t1) / 2, y = FL + (k + 1) * SH;
+    const t0 = k * DT, t1 = t0 + DT, tm = (t0 + t1) / 2, y = FL + (k + 1) * SH;
     if (!dry) {
       const Tr = B('terr'), V = B('vc'), Fr = B('frost');
       for (const [a, b] of [[t0, tm], [tm, t1]]) qn(Tr, SP(RI, a, y), SP(RO, a, y), SP(RO, b, y), SP(RI, b, y), [0, 1, 0]);
-      qn(V, SP(RI, t0, y - SH), SP(RO, t0, y - SH), SP(RO, t0, y), SP(RI, t0, y), [Math.sin(t0), 0, -Math.cos(t0)], undefined, WH);
+      qn(V, SP(RI, t0, y - SH), SP(RO, t0, y - SH), SP(RO, t0, y), SP(RI, t0, y), ng(TN(t0)), undefined, WH); // riser
       const b0 = Math.max(FL, ys(t0)), b1 = Math.max(FL, ys(t1));
-      qn(V, SP(RI, t0, b0), SP(RI, t1, b1), SP(RI, t1, y), SP(RI, t0, y), [-Math.cos(tm), 0, -Math.sin(tm)], undefined, WH);
+      qn(V, SP(RI, t0, b0), SP(RI, t1, b1), SP(RI, t1, y), SP(RI, t0, y), ng(RN(tm)), undefined, WH); // inner face
       const g0 = yAt(t0) + SH + 0.95, g1 = yAt(t1) + SH + 0.95, rg = RI + 0.03;
-      qn(Fr, SP(rg, t0, y), SP(rg, t1, y), SP(rg, t1, g1), SP(rg, t0, g0), [-Math.cos(tm), 0, -Math.sin(tm)]);
+      qn(Fr, SP(rg, t0, y), SP(rg, t1, y), SP(rg, t1, g1), SP(rg, t0, g0), ng(RN(tm)));
       K.beam(B('vcS'), SP(rg, t0, g0 + 0.03), SP(rg, t1, g1 + 0.03), 0.045, STEEL);
     }
     const RO2 = RO / Math.cos(DT / 2);
-    hitP([[SCX + RI * Math.cos(t0), SCZ + RI * Math.sin(t0)], [SCX + RO * Math.cos(t0), SCZ + RO * Math.sin(t0)], [SCX + RO2 * Math.cos(tm), SCZ + RO2 * Math.sin(tm)],
-      [SCX + RO * Math.cos(t1), SCZ + RO * Math.sin(t1)], [SCX + RI * Math.cos(t1), SCZ + RI * Math.sin(t1)]], 0, y, { noNav: true });
-    const arcP = (r0, r1) => [[r0, t0], [r1, t0], [r1, t1], [r0, t1]].map(([r, t]) => [SCX + r * Math.cos(t), SCZ + r * Math.sin(t)]);
-    hitP(arcP(0.88, RI), 0, y + 1.0, { noNav: true });
-    hitP(arcP(RO, RO + 0.12), 0, y + 1.1, { noNav: true });
+    hitP([pt(RI, t0), pt(RO, t0), pt(RO2, tm), pt(RO, t1), pt(RI, t1)], 0, y, fl);
+    const arcP = (r0, r1) => [pt(r0, t0), pt(r1, t0), pt(r1, t1), pt(r0, t1)];
+    hitP(arcP(RI - 0.12, RI), 0, y + 1.0, fl);
+    hitP(arcP(RO, RO + 0.12), 0, y + 1.1, fl);
   }
   if (!dry) {
+    // outer stringer (white, RO..R2) and the soffit
     const V = B('vc'), NSEG = 52, R2 = RO + 0.1, bot = (t) => Math.max(FL, yAt(t) - 0.45), top = (t) => yAt(t) + SH + 1.0;
     for (let i = 0; i < NSEG; i++) {
-      const t0 = TS + (TD * i) / NSEG, t1 = TS + (TD * (i + 1)) / NSEG, tm = (t0 + t1) / 2, c = Math.cos(tm), s = Math.sin(tm);
+      const t0 = (TD * i) / NSEG, t1 = (TD * (i + 1)) / NSEG, tm = (t0 + t1) / 2, n = RN(tm);
       if (ys(t1) > FL + 0.02) qn(V, SP(RI, t0, Math.max(FL, ys(t0))), SP(RO, t0, Math.max(FL, ys(t0))), SP(RO, t1, ys(t1)), SP(RI, t1, ys(t1)), [0, -1, 0], undefined, WH);
-      qn(V, SP(RO, t0, bot(t0)), SP(RO, t1, bot(t1)), SP(RO, t1, top(t1)), SP(RO, t0, top(t0)), [-c, 0, -s], undefined, WH);
-      qn(V, SP(R2, t0, bot(t0)), SP(R2, t1, bot(t1)), SP(R2, t1, top(t1)), SP(R2, t0, top(t0)), [c, 0, s], undefined, WH);
+      qn(V, SP(RO, t0, bot(t0)), SP(RO, t1, bot(t1)), SP(RO, t1, top(t1)), SP(RO, t0, top(t0)), ng(n), undefined, WH);
+      qn(V, SP(R2, t0, bot(t0)), SP(R2, t1, bot(t1)), SP(R2, t1, top(t1)), SP(R2, t0, top(t0)), n, undefined, WH);
       qn(V, SP(RO, t0, top(t0)), SP(R2, t0, top(t0)), SP(R2, t1, top(t1)), SP(RO, t1, top(t1)), [0, 1, 0], undefined, WH);
       if (bot(t1) > FL + 0.01) qn(V, SP(RO, t0, bot(t0)), SP(R2, t0, bot(t0)), SP(R2, t1, bot(t1)), SP(RO, t1, bot(t1)), [0, -1, 0], undefined, WH);
     }
-    for (const [t, sg] of [[TS, 1], [TS + TD, -1]]) qn(V, SP(RO, t, bot(t)), SP(R2, t, bot(t)), SP(R2, t, top(t)), SP(RO, t, top(t)), [sg * Math.sin(t), 0, -sg * Math.cos(t)], undefined, WH);
+    for (const [t, n] of [[0, ng(TN(0))], [TD, TN(TD)]]) qn(V, SP(RO, t, bot(t)), SP(R2, t, bot(t)), SP(R2, t, top(t)), SP(RO, t, top(t)), n, undefined, WH);
     // planter: white rim, pebble bed, twisting steel sculpture
-    cyl(V, SCX, SCZ, 0.85, FL, 0.45, 20, RIM, { top: false });
-    cyl(V, SCX, SCZ, 0.75, 0.32, 0.45, 20, RIM, { top: false, inward: true });
-    for (let i = 0; i < 20; i++) {
-      const a0 = (i / 20) * Math.PI * 2, a1 = ((i + 1) / 20) * Math.PI * 2;
-      qn(V, SP(0.75, a0, 0.45), SP(0.85, a0, 0.45), SP(0.85, a1, 0.45), SP(0.75, a1, 0.45), [0, 1, 0], undefined, RIM);
-      tn(B('pebble'), [SCX, 0.32, SCZ], SP(0.75, a0, 0.32), SP(0.75, a1, 0.32), [0, 1, 0], [SCX, SCZ], [SCX + 0.75 * Math.cos(a0), SCZ + 0.75 * Math.sin(a0)], [SCX + 0.75 * Math.cos(a1), SCZ + 0.75 * Math.sin(a1)]);
+    const PC = (r, a, y) => [SCX + r * Math.cos(a), y, SCZ + r * Math.sin(a)];
+    cyl(V, SCX, SCZ, 1.25, FL, 0.45, 24, RIM, { top: false });
+    cyl(V, SCX, SCZ, 1.13, 0.32, 0.45, 24, RIM, { top: false, inward: true });
+    for (let i = 0; i < 24; i++) {
+      const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
+      qn(V, PC(1.13, a0, 0.45), PC(1.25, a0, 0.45), PC(1.25, a1, 0.45), PC(1.13, a1, 0.45), [0, 1, 0], undefined, RIM);
+      tn(B('pebble'), [SCX, 0.32, SCZ], PC(1.13, a0, 0.32), PC(1.13, a1, 0.32), [0, 1, 0], [SCX, SCZ], [SCX + 1.13 * Math.cos(a0), SCZ + 1.13 * Math.sin(a0)], [SCX + 1.13 * Math.cos(a1), SCZ + 1.13 * Math.sin(a1)]);
     }
     const S = B('vcS');
-    for (const ph of [0, Math.PI]) for (let i = 0; i < 28; i++) {
-      const h = (j) => [SCX + 0.22 * Math.cos(ph + j * 0.4), 0.4 + (2.0 * j) / 28, SCZ + 0.22 * Math.sin(ph + j * 0.4)];
-      K.beam(S, h(i), h(i + 1), 0.06, STEEL);
+    for (const ph of [0, Math.PI]) for (let i = 0; i < 32; i++) {
+      const h = (j) => [SCX + 0.3 * Math.cos(ph + j * 0.4), 0.4 + (2.4 * j) / 32, SCZ + 0.3 * Math.sin(ph + j * 0.4)];
+      K.beam(S, h(i), h(i + 1), 0.07, STEEL);
     }
-    K.beam(S, [SCX, 0.32, SCZ], [SCX, 2.5, SCZ], 0.03, STEEL);
+    K.beam(S, [SCX, 0.32, SCZ], [SCX, 2.9, SCZ], 0.035, STEEL);
   }
-  hitP(ring(SCX, SCZ, 0.86, 12), 0, 0.5);
+  hitP(ring(SCX, SCZ, 1.2, 12), 0, 0.5);
 
   yield;
-  // ---------------------------------------------------------------- landing stub at 5.4: slabs, edges, glass guards, doors
-  Q('terr', 'y', L2, SCX, CX0, SCZ, CZ1, 1); Q('terr', 'y', L2, VX0, CX0, CZ1, ZS1, 1);
-  Q('vc', 'y', L2 - ST, SCX, CX0, SCZ, CZ1, -1, WH);
-  Q('vc', 'x', SCX, SCZ, CZ1, L2 - ST, L2, -1, WH); Q('vc', 'z', SCZ, SCX, CX0, L2 - ST, L2, -1, WH);
-  hit(SCX, SCZ, CX0, CZ1, L2 - ST, L2, fl); hit(VX0, CZ1, CX0, ZS1, L2 - ST, L2, fl);
-  const guard = (x0, z0, x1, z1) => {
-    const alongX = x1 - x0 > z1 - z0, c = alongX ? (z0 + z1) / 2 : (x0 + x1) / 2;
-    if (!dry) { if (alongX) aq(B('frost'), 'z', c, x0, x1, L2 + 0.05, L2 + 1.05, 1); else aq(B('frost'), 'x', c, z0, z1, L2 + 0.05, L2 + 1.05, 1); }
-    const P3 = (s, y) => (alongX ? [s, y, c] : [c, y, s]), a = alongX ? x0 : z0, b = alongX ? x1 : z1;
-    beam('vcS', P3(a, L2 + 1.08), P3(b, L2 + 1.08), 0.05, STEEL);
-    if (alongX) fx(x0, L2, c - 0.04, x1, L2 + 0.06, c + 0.04, 'vcS', STEEL); else fx(c - 0.04, L2, z0, c + 0.04, L2 + 0.06, z1, 'vcS', STEEL);
-    hit(Math.min(x0, x1) - (alongX ? 0 : 0.06), Math.min(z0, z1) - (alongX ? 0.06 : 0), Math.max(x0, x1) + (alongX ? 0 : 0.06), Math.max(z0, z1) + (alongX ? 0.06 : 0), L2, L2 + 1.1);
-  };
-  guard(SCX + 0.06, SCZ, SCX + 0.06, CZ1); guard(SCX, SCZ + 0.06, 263.6, SCZ + 0.06); guard(RO + SCX, SCZ + 0.06, CX0, SCZ + 0.06); guard(VX0, CZ1 + 0.06, SCX, CZ1 + 0.06);
-  const doorX = (x, z, n) => {
-    const d = x + n * 0.02;
-    Q('wood', 'x', d, z - 0.5, z + 0.5, L2, L2 + 2.25, n);
-    fx(Math.min(x, d), L2, z - 0.57, Math.max(x, d) + 0.01, L2 + 2.32, z - 0.5, 'vc', DST); fx(Math.min(x, d), L2, z + 0.5, Math.max(x, d) + 0.01, L2 + 2.32, z + 0.57, 'vc', DST);
-    fx(Math.min(x, d), L2 + 2.25, z - 0.5, Math.max(x, d) + 0.01, L2 + 2.32, z + 0.5, 'vc', DST);
-    fx(Math.min(d, d + n * 0.06), L2 + 1.0, z - 0.42, Math.max(d, d + n * 0.06), L2 + 1.04, z - 0.3, 'vcS', STEEL);
-  };
-  doorX(VX0, 397.6, 1); doorX(CX0, 397.6, -1);
+  // ---------------------------------------------------------------- floor-2 landing over the stair foot, glass guards
+  {
+    const [LX1, LZ1] = pt(RO, TD), [LX0, LZ0] = pt(RO, 0), NL = 6, QT = (2 * Math.PI - TD) / NL;
+    const arc = Array.from({ length: NL + 1 }, (_, i) => pt(RI, TD + i * QT));
+    const outline = [[LX0, VZ0], [LX1, VZ0], [LX1, LZ1], ...arc, [LX0, LZ0]];
+    if (!dry) {
+      shapeY(B('terr'), L2, outline, 1); shapeY(B('vc'), L2 - ST, outline, -1, WH);
+      const V = B('vc'), edge = (p, q) => qn(V, [p[0], L2 - ST, p[1]], [q[0], L2 - ST, q[1]], [q[0], L2, q[1]], [p[0], L2, p[1]], [q[1] - p[1], 0, -(q[0] - p[0])], undefined, WH);
+      edge([LX0, LZ0], [LX0, VZ0]); edge([LX1, VZ0], [LX1, LZ1]);
+      for (let i = 0; i < NL; i++) edge(arc[i], arc[i + 1]);
+      edge(arc[NL], [LX0, LZ0]);
+    }
+    hit(LX0, VZ0, LX1, Math.max(LZ0, LZ1), L2 - ST, L2, fl);
+    for (let i = 0; i < NL; i++) hitP([arc[i], pt(RO, TD + i * QT), pt(RO, TD + (i + 1) * QT), arc[i + 1]], L2 - ST, L2, fl);
+    const guard = (p, q) => {
+      const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
+      QN('frost', [p[0], L2 + 0.05, p[1]], [q[0], L2 + 0.05, q[1]], [q[0], L2 + 1.05, q[1]], [p[0], L2 + 1.05, p[1]], [-dz, 0, dx]);
+      beam('vcS', [p[0], L2 + 1.08, p[1]], [q[0], L2 + 1.08, q[1]], 0.05, STEEL);
+      beam('vcS', [p[0], L2 + 0.03, p[1]], [q[0], L2 + 0.03, q[1]], 0.06, STEEL);
+      hitR((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, len + 0.04, 0.08, Math.atan2(-dz, dx), L2, L2 + 1.1);
+    };
+    guard([XW0, VZ0 + 0.04], [LX0 + 0.04, VZ0 + 0.04]); guard([LX1 - 0.04, VZ0 + 0.04], [VX, VZ0 + 0.04]);
+    guard([LX0 + 0.04, VZ0 + 0.04], [LX0 + 0.04, LZ0]); guard([LX1 - 0.04, VZ0 + 0.04], [LX1 - 0.04, LZ1]);
+    guard(pt(RO - 0.04, 2 * Math.PI - 0.02), pt(RI, 2 * Math.PI - 0.02)); // over the stair foot
+    for (let i = 0; i < NL; i++) guard(pt(RI + 0.04, TD + i * QT), pt(RI + 0.04, TD + (i + 1) * QT));
+  }
 
   yield;
-  // ---------------------------------------------------------------- team rooms (glass fronts + booth alcoves), blue LED fascia
-  // density pass (photos 4374 / 4383): taller, wider glass with a white door mullion, a pull and a frosted manifestation
-  // band so the glass reads as glass at a grazing angle; bright rooms (vcE finishes) with blue / teal chairs; the former
-  // closed service block (TB1..PX1) is a fifth glass meeting room, with a lit display case on its east face
-  const holes = [];
-  /** glass front of one room: hole gl (trapezoid, CCW from bottom left), door mullion at xm, pull at xp */
-  const glassFront = (gl, xm, xp) => {
-    holes.push(gl);
-    if (dry) return;
-    const G = B('glass'); qn(G, [gl[0][0], gl[0][1], 394.58], [gl[1][0], gl[1][1], 394.58], [gl[2][0], gl[2][1], 394.58], [gl[3][0], gl[3][1], 394.58], [0, 0, -1]);
-    fx(xm - 0.025, FL, 394.53, xm + 0.025, gl[2][1], 394.63, 'vc', WH); // door mullion
-    fx(Math.max(gl[0][0], gl[3][0]) + 0.02, 2.2, 394.54, gl[1][0] - 0.02, 2.24, 394.62, 'vc', WH); // door head / transom rail
-    K.beam(B('vcS'), [xp, 0.9, 394.53], [xp, 1.7, 394.53], 0.03, STEEL); K.beam(B('vcS'), [xp, 0.9, 394.63], [xp, 1.7, 394.63], 0.03, STEEL);
-    aq(B('frost'), 'z', 394.565, Math.max(gl[0][0], gl[3][0]) + 0.02, gl[1][0] - 0.02, 1.08, 1.38, -1); // manifestation band
-  };
-  const reveals = (h) => {
-    if (dry) return;
+  // ---------------------------------------------------------------- island: 105B / 105A glass rooms, booth niches, maple pillars
+  const faceHoles = [...NICHE.map(([a, b]) => [a, 0, b, 2.45]), ...ROOMS.map(([a, b]) => [a + 0.15, 0, b - 0.15, 2.65])];
+  if (!dry) {
+    wallRect(B('vc'), 'z', FN, IX0 + 0.49, IX1 - 0.51, FL, 3.0, faceHoles, -1, WH);
+    wallRect(B('vc'), 'z', FS, IX0 + 0.49, IX1 - 0.51, FL, 3.0, faceHoles, 1, WH);
     const V = B('vc');
-    for (let i = 1; i < 4; i++) {
-      const a = h[i], b = h[(i + 1) % 4], cx = h.reduce((s, p) => s + p[0], 0) / 4, cy = h.reduce((s, p) => s + p[1], 0) / 4;
-      const ex = b[0] - a[0], ey = b[1] - a[1]; let nx = ey, ny = -ex; if (nx * (cx - a[0]) + ny * (cy - a[1]) < 0) { nx = -nx; ny = -ny; }
-      qn(V, [a[0], a[1], TF], [b[0], b[1], TF], [b[0], b[1], TF2], [a[0], a[1], TF2], [nx, ny, 0], undefined, WH);
+    for (const [a, b] of ROOMS) for (const [z0, z1] of [[FN, FNi], [FSi, FS]]) {
+      const ga = a + 0.15, gb = b - 0.15;
+      aq(V, 'x', ga, z0, z1, FL, 2.65, 1, undefined, WH); aq(V, 'x', gb, z0, z1, FL, 2.65, -1, undefined, WH); aq(V, 'y', 2.65, ga, gb, z0, z1, -1, undefined, WH);
     }
-  };
-  /** bright room box behind the glass, x0..x1 */
-  const roomBox = (x0, x1) => {
-    Q('vcE', 'y', 3.0, x0, x1, TF2, ZS1, -1, WH);
-    Q('vcE', 'x', x0 + 0.02, TF2, ZS1, FL, 3.0, 1, WH); Q('vcE', 'x', x1 - 0.02, TF2, ZS1, FL, 3.0, -1, WH);
-    Q('vcE', 'z', ZS1 - 0.01, x0 + 0.02, x1 - 0.02, FL, 3.0, -1, WH);
-  };
-  const chair = (cx, cz, ry, col) => {
-    rb(cx, 0.45, cz, 0.44, 0.06, 0.42, ry, 'vc', col); const bk = L(cx, cz, ry, 0, -0.2); rb(bk[0], 0.75, bk[1], 0.44, 0.5, 0.05, ry, 'vc', col);
-    beam('vcS', [cx, FL, cz], [cx, 0.42, cz], 0.04, STEEL);
-  };
-  /** wall display facing -x on the plane x = xw (the room's east side), black bezel, glowing team-project screen */
-  const wallScreen = (xw, z0, z1) => {
-    fx(xw - 0.04, 1.3, z0, xw - 0.005, 2.05, z1, 'vc', BLK);
-    Q('sign', 'x', xw - 0.042, z0 + 0.04, z1 - 0.04, 1.34, 2.01, -1, null, [[0.5, 0], [1, 0], [1, 0.4375], [0.5, 0.4375]]);
-  };
-  /** white drum pendant (lit underside) on a cable from the room ceiling */
-  const pendant = (x, z) => {
-    CY('shade', x, z, 0.24, 2.12, 2.32, 12); Q('light', 'y', 2.118, x - 0.15, x + 0.15, z - 0.15, z + 0.15, -1);
-    beam('vcS', [x, 2.32, z], [x, 3.0, z], 0.012, DST);
-  };
-  for (let m = 0; m < 4; m++) {
-    const x0 = TB0 + m * TM;
-    const gl = [[x0 + 0.3, FL], [x0 + 2.2, FL], [x0 + 2.2, 2.65], [x0 + 0.18, 2.65]], al = [[x0 + 2.45, FL], [x0 + 3.65, FL], [x0 + 3.7, 2.45], [x0 + 2.35, 2.45]];
-    glassFront(gl, x0 + 1.25, x0 + 2.0); holes.push(al);
-    reveals(gl); reveals(al);
-    const AC = m % 2 ? GRN : BLU;
-    if (!dry) {
-      // alcove box (to z 396.1) in the accent colour. Polish 3: the box uses the brighter vcE finish (same program) so the
-      // small deep alcove is not a dark AO pocket; the screen-space AO fades on bright pixels, so this softens the blotch
-      const E = B('vcE');
-      aq(E, 'z', 396.1, x0 + 2.35, x0 + 3.7, FL, 2.45, -1, undefined, AC);
-      aq(E, 'x', x0 + 2.35, TF2, 396.1, FL, 2.45, 1, undefined, AC); aq(E, 'x', x0 + 3.7, TF2, 396.1, FL, 2.45, -1, undefined, AC);
-      aq(E, 'y', 2.45, x0 + 2.35, x0 + 3.7, TF2, 396.1, -1, undefined, WH);
-      // the alcove's room-side faces (the room wraps round it), so the glass does not show the alcove's inside
-      aq(E, 'x', x0 + 2.33, TF2, 396.12, FL, 3.0, -1, undefined, WH); aq(E, 'z', 396.12, x0 + 2.33, x0 + TM - 0.02, FL, 3.0, 1, undefined, WH);
-      aq(E, 'y', 2.47, x0 + 2.33, x0 + TM - 0.02, TF2, 396.12, 1, undefined, WH);
-    }
-    fx(x0 + 2.45, FL, 395.6, x0 + 3.65, 0.45, 396.08, 'fab', FBL); fx(x0 + 2.45, 0.45, 395.95, x0 + 3.65, 1.2, 396.08, 'fab', m % 2 ? LIME : GRN);
-    fx(x0 + 2.65, 0.72, 395.0, x0 + 3.45, 0.76, 395.45, 'vc', ORG); beam('vcS', [x0 + 3.05, FL, 395.22], [x0 + 3.05, 0.72, 395.22], 0.05, STEEL);
-    Q('light', 'y', 2.445, x0 + 2.85, x0 + 3.2, 395.2, 395.6, -1);
-    // room behind the glass: bright box, light panel, table + chairs, screen
-    roomBox(x0, x0 + TM);
-    Q('light', 'y', 2.995, x0 + 0.7, x0 + 1.9, 396.4, 397.4, -1);
-    Q('sign', 'z', ZS1 - 0.02, x0 + 0.5, x0 + 2.1, 1.1, 2.0, -1, null, [[1, 0], [0.5, 0], [0.5, 0.4375], [1, 0.4375]]);
-    fx(x0 + 0.6, 0.72, 396.6, x0 + 2.2, 0.76, 397.5, 'vc', WH); beam('vcS', [x0 + 1.4, FL, 397.05], [x0 + 1.4, 0.72, 397.05], 0.07, STEEL);
-    const CC = m % 2 ? TEAL : FBL;
-    for (const [cx, cz, ry] of [[x0 + 1.0, 396.25, 0], [x0 + 1.8, 396.25, 0], [x0 + 1.0, 397.85, Math.PI], [x0 + 1.8, 397.85, Math.PI]]) chair(cx, cz, ry, CC);
-    // polish 3: things that read above the frosted band from the corridor: a wall display on the alcove's room-side face
-    // just inside the glass, and a drum pendant over the table
-    wallScreen(x0 + 2.33, 394.95, 395.95);
-    pendant(x0 + 1.4, 397.05);
-    // colliders: room solid, alcove open to the seat
-    hit(x0, TF, x0 + 2.4, ZS1, 0, CB); hit(x0 + 3.7, TF, x0 + TM, ZS1, 0, CB); hit(x0 + 2.4, 396.1, x0 + 3.7, ZS1, 0, CB);
-    hit(x0 + 2.4, TF, x0 + 3.7, 396.1, 2.45, CB, fl); hit(x0 + 2.45, 395.6, x0 + 3.65, 396.1, 0, 1.2);
   }
-  // fifth room in the former service block (TB1..PX1): glass meeting room, long table, six chairs, screen
-  { const gl = [[TB1 + 0.3, FL], [PX1 - 0.3, FL], [PX1 - 0.3, 2.65], [TB1 + 0.3, 2.65]];
-    glassFront(gl, PX1 - 1.25, PX1 - 0.5); reveals(gl);
-    roomBox(TB1, PX1);
-    Q('light', 'y', 2.995, TB1 + 1.0, PX1 - 1.0, 396.2, 397.4, -1);
-    Q('sign', 'z', ZS1 - 0.02, TB1 + 1.2, PX1 - 1.2, 1.05, 2.15, -1, null, [[1, 0], [0.5, 0], [0.5, 0.4375], [1, 0.4375]]);
-    fx(TB1 + 0.8, 0.72, 396.2, PX1 - 0.8, 0.76, 397.3, 'wood'); for (const x of [TB1 + 1.3, PX1 - 1.3]) beam('vcS', [x, FL, 396.75], [x, 0.72, 396.75], 0.07, STEEL);
-    for (const f of [0.28, 0.5, 0.72]) { const x = TB1 + (PX1 - TB1) * f; chair(x, 395.85, 0, ORG); chair(x, 397.65, Math.PI, ORG); }
-    wallScreen(PX1 - 0.02, 394.95, 396.15);
-    pendant(TB1 + 1.6, 396.75); pendant(PX1 - 1.6, 396.75);
+  // wood top box over the island (3.0..CE) with the blue LED fascia under its overhang
+  fx(ISL[0], 3.0, ISL[1], ISL[2], CE, ISL[3], 'wood');
+  Q('led', 'y', 2.995, IX0, IX1, ISL[1], FN, -1); Q('led', 'y', 2.995, IX0, IX1, FS, ISL[3], -1);
+  // maple end pillars with black reveals
+  for (const [x0, x1] of [[IX0, IX0 + 0.49], [IX1 - 0.51, IX1]]) {
+    fx(x0, FL, IZN, x1, 3.0, IZS, 'wood');
+    for (let y = FL + 0.26; y < 2.95; y += 0.26) fx(x0 - 0.004, y - 0.011, IZN - 0.004, x1 + 0.004, y + 0.011, IZS + 0.004, 'vc', BLK);
+    hit(x0, IZN, x1, IZS, 0, CB);
   }
-  if (!dry) {
-    const outer = [[TB0, 0], [PX1, 0], [PX1, 3.0], [TB0, 3.0]];
-    shapeZ(B('vc'), TF, outer, holes, -1, WH); shapeZ(B('vc'), TF2, outer, holes, 1, WH);
+  // booth niches, back to back: accent box, light panel, benches on both side walls, orange table
+  NICHE.forEach(([a, b], i) => {
+    for (const [zo, zb, s] of [[FN, NBN, -1], [FS, NBS, 1]]) {
+      const AC = (i + (s > 0 ? 1 : 0)) % 2 ? GRN : BLU, zlo = Math.min(zo, zb), zhi = Math.max(zo, zb), zm = (zlo + zhi) / 2;
+      Q('vcE', 'z', zb, a, b, FL, 2.45, s, AC); Q('vcE', 'x', a, zlo, zhi, FL, 2.45, 1, AC); Q('vcE', 'x', b, zlo, zhi, FL, 2.45, -1, AC);
+      Q('vcE', 'y', 2.45, a, b, zlo, zhi, -1, WH); Q('light', 'y', 2.445, a + 0.85, b - 0.85, zm - 0.22, zm + 0.22, -1);
+      const b0 = s < 0 ? zlo + 0.08 : zlo, b1 = s < 0 ? zhi : zhi - 0.08;
+      for (const [xw, d] of [[a, 1], [b, -1]]) {
+        const x1 = xw + d * 0.14, x2 = xw + d * 0.6, x3 = xw + d * 0.24;
+        fx(Math.min(xw, x1), FL, b0, Math.max(xw, x1), 1.2, b1, 'fab', FBL);
+        fx(Math.min(x1, x2), 0.18, b0 + 0.04, Math.max(x1, x2), 0.45, b1 - 0.04, 'fab', FBL);
+        fx(Math.min(x1, x3), 0.5, b0 + 0.08, Math.max(x1, x3), 0.95, b1 - 0.08, 'fab', i % 2 ? GRN : LIME);
+        hit(Math.min(xw, x2), b0, Math.max(xw, x2), b1, 0, 1.2);
+      }
+      const t0 = s < 0 ? zlo + 0.35 : zlo + 0.15, t1 = s < 0 ? zhi - 0.15 : zhi - 0.35;
+      fx(a + 0.75, 0.72, t0, b - 0.75, 0.76, t1, 'vc', ORG); beam('vcS', [(a + b) / 2, FL, (t0 + t1) / 2], [(a + b) / 2, 0.72, (t0 + t1) / 2], 0.06, STEEL);
+      hit(a + 0.75, t0, b - 0.75, t1, 0, 0.76);
+    }
+    hit(a, NBN, b, NBS, 0, CB); // the core between the two backs
+  });
+  // 105B / 105A: glass on both faces (door mullions, head rail, pulls, manifestation band, plaque), bright room behind
+  const ZC = (FN + FS) / 2;
+  for (const [a, b, pk] of ROOMS) {
+    const xm = (a + b) / 2;
+    for (const [zf, zg, s] of [[FN, FN + 0.05, -1], [FS, FS - 0.04, 1]]) {
+      if (!dry) aq(B('glass'), 'z', zg, a + 0.15, b - 0.15, FL, 2.65, s);
+      for (const x of [xm - 0.47, xm + 0.47]) fx(x - 0.025, FL, zg - 0.04, x + 0.025, 2.65, zg + 0.04, 'vc', WH);
+      fx(xm - 0.47, 2.2, zg - 0.035, xm + 0.47, 2.24, zg + 0.035, 'vc', WH);
+      for (const dz of [-0.05, 0.05]) beam('vcS', [xm + 0.36, 0.9, zg + dz], [xm + 0.36, 1.7, zg + dz], 0.03, STEEL);
+      Q('frost', 'z', zg + s * 0.006, a + 0.17, b - 0.17, 1.08, 1.38, s);
+      SQ('sign', 'z', zf + s * 0.012, xm - 0.16, xm + 0.16, 2.7, 2.91, s, PLQ(pk));
+    }
+    Q('vcE', 'y', 2.98, a + 0.02, b - 0.02, FNi, FSi, -1, WH);
+    Q('vcE', 'x', a + 0.02, FNi, FSi, FL, 2.98, 1, WH); Q('vcE', 'x', b - 0.02, FNi, FSi, FL, 2.98, -1, WH);
+    Q('light', 'y', 2.975, xm - 0.6, xm + 0.6, ZC - 1.0, ZC + 1.0, -1);
+    fx(xm - 0.5, 0.72, ZC - 1.1, xm + 0.5, 0.76, ZC + 1.1, 'wood');
+    for (const z of [ZC - 0.6, ZC + 0.6]) beam('vcS', [xm, FL, z], [xm, 0.72, z], 0.07, STEEL);
+    for (const dz of [-0.7, 0, 0.7]) { chair(xm - 0.8, ZC + dz, Math.PI / 2, pk ? TEAL : FBL); chair(xm + 0.8, ZC + dz, -Math.PI / 2, pk ? TEAL : FBL); }
+    wallScreen(b - 0.02, ZC - 0.75, ZC + 0.75);
+    pendant(xm, ZC, 2.98);
+    hit(a - 0.2, FN, b + 0.2, FS, 0, CB);
   }
-  Q('vc', 'x', TB0, TF, ZS1, FL, CE, -1, WH);
-  Q('vc', 'x', PX1, TF, ZS1, FL, CE, 1, WH);
-  hit(TB1, TF, PX1, ZS1, 0, CB);
-  fx(TB0, 3.0, 394.15, PX1, CE, TF, 'wood');
-  Q('led', 'y', 2.995, TB0, PX1, 394.17, TF2, -1);
-  // display case on the meeting room's east face (x PX1, facing the cafe): maple plinth, glass box, white shelves, gold
-  // awards and books, light strip under the head, a poster above
-  { const xa = PX1, xb = PX1 + 0.48, za = 395.0, zb = 398.0;
-    fx(xa, FL, za, xb, 0.9, zb, 'wood');
-    if (!dry) {
-      const G = B('glass');
-      aq(G, 'x', xb, za, zb, 0.9, 2.1, 1); aq(G, 'z', za, xa, xb, 0.9, 2.1, -1); aq(G, 'z', zb, xa, xb, 0.9, 2.1, 1);
-      aq(B('vcE'), 'x', xa + 0.01, za, zb, 0.9, 2.1, 1, undefined, WH);
-    }
-    fx(xa, 2.1, za, xb, 2.2, zb, 'vc', WH); Q('light', 'y', 2.095, xa + 0.06, xb - 0.06, za + 0.1, zb - 0.1, -1);
-    fx(xa, 1.48, za + 0.02, xb - 0.02, 1.5, zb - 0.02, 'vc', WH);
-    for (const [i, y] of [[0, 0.9], [1, 1.5]]) for (let k = 0; k < 5; k++) {
-      const z = za + 0.35 + k * 0.58 + i * 0.2, x = xa + 0.24;
-      if ((k + i) % 2) { CY('vc', x, z, 0.09, y, y + 0.03, 8, DST); CY('vc', x, z, 0.035, y + 0.03, y + 0.22, 8, GOLD); CY('vc', x, z, 0.08, y + 0.22, y + 0.34, 8, GOLD); }
-      else for (let j = 0; j < 4; j++) fx(x - 0.1, y, z - 0.12 + j * 0.065, x + 0.1, y + 0.24 + (j % 2) * 0.03, z - 0.07 + j * 0.065, 'vc', [NAV, ORG, c3(0xcfb991), TEAL][j]);
-    }
-    Q('sign', 'x', PX1 + 0.01, 395.6, 397.4, 2.4, 3.35, 1, null, [[0.5, 0], [0.25, 0], [0.25, 0.4375], [0.5, 0.4375]]);
-    hit(xa, za, xb, zb, 0, 2.2);
+  // counters on the pillar ends: maple, quartz top, teal stools, cylinder pendants
+  for (const [x0, x1, xs, ry, xp] of [[273.0, 273.58, 272.55, -Math.PI / 2, 273.3], [291.84, 292.4, 292.85, Math.PI / 2, 292.12]]) {
+    fx(x0, FL, 391.52, x1, 1.02, 396.86, 'wood'); fx(x0 - 0.06, 1.02, 391.47, x1 + 0.06, 1.07, 396.92, 'vc', QZ);
+    hit(x0 - 0.06, 391.47, x1 + 0.06, 396.92, 0, 1.07);
+    for (let i = 0; i < 5; i++) stool(xs, 392.2 + i * 1.08, ry);
+    for (let i = 0; i < 4; i++) { const z = 392.3 + i * 1.3; CY('shade', xp, z, 0.12, 2.25, 2.6, 10); Q('light', 'y', 2.249, xp - 0.08, xp + 0.08, z - 0.08, z + 0.08, -1); beam('vcS', [xp, 2.6, z], [xp, CE, z], 0.012, DST); }
   }
 
   yield;
-  // ---------------------------------------------------------------- maple pod with black reveals, quartz bar, teal stools, cylinder pendants
-  if (!dry) {
-    // a long slatted box standing free in front of the team block's east end, both ends leaning out (photo 4383):
-    // horizontal maple slats (grain along the face) with black reveals every 0.26 m, black edge trims, bar on the east face
-    const W = B('wood'), V = B('vc'), lerp = (a, b) => (y) => a + ((b - a) * (y - FL)) / (PH - FL), zN = lerp(PZb, PZt), zS = lerp(PSb, PSt);
-    const RV = []; for (let y = FL + 0.26; y < PH - 0.05; y += 0.26) RV.push(y);
-    const side = (x, n) => {
-      qn(W, [x, FL, PZb], [x, FL, PSb], [x, PH, PSt], [x, PH, PZt], [n, 0, 0], [[0, 0], [0, PSb - PZb], [PH, PSt - PZb], [PH, PZt - PZb]]);
-      const xx = x + n * 0.004;
-      for (const y of RV) qn(V, [xx, y - 0.011, zN(y - 0.011)], [xx, y - 0.011, zS(y - 0.011)], [xx, y + 0.011, zS(y + 0.011)], [xx, y + 0.011, zN(y + 0.011)], [n, 0, 0], undefined, BLK);
-    };
-    side(PX0, -1); side(PX1, 1);
-    const end = (zb, zt, s, zf) => { // s = -1 north end, +1 south end; normal points out and down
-      const sl = Math.hypot(PH - FL, zt - zb), en = [0, -Math.abs(zt - zb) / sl, (s * (PH - FL)) / sl];
-      qn(W, [PX0, FL, zb], [PX1, FL, zb], [PX1, PH, zt], [PX0, PH, zt], en, [[0, 0], [0, PX1 - PX0], [sl, PX1 - PX0], [sl, 0]]);
-      for (const y of RV) { const za = zf(y - 0.011) + s * 0.004, zc = zf(y + 0.011) + s * 0.004; qn(V, [PX0, y - 0.011, za], [PX1, y - 0.011, za], [PX1, y + 0.011, zc], [PX0, y + 0.011, zc], en, undefined, BLK); }
-      for (const x of [PX0, PX1]) beam('vc', [x, FL, zb + s * 0.01], [x, PH, zt + s * 0.01], 0.07, BLK);
-      beam('vc', [PX0, PH, zt], [PX1, PH, zt], 0.07, BLK);
-    };
-    end(PZb, PZt, -1, zN); end(PSb, PSt, 1, zS);
-    for (const x of [PX0, PX1]) beam('vc', [x, PH, PZt], [x, PH, PSt], 0.07, BLK);
-    Q('vc', 'y', PH, PX0, PX1, PZt, PSt, 1, BLK);
-    Q('vc', 'y', CE - 0.01, PX0 - 1.0, PX1 + 1.6, PZt - 0.9, PSt + 0.6, -1, NAV); // dark ceiling panel over the pod and bar
+  // ---------------------------------------------------------------- the block in the lobby: donor wall on its north face
+  { const [x0, z0, x1, z1] = BK, GD = c3(0xcfb991);
+    Q('vc', 'z', z0, x0, x1, FL, CE, -1, WH); Q('vc', 'z', z1, x0, x1, FL, CE, 1, WH); Q('vc', 'x', x0, z0, z1, FL, CE, -1, WH); Q('vc', 'x', x1, z0, z1, FL, CE, 1, WH);
+    Q('wood', 'z', z0 - 0.02, x0 + 0.08, x1 - 0.08, 0.6, 2.75, -1);
+    SQ('donor', 'z', z0 - 0.04, x0 + 0.2, x1 - 0.2, 1.0, 2.33, -1);
+    fx(x0 + 0.15, 0.95, z0 - 0.05, x1 - 0.15, 1.0, z0 - 0.02, 'vcS', GD); fx(x0 + 0.15, 2.33, z0 - 0.05, x1 - 0.15, 2.38, z0 - 0.02, 'vcS', GD);
+    hit(x0, z0, x1, z1, 0, CE);
   }
-  hitP([[PX0, PZt], [PX1, PZt], [PX1, PSt], [PX0, PSt]], 0, CB);
-  fx(PX1, FL, PZb + 0.45, PX1 + 0.5, 1.02, PSb - 0.45, 'wood'); fx(PX1 - 0.02, 1.02, PZb + 0.35, PX1 + 0.62, 1.07, PSb - 0.35, 'vc', QZ);
-  hit(PX1, PZb + 0.35, PX1 + 0.62, PSb - 0.35, 0, 1.07);
-  for (let i = 0; i < 5; i++) stool(PX1 + 0.98, PZb + 0.8 + i * 0.78, Math.PI / 2);
-  for (let i = 0; i < 4; i++) { const x = PX1 + 0.32, z = PZb + 0.75 + i * 1.05; CY('shade', x, z, 0.12, 2.25, 2.6, 10); Q('light', 'y', 2.249, x - 0.08, x + 0.08, z - 0.08, z + 0.08, -1); beam('vcS', [x, 2.6, z], [x, CE, z], 0.012, DST); }
 
   yield;
   // ---------------------------------------------------------------- furniture
@@ -726,18 +773,18 @@ function* plan(K, dry) { // world: generator (kit runPlan)
       if (lx) { const q = L(x, z, ry, lx * 1.02, lz - 0.08); rb(q[0], 0.84, q[1], 0.1, 0.03, 0.4, ry, 'wood'); }
     }
     for (const [lx, lz] of [[-0.26, -0.24], [0.26, -0.24], [-0.26, 0.24], [0.26, 0.24]]) { const p = L(x, z, ry, lx, lz); rb(p[0], 0.1, p[1], 0.05, 0.18, 0.05, ry, 'wood'); }
+    hit(x - 0.38, z - 0.38, x + 0.38, z + 0.38, 0, 0.8);
   };
   const club = (x, z, ry) => {
     rb(x, 0.3, z, 0.6, 0.24, 0.66, ry, 'print', FBL);
     const bk = L(x, z, ry, 0, 0.32); rb(bk[0], 0.52, bk[1], 0.8, 0.68, 0.18, ry, 'print', FBD);
     for (const s of [-1, 1]) { const p = L(x, z, ry, s * 0.34, 0); rb(p[0], 0.4, p[1], 0.12, 0.44, 0.74, ry, 'print', FBD); rb(p[0], 0.635, p[1], 0.14, 0.03, 0.76, ry, 'wood'); }
     for (const [lx, lz] of [[-0.33, -0.3], [0.33, -0.3], [-0.33, 0.33], [0.33, 0.33]]) { const p = L(x, z, ry, lx, lz); rb(p[0], 0.1, p[1], 0.05, 0.18, 0.05, ry, 'wood'); }
+    hit(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0, 0.8);
   };
   const roundTable = (x, z, r, h, k = 'vc', col = WH) => { CY(k, x, z, r, h - 0.03, h, 14, col); beam('vcS', [x, FL, z], [x, h - 0.03, z], 0.05, STEEL); CY('vcS', x, z, 0.22, FL, FL + 0.02, 10, DST); };
   const booth = (x0, x1, zA, zB) => { // benches backed at zA (seat to +z) and zB (seat to -z), table between
     for (const [zb, d] of [[zA, 1], [zB, -1]]) {
-      // polish 3: the back is no longer one slab: body to 1.36, two top rolls split at mid, vertical channel seams and a
-      // horizontal seam just above the lime cushion, on both faces (thin proud strips in a darker blue)
       const za = Math.min(zb, zb + d * 0.14), zz = Math.max(zb, zb + d * 0.14), xm = (x0 + x1) / 2;
       fx(x0, FL, za, x1, 1.36, zz, 'fab', FBL);
       for (const [a, b] of [[x0, xm - 0.012], [xm + 0.012, x1]]) { fx(a + 0.01, 1.36, za + 0.008, b - 0.01, 1.425, zz - 0.008, 'fab', FBL); fx(a + 0.03, 1.425, za + 0.025, b - 0.03, 1.45, zz - 0.025, 'fab', FBL); }
@@ -753,80 +800,69 @@ function* plan(K, dry) { // world: generator (kit runPlan)
     for (const x of [x0 + 0.5, x1 - 0.1]) beam('vcS', [x, FL, zc], [x, 0.72, zc], 0.05, STEEL);
     hit(x0 + 0.15, zc - 0.4, x1 + 0.35, zc + 0.4, 0, 0.76);
   };
-  // west lounge
-  sectional(249.4, 389.4, 1.6, 150, 300);
-  tub(251.0, 389.0, face(249.6 - 251.0, 389.6 - 389.0)); tub(250.4, 390.8, face(249.6 - 250.4, 389.6 - 390.8));
-  roundTable(249.6, 389.6, 0.36, 0.45);
-  // deep lounge (south): wall booth + club pair
-  booth(245.6, 248.0, 394.0, 396.9);
-  roundTable(252.2, 395.0, 0.32, 0.5, 'wood'); club(251.3, 395.0, face(1, 0)); club(253.1, 395.0, face(-1, 0));
-  for (const x of [251.3, 253.1]) hit(x - 0.4, 394.6, x + 0.4, 395.4, 0, 0.8);
-  booth(254.6, 256.8, 393.3, 396.0);
-  roundTable(251.6, 387.6, 0.24, 0.55); roundTable(247.6, 392.6, 0.24, 0.55);
-  tub(250.4, 396.3, face(0.4, -1)); tub(251.6, 393.6, face(0.3, 1));
-  { const x = 256.9, z = 396.4; CY('vc', x, z, 0.25, FL, 0.42, 10, c3(0xe8e6e0)); fx(x - 0.18, 0.42, z - 0.18, x + 0.18, 1.4, z + 0.18, 'fab', c3(0x3f6a34)); }
-  booth(253.4, 255.8, 385.85, 388.55);
-  { const x = 256.4, z = 389.5, ry = face(-1, 0);
-    rb(x, 0.3, z, 0.7, 0.24, 0.66, ry, 'fab', FBL);
-    const bk = L(x, z, ry, 0, 0.36); rb(bk[0], 0.72, bk[1], 0.8, 1.42, 0.12, ry, 'fab', FBD);
-    for (const s of [-1, 1]) { const p = L(x, z, ry, s * 0.38, 0.05); rb(p[0], 0.62, p[1], 0.08, 1.2, 0.72, ry, 'fab', FBD); }
-    const cu = L(x, z, ry, 0, 0.26); rb(cu[0], 0.7, cu[1], 0.6, 0.4, 0.1, ry, 'fab', LIME);
-    hitR(x, z, 0.85, 0.85, ry, 0, 1.43);
-  }
-  // east wing: poster stand, club chairs, sectional + tubs, booths, café tables, credenza + Purdue screen
-  { const x = 271.0, z = 385.6;
-    Q('sign', 'x', x + 0.02, z - 0.35, z + 0.35, 0.6, 1.7, 1, null, [[0.5, 0], [0.25, 0], [0.25, 0.4375], [0.5, 0.4375]]);
-    fx(x - 0.01, 0.56, z - 0.38, x + 0.015, 1.74, z + 0.38, 'vc', BLK);
-    beam('vcS', [x - 0.35, FL, z], [x, 1.2, z], 0.03, DST); beam('vcS', [x + 0.1, FL, z - 0.3], [x, 0.6, z - 0.3], 0.03, DST); beam('vcS', [x + 0.1, FL, z + 0.3], [x, 0.6, z + 0.3], 0.03, DST);
-  }
-  roundTable(275.45, 388.0, 0.32, 0.5, 'wood'); club(274.5, 388.0, face(1, 0)); club(276.4, 388.0, face(-1, 0));
-  roundTable(280.5, 388.4, 0.32, 0.5, 'wood'); club(279.6, 388.4, face(1, 0)); club(281.4, 388.4, face(-1, 0)); club(280.5, 389.3, face(0, -1));
-  for (const [x, z] of [[274.5, 388.0], [276.4, 388.0], [279.6, 388.4], [281.4, 388.4], [280.5, 389.3]]) hit(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0, 0.8);
-  sectional(287.0, 388.2, 1.9, 20, 160);
-  roundTable(287.0, 387.4, 0.36, 0.45);
-  for (const [x, z] of [[286.0, 386.35], [287.0, 386.05], [288.0, 386.35]]) tub(x, z, face(287.0 - x, 387.4 - z));
-  booth(278.4, 280.6, 390.5, 392.3); booth(270.8, 273.0, 389.9, 391.7);
-  booth(274.6, 276.8, 390.0, 391.8); booth(283.4, 285.6, 390.7, 392.5);
-  roundTable(282.0, 391.5, 0.3, 0.5, 'wood'); tub(282.0, 390.75, face(0, 1)); tub(282.0, 392.25, face(0, -1));
-  // density pass: a tub pair and side table on the runner edge, in front of the sectional (photo 4374 foreground)
-  roundTable(287.3, 391.2, 0.3, 0.45);
-  for (const x of [286.45, 288.15]) { tub(x, 391.55, face(287.3 - x, 391.2 - 391.55)); hit(x - 0.38, 391.17, x + 0.38, 391.93, 0, 0.8); }
-  roundTable(284.4, 389.4, 0.24, 0.55); roundTable(289.6, 389.4, 0.24, 0.55); roundTable(277.9, 388.2, 0.24, 0.55);
-  club(275.45, 388.95, face(0, -1)); hit(275.05, 388.55, 275.85, 389.35, 0, 0.8);
-  for (const [x, z] of [[294.8, 386.6], [296.2, 394.3], [296.2, 396.6]]) {
+  const cafe = (x, z) => {
     roundTable(x, z, 0.38, 0.74);
     for (const s of [-1, 1]) { const cz = z + s * 0.65, ry = face(0, -s); rb(x, 0.45, cz, 0.42, 0.05, 0.4, ry, 'vc', TEAL); const bk = L(x, cz, ry, 0, 0.19); rb(bk[0], 0.72, bk[1], 0.42, 0.45, 0.04, ry, 'vc', TEAL); for (const lx of [-0.17, 0.17]) for (const lz of [-0.16, 0.16]) { const p = L(x, cz, ry, lx, lz); beam('vcS', [p[0], FL, p[1]], [p[0], 0.43, p[1]], 0.025, STEEL); } }
+    hit(x - 0.38, z - 0.9, x + 0.38, z + 0.9, 0, 0.74);
+  };
+  const planter = (x, z) => { CY('vc', x, z, 0.25, FL, 0.42, 10, c3(0xe8e6e0)); fx(x - 0.18, 0.42, z - 0.18, x + 0.18, 1.4, z + 0.18, 'fab', c3(0x3f6a34)); hit(x - 0.26, z - 0.26, x + 0.26, z + 0.26, 0, 1.4); };
+  const clubGroup = (x, z) => { roundTable(x, z, 0.32, 0.5, 'wood'); club(x - 0.95, z, face(1, 0)); club(x + 0.95, z, face(-1, 0)); club(x, z + 0.9, face(0, -1)); };
+  // north (State Street) side
+  booth(271.5, 273.7, 385.5, 388.2);
+  clubGroup(279.8, 387.9);
+  sectional(285.4, 386.0, 1.7, 20, 160); roundTable(285.4, 386.6, 0.36, 0.45);
+  tub(284.75, 385.35, face(0.65, 1.25)); tub(286.05, 385.35, face(-0.65, 1.25));
+  cafe(294.6, 386.4); cafe(294.6, 389.0);
+  planter(296.3, 384.5);
+  { const x = 271.4, z = 388.9; // poster stand by the vestibule glass
+    SQ('sign', 'x', x + 0.02, z - 0.35, z + 0.35, 0.6, 1.7, 1, T_DRAW);
+    fx(x - 0.01, 0.56, z - 0.38, x + 0.015, 1.74, z + 0.38, 'vc', BLK);
+    beam('vcS', [x - 0.35, FL, z], [x, 1.2, z], 0.03, DST); beam('vcS', [x + 0.1, FL, z - 0.3], [x, 0.6, z - 0.3], 0.03, DST); beam('vcS', [x + 0.1, FL, z + 0.3], [x, 0.6, z + 0.3], 0.03, DST);
+    hit(x - 0.36, z - 0.38, x + 0.12, z + 0.38, 0, 1.74);
   }
- 
-  fx(297.0, FL, 387.6, XE1, 0.74, 391.6, 'wood'); fx(296.97, 0.74, 387.57, XE1, 0.77, 391.63, 'vc', QZ); hit(297.0, 387.6, XE1, 391.6, 0, 0.77);
-  fx(297.4, 1.3, 387.95, 297.47, 3.15, 391.25, 'vc', BLK);
-  Q('sign', 'x', 297.39, 388.0, 391.2, 1.35, 3.1, -1, null, [[0, 0.4375], [1, 0.4375], [1, 1], [0, 1]]);
-  for (const [x, z] of [[XE1 - 0.6, 392.6], [XE1 - 0.6, 398.1]]) { CY('vc', x, z, 0.25, FL, 0.42, 10, c3(0xe8e6e0)); fx(x - 0.18, 0.42, z - 0.18, x + 0.18, 1.4, z + 0.18, 'fab', c3(0x3f6a34)); }
+  // south (courtyard) side
+  roundTable(272.4, 400.6, 0.3, 0.45); tub(271.6, 400.6, face(1, 0)); tub(273.2, 400.6, face(-1, 0));
+  booth(275.8, 278.0, 398.6, 401.3);
+  sectional(280.6, 402.4, 1.7, 200, 340); roundTable(280.6, 401.9, 0.36, 0.45);
+  clubGroup(286.8, 400.4);
+  cafe(294.4, 398.6); cafe(294.4, 401.4);
+  planter(295.8, 397.2);
 
   yield;
   // ---------------------------------------------------------------- lights (8), pools
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xffe2c0, decay: 1.6 });
-  lt(251, 3.3, 391.5, 24, 17); // lounge
-  lt(262.5, 3.3, 389.0, 28, 16); // lobby
-  lt(263, 7.5, 393.5, 30, 18); // stair hall
-  lt(277, 3.3, 389, 20, 15); lt(285, 3.3, 389, 20, 15); lt(293, 3.3, 389.5, 19, 15); // east wing
-  lt(283, 2.7, 396.6, 14, 12); // team rooms (five, 273..293)
-  lt(261.5, 3.2, 397.2, 14, 10); // corridor + donor wall
-  for (const [x, z, r, i] of [[251, 391.0, 3.6, 0.16], [262.5, 388.5, 3.6, 0.18], [263.5, 393.0, 3.0, 0.14], [277, 389, 3.4, 0.14], [285, 389, 3.4, 0.14], [293, 389, 3.4, 0.14], [264.5, 397.6, 2.0, 0.14], [293.6, 391.8, 2.2, 0.18]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
-  K.lightPool(264.6, 395.2, 1.8, { y: L2 + 0.012, intensity: 0.12 });
+  lt(268.0, 3.3, 389.5, 26, 16); // vestibule + lobby
+  lt(264.4, 6.6, 400.6, 30, 17); // stair hall
+  lt(279, 3.3, 387.6, 20, 15); lt(288.5, 3.3, 387.6, 20, 15); // north lounge
+  lt(278, 3.3, 400.4, 20, 15); lt(288.5, 3.3, 400.4, 20, 15); // south lounge
+  lt(282.7, 2.7, 394.2, 14, 12); // the island rooms and niches
+  lt(294.4, 3.3, 394.2, 18, 14); // east end, Purdue screen
+  for (const [x, z, r, i] of [[268, 389.5, 3.4, 0.18], [264.4, 397.6, 2.4, 0.14], [279, 387.6, 3.2, 0.14], [288.5, 387.6, 3.2, 0.14], [278, 400.4, 3.2, 0.14], [288.5, 400.4, 3.2, 0.14], [294.4, 394.2, 2.6, 0.16], [272.6, 394.2, 2.0, 0.16]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
+  K.lightPool(264.3, 397.35, 1.6, { y: L2 + 0.012, intensity: 0.12 });
 
   yield;
   // ---------------------------------------------------------------- camera containment, nav
-  K.interior({ x0: XA, z0: ZI, x1: XLB, z1: ZLS }, 0, CB);
-  K.interior({ x0: XLB, z0: ZI, x1: XC, z1: ZS1 }, 0, CB);
-  K.interior({ x0: VX0, z0: CZ0, x1: CX0, z1: ZS1 }, 0, CE2);
-  K.interior({ x0: XC, z0: ZI, x1: XE1, z1: ZS1 }, 0, CB);
+  K.interior({ x0: XV, z0: ZI, x1: XEC, z1: ZSI }, 0, CB);
+  K.interior({ x0: XW0, z0: ZJ2, x1: XV, z1: ZSI }, 0, CB);
+  K.interior({ x0: XW0, z0: SZ0, x1: VX, z1: ZSI }, 0, CE2);
+  K.interior({ x0: HX0, z0: HZ0, x1: XW0, z1: HZ1 }, 0, CE);
   if (dry) {
     const nav = (ax, az, bx, bz, w) => K.navOpen.push([ax, az, bx, bz, w]);
-    nav(265.9, 380.0, 265.9, 388.0, 2.0);
-    nav(247.0, 389.0, 269.0, 389.0, 3.0);
-    nav(265.9, 388.0, 265.9, 397.6, 1.5);
-    nav(258.5, 397.6, 269.0, 397.6, 1.8);
-    nav(269.0, 387.5, 296.0, 387.5, 2.5);
+    for (const [a, b] of DP) nav((a + b) / 2, 380.0, (a + b) / 2, 389.0, 1.3);
+    nav(266.2, 388.0, 266.2, 396.8, 1.5); // lobby, west of the block
+    nav(268.0, 389.0, 273.5, 390.4, 1.6); nav(273.5, 390.4, 291.5, 390.4, 1.6); nav(273.5, 398.0, 291.5, 398.0, 1.6); // the two aisles
+    nav(266.2, 396.8, 273.5, 398.0, 1.6);
+    nav(266.0, 396.8, 258.2, 396.8, 2.0); // lobby -> 1H01 corridor
+    nav(264.6, 397.2, 263.4, 398.9, 1.0); // lobby -> stair foot
   }
+}
+
+/** horizontal polygon (x, z outline, ShapeGeometry) at height y, facing n (+1 up) */
+function shapeY(B, y, outline, n, col) {
+  const g = new ShapeGeometry(new Shape(outline.map(([x, z]) => new Vector2(x, z)))), p = g.attributes.position, ix = g.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const v = [0, 1, 2].map((k) => [p.getX(ix[i + k]), y, p.getY(ix[i + k])]);
+    tn(B, v[0], v[1], v[2], [0, n, 0], [v[0][0], v[0][2]], [v[1][0], v[1][2]], [v[2][0], v[2][2]], col);
+  }
+  g.dispose();
 }

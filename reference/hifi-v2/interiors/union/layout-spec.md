@@ -6,6 +6,94 @@
 
 ---
 
+## 0. Plan-registered layout (2026-12-07, supersedes the room positions in §2–§5)
+
+The walk-in spaces are now laid out from the official Purdue floor plans for floors G and 1 (internal CAD
+plans, kept outside the repo and never committed; no occupant names, room numbers or areas are used here or
+in game). §1's photos and the public visitor maps are still the look references. Where §2–§5 disagree with
+this section, this section wins: those older positions were guessed from the visitor maps.
+
+### Registration
+- The scale and offsets were fitted against the tower and main-block walls in `union.js`:
+  **S = 0.02135 m per plan unit**, no mirroring, rotated a quarter turn (plan +x points north).
+- Floor 1: `x = 184.765 + S·py`, `z = 318.8 − S·px`. Floor G: `x = 186.565 + S·py`, `z = 321.0 − S·px`.
+- Checks: the hall walls land on the tower's inner faces (x 244.15 / 257.65, within 0.35 m of `TOWER` less a
+  wall). The lounge south walls land on `MAIN`'s z 297 and on the 301 bay line. The colonnade lands on the
+  tower's north face (z 286.4).
+
+### Elements (tag: **plan** = official floor plan, **photo** = §1 photos, **inferred** = neither)
+| Element | World extent (x, z; local y) | Tag |
+|---|---|---|
+| Great Hall | x 244.15..257.65, z 287.4..300.0, floor 1.0, ceiling 11.6 | plan (walls, openings) + photo (arcade, gallery, coffers, chandeliers, model case, busts, flags) |
+| Arcade to the corridor: 3 arches (centre one wider), gallery openings over them | z 286.4..287.4; arches x 244.8–247.4 / 248.7–253.3 / 254.6–257.2 | plan (openings) + photo (Tudor arches, balustrade) |
+| Hall west wall: 3 arches into the East Main Lounge | x 243.5..244.15; z 287.8–291.5 / 292.3–296.0 / 296.8–299.6 | plan |
+| Hall east wall: 2 oak doorways and a glazed south-east bay | x 257.65..257.95 | plan (openings); oak leaves inferred |
+| Entrance passage through the tower wall to the front door | x 248.5..253.4, z 300.0..301.45 | plan (vestibule) + inferred (keeps the exterior flight up to floor 1; see deviations) |
+| Main corridor east of the hall, under the gallery; oak doors at both ends of the north wall | x 244.15..257.65, z 282.7..286.4 | plan; door leaves photo (seen through the side arches) |
+| Imperial stair: stair room with three flights side by side | x 246.9..255.1, z 276.6..282.7 | plan |
+| — G → landing −1.0: centre flight north; side flights south up to floor 1 | landing z 276.6..280.0 | plan (flight directions and widths); landing level inferred |
+| — 1.0 → landing 3.4: centre flight north; side flights south to the gallery at 5.6 | landing z 276.6..279.4; gallery z 282.7..286.4 | plan (floor-2 stair core) + inferred levels |
+| — north window over the landing, sloped plaster ceiling | z 276.35 | inferred |
+| Main corridor west of the hall: 3 closed doors on the north side; a closed door at the west end to the west stair (not walk-in) | x 211..244.15, z 282.4/282.7..286.4, ceiling 4.2 | plan (walls, door positions); doors kept shut (inferred) |
+| Colonnade between the corridor and both lounges: square openings on the column line | z 286.4..287.4, x 211.3..243.2 | plan |
+| East Main Lounge with its south bay; a column row under the bay header | x 225.0..243.5, z 287.4..297 (bay x 226.5..243.5 to 301) | plan (walls, columns, openings) |
+| Two arches between the lounges; fireplace between them | x 224.7..225.3; z 287.8–290.0 / 293.8–296.3 | plan (openings); fireplace inferred |
+| West Main Lounge: fireplace on the west wall, 4 tall glazed doors to the terrace | x 201.8..225.0, z 287.4..296.7 | plan (walls, doors); fireplace position plan + photo (Workshop lounge photo) |
+| Lounge furniture, lanterns, timber ceiling beams | — | inferred (Tudor style, matching the hall photo) |
+| Lower lobby under the hall; a niche at the foot of the imperial stair | x 244.15..257.65, z 285..297, plus the niche x 246.9..255.1, z 282.7..285; floor −2.8 | plan (stair foot at G); lobby finishes, display case and benches inferred |
+| Atlas Family Marketplace | x 204..245, z 265..297, floor −2.8 | photo (Tipton) + inferred (unchanged in this pass) |
+
+### Deviations from the plan
+- **Vestibule steps.** The plan has a vestibule at grade inside the front door, with steps up into the hall.
+  The game keeps the exterior flight up to the 1.0 landing and a level passage through the tower wall, because
+  the frontispiece and its colliders in `union.js` are built that way.
+- **Closed doors.** The offices and the north rooms off the corridor and the west stair are not walk-in: their
+  doors are drawn shut and solid.
+- **Upper floors.** Floor 2 contributes only the gallery strip over the corridor (z 282.7..286.4) and the stair
+  landings. The rest of floor 2 is solid mass.
+- **Atlas and lower lobby.** These are kept from the earlier photo-based build. The plan was used only for the
+  stair foot.
+
+### Colliders (eager, dry kit) and carve boxes
+- Interior solids cover x 201.2..259, z 265..307.2 (the porch steps run to 307.2). `union.js` drops its
+  footprint solid over x 201.2..259, z 265..301.6, as before.
+- New or moved masses:
+  - the west stair, x 204..210.7, z 282.4..286.4;
+  - the floors over the corridor, x 211..243.85, z 282.4..286.4, from 4.2;
+  - the rooms beside the stair: x 243.85..246.9 and x 255.1..257.95, z 276.35..282.7.
+- `CARVE` and `CARVE_LOW` were updated for the corridor, the lounge side and the stair room and niche.
+  `PIT` and the terrain-flatten rectangle now reach z 274.6 for the stair room.
+
+### Verification
+- **Capsule walk** (G.physics moveCapsule, r 0.32, h 1.8, step-up). Route: lawn → steps → front door → passage
+  → hall → west arch → East Main Lounge → divider arch → West Main Lounge → colonnade → corridor → main corridor
+  under the gallery. Then the stair: floor 1 → landing 3.4 → side flight → gallery 5.6 and back; floor 1 → side
+  flight → landing −1.0 → centre flight → niche (−2.8) → lower lobby → Atlas; and back up the east side flight
+  to floor 1. Every leg passes. The gallery balustrades and the stair guards hold.
+- **Photo comparison.** `docs/alt/shots/dorms-north/int-pmu-plan-hall-sbs.jpg` puts `pmu-great-hall-wikimedia.jpg`
+  beside the game view from the same spot, looking north from the entrance. These match the photo: the three-bay
+  arcade with the balustraded gallery above it, the imperial stair seen through the centre arch, flags either side
+  of the model case, busts on plinths, three chandeliers, clerestory windows and a beamed ceiling.
+  These differ: the photo has a coffered, painted ceiling and polished marble with star insets, where the game
+  has a beamed ceiling and a checker floor; the doors in the photo stand open.
+  Other views are in `int-pmu-plan-{hall,hall-west,hall-north-up,corridor,stair,gallery,east-lounge,west-lounge,
+  colonnade,niche,atlas}.jpg`.
+- **Stair north window.** The exterior model has its own sash at z 276.52..276.55, inside the wall. The glazing
+  plane (`fc`) therefore sits at z 276.57, in front of that sash, so the window reads as daylight from the stair.
+- **Stair soffits.** The undersides of the flights are ashlar, coursed along the slope. Flat plaster there read
+  as a dark grey-green plane.
+- **Perf** (Medium, headless, `interior-perf.mjs union`):
+  - Interior: 38 draws, 45.4k tris, 8 lights, built lazily.
+  - Approach: worst frame 41.5 ms, 0 frames over 50 ms, 0 new programs.
+  - Inside: p95 33.5 ms.
+  - Budget gate (`interior-budget.mjs`, STRICT): build slice 4.5 / 5.6 / 7.0 ms over 3 runs, 0 shadow draws. The plan
+    is run at 4 ms a slice, with yields inside the hall, stair, corridor and lounge sections. There are 13 interior-specific
+    textures. That breaks the limit of 6, but it is the baselined waiver from before this pass, so the count has
+    not grown.
+  - `saltline-check` with `interiors=eager` (day, night and walk): 0 console errors. `cpu-check` OK.
+
+---
+
 ## 1. Reference Image Inventory (`reference/hifi-v2/interiors/union/`)
 
 All assets verified `<= 1600 px` valid JPG/PNG:

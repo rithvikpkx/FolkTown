@@ -1,0 +1,24 @@
+Mathematical Sciences Building (MATH) interior references
+==========================================================
+
+math175-seating-chart.png
+  URL:     https://www.purdue.edu/registrar/wp-content/uploads/2026/07/MATH-175-seating-chart.png
+  Page:    https://www.purdue.edu/registrar/faculty-staff/scheduling/seating-charts/math-175/
+  Author:  Purdue University Office of the Registrar
+  Licence: unknown -> needs-clearance
+  Shows:   MATH 175 seat map, rows A (front) .. M (back), three sections and two
+           aisles, 181 stations (25 left-handed, red labels), exam capacity 99,
+           fixed seating, tiered floor, two wheelchair spaces in the back row.
+           Used for seat counts per row/section and the left-handed mirroring.
+
+Exterior photos of the east entrance: reference/alt/math/01..14 (see
+reference/alt/math/sources.txt). Photo 01 shows the recessed east glass entrance
+(centre double doors, sidelights, transom, bronze frames) under the canopy.
+
+Room layout (corridor 1H03, lobby 1H02, MATH 175, door positions, stairs) was
+taken from the internal Purdue floor plan MATH floor 1, which is NOT committed
+(internal; reference/floorplans/MATH/ on the owner's machine). Only derived
+geometry in metres is used in code.
+
+No free-to-download interior photographs of the MATH building were found
+(Wikimedia Commons, Openverse, Purdue news pages searched 2026-12-07).

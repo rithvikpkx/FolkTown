@@ -3,7 +3,7 @@
 // Walls are emitted as solid quads around rectangular openings, with reveals (jambs/head/sill) of a given depth, glass set back in the reveal,
 // optional mullion/transom bars, stone sills and lintels. Every helper is double-sided-safe (materials are DoubleSide, normals follow winding).
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, DoubleSide, RepeatWrapping, SRGBColorSpace, TextureLoader, Color } from 'three';
-import { Buf, fillPoly, inPoly } from './common.js';
+import { Buf, fillPoly, inPoly, shareTex } from './common.js';
 import { parallaxGlassMaterial, clearArchGlassMaterial } from './glass.js';
 
 export const parallaxGlass = (opts = {}) => parallaxGlassMaterial({ ...opts, params: { side: DoubleSide, ...(opts.params || {}) } });
@@ -12,7 +12,7 @@ export const clearGlass = (opts = {}) => clearArchGlassMaterial(opts);
 export const BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/';
 const loader = new TextureLoader();
 export function T(url, srgb = true) {
-  const t = loader.load(BASE + url); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = SRGBColorSpace; return t;
+  const t = shareTex(`g3|${url}`, () => loader.load(BASE + url)); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = SRGBColorSpace; return t;
 }
 // PBR material from a set prefix (hifi/<id>/<name>-col|nrm|rgh.jpg)
 export function pbr(prefix, o = {}) {

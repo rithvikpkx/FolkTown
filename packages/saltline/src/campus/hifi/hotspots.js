@@ -108,7 +108,17 @@
 //    aside: walc.js keeps `if (!interior.owned) int.group.visible = ...` in its LOD pump.
 //  - Shot tools: ?interiors=eager builds every interior during the load (and ?cam= within an interior's radius builds it
 //    first thing after __ready); ?interiors=0 never builds them (A/B perf); bake mode never builds them.
-//  Status: window.__hifi.hot.interiors = { pending, built, shown, ms }; hot.buildInterior(name) forces one (a Promise).
+//  - Dispose (V-INT-025, perf 7 Dec 2026): a built interior (lazy or handed over) that is hidden and more than 400 m (and
+//    radius + 150 m, so it cannot thrash) from its anchor is taken out of the scene and its GPU side freed, one a frame:
+//    the geometries, materials and textures nothing left in the scene uses are disposed (freeInteriorGpu; shared kit
+//    materials / atlases stay while anything else draws them). The JS objects are kept, and build() is NOT run again:
+//    back within `radius`, the same group is put back hidden under its old parent, compiled and uploaded in slices as on
+//    its first build (three re-creates disposed buffers, programs and GL textures), onInterior runs again, then the usual
+//    show rules apply. So a module must not empty a canvas / close a bitmap after upload (canReupload skips those), and
+//    colliders are never touched. ?idispose=<m> sets the distance, ?idispose=0 turns it off (also off with
+//    ?interiors=eager and in bake mode).
+//  Status: window.__hifi.hot.interiors = { pending, built, shown, freed, frees, restores, ms, freeMs };
+//  hot.buildInterior(name) forces one (a Promise; restores a freed one).
 //  Walk mode (?walk=1, walk.js / alt/fly.js): hotspot solids keep their world y-range (hifi/index.js ySolid), so the player
 //  walks under a solid based 1.9 m or more above the feet (lintels, upper slabs) and over one topped within 0.45 m (steps,
 //  slabs), whose top makeWalkFloor then uses as the floor; the shooter's capsule physics already worked this way.
@@ -317,6 +327,64 @@ async function uploadTextures(gl, group, budget = 4) {
     if (n && performance.now() - t0 > budget) { await nextFrame(); t0 = performance.now(); }
     try { gl.initTexture(t); n++; } catch { /* not fatal */ }
   }
+  return n;
+}
+
+/** the GPU-backed objects under `root`: geometries, materials, textures (material slots + uniforms), instanced meshes */
+const gpuSets = () => ({ geo: new Set(), mat: new Set(), tex: new Set(), inst: new Set() });
+function gpuAdd(o, s) {
+  if (o.geometry?.isBufferGeometry) s.geo.add(o.geometry);
+  if (o.isInstancedMesh) s.inst.add(o);
+  const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+  for (const m of ms) {
+    if (!m || s.mat.has(m)) continue;
+    s.mat.add(m);
+    for (const k in m) { const v = m[k]; if (v?.isTexture) s.tex.add(v); }
+    if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k]?.value; if (v?.isTexture) s.tex.add(v); }
+  }
+}
+function gpuOf(root, s = gpuSets()) {
+  root.traverse((o) => gpuAdd(o, s));
+  return s;
+}
+// a disposed texture is uploaded again the next time it is drawn, from its image: only when that image is still there
+// (not a render target / video, not a canvas or bitmap someone emptied after the upload, compressed mips kept)
+const canReupload = (t) => !t.isRenderTargetTexture && !t.isVideoTexture && !t.isFramebufferTexture && !t.isDepthTexture &&
+  (t.isCompressedTexture ? !!t.mipmaps?.[0]?.data
+    : t.isDataTexture || t.isData3DTexture || t.isDataArrayTexture ? !!t.image?.data
+      : !!(t.image && (t.image.width || t.image.videoWidth || t.image.length)));
+/** V-INT-025: free the GPU side of a detached interior group: dispose its geometries, materials and textures that nothing
+ * in `scene` still uses (three re-creates a disposed object's buffers / programs / GL texture the next time it is drawn,
+ * so nothing breaks either way; the check only keeps shared kit materials and atlases from being re-uploaded at once).
+ * The JS objects stay: the group can be put back and drawn again. Returns { geo, mat, tex } counts disposed. */
+export function freeInteriorGpu(group, scene) {
+  return disposeUnused(gpuOf(group), scene ? gpuOf(scene) : gpuSets());
+}
+function disposeUnused(mine, used) {
+  const n = { geo: 0, mat: 0, tex: 0 };
+  for (const o of mine.inst) o.dispatchEvent({ type: 'dispose' }); // instanceMatrix / instanceColor buffers (not o.dispose(): it drops morphTexture)
+  for (const g of mine.geo) if (!used.geo.has(g)) { g.dispose(); n.geo++; }
+  for (const m of mine.mat) if (!used.mat.has(m)) { m.dispose(); n.mat++; }
+  for (const t of mine.tex) if (!used.tex.has(t) && canReupload(t)) { t.dispose(); n.tex++; }
+  return n;
+}
+/** freeInteriorGpu spread over frames: the scene scan (the slow part, a whole-world traverse) yields every `budget` ms;
+ * the group must already be out of the scene. Resolves to the counts plus `slice`, the longest synchronous step (ms). */
+export async function freeInteriorGpuSliced(group, scene, budget = 2) {
+  let t = performance.now(), slice = 0;
+  const mine = gpuOf(group), used = gpuSets();
+  if (scene) {
+    const st = [scene];
+    let k = 0;
+    while (st.length) {
+      const o = st.pop();
+      gpuAdd(o, used);
+      for (let i = 0; i < o.children.length; i++) st.push(o.children[i]);
+      if ((++k & 127) === 0 && performance.now() - t > budget) { slice = Math.max(slice, performance.now() - t); await nextFrame(); t = performance.now(); }
+    }
+  }
+  const n = disposeUnused(mine, used);
+  n.slice = Math.round(Math.max(slice, performance.now() - t) * 10) / 10;
   return n;
 }
 
@@ -747,7 +815,45 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   const IN = hot.interiors = { pending: [], built: [], shown: [], ms: {}, sync: {}, trace: {}, failed: [] }, ITRACE = param('itrace') === '1';
   let ibusy = false, iN = -1, iL = [];
   const intList = () => hot.list.filter((l) => l.interior);
-  const intStatus = () => { const L = intList(); IN.pending = L.filter((l) => l.interior.state === 'pending').map((l) => l.name); IN.shown = L.filter((l) => l.interior.shown).map((l) => l.name); };
+  const intStatus = () => { const L = intList(); IN.pending = L.filter((l) => l.interior.state === 'pending').map((l) => l.name); IN.shown = L.filter((l) => l.interior.shown).map((l) => l.name); IN.freed = L.filter((l) => l.interior.state === 'freed').map((l) => l.name); };
+  // compile + upload a hidden group under its parent (l.group unless given), so its first sight does not hitch
+  const warmGroup = async (l, group, parent = l.group) => {
+    const gl = G.renderer;
+    if (!(gl?.compileAsync && G.camera && G.scene)) return;
+    group.visible = false; if (group.parent !== parent) parent.add(group);
+    try { group.updateMatrixWorld(true); await Promise.all([compileForWorld(gl, group, G.camera, G.scene), compileShadowDepth(gl, group, shadowCams(G), G.scene)]); } catch { /* not fatal */ }
+    try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
+  };
+  // V-INT-025 dispose (see the header): free a built interior's GPU side beyond DISP_M, put it back within its radius
+  const IDISP = param('idispose'), dispOff = intOff || IDISP === '0' || param('interiors') === 'eager';
+  const DISP_M = +IDISP > 0 ? +IDISP : 400;
+  IN.freed = []; IN.frees = 0; IN.restores = 0; IN.freeMs = {};
+  const freeInterior = async (l) => {
+    const it = l.interior, g = it.group, t0 = performance.now();
+    it.state = 'freeing'; it.shown = false; g.visible = false;
+    it.parent = g.parent || l.group;
+    if (g.parent) g.parent.remove(g);
+    let n = null;
+    try { n = await freeInteriorGpuSliced(g, G.scene); } catch (e) { console.warn('[hotspots] interior free', l.name, e); }
+    it.state = 'freed'; IN.frees++;
+    IN.freeMs[l.name] = Math.max(IN.freeMs[l.name] || 0, n ? n.slice : 0); // (worst synchronous step of a free, ms)
+    if (ITRACE) console.log('[hotspots] interior freed', l.name, `${Math.round(performance.now() - t0)} ms`, n);
+    intStatus();
+  };
+  const restoreInterior = async (l) => {
+    const it = l.interior, g = it.group, ts = performance.now();
+    it.state = 'building';
+    try {
+      await warmGroup(l, g, it.parent || l.group);
+      if (!g.parent) (it.parent || l.group).add(g);
+      try { if (onInterior) onInterior(l, g); } catch (e) { console.warn('[hotspots] onInterior', l.name, e); }
+      g.visible = false; it.shown = false;
+    } catch (e) { console.warn('[hotspots]', l.name, 'interior restore failed:', e?.message || e); }
+    it.state = 'built'; IN.restores++;
+    IN.ms[`${l.name}:restore`] = Math.round(performance.now() - ts);
+    intStatus();
+    return g;
+  };
   const adoptInterior = (l, group, floors) => {
     const it = l.interior;
     it.group = group; group.visible = false; it.shown = false;
@@ -756,6 +862,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   };
   const buildInterior = async (l) => {
     const it = l.interior;
+    if (it && it.state === 'freed') return restoreInterior(l);
     if (!it || it.state !== 'pending') return it ? it.group : null;
     if (!it.build) { it.state = 'built'; adoptInterior(l, it.group, []); intStatus(); return it.group; }
     it.state = 'building';
@@ -774,12 +881,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       try { if (onInterior) onInterior(l, group); } catch (e) { console.warn('[hotspots] onInterior', l.name, e); }
       IN.sync[l.name] = [Math.round(syncMs * 10) / 10, Math.round((performance.now() - tp) * 10) / 10, Math.round((globalThis.__ftPlanSlice || 0) * 10) / 10, Math.round(tail * 10) / 10]; // [build() sync ms, lamp + onInterior ms, longest later slice ms, tail ms]
       // compile while hidden (prewarm compiles invisible objects too), so the first sight does not hitch
-      const gl = G.renderer;
-      if (gl && gl.compileAsync && G.camera && G.scene) {
-        group.visible = false; l.group.add(group);
-        try { group.updateMatrixWorld(true); await Promise.all([compileForWorld(gl, group, G.camera, G.scene), compileShadowDepth(gl, group, shadowCams(G), G.scene)]); } catch { /* not fatal */ }
-        try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
-      }
+      await warmGroup(l, group);
       adoptInterior(l, group, r.floors);
       it.state = 'built';
       IN.built.push(l.name); IN.ms[l.name] = Math.round(performance.now() - ts);
@@ -802,6 +904,10 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     if (hot.list.length !== iN) { iN = hot.list.length; iL = intList(); } // (late modules may bring interiors)
     for (const l of iL) {
       const it = l.interior;
+      if (it.state === 'freed') { // back within the radius: put it back (one build / restore at a time)
+        if (!ibusy && Math.hypot(p.x - it.anchor[0], p.z - it.anchor[1]) < it.radius) { ibusy = true; restoreInterior(l).finally(() => { ibusy = false; }); }
+        continue;
+      }
       if (it.state === 'pending') {
         if (intOff) continue;
         const ready = typeof window === 'undefined' || window.__ready;
@@ -821,6 +927,11 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
         continue;
       }
       if (it.state !== 'built' || !it.group) continue;
+      // beyond DISP_M (and radius + 150 m, so restoring at `radius` cannot thrash) and hidden: free it (one build / restore /
+      // free at a time; the free's world scan is sliced over frames)
+      if (!dispOff && !ibusy && !it.shown && (typeof window === 'undefined' || window.__ready) && Math.hypot(p.x - it.anchor[0], p.z - it.anchor[1]) > Math.max(DISP_M, it.radius + 150)) {
+        ibusy = true; freeInterior(l).finally(() => { ibusy = false; }); changed = true; continue;
+      }
       let inside = false;
       for (const b of l.interiorBoxes) if (ibox(p, b, 0.5)) { inside = true; break; }
       const r = it.rect, dx = Math.max(r[0] - p.x, 0, p.x - r[2]), dz = Math.max(r[1] - p.z, 0, p.z - r[3]);

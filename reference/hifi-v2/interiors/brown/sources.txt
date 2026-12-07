@@ -1,0 +1,32 @@
+Herbert C. Brown Laboratory of Chemistry (BRWN) interior references
+===================================================================
+
+1154-front-lab-station.jpg, 1154-lab-station-detail.jpg, 1154-acoustic.jpg,
+1154-section.jpg (WEBP originals re-encoded to JPEG, <=1500 px wide)
+  Page:    https://www.jwmcq.com/purduebrownwthr
+  Images:  https://images.squarespace-cdn.com/content/v1/5f5121c0ea401c2b6b837979/...
+           (PURDUE_1-1, PURDUE_1-2, PURDUE_1-7, BRN-1154 section render; ?format=1500w)
+  Author:  J.W. McQuiston Architecture (renovation of BRWN 1154 and WTHR rooms)
+  Licence: unknown -> needs-clearance
+  Shows:   BRWN 1154 after renovation: front lab demonstration bench (oak veneer,
+           orange end panels, black epoxy top, sink), chalkboard with light
+           valance, black open deck with ring pendants, acoustic-tile cloud with
+           linear LED slots, tan acoustic wall panels, tiered seating (tan fabric,
+           mauve-brown shells), aisle handrails. Used for finishes, colours,
+           ceiling and bench detail. Reference only, no texture taken.
+
+brwn1154-seating-chart.png
+  URL:     https://www.purdue.edu/registrar/wp-content/uploads/2026/07/BRWN-1154-seating-chart.png
+  Author:  Purdue University Office of the Registrar
+  Licence: unknown -> needs-clearance
+  Shows:   BRWN 1154 seat map, rows A (front) .. H (back), 76 stations, 13 left-handed
+           (red labels), wheelchair spaces in row A, two aisle stairs to the back.
+           Used for row and seat counts and the left-handed mirroring.
+
+Exterior photos: see docs/alt/academic-core/brown.md (BoilerMap Flickr, needs-clearance).
+
+Room layout (corridors 1H01/1H02/1H03, room 1154, door positions, stairs) was taken
+from the internal Purdue floor plan BRWN floor 1, which is NOT committed (internal;
+reference/floorplans/BRWN/ on the owner's machine). Only derived geometry in metres is
+used in code. No free interior photographs of the corridors were found; their finishes
+are inferred (see layout-spec.md).

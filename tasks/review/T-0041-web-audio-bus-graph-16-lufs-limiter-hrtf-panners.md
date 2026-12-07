@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T13:00:30Z
 heartbeat: 2026-12-07T13:10:04Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0041-web-audio-bus-graph
+sha: 35a1e4dbecc1fbacf20b8487fcae3dd81a1d716f
 created_by: ft-planner
 created_at: 2026-12-07T10:56:27Z
 ---
@@ -67,3 +67,4 @@ Build the FolkTown Web Audio bus graph, loudness-calibrated compressor/limiter c
 ## Notes / handoff
 - 2026-12-07T13:00:30Z ft-worker-1: claimed
 - 2026-12-07T13:14:27Z ft-worker-1: Implemented V-AUD-002, V-AUD-004, and V-AUD-022 in packages/saltline/src/audio/{bus-graph.js,bus-graph.test.ts} (audio.js and spatial-cues.js untouched): Effects (gun, near, tail, world), Ambience, Music, Voice, and Interface bus graph -> masterCompressor -> makeupGain -> masterLimiter + 4x oversampled true-peak ceiling -> masterGain; ITU-R BS.1770-4 K-weighted integrated LUFS + 4x polyphase FIR true-peak meter & 2-minute 48 kHz busy TDM offline render (-16 +- 2 LUFS, <= -1 dBTP, 0 clipped samples); all 10 HRTF WORLD_SOUND_CATEGORIES with front/back hemisphere filtering + vehicle/aircraft Doppler; and first-gesture unlock + 200 ms visibility fade + interrupted auto-recovery. Verified biome (0 issues), vitest (4/4), typecheck, saltline build, and cpu-check (28/28) @ 35a1e4dbecc1fbacf20b8487fcae3dd81a1d716f.
+- 2026-12-07T13:14:30Z ft-worker-1: ready for merge: task/T-0041-web-audio-bus-graph @ 35a1e4dbecc1fbacf20b8487fcae3dd81a1d716f

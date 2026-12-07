@@ -7,9 +7,9 @@ vision: [V-MODE-001, V-MODE-002, V-MODE-004, V-EXP-002]
 needs_gpu: false
 touches: [data/modes.json, packages/sim/src/saltline/modes-data.ts, packages/sim/test/saltline/modes-data.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T08:34:07Z
+heartbeat: 2026-12-07T08:34:07Z
 attempts: 0
 branch: 
 sha: 
@@ -57,3 +57,6 @@ Create the data-driven 7-mode registry and 11-arena specification in `data/modes
 ## Out of scope
 
 - Title-screen UI buttons in `packages/saltline/src/game/hud.js` (separate UI task once `modes-data` is merged).
+
+## Notes / handoff
+- 2026-12-07T08:34:07Z ft-worker-2: claimed

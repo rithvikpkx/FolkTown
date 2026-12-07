@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 10 in progress · 0 regressed · 844 open
+**0 / 880 VERIFIED** · 26 merged · 14 in progress · 0 regressed · 840 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -87,7 +87,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DONE-018 | P0 | Excluded features stay out | OPEN |  | 2026-12-07 |  |
 | V-DONE-019 | P1 | One rule set at release | OPEN |  | 2026-12-07 |  |
 | V-EXP-001 | P0 | Click a link and play | OPEN |  | 2026-12-07 |  |
-| V-EXP-002 | P0 | The title screen offers every way to play | OPEN |  | 2026-12-07 |  |
+| V-EXP-002 | P0 | The title screen offers every way to play | IN_PROGRESS | T-0010 | 2026-12-07 |  |
 | V-EXP-003 | P0 | Online in seconds, invites that work | OPEN |  | 2026-12-07 |  |
 | V-EXP-004 | P0 | Never an empty game | OPEN |  | 2026-12-07 |  |
 | V-EXP-005 | P0 | One seamless campus | OPEN |  | 2026-12-07 |  |
@@ -416,10 +416,10 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-MAP-177 | P1 | Aerial performance | OPEN |  | 2026-12-07 |  |
 | V-MAP-178 | P2 | Quality presets | OPEN |  | 2026-12-07 |  |
 | V-MAP-179 | P1 | Map population by mode | OPEN |  | 2026-12-07 |  |
-| V-MODE-001 | P0 | Mode list | OPEN |  | 2026-12-07 |  |
-| V-MODE-002 | P0 | Mode definitions are data | OPEN |  | 2026-12-07 |  |
+| V-MODE-001 | P0 | Mode list | IN_PROGRESS | T-0010 | 2026-12-07 |  |
+| V-MODE-002 | P0 | Mode definitions are data | IN_PROGRESS | T-0010 | 2026-12-07 |  |
 | V-MODE-003 | P0 | Match phases | OPEN |  | 2026-12-07 |  |
-| V-MODE-004 | P0 | Arenas | OPEN |  | 2026-12-07 |  |
+| V-MODE-004 | P0 | Arenas | IN_PROGRESS | T-0010 | 2026-12-07 |  |
 | V-MODE-005 | P0 | Room settings | OPEN |  | 2026-12-07 |  |
 | V-MODE-006 | P0 | Bot fill | OPEN |  | 2026-12-07 |  |
 | V-MODE-007 | P0 | Joining and team balance | OPEN |  | 2026-12-07 |  |

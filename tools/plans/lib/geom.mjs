@@ -218,6 +218,36 @@ export function greedyRects(G, pred) {
 }
 
 /**
+ * Largest axis-aligned rectangle of cells where pred(i, j) (histogram method), within the optional cell bbox
+ * {i0, j0, i1, j1}. Returns {i0, j0, i1, j1} or null.
+ */
+export function maxRect(G, pred, bb = { i0: 0, j0: 0, i1: G.nx - 1, j1: G.ny - 1 }) {
+  const w = bb.i1 - bb.i0 + 1,
+    hgt = new Int32Array(w);
+  let best = null,
+    area = 0;
+  for (let j = bb.j0; j <= bb.j1; j++) {
+    for (let k = 0; k < w; k++) hgt[k] = pred(bb.i0 + k, j) ? hgt[k] + 1 : 0;
+    const st = [];
+    for (let k = 0; k <= w; k++) {
+      const hk = k < w ? hgt[k] : 0;
+      while (st.length && hgt[st[st.length - 1]] >= hk) {
+        const top = st.pop(),
+          ht = hgt[top],
+          left = st.length ? st[st.length - 1] + 1 : 0,
+          a = ht * (k - left);
+        if (ht && a > area) {
+          area = a;
+          best = { i0: bb.i0 + left, j0: j - ht + 1, i1: bb.i0 + k - 1, j1: j };
+        }
+      }
+      st.push(k);
+    }
+  }
+  return best;
+}
+
+/**
  * Overlapping rectangle COVER of the cells where pred(i, j): every rect starts at a cell no earlier rect covers and grows
  * over any pred cell (covered or not), trying rows-first and columns-first and keeping the larger. Far fewer rects than
  * the exact partition on jagged raster walls (fewer colliders and boxes); overlaps are harmless for both.

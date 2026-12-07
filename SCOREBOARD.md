@@ -2,14 +2,14 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 66 in progress · 0 regressed · 788 open
+**0 / 880 VERIFIED** · 26 merged · 69 in progress · 0 regressed · 785 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
 | V-AUD-001 | P0 | Recorded sound first, campus not harbour | OPEN |  | 2026-12-07 |  |
-| V-AUD-002 | P0 | Buses and loudness | OPEN |  | 2026-12-07 |  |
+| V-AUD-002 | P0 | Buses and loudness | IN_PROGRESS | T-0041 | 2026-12-07 |  |
 | V-AUD-003 | P1 | Voice limits, priority and ducking | OPEN |  | 2026-12-07 |  |
-| V-AUD-004 | P0 | Spatial audio | OPEN |  | 2026-12-07 |  |
+| V-AUD-004 | P0 | Spatial audio | IN_PROGRESS | T-0041 | 2026-12-07 |  |
 | V-AUD-005 | P1 | Occlusion | OPEN |  | 2026-12-07 |  |
 | V-AUD-006 | P1 | Interior and outdoor acoustics | OPEN |  | 2026-12-07 |  |
 | V-AUD-007 | P0 | Weapon shots by weapon and distance | OPEN |  | 2026-12-07 |  |
@@ -27,7 +27,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-AUD-019 | P1 | NPC voices and radio | OPEN |  | 2026-12-07 |  |
 | V-AUD-020 | P1 | Adaptive music | OPEN |  | 2026-12-07 |  |
 | V-AUD-021 | P2 | Interface sound | OPEN |  | 2026-12-07 |  |
-| V-AUD-022 | P0 | Audio start and focus | OPEN |  | 2026-12-07 |  |
+| V-AUD-022 | P0 | Audio start and focus | IN_PROGRESS | T-0041 | 2026-12-07 |  |
 | V-AUD-023 | P1 | Audio performance | OPEN |  | 2026-12-07 |  |
 | V-DES-001 | P0 | Destruction scope | IN_PROGRESS | T-0038 | 2026-12-07 |  |
 | V-DES-002 | P0 | Material classes | IN_PROGRESS | T-0038 | 2026-12-07 |  |

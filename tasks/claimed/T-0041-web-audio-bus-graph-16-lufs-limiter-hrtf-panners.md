@@ -7,9 +7,9 @@ vision: [V-AUD-002, V-AUD-004, V-AUD-022]
 needs_gpu: false
 touches: [packages/saltline/src/audio/bus-graph.js, packages/saltline/src/audio/bus-graph.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T13:00:30Z
+heartbeat: 2026-12-07T13:00:30Z
 attempts: 0
 branch: 
 sha: 
@@ -63,3 +63,6 @@ Build the FolkTown Web Audio bus graph, loudness-calibrated compressor/limiter c
 
 - Editing `packages/saltline/src/game/audio.js` or `packages/saltline/src/audio/spatial-cues.js` (`T-0033`).
 - Downloading full CC0 weapon/ambience sample banks (`V-AUD-001`, `V-AUD-007`) — queue separately in `packages/saltline/public/audio/`.
+
+## Notes / handoff
+- 2026-12-07T13:00:30Z ft-worker-1: claimed

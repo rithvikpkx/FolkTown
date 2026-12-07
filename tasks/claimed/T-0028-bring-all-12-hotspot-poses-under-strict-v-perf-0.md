@@ -57,3 +57,4 @@ In `packages/saltline/src/campus/vegetation.js`, `packages/saltline/src/campus/h
 
 ## Notes / handoff
 - 2026-12-07T08:13:11Z ft-worker-1: claimed
+- 2026-12-07T08:47:50Z ft-worker-1: All 12/12 hotspot poses now pass strict V-PERF-024 Medium caps (mainDraws <= 800, shadowDraws <= 250, triangles <= 3,000,000, maxLayerTriangles <= 500,000): slayter mainDraws 807 -> 781, shadowDraws 65 -> 62, trees layer 575,437 -> 267,074 (maxLayerTriangles 486,000 grass); bechtel mainDraws 792 -> 772, shadowDraws 252 -> 223. Enforced --strict-v-perf-024 and hotspotsFailed===[] in tools/pose-budget.test.ts (4/4 PASS); collision-bake-node.mjs --check PASS (sha256 a8e9df6b... unchanged); saltline build + cpu-check 28/28 PASS.

@@ -595,6 +595,7 @@ export async function build(G = {}, zone) {
   const stats = { tris: near.userData.tris + firs.userData.tris, draws: near.userData.draws + 2, trisFar: far.userData.tris + firs.userData.tris, drawsFar: far.userData.draws + 2, trees: treePts.length };
   group.userData.stats = stats;
   const vx = 292.0, vz = -49.4;
+  const outer = [...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids(), ...coniferSolids(firSolidPts2)]; // uncut trunks + court walls
   return {
     id: ID,
     replaces: ['way/117146487'],
@@ -602,12 +603,13 @@ export async function build(G = {}, zone) {
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
     noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4), rect(262.8, -60.2, 278.8, -51.2), rect(262.8, -47.6, 278.8, -40.8)], // court walk + R9 ivy beds: keep the grass tufts off
     group,
-    solids: [...cut.solids, ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids(), ...coniferSolids(firSolidPts2), ...cut.extra, ...I.solids], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended; R9 second-row fir trunks appended
+    solids: [...cut.solids, ...outer, ...cut.extra, ...I.solids], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended; R9 second-row fir trunks appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
-    // interior (lib/knoy-interior.js): colliders, nav and lights now, meshes on approach; covers keep the hollowed footprint whole
+    // interior (lib/knoy-interior.js): colliders, nav and lights now, meshes on approach. covers = the uncut solids, so the
+    // hollowed lobby still culls grass, trees and massing exactly as before the interior
     boxes: I.boxes, interiorBoxes: I.interiorBoxes, hazeBoxes: I.hazeBoxes, navOpen: I.navOpen, lights: I.lights,
-    interior: I.interior, interiorFog: I.interiorFog, covers: [FP],
+    interior: I.interior, interiorFog: I.interiorFog, covers: [...solids(), ...outer].map((s) => s.poly),
     update() { I.update(); },
   };
 }

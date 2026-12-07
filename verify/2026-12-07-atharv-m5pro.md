@@ -50,3 +50,203 @@ Shots: [shooter weapon + HUD at WALC](shots/2026-12-07-atharv-a7f98513-shooter-w
 ### Regressions
 
 None: this is the first report.
+
+
+The mains-power block promised above for `a7f98513` was never run. By the time the Mac was on AC (08:36 EST), dev had
+moved to `59e26882` and then to `2fc31d23`. The `2fc31d23` section below is this verifier's first fps baseline.
+
+## dev `59e26882` (mains power; superseded by `2fc31d23` within the hour)
+
+**Conditions.** 08:58–09:03 EST, on AC (charging), 1440×900, headless Chrome. Load average 2–4, with Antigravity,
+Claude and T3 Code open. This run is only the reference for the next sha: no task was verified on it.
+
+| `pnpm verify:gpu` scenario | Hotspots | Interiors | Draw calls / tris | fps |
+|---|---|---|---|---|
+| shooter `/?` | 201 | 59 | 1117 / 2.73 M | – |
+| machines `/?enemies=machines` | 190 | 59 | 903 / 2.30 M | – |
+| walk `/?walk=1` | 208 | 59 | 1143 / 2.63 M | – |
+| bench-shooter `/?bench=1` (uncapped) | 202 | 59 | 932 / 2.69 M | **73.5** (736 frames / 10 s) |
+| bench-walk `/?walk=1&bench=1` (uncapped) | 202 | 59 | 905 / 2.63 M | **79** (790 frames / 10 s) |
+
+- `verify:gpu` result: PASS in 157 s, 0 console errors, 0 failed hotspots.
+- Arena poses (14, q=medium, vsync-capped): every pose ran at 59.9–60.3 fps. Ready after 6.5 s (boot 7409 ms, of which
+  hotspots took 5627 ms).
+- `node tools/pose-budget.mjs`: exit 1 (stewart +17.5 %). See T-0005 below.
+
+## dev `2fc31d23` (mains power)
+
+**Conditions.** 09:06–09:20 EST, on AC the whole time (`pmset -g log`: AC from 08:36:32 to 09:29:13, charging, 46–60 %).
+Headless Chrome 158 with `--use-angle=metal`. Load average 2.3–4.3, with Antigravity, Claude and T3 Code open.
+
+Skew factors:
+- **Quality tier.** `verify:gpu` passes no `q=`, so its bench pages run at the page's own tier: High on the shooter page
+  (the bench overlay shows `quality high`; see V-PERF-001), and `?walk=1` defaults to Ultra. The arena runs use
+  `q=medium`.
+- **Resolution.** `verify:gpu` renders 1440×813, because the 1440×900 headless window includes a 87 px frame. The arena
+  tools render 1440×900.
+- **fps cap.** `alt-world-shots.mjs` is vsync-capped at 60, so at 1× it cannot show differences above 60 on this
+  machine. The 2× CPU-throttle run is the sensitive one.
+- **Cold-visit overlap.** The cold visit overlapped for about 15 s with a pure-Node `pose-budget` run, after "ready".
+  The ready time was not affected. The tail is bandwidth-bound: 64.5 MB at 2.4 Mbit/s is about 215 s.
+
+### `pnpm verify:gpu` (`tools/hifi/ft-lock.sh node tools/gpu-verify.mjs --no-build`)
+
+**PASS** in 157 s:
+- Every scenario booted, with 0 console errors and 0 failed hotspot modules.
+- 75 interiors have boxes (59 at `59e26882`).
+- Terrain: bell −0.19, slayter 25.64. Sun 6.50 `#ffecd1`. 5 probes.
+
+| Scenario | Hotspots | Draw calls / tris | fps | vs `59e26882` |
+|---|---|---|---|---|
+| shooter | 201 | 1080 / 2.68 M | – | |
+| machines | 190 | 1144 / 2.80 M (enemy probe still `null`) | – | |
+| walk | 208 | 1160 / 2.64 M | – | |
+| bench-shooter (uncapped, High) | 202 | 811 / 2.32 M | **76.5** (766 frames / 10 s) | +4.1 % |
+| bench-walk (uncapped) | 202 | 902 / 2.62 M | **81** (811 frames / 10 s) | +2.5 % |
+
+### Arena poses, q=medium
+
+**1× CPU.** Command: `W=1440 H=900 POSES=tools/alt-arena-perf-poses.json node tools/alt-world-shots.mjs`.
+- Ready after 7.0 s: boot 7968 ms, of which hotspots took 6114 ms (`59e26882`: 6.5 s / 7409 ms / 5627 ms).
+- No console errors. Every pose ran at 59.9–60.2 fps, the vsync cap.
+
+**2× CPU throttle.** Command: `CPU=2 node .agyfleet/verifier-tools/arena-perf.mjs`, 5 s per pose.
+- This is the first run, so it is the baseline for this measurement.
+- Ready after 6.7 s, no errors, no frame over 50 ms in any pose.
+
+| Pose | fps 1× | fps CPU 2× (p50 / p95 ms) | calls / tris (M) at 1× | Δ tris vs `59e26882` |
+|---|---|---|---|---|
+| belltower-n | 59.9 | 46.2 (16.7 / 33.4) | 749 / 2.096 | −19.5 % |
+| belltower-s | 60.0 | 40.2 (16.8 / 33.4) | 1225 / 2.999 | 0.0 % |
+| belltower-e | 59.9 | 46.3 (16.7 / 33.4) | 1039 / 2.747 | +22.6 % |
+| belltower-w | 59.9 | 40.9 (16.8 / 33.4) | 936 / 2.175 | −18.3 % |
+| union | 60.2 | 54.2 (16.7 / 33.3) | 716 / 2.250 | +17.5 % |
+| founders | 60.0 | 43.2 (16.7 / 33.4) | 1138 / 2.773 | +1.3 % |
+| lawson | 59.9 | 43.5 (16.7 / 33.4) | 1101 / 2.546 | 0.0 % |
+| honors | 60.0 | 40.1 (16.8 / 33.4) | 1288 / 2.685 | +17.4 % |
+| krach | 59.9 | 37.0 (33.3 / 33.4) | 1402 / 2.818 | +13.1 % |
+| stadium | 59.9 | 60.0 (16.7 / 16.8) | 519 / 1.801 | 0.0 % |
+| cary | 59.9 | 59.4 (16.7 / 16.8) | 599 / 2.005 | 0.0 % |
+| slayter | 60.0 | 51.9 (16.7 / 33.3) | 825 / 2.254 | +0.3 % |
+| statue | 59.9 | 48.4 (16.7 / 33.4) | 914 / 2.670 | +1.5 % |
+| third-west | 59.9 | 51.7 (16.7 / 33.4) | 811 / 2.567 | +7.6 % |
+
+**Count swings.** At 1×, belltower-e, union, honors and krach rose 13–23 % and belltower-n and -w fell 18–20 %. This is
+not an fps regression: every pose stays at the cap. The 2× run a few minutes later counted different numbers again:
+belltower-n 987 calls / 2.60 M and belltower-e 801 / 2.24 M, which are the `59e26882` values. So the counts track what
+has streamed in when each pose is measured, the same async effect as T-0005 below, not a content change. Per-pose
+counts from these tools cannot be used for >10 % checks until the harness waits for the async layers.
+
+### Cold first visit, 2.4 Mbit/s + 30 ms
+
+Command: `node tools/load/trace.mjs packages/saltline/dist <out> --kbps 2400 --latency 30`, on a local static server
+(127.0.0.1, http/1.1) with a temp-profile Chrome. This is the first cold visit, so it is the baseline.
+
+- **Ready after 36.0 s** (levelReadyAt 35786 ms, of which the level build took 31876 ms). First frame at 35.9 s. Every
+  request had finished by 237.1 s.
+- **Before ready:** 323 requests, **8.46 MB** (js: 307 files, 4.22 MB; models/data: 6 files, 4.09 MB).
+- **At ready:** 214 requests totalling 48.26 MB are still in flight, 205 of them images (46.29 MB). Overall:
+  762 requests, 64.50 MB.
+- **Critical path:** `/campus/hifi/terrain-rg16.h16.gz` (3.13 MB, 6.0 → 19.3 s), then the statue GLBs at 28–31 s.
+- No request errors.
+- For comparison only (other machine, 6 Dec): 31.6 s / 7.6 MB.
+
+### Task verdicts
+
+**T-0005 (pose-budget gate): reopened.**
+- `node tools/pose-budget.mjs` exits 1 at the task commit `3f9bf65e`, at the merge `edadfeb5` and at `2fc31d23`.
+- Stewart counts 2,042,509 tris against a baseline of 1,764,948: +15.7 % at `2fc31d23` and +17.5 % at `3f9bf65e`, all of
+  it in layer `trees`.
+- **Cause:** the gate does not await the async additions to the `trees` group before measuring. Those additions are
+  `loadContextTrees`, ctx-forest, ctx-landscape, ctx-farm and ctx-far (`packages/saltline/src/campus/vegetation.js:414-437`);
+  the measuring code is `tools/pose-budget.mjs:1122-1193`.
+- **Evidence:**
+  - Two back-to-back runs at `3f9bf65e` differ: union 773 / 2.075 M, then 767 / 1.971 M.
+  - With an 8 s wait before the pose loop (in a scratch copy only), walc rises +16.2 % and stewart +17.5 %.
+- `tools/pose-budget.test.ts` passes 3 of 4 at `2fc31d23`, so `pnpm test` on dev is red, and this file is the only cause.
+- **Separate from this task (V-PERF-024):** slayter mainDraws 807 > 800 and trees 575k > 500k; bechtel shadowDraws
+  252 > 250.
+
+**T-0003 (`pnpm verify:perf`): reopened.**
+- Its [cpu] lines pass: `--dry-run` on the pass fixture exits 0 (8/8), the fail fixture exits 1, and
+  `verify-perf.test.ts` passes 6/6.
+- The live mode, which the M1 depends on, would publish wrong numbers. All references are in
+  `tools/perf/verify-perf.mjs`:
+  - Shadow draws are never written (l.347/411).
+  - Main and shadow passes are mixed in `render.calls`, because autoReset=false (`render.js:1324/1708`).
+  - A texture count × 1.5 is reported as MB (l.357).
+  - Tab memory is computed as heap + tex + 320 (l.415).
+  - Scenario conditions are not applied (l.302-311). `weather` and `seed` are never read, `time` becomes the match time
+    limit, S3 bots are capped at 31, there is no sandbox mode, and there are no humans, civilians, vehicles or
+    destruction. The only thing applied is a `__setShot` teleport (l.371-391).
+- Shots: S8 "22:00 heavy snow" renders a clear afternoon. Compare it with the game's real night (`?tod=night`) at the
+  same pose.
+
+### Requirements
+
+**Verified at `2fc31d23` (8):**
+- **V-DONE-008:** `node tools/swarm/vision-lint.mjs docs/final-vision.md --release` exits 0 (880 requirements,
+  0 DECISION NEEDED, 0 errors, 4 human-only warnings). T-0001 is done.
+- **V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021:** `packages/sim`
+  `vision-movement.test.ts` passes 21/21. T-0004 is done. The tuning values equal `DEFAULT_MOVE_TUNING`.
+
+These V-GAME items are verified in `packages/sim`, which runs on the server and in the online client. The offline
+single-player client does not use `packages/sim`. It has its own tuning object, `Nt` in
+`packages/saltline/src/game/audio.js:2376` (walk 3.8, sprint 6.4, accel 34, gravity 21, coyote 0.12). That gap is
+V-GAME-001, which is OPEN.
+
+**Waiting for the M1:** none. T-0003, the runner the M1 needs, is reopened, and there is no `perf/*.md` yet.
+
+**Awaiting owner play-test:** the [human] line of V-DONE-002.
+
+**Checked but not scored:**
+- **V-EXP-016:** its acceptance line passes at `2fc31d23`. Compliance-scan exits 0, and the network log shows only
+  fonts.googleapis.com and fonts.gstatic.com as third parties (0 of 45 forbidden domains). But its task T-0022
+  (self-host Google Fonts) is still in review. Score it after T-0022 is done and a re-scan passes.
+- **V-GAME-003, V-GAME-004, V-GAME-006 and V-GAME-018:** the runtime uses `DEFAULT_TUNING`.
+  - The values the tests check exist only in tests: `VISION_TUNING` (`adsCancelsSprint: true`, weapon mobility,
+    sprintLockout 0.016) and `tuningForMode` / per-mode regen (`packages/sim/src/saltline/tuning.ts:70-95`).
+  - At runtime, the sprint lockout is the 0.45 blend threshold (`weapons.ts:247`, about 0.09 s), ADS does not cancel
+    sprint, and there is no weapon mobility.
+  - V-GAME-003's death screen exists only in sim, and its tuning is a code object, not a data file.
+- **V-DONE-006:** needs an RC.
+- **V-PERF-005, V-PERF-006, V-PERF-007, V-PERF-008 and V-PERF-024:** their tasks are reopened (above).
+
+### Gaps for the planner (not regressions)
+
+- **V-EXP-018 / V-DONE-001, WALC facade name:** the facade lettering is the real donor name, `THOMAS S. AND HARVEY D.
+  WILMETH ACTIVE LEARNING CENTER` (`WALC_NAME`, `packages/saltline/src/campus/hotspots/lib/g1-core-walc.js:112`).
+  - It is visible in the S8 and night shots and at arena-belltower-e.
+  - `docs/names.md:131` gives the stand-in "Wilmore Learning Center".
+  - The scanner misses it because `tools/denylist-names.txt:159` lists only "Donald Wilmeth". So the file is in
+    neither T-0036's nor T-0037's list.
+- **V-OPS-012, secret scan:** `pnpm verify:cpu` is `vitest run && build && cpu-check`. Its repo-level secret scan runs
+  without git history (`tools/compliance-scan.test.ts:288` passes `includeGitHistory: false`; l.296 passes
+  `--no-git-history`). The [cpu] line asks for the full history. The standalone CLI does scan history, and passed at
+  `2fc31d23`.
+- **V-PERF-008 wording:** its [cpu] line says "under SwiftShader", but T-0005 is pure Node by design.
+- **V-DONE-001 / V-DONE-002, legacy exemptions:**
+  - `compliance-scan` passes only with the legacy exemptions: 178 pending V-EXP-018 signage items and 2 pending clearance
+    marks. `--strict-signage` was not run here.
+  - `dsai-seal.jpg` is quarantined.
+- **V-OPS-024 / V-DONE-007:** `docs/gpu-verify-report.md` still names neither the machine nor the commit (T-0019 is
+  open).
+- **V-PERF-001:** the first-visit tier on Apple GPUs is High (`UM()` in `packages/saltline/src/game/common.js`).
+- **Pilot criterion "dev never broken":** `pnpm test` has been red on dev since `edadfeb5`, only because of
+  `tools/pose-budget.test.ts` (T-0005).
+
+### Regressions
+
+None:
+- No new console errors in any run.
+- Bench fps is up 4.1 % (shooter) and 2.5 % (walk) against `59e26882`.
+- The 1× arena run is at the cap at every pose.
+- The 2× CPU run and the cold visit are first runs, so they have nothing to compare against yet.
+
+### Shots
+
+- [verify-perf S8 "22:00 heavy snow" renders a clear afternoon](shots/2026-12-07-atharv-2fc31d23-verifyperf-s8-params-ignored.jpg)
+  (T-0003; it also shows the WALC lettering)
+- [`?tod=night` at the same pose: the game's real night](shots/2026-12-07-atharv-2fc31d23-tod-night.jpg)
+- [walk: ARMS atrium interior (fifth bake)](shots/2026-12-07-atharv-2fc31d23-walk-interior-arms.jpg)
+- [bench-shooter: overlay shows High tier and a 1440×813 buffer](shots/2026-12-07-atharv-2fc31d23-bench-shooter.jpg)

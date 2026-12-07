@@ -58,6 +58,8 @@ Gate (`STRICT=1 interior-budget.mjs hovde`): ok, 22 draws, 14,146 tris, 8 lights
 
 Walk (`.scratch/hovd.mjs`, real physics, `&colfix=0`): porch → vestibule → main hall → both corridor ends → both flights up to the landings and back down → the nooks → rear hall → round room 119 → out to the forecourt, all legs OK; all 8 wall pushes hold.
 
+Perf (`interior-perf.mjs hovde`): inside 75.8 fps (p95 15.7 ms, 865 calls); at 400..20 m, shipped and no-interior are within noise (70–81 fps); approach 25 s: 72 fps, 0 frames over 50 ms, 0 new programs. `saltline-check` with `?at=hovde&interiors=eager`, day and night: 0 errors.
+
 Shots: `shots/academic-core/hovde-int-*.jpg` (vestibule, vest-back, hall, hall-portrait, corr-e, stair-e, landing-e, rear, r119).
 
 Exterior changes: the `ringW` block solid is split on a coordinate-compressed grid over the rooms and the centre door: cells outside the rooms are solid to the roof; the rooms get the basement under the floor and the upper floors over their ceilings (`proxyFrom 0`); the door gets a lintel. **Needs a re-bake** (the collision bake still has the old shell; check `collision-fixes.json` modules.hovde for stale boxes). The centre door is an open frame (no glass) with a granite threshold. The front flight, the porch and the two side flights are now stepped solids. Before this they were only in `floor()`, so the shooter and the bots could not climb to the porch (the shooter walked through the steps at ground level). The far proxy is unchanged.

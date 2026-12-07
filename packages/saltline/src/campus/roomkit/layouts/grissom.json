@@ -6,7 +6,7 @@
     "theta": 270,
     "mirror": false,
     "iou": 0.793,
-    "scale": [0.976, 0.966]
+    "scale": [0.927, 0.966]
   },
   "frame": { "origin": [270.097, 99.847], "yaw": 1.570796 },
   "shell": [

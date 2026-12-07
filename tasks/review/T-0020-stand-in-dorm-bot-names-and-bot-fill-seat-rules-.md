@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T08:56:25Z
 heartbeat: 2026-12-07T09:10:42Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0020-stand-in-dorm-bot-names-and-seat-rules
+sha: ee9d54a7bc6863a2da1dee0a76ec2cfb08060cff
 created_by: ft-planner
 created_at: 2026-12-07T05:48:24Z
 ---
@@ -57,3 +57,4 @@ Replace the real Purdue hall names in `packages/server/src/bots.ts` with the sta
 ## Notes / handoff
 - 2026-12-07T08:56:25Z ft-worker-1: claimed
 - 2026-12-07T09:17:25Z ft-worker-1: Replaced BOT_NAMES in packages/server/src/bots.ts with the 16 exact <=16-char folk dorm names from data/names.json (kind==='dorm'), added TDM short-team rebalancing in RoomBots.fill(), and added [cpu] acceptance tests in packages/server/test/bots.test.ts for V-NET-008, V-EXP-018, V-NET-003, V-NET-010, V-NET-015, and V-NET-034. Verified pnpm -r typecheck, @folktown/server vitest (13/13 files, 364/364 tests PASS), and cpu-check (28/28 PASS).
+- 2026-12-07T09:17:28Z ft-worker-1: ready for merge: task/T-0020-stand-in-dorm-bot-names-and-seat-rules @ ee9d54a7bc6863a2da1dee0a76ec2cfb08060cff

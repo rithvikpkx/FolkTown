@@ -14,9 +14,11 @@
 // Site: the SW axial paver walk lined with acorn-finial limestone pedestals and low walls, seat walls and beds at its mall end, lawns
 // with rows of ornamental pears either side, forecourt, Purdue lamps, benches, bike racks.
 // LOD: near (< FAR m from the plan centre) full detail; far a < 5k-tri massing with a baked one-bay facade texture (?far=1 forces it).
-// Interior: the Max W. Brown Atrium behind the SW arch is walk-in (lib/alt-academic-eng-int-msee.js, lazy: colliders eager,
-// meshes built near). The slab collider is split round the atrium (a 0..18, b 29.75..45.75); the SW stoop has step solids;
-// the SW entrance glass, closed doors and window panes are a veil (msee-veil) hidden while the interior is shown.
+// Interior: the Max W. Brown Atrium (plan-based) is walk-in from both long faces through the side-door vestibules
+// (lib/alt-academic-eng-int-msee.js, lazy: colliders eager, meshes built near). The slab collider is split round the atrium
+// (a 0..35.1, b 30.75..44.75) and the SE hall + cafe (a 20.4..35.1, b 44.75..53.1); both stoops have step solids. The door
+// leaves of both entrances, the SW fan light and stair windows and the two cafe windows on the NE face are a veil (msee-veil)
+// hidden while the interior is shown (the interior draws its own glazing there).
 import { Color, Group, Vector2 } from 'three';
 import { MATS, PROTO } from '../env/furniture.js';
 import { buildWalkTrees } from '../env/trees.js';
@@ -240,7 +242,8 @@ export async function build(G, zone) {
     }
   }
   // the central entrance (fan-light arch over three glazed doors, tall stair windows over side doors); returns wall holes
-  function entrance(f, c, vb = null) {
+  // vb: veil buffers for the door leaves; full: also veil the fan light and stair windows (the interior shows them only on the SW)
+  function entrance(f, c, vb = null, full = false) {
     const r = 3.7,
       ys = 4.9,
       ap = ys + r,
@@ -271,7 +274,7 @@ export async function build(G, zone) {
         KB,
         KB,
       ); // soffit
-      (vb || B).glassA.tri(
+      (full && vb ? vb : B).glassA.tri(
         f.P(c, ys, -dep),
         f.P(p0[0], p0[1], -dep),
         f.P(p1[0], p1[1], -dep),
@@ -329,7 +332,7 @@ export async function build(G, zone) {
     for (const s of [c - 5.62, c + 5.62]) {
       const w = [s - 1.12, 4.75, s + 1.12, H.w2[1]];
       holes.push(w);
-      steelWindow(vb ? WINV : WIN, f, w[0], w[2], w[1], w[3], {
+      steelWindow(full && vb ? WINV : WIN, f, w[0], w[2], w[1], w[3], {
         cols: 1,
         rows: 3,
         dep: 0.22,
@@ -343,12 +346,12 @@ export async function build(G, zone) {
     }
     return holes;
   }
-  // a long or end facade: n bays from s = first; entr = centre entrance; blank = rects with no windows (skywalks)
-  function facade(f, { n, first, entr = false, blank = [], vb = null }) {
+  // a long or end facade: n bays from s = first; entr = centre entrance; blank = rects with no windows (skywalks);
+  // vb = veil buffers for the entrance, veilAll = veil its fan + stair windows too, vgw = bays whose ground window is veiled
+  function facade(f, { n, first, entr = false, blank = [], vb = null, veilAll = false, vgw = [] }) {
     const c = f.L / 2,
       holes = [],
-      EZ = 6.9,
-      WE = vb ? WINV : WIN;
+      EZ = 6.9;
     const hit = (s0, s1, y0, y1) =>
       blank.some((k) => s0 < k[2] && s1 > k[0] && y0 < k[3] && y1 > k[1]);
     for (let i = 0; i < n; i++) {
@@ -357,7 +360,7 @@ export async function build(G, zone) {
         // over the arch the top-floor windows continue
         const r = [s - 0.8, H.w3[0], s + 0.8, H.w3[1]];
         holes.push(r);
-        steelWindow(WE, f, r[0], r[2], r[1], r[3], {
+        steelWindow(WIN, f, r[0], r[2], r[1], r[3], {
           cols: 1,
           rows: 1,
           dep: 0.18,
@@ -370,7 +373,7 @@ export async function build(G, zone) {
       const g = [s - 1.2, H.gw[0], s + 1.2, H.gw[1]];
       if (!hit(g[0], g[2], g[1], g[3])) {
         holes.push(g);
-        steelWindow(WIN, f, g[0], g[2], g[1], g[3], {
+        steelWindow(vb && vgw.includes(i) ? WINV : WIN, f, g[0], g[2], g[1], g[3], {
           cols: 2,
           rows: 1,
           dep: 0.16,
@@ -386,7 +389,7 @@ export async function build(G, zone) {
         heads(f, r[0], r[2], y1);
       }
     }
-    if (entr) holes.push(...entrance(f, c, vb));
+    if (entr) holes.push(...entrance(f, c, vb, veilAll));
     holey(B.brick, f, 0, f.L, -0.6, H.eave, holes, [KB, KB]);
     const full = [[-0.08, f.L + 0.08]],
       cut = entr
@@ -406,8 +409,8 @@ export async function build(G, zone) {
     fNE = face(A1, B1, A1, 0),
     fNW = face(A1, 0, 0, 0),
     fSE = face(0, B1, A1, B1);
-  facade(fSW, { n: 18, first: FIRST, entr: true, vb: VB });
-  facade(fNE, { n: 18, first: FIRST, entr: true });
+  facade(fSW, { n: 18, first: FIRST, entr: true, vb: VB, veilAll: true });
+  facade(fNE, { n: 18, first: FIRST, entr: true, vb: VB, vgw: [5, 6] }); // bays 5, 6 = the cafe windows (b 50.85, 47.1)
   // ends: 7 bays; the skywalks block the upper windows (NW: s 8.68..11.82; SE: s 25.84..29.08)
   facade(fNW, { n: 7, first: 6.27, blank: [[A1 - 26.4, H.skyB, A1 - 23.28, H.skyT]] });
   facade(fSE, { n: 7, first: 6.27, blank: [[25.84, H.skyB, 29.08, H.skyT]] });
@@ -800,12 +803,12 @@ export async function build(G, zone) {
     return { x: p[0], z: p[1] };
   })();
   const skySolids = [SK1, SK2].map((poly) => ({ poly, baseY: H.skyB, topY: H.skyT }));
-  // walk-in atrium: the slab collider is split round it (the interior owns the SW wall, floor, roof and galleries)
+  // walk-in atrium + SE hall + cafe: the slab collider is split round them (the interior owns their walls, floors and roofs)
   const INT = mseeInterior();
   const ringSolids = [
-    fr.rect(0, A1, 0, 29.75),
-    fr.rect(0, A1, 45.75, B1),
-    fr.rect(18, A1, 29.75, 45.75),
+    fr.rect(0, A1, 0, 30.75),
+    fr.rect(0, A1, 53.1, B1),
+    fr.rect(0, 20.4, 44.75, 53.1),
   ];
   // SW stoop: landing (top 0.6 = atrium floor), three steps, brick balustrades, pedestals
   const stoopSolids = [{ poly: fr.rect(-3, 0, cb - 7, cb + 7), baseY: -0.4, topY: 0.6 }];
@@ -826,8 +829,7 @@ export async function build(G, zone) {
       baseY: 0,
       topY: 1.6,
     });
-  // NE stoop (drawn by stoop(fNE) as on the SW, no walk-in): brick balustrades and cheek pedestals. Appended after the
-  // interior's solids so the indices collision-fixes.json refers to stay put
+  // NE stoop (drawn by stoop(fNE) as on the SW): brick balustrades and cheek pedestals
   const neSolids = [];
   for (const [b0, b1] of [
     [30.75, 32.85],
@@ -840,7 +842,7 @@ export async function build(G, zone) {
       baseY: 0,
       topY: 1.6,
     });
-  // NE landing (top 0.6) + its three steps, as on the SW (the doors stay shut; the landing and steps are walkable)
+  // NE landing (top 0.6 = atrium floor) + its three steps, as on the SW
   neSolids.push({ poly: fr.rect(A1, A1 + 3, cb - 7, cb + 7), baseY: -0.4, topY: 0.6 });
   for (let j = 1; j <= 3; j++)
     neSolids.push({
@@ -874,7 +876,7 @@ export async function build(G, zone) {
     interior: INT.interior,
     update() {
       const ib = INT.interior.built;
-      veil.visible = !(ib && ib.visible);
+      veil.visible = !ib?.visible;
     },
   };
 }

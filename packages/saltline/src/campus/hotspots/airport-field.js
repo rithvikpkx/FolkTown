@@ -301,13 +301,14 @@ export async function build(G, zone) {
     for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; strokeXZ(bold, [[x + Math.cos(a) * (r - 1.2), z + Math.sin(a) * (r - 1.2)], [x + Math.cos(a) * (r + 0.6), z + Math.sin(a) * (r + 0.6)]], k % 3 ? 0.2 : 0.35, WHITE); }
   }
 
-  // taxiway centrelines (clipped at runways)
+  // taxiway centrelines (clipped at runways, and where the field raster has no pavement: OSM taxilanes that run on over
+  // grass, e.g. the T-hangar lane past the SimCenter at (-1791, 1185), would paint a yellow line across the lawn)
   for (const t of data.taxiways) {
     let run = [];
     const flush = () => { if (run.length > 1) strokeXZ(fine, run, 0.15, YEL, 0.075); run = []; };
     for (let i = 0; i + 1 < t.pts.length; i++) {
       const [x0, z0] = t.pts[i], [x1, z1] = t.pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 3));
-      for (let k = i ? 1 : 0; k <= n; k++) { const p = [x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n]; if (inRunway(p[0], p[1], 0.5)) flush(); else run.push(p); }
+      for (let k = i ? 1 : 0; k <= n; k++) { const p = [x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n]; if (inRunway(p[0], p[1], 0.5) || R8(p[0], p[1]) < 0.45) flush(); else run.push(p); }
     }
     flush();
   }
@@ -321,24 +322,38 @@ export async function build(G, zone) {
   const slots = new Map();
   const slot = (kind, text) => {
     const key = kind + '|' + text; if (slots.has(key)) return slots.get(key);
-    ax.font = FONT; const tw = Math.ceil(ax.measureText(text).width), pad = kind === 'paint' ? 40 : 30, w = tw + pad * 2, hh = kind === 'paint' ? ROW * 2 : ROW;
+    // 'dir' text is "<taxiway>|<octant>": the octant (-3..3, 45° steps, negative = left, 0 = ahead) picks the arrow,
+    // drawn on the side of the turn (AC 150/5340-18); 'blank' is the plain black back of a direction array
+    const [dref, doct] = kind === 'dir' ? text.split('|') : [text, 0], oct = +doct, AR = 64;
+    ax.font = FONT; const tw = kind === 'blank' ? 40 : Math.ceil(ax.measureText(dref).width) + (kind === 'dir' ? AR + 14 : 0), pad = kind === 'paint' ? 40 : 30, w = tw + pad * 2, hh = kind === 'paint' ? ROW * 2 : ROW;
     if (cx0 + w > AW) { cx0 = 0; cy0 += ROW * 2 + 4; }
     const x = cx0, y = cy0; cx0 += w + 4;
-    const bg = { mand: '#c8102e', paint: '#b5121b', loc: '#111', dist: '#111', dir: '#f2c200' }[kind], fg = { mand: '#fff', paint: '#f4f4f4', loc: '#f2c200', dist: '#fff', dir: '#111' }[kind];
+    const bg = { mand: '#c8102e', paint: '#b5121b', loc: '#111', dist: '#111', dir: '#f2c200', blank: '#1a1a1a' }[kind], fg = { mand: '#fff', paint: '#f4f4f4', loc: '#f2c200', dist: '#fff', dir: '#111', blank: '#1a1a1a' }[kind];
     ax.fillStyle = kind === 'mand' || kind === 'paint' ? '#000' : bg; ax.fillRect(x, y, w, hh);
     ax.fillStyle = bg; const ins = kind === 'mand' ? 5 : kind === 'paint' ? 10 : 0; ax.fillRect(x + ins, y + ins, w - ins * 2, hh - ins * 2);
     if (kind === 'loc') { ax.strokeStyle = fg; ax.lineWidth = 5; ax.strokeRect(x + 7, y + 7, w - 14, hh - 14); }
     if (kind === 'mand') { ax.strokeStyle = '#fff'; ax.lineWidth = 2; ax.strokeRect(x + 7, y + 7, w - 14, hh - 14); }
     ax.save(); ax.fillStyle = fg; ax.textAlign = 'center'; ax.textBaseline = 'middle';
-    if (kind === 'paint') { ax.translate(x + w / 2, y + hh / 2 + 4); ax.scale(1, 2.1); ax.fillText(text, 0, 0); } else ax.fillText(text, x + w / 2, y + hh / 2 + 4);
+    if (kind === 'dir') {
+      const left = oct < 0, lw = tw - AR - 14, ax0 = left ? x + pad + AR / 2 : x + pad + lw + 14 + AR / 2;
+      ax.fillText(dref, left ? x + pad + AR + 14 + lw / 2 : x + pad + lw / 2, y + hh / 2 + 4);
+      ax.translate(ax0, y + hh / 2); ax.rotate((oct * Math.PI) / 4);
+      ax.fillRect(-5, -10, 10, 36); ax.beginPath(); ax.moveTo(0, -30); ax.lineTo(19, -6); ax.lineTo(-19, -6); ax.closePath(); ax.fill();
+    } else if (kind === 'paint') { ax.translate(x + w / 2, y + hh / 2 + 4); ax.scale(1, 2.1); ax.fillText(text, 0, 0); } else if (kind !== 'blank') ax.fillText(text, x + w / 2, y + hh / 2 + 4);
     ax.restore();
     const s = { u0: x / AW, u1: (x + w) / AW, v0: 1 - (y + hh) / AH, v1: 1 - y / AH, wm: (w / ROW) * 0.76 };
     slots.set(key, s); return s;
   };
   const signs = new GB({ color: false, uv: true }), paint = new GB({ color: false, uv: true });
   // an elevated sign array at ground point c: panels [{front, back}] laid left->right as seen from the front, facing direction F
+  // every array gets a collider matching the drawn box (tot x 2*dpt, top at y1), appended to `solids` after the fuel farm
+  const signSolids = [], signPts = [];
   const signArray = (c, F, panels, hFace = 0.76, leg = 0.38) => {
     const Rt = [F[1], -F[0]], tot = panels.reduce((a, p) => a + p.front.wm, 0), y0 = h(c[0], c[1]) + leg, y1 = y0 + hFace, dpt = 0.14;
+    { const Q = (uu, dd) => [c[0] + Rt[0] * uu + F[0] * dd, c[1] + Rt[1] * uu + F[1] * dd], hu = tot / 2 + 0.02, hd = dpt + 0.02;
+      const poly = [Q(-hu, -hd), Q(hu, -hd), Q(hu, hd), Q(-hu, hd)];
+      let ar = 0; for (let i = 0; i < 4; i++) { const [a, b] = [poly[i], poly[(i + 1) % 4]]; ar += a[0] * b[1] - b[0] * a[1]; }
+      signSolids.push({ poly: ar < 0 ? poly.reverse() : poly, topY: y1 + 0.02, surface: 'metal', noProxy: true }); signPts.push(c); }
     let u = -tot / 2;
     for (const pn of panels) {
       const w = pn.front.wm, P = (uu, dd, y) => [c[0] + Rt[0] * uu + F[0] * dd, y, c[1] + Rt[1] * uu + F[1] * dd];
@@ -397,6 +412,61 @@ export async function build(G, zone) {
       const c = e.P(s, -(R.paved / 2 + 14)); if (R8(c[0], c[1]) > 0.2) continue;
       const back = Math.round(s / (1000 * FT)); if (back < 1) continue;
       signArray(c, [-e.D[0], -e.D[1]], [{ front: slot('dist', String(k)), back: slot('dist', String(back)) }], 1.0, 0.45);
+    }
+  }
+  // taxiway direction arrays (AC 150/5340-18): where named taxiways meet, each approach gets, on the pilot's left 30 m out,
+  // yellow direction panels (left turns left of the black location panel, ahead/right turns right of it), black backs
+  let dirSigns = 0;
+  { const named = data.taxiways.filter((t) => t.ref && t.pts.length > 1).map((t) => {
+      const cum = [0]; for (let i = 1; i < t.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(t.pts[i][0] - t.pts[i - 1][0], t.pts[i][1] - t.pts[i - 1][1]));
+      return { t, cum, L: cum[cum.length - 1], w: taxiW(t) };
+    });
+    const proj = (n, x, z) => { // nearest point on the polyline: distance and arc length
+      let bd = 1e9, bs = 0;
+      for (let i = 0; i + 1 < n.t.pts.length; i++) {
+        const [a, b] = [n.t.pts[i], n.t.pts[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+        const d = Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u); if (d < bd) { bd = d; bs = n.cum[i] + (n.cum[i + 1] - n.cum[i]) * u; }
+      }
+      return { d: bd, s: bs };
+    };
+    const at = (n, s) => { s = Math.max(0, Math.min(n.L, s)); let i = 0; while (i < n.cum.length - 2 && n.cum[i + 1] < s) i++; const f = (s - n.cum[i]) / (n.cum[i + 1] - n.cum[i] || 1), [a, b] = [n.t.pts[i], n.t.pts[i + 1]]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+    const J = [];
+    for (const n of named) for (const e of [n.t.pts[0], n.t.pts[n.t.pts.length - 1]]) {
+      if (!named.some((m) => m.t.ref !== n.t.ref && proj(m, e[0], e[1]).d < 4)) continue;
+      if (inRunway(e[0], e[1], 40) || J.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 15)) continue;
+      J.push(e);
+    }
+    for (const j of J) {
+      const br = []; // branches leaving the junction: {n, ref, dir, s0, sgn}
+      for (const n of named) {
+        const p = proj(n, j[0], j[1]); if (p.d > 4) continue;
+        for (const sgn of [-1, 1]) {
+          if ((sgn > 0 ? n.L - p.s : p.s) < 20) continue;
+          const q = at(n, p.s + sgn * 25), L = Math.hypot(q[0] - j[0], q[1] - j[1]); if (L < 10) continue;
+          const dir = [(q[0] - j[0]) / L, (q[1] - j[1]) / L];
+          if (br.some((b) => b.ref === n.t.ref && b.dir[0] * dir[0] + b.dir[1] * dir[1] > 0.94)) continue;
+          br.push({ n, ref: n.t.ref, dir, s0: p.s, sgn });
+        }
+      }
+      if (new Set(br.map((b) => b.ref)).size < 2) continue;
+      for (const b of br) { // the pilot approaches along b, heading into the junction
+        const pc = at(b.n, b.s0 + b.sgn * 30), pn = at(b.n, b.s0 + b.sgn * 26), hl = Math.hypot(pn[0] - pc[0], pn[1] - pc[1]) || 1;
+        const hd = [(pn[0] - pc[0]) / hl, (pn[1] - pc[1]) / hl], left = [hd[1], -hd[0]], right = [-hd[1], hd[0]];
+        const sc = [pc[0] + left[0] * (b.n.w / 2 + 6), pc[1] + left[1] * (b.n.w / 2 + 6)];
+        if (R8(sc[0], sc[1]) > 0.2 || inRunway(sc[0], sc[1], 25) || signPts.some((q) => Math.hypot(q[0] - sc[0], q[1] - sc[1]) < 8)) continue;
+        if (named.some((m) => proj(m, sc[0], sc[1]).d < m.w / 2 + 3)) continue;
+        const outs = new Map();
+        for (const o of br) {
+          if (o === b) continue;
+          const oct = Math.round(Math.atan2(o.dir[0] * right[0] + o.dir[1] * right[1], o.dir[0] * hd[0] + o.dir[1] * hd[1]) / (Math.PI / 4));
+          if (Math.abs(oct) > 3 || (o.ref === b.ref && oct === 0)) continue;
+          outs.set(o.ref + '|' + oct, oct);
+        }
+        if (!outs.size) continue;
+        const list = [...outs].sort((p, q) => p[1] - q[1]).slice(0, 5), blank = slot('blank', ' ');
+        const panels = [...list.filter((p) => p[1] < 0).map((p) => ({ front: slot('dir', p[0]), back: blank })), { front: slot('loc', b.ref), back: blank }, ...list.filter((p) => p[1] >= 0).map((p) => ({ front: slot('dir', p[0]), back: blank }))];
+        signArray(sc, [-hd[0], -hd[1]], panels); dirSigns++;
+      }
     }
   }
   const atlasTex = new CanvasTexture(atl); atlasTex.colorSpace = SRGBColorSpace; atlasTex.anisotropy = 8;
@@ -498,7 +568,8 @@ export async function build(G, zone) {
       props.box(x - 2, tz, 0.3, 0.3, 0, y0 + r - 0.1, y0 + r + 0.35, col(0x777777));
     }
     props.box(x + 13, z, 2.2, 3.5, 0, y - 0.1, y + 0.25, col(0xb4b1a8)); props.box(x + 13, z - 1.2, 0.5, 0.9, 0, y + 0.25, y + 1.9, col(0xd8d4c8)); props.box(x + 13, z + 1.2, 0.5, 0.9, 0, y + 0.25, y + 1.9, col(0xd8d4c8));
-    solids.push(wall);
+    // index 0 stays the farm (top of the tanks, not the old 1.2 m-world default that stood ~10 m over the field); signs after it
+    solids.push({ poly: wall, topY: y + 3.85, surface: 'metal' }, ...signSolids);
   }
   // (the rotating beacon stands on the Niswonger old-wing roof: airport-niswonger.js)
   // lighted windsock (frangible pole, 12 ft sock in 5 bands) inside a segmented circle
@@ -587,7 +658,7 @@ export async function build(G, zone) {
   };
 
   const aero = data.aerodrome;
-  const stats = { tris: [pgeo.attributes.position.count / 3, bold.tris, fine.tris, signs.tris, paint.tris, props.tris, fence.tris].reduce((a, b) => a + b, 0), cells: pos.length / 18, lights: L.length, holds: data.holds.length };
+  const stats = { tris: [pgeo.attributes.position.count / 3, bold.tris, fine.tris, signs.tris, paint.tris, props.tris, fence.tris].reduce((a, b) => a + b, 0), cells: pos.length / 18, lights: L.length, holds: data.holds.length, dirSigns, solids: solids.length };
   return {
     id: 'airport-field', group, solids, update, stats, terrainAware: true,
     clear: [airsideClear(aero)], view: { x: -1520, z: 1470, yaw: 2.6 },

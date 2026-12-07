@@ -432,11 +432,12 @@ export async function build(G, zone) {
       for (let k = 0; k < 2; k++) card(p, sz, sz * (0.5 + R() * 0.2), th + k * Math.PI / 2, FLW);
     }
     // spill: trailing strands over the lip in loose clumps (gaps where the black box face shows), uneven lengths
-    // (photo: most of the lip is hidden; long green runners reach the walk at the west end and in the middle)
-    for (let u = PL0 - 0.08; u < PL1 - 0.2; u += 0.26 + R() * 0.22) {
-      if (R() < 0.12) continue;
-      const long = R() < 0.22 || u < PL0 + 0.6, w = 0.5 + R() * 0.3, top = YA(PTOP + 0.14 + R() * 0.08);
-      const bot = long ? YA(-0.12 + R() * 0.1) : YA(PTOP - 0.35 - R() * 0.3), d = 1.02 + R() * 0.04;
+    // (photo: most of the lip is hidden; long green runners reach the walk along most of the box, the black face shows
+    // only in narrow gaps). Two staggered layers so the face never reads as a dark strip under the flowers.
+    for (let layer = 0; layer < 2; layer++) for (let u = PL0 - 0.08 + layer * 0.14; u < PL1 - 0.2; u += 0.24 + R() * 0.18) {
+      if (R() < (layer ? 0.35 : 0.06)) continue;
+      const long = R() < (layer ? 0.4 : 0.66) || u < PL0 + 0.6, w = 0.45 + R() * 0.3, top = YA(PTOP + 0.12 + R() * 0.1);
+      const bot = long ? YA(-0.14 + R() * 0.08) : YA(PTOP - 0.45 - R() * 0.25), d = 1.02 + layer * 0.03 + R() * 0.03;
       qn(PG, A.N.P(u + w, bot, d), A.N.P(u, bot, d), A.N.P(u, top, d), A.N.P(u + w, top, d), A.N.N, null, SPL);
     }
     // ends: runners trailing round the corners of the box

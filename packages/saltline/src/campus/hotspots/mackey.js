@@ -118,7 +118,9 @@ function louverSlotTex() {
 }
 
 function keadyCourtTex() {
-  const [c, g] = cnv(1024, 2048);
+  // painted at half size (512 x 1024: 2.8 MB with mips, was 11.2 MB); the court lines are vector geometry (courtMarkings)
+  const [c, g] = cnv(512, 1024);
+  g.scale(0.5, 0.5);
   const R = rng(31);
   // glossy maple hardwood planks running along court length (v / y)
   g.fillStyle = '#d8aa64'; g.fillRect(0, 0, 1024, 2048);
@@ -191,7 +193,7 @@ function jumbotronTex() {
   g.fillText('P', 256, 138);
   g.fillStyle = '#e8d4a2'; g.font = 'bold 26px Arial, Helvetica, sans-serif';
   g.fillText('KEADY COURT  •  MACKEY ARENA', 256, 218);
-  return ct(c);
+  return c;
 }
 
 function jumbotronCrownTex() {
@@ -211,7 +213,7 @@ function concourseSignTex(label) {
   g.fillStyle = '#f2e2ba'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 46px Arial, Helvetica, sans-serif';
   g.fillText(label, 256, 66, 476);
-  return ct(c);
+  return c;
 }
 
 function bannerTex(title, sub) {
@@ -221,7 +223,7 @@ function bannerTex(title, sub) {
   g.fillStyle = '#cfb991'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 42px Georgia, serif'; g.fillText(title, 64, 96);
   g.fillStyle = '#ffffff'; g.font = 'bold 22px Arial, sans-serif'; g.fillText(sub, 64, 176);
-  return ct(c);
+  return c;
 }
 
 // ---- Holloway Gymnasium (volleyball, ps-holloway-p00) ----
@@ -282,7 +284,31 @@ function hollowayBoardTex() {
   g.fillText('PURDUE   2   SET 3   1   GUEST', 256, 44);
   g.fillStyle = '#cfb991'; g.font = 'bold 64px Georgia, serif'; g.fillText('P', 256, 108);
   g.fillStyle = '#e8d4a2'; g.font = 'bold 24px Arial, Helvetica, sans-serif'; g.fillText('HOLLOWAY GYMNASIUM', 256, 160);
-  return ct(c);
+  return c;
+}
+
+// One clamped 1024 x 640 canvas for the 7 banners, the two scoreboards and the two sign quads (perf: 11 interior
+// textures -> 1, the banners one draw). Cells are [x, y, w, h] in canvas pixels; cellUV maps a quad's 0..1 UVs onto one.
+const ATLAS_W = 1024, ATLAS_H = 640;
+const BANNERS = [['BIG TEN', 'CHAMPIONS'], ['1969', 'FINAL FOUR'], ['NCAA', '2022'], ['NCAA', '2023'], ['16', 'ATKINSON'], ['20', 'CLEVELAND'], ['B1G', 'VOLLEYBALL']];
+const CELL = { jumbotron: [0, 256, 512, 256], holloBoard: [512, 256, 512, 192], vomSign: [0, 512, 512, 128], holloSign: [512, 512, 512, 128] };
+BANNERS.forEach((_, i) => { CELL[`ban${i}`] = [i * 128, 0, 128, 256]; });
+const HOLLO_BAN = (n) => `ban${n + 1}`; // Holloway banners hb1..hb5 = BANNERS[2..6]
+function cellUV(k) {
+  const [x, y, w, h] = CELL[k], u0 = x / ATLAS_W, u1 = (x + w) / ATLAS_W, v0 = 1 - (y + h) / ATLAS_H, v1 = 1 - y / ATLAS_H;
+  return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+}
+function signAtlas() {
+  const [c, g] = cnv(ATLAS_W, ATLAS_H);
+  g.fillStyle = '#16171a'; g.fillRect(0, 0, ATLAS_W, ATLAS_H);
+  BANNERS.forEach(([t, s], i) => { g.drawImage(bannerTex(t, s), i * 128, 0); });
+  g.drawImage(jumbotronTex(), 0, 256);
+  g.drawImage(hollowayBoardTex(), 512, 256);
+  g.drawImage(concourseSignTex('KEADY COURT  •  VOMITORY'), 0, 512);
+  g.drawImage(concourseSignTex('HOLLOWAY GYMNASIUM'), 512, 512);
+  const t = ct(c);
+  t.wrapS = t.wrapT = 1001; // ClampToEdgeWrapping
+  return t;
 }
 
 export async function build(G = {}, zone = {}) {
@@ -839,6 +865,7 @@ export async function build(G = {}, zone = {}) {
   // PART 2: SEAMLESS WALK-IN INTERIOR (CONCOURSE RING, 16 VOMITORIES, BOWL, SUNKEN KEADY COURT, DOME RIBS & JUMBOTRON)
   // ============================================================================
   const courtMap = keadyCourtTex();
+  const signs = signAtlas();
   const K = createInterior({
     baseY: concourseWorldY,
     origin: [C[0], C[1]],
@@ -856,12 +883,11 @@ export async function build(G = {}, zone = {}) {
       steel: std({ color: 0x6c727a, roughness: 0.42, metalness: 0.7 }),
       orange: std({ color: 0xe64d14, roughness: 0.35, metalness: 0.4 }),
       courtMaple: std({ map: courtMap, roughness: 0.24, metalness: 0.05 }),
-      jumbotron: ((t) => new MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.95, roughness: 0.3, side: DoubleSide }))(jumbotronTex()), // world: one canvas for map + emissive
+      jumbotron: new MeshStandardMaterial({ map: signs, emissive: 0xffffff, emissiveMap: signs, emissiveIntensity: 0.95, roughness: 0.3, side: DoubleSide }), // one canvas for map + emissive
       jumboCrown: new MeshStandardMaterial({ map: jumbotronCrownTex(), emissive: 0x5a4c32, emissiveIntensity: 0.5, roughness: 0.45, side: DoubleSide }),
-      concession: new MeshStandardMaterial({ map: concourseSignTex('BOILERMAKER CONCESSIONS'), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
-      vomSign: new MeshStandardMaterial({ map: concourseSignTex('KEADY COURT  •  VOMITORY'), emissive: 0x443a24, emissiveIntensity: 0.45, roughness: 0.5, side: DoubleSide }),
-      bannerA: std({ map: bannerTex('BIG TEN', 'CHAMPIONS'), roughness: 0.75 }),
-      bannerB: std({ map: bannerTex('1969', 'FINAL FOUR'), roughness: 0.75 }),
+      concession: new MeshStandardMaterial({ map: ct(concourseSignTex('BOILERMAKER CONCESSIONS')), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
+      vomSign: new MeshStandardMaterial({ map: signs, emissive: 0x443a24, emissiveIntensity: 0.45, roughness: 0.5, side: DoubleSide }),
+      banners: std({ map: signs, roughness: 0.75 }),
       glass: clearGlass,
       // Holloway Gymnasium
       holloCourt: std({ map: hollowayCourtTex(), roughness: 0.3 }),
@@ -872,13 +898,8 @@ export async function build(G = {}, zone = {}) {
       bandBlack: std({ color: 0x17181b, roughness: 0.75 }),
       duct: std({ color: 0xb8bcc0, roughness: 0.4, metalness: 0.6 }),
       net: new MeshStandardMaterial({ map: netTex(), transparent: true, alphaTest: 0.3, side: DoubleSide, roughness: 0.9 }),
-      holloBoard: ((t) => new MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.3, side: DoubleSide }))(hollowayBoardTex()), // world: one canvas for map + emissive
-      holloSign: new MeshStandardMaterial({ map: concourseSignTex('HOLLOWAY GYMNASIUM'), emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
-      hb1: std({ map: bannerTex('NCAA', '2022'), roughness: 0.75 }),
-      hb2: std({ map: bannerTex('NCAA', '2023'), roughness: 0.75 }),
-      hb3: std({ map: bannerTex('16', 'ATKINSON'), roughness: 0.75 }),
-      hb4: std({ map: bannerTex('20', 'CLEVELAND'), roughness: 0.75 }),
-      hb5: std({ map: bannerTex('B1G', 'VOLLEYBALL'), roughness: 0.75 }),
+      holloBoard: new MeshStandardMaterial({ map: signs, emissive: 0xffffff, emissiveMap: signs, emissiveIntensity: 0.9, roughness: 0.3, side: DoubleSide }), // one canvas for map + emissive
+      holloSign: new MeshStandardMaterial({ map: signs, emissive: 0x443a24, emissiveIntensity: 0.5, roughness: 0.5, side: DoubleSide }),
       lamp: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4 }),
     },
   });
@@ -962,7 +983,7 @@ export async function build(G = {}, zone = {}) {
     inS(() => K.wallWithOpenings(iA, iB, { y0: 0, y1: 4.45, thick: 0.5, mat: 'wall', doors: [{ u: iLen / 2, width: 3.2, y0: 0, y1: 3.25 }] }));
     // Gold/Black Vomitory header sign above portal on concourse side
     const vs0 = LXY(36.52, am - 0.045), vs1 = LXY(36.52, am + 0.045);
-    Bvc.q([vs0[0], 3.3, vs0[1]], [vs1[0], 3.3, vs1[1]], [vs1[0], 4.1, vs1[1]], [vs0[0], 4.1, vs0[1]], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    Bvc.q([vs0[0], 3.3, vs0[1]], [vs1[0], 3.3, vs1[1]], [vs1[0], 4.1, vs1[1]], [vs0[0], 4.1, vs0[1]], 1, 1, cellUV('vomSign'));
 
     // Structural concrete concourse column at r = 44.6 m
     const cp = LXY(44.5, a0);
@@ -1036,19 +1057,20 @@ export async function build(G = {}, zone = {}) {
     // Upper drum interior wall behind top row (y = 11.2..14.8 m) + hanging banners
     const d0 = LXY(45.0, a0), d1 = LXY(45.0, a1);
     Bdk.q([d0[0], 11.1, d0[1]], [d1[0], 11.1, d1[1]], [d1[0], 14.8, d1[1]], [d0[0], 14.8, d0[1]], 0.2, 0.2);
-    const banBuf = k % 2 === 0 ? K.buf('bannerA') : K.buf('bannerB');
+    const banBuf = K.buf('banners'), banUV = cellUV(k % 2 === 0 ? 'ban0' : 'ban1');
     const b0 = LXY(44.2, am - 0.03), b1 = LXY(44.2, am + 0.03);
-    banBuf.q([b0[0], 11.6, b0[1]], [b1[0], 11.6, b1[1]], [b1[0], 14.4, b1[1]], [b0[0], 14.4, b0[1]], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    banBuf.q([b0[0], 11.6, b0[1]], [b1[0], 11.6, b1[1]], [b1[0], 14.4, b1[1]], [b0[0], 14.4, b0[1]], 1, 1, banUV);
     // 4 corner ribbon/video boards
     if (k % 4 === 2) {
       const v0 = LXY(44.0, a0 + 0.04), v1 = LXY(44.0, a1 - 0.04);
-      K.buf('jumbotron').q([v0[0], 11.8, v0[1]], [v1[0], 11.8, v1[1]], [v1[0], 14.2, v1[1]], [v0[0], 14.2, v0[1]], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      K.buf('jumbotron').q([v0[0], 11.8, v0[1]], [v1[0], 11.8, v1[1]], [v1[0], 14.2, v1[1]], [v0[0], 14.2, v0[1]], 1, 1, cellUV('jumbotron'));
     }
 
-    // Concourse ceiling lights (every other section to keep light count lean)
+    // Concourse ceiling lights (every other section): soft lightPools on the concourse floor, no real lights (module light
+    // budget 8, V-INT-022: the arena floods carry the concourse, as before through the bowl's open vomitories)
     if (k % 2 === 0) {
       const lp = LXY(40.5, am);
-      K.light(lp[0], 4.1, lp[1], { color: 0xfff1dc, intensity: 11, distance: 16 });
+      K.lightPool(lp[0], lp[1], 3.4, { y: 0.012, color: 0xfff1dc, intensity: 0.16 });
     }
   }
 
@@ -1075,8 +1097,8 @@ export async function build(G = {}, zone = {}) {
   // East Pavilion Atrium slab (world x in [-142, -112], z in [-702, -616] -> local x in [36, 66], z in [-31, 55], includes (-135, -640)!)
   K.slab({ x0: 36.0, z0: -30.0, x1: 65.5, z1: 54.0 }, 0, { thick: 0.35, mat: 'floor', soffit: 'ceiling', edge: 'trim' });
   noGrass.push([[-142, -701], [-112.6, -701], [-112.6, -617], [-142, -617]]); // team world
-  K.light(52, 8.5, 16, { color: 0xfff4e0, intensity: 16, distance: 26 });
-  K.light(52, 8.5, -10, { color: 0xfff4e0, intensity: 16, distance: 26 });
+  K.light(52, 8.5, 3, { color: 0xfff4e0, intensity: 24, distance: 36 }); // (one light for the atrium, was two; light budget 8)
+  K.lightPool(52, 16, 4.5, { y: 0.012, color: 0xfff4e0, intensity: 0.12 }); K.lightPool(52, -10, 4.5, { y: 0.012, color: 0xfff4e0, intensity: 0.12 });
   K.layer('');
 
   // Perimeter physics walls for BASE (E[0..23]) and enterable East Atrium (E[23..39]), leaving ALL main entrances wide open!
@@ -1186,7 +1208,8 @@ export async function build(G = {}, zone = {}) {
       const lx = HX0 + 4 + i * ((Lx - 8) / 3), lz = HZ0 + 3 + j * ((Lz - 6) / 6);
       K.box(Blp, lx, HH - 2.15, lz, 1.2, 0.12, 0.5);
     }
-    for (const [lx, lz] of [[CX - 6, CZ - 9], [CX + 6, CZ - 9], [CX - 6, CZ + 9], [CX + 6, CZ + 9]]) K.light(lx, HH - 3, lz, { color: 0xfff6e6, intensity: 30, distance: 30, decay: 1.3 });
+    for (const lz of [CZ - 7.5, CZ + 7.5]) K.light(CX, HH - 3, lz, { color: 0xfff6e6, intensity: 44, distance: 36, decay: 1.3 }); // 2 (was 4; light budget 8)
+    for (const [lx, lz] of [[CX - 6, CZ - 9], [CX + 6, CZ - 9], [CX - 6, CZ + 9], [CX + 6, CZ + 9]]) K.lightPool(lx, lz, 4.5, { y: 0.012, color: 0xfff6e6, intensity: 0.1 });
     // telescoping bleachers on the east wall: 13 rows x 0.42 m, two aisle stairs
     const Bdr = K.buf('dark'), Bsp = K.buf('steel');
     const segs = [[HZ0 + 4.7, CZ - 6.7], [CZ - 5.5, CZ + 6.7], [CZ + 7.9, HZ1 - 4.7]];
@@ -1228,16 +1251,16 @@ export async function build(G = {}, zone = {}) {
     {
       const z = HZ0 + inset + 0.04, y0 = 3.4, y1 = 6.0;
       K.box(Bdr, CX, (y0 + y1) / 2, z, 7.4, y1 - y0 + 0.3, 0.1);
-      K.buf('holloBoard').q([CX - 3.5, y0, z + 0.06], [CX + 3.5, y0, z + 0.06], [CX + 3.5, y1, z + 0.06], [CX - 3.5, y1, z + 0.06], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-      const keys = ['hb5', 'hb3', 'hb4', 'hb5'];
+      K.buf('holloBoard').q([CX - 3.5, y0, z + 0.06], [CX + 3.5, y0, z + 0.06], [CX + 3.5, y1, z + 0.06], [CX - 3.5, y1, z + 0.06], 1, 1, cellUV('holloBoard'));
+      const keys = [HOLLO_BAN(5), HOLLO_BAN(3), HOLLO_BAN(4), HOLLO_BAN(5)];
       [-8.6, -6.0, 6.0, 8.6].forEach((dx, i) => {
         const x = CX + dx;
-        K.buf(keys[i]).q([x - 1.1, 3.2, z + 0.03], [x + 1.1, 3.2, z + 0.03], [x + 1.1, 6.1, z + 0.03], [x - 1.1, 6.1, z + 0.03], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        K.buf('banners').q([x - 1.1, 3.2, z + 0.03], [x + 1.1, 3.2, z + 0.03], [x + 1.1, 6.1, z + 0.03], [x - 1.1, 6.1, z + 0.03], 1, 1, cellUV(keys[i]));
       });
-      const bk = ['hb1', 'hb2', 'hb3', 'hb4', 'hb5'];
+      const bk = [HOLLO_BAN(1), HOLLO_BAN(2), HOLLO_BAN(3), HOLLO_BAN(4), HOLLO_BAN(5)];
       for (let m = 0; m < 12; m++) {
         const bz = HZ0 + 3 + m * ((Lz - 6) / 11), x = HX1 - inset - 0.05;
-        K.buf(bk[m % 5]).q([x, 7.2, bz - 0.8], [x, 7.2, bz + 0.8], [x, 10.2, bz + 0.8], [x, 10.2, bz - 0.8], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        K.buf('banners').q([x, 7.2, bz - 0.8], [x, 7.2, bz + 0.8], [x, 10.2, bz + 0.8], [x, 10.2, bz - 0.8], 1, 1, cellUV(bk[m % 5]));
       }
     }
     // lobby: walls, ceiling, sign over the hall doors and over the atrium opening
@@ -1247,11 +1270,11 @@ export async function build(G = {}, zone = {}) {
     K.box(K.buf('wall'), (LX0 + HX1) / 2, (LH + HW - 0.4) / 2, LZ1, HX1 - LX0, HW - 0.4 - LH, 0.3);
     {
       const sx0 = HX0 + doorU - 3.6, sx1 = HX0 + doorU + 3.6, sz = HZ1 + 0.2;
-      K.buf('holloSign').q([sx0, 3.7, sz], [sx1, 3.7, sz], [sx1, 4.5, sz], [sx0, 4.5, sz], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      K.buf('holloSign').q([sx0, 3.7, sz], [sx1, 3.7, sz], [sx1, 4.5, sz], [sx0, 4.5, sz], 1, 1, cellUV('holloSign'));
       const az = LZ1 + 0.18, ax0 = LX0 + 1.2, ax1 = HX1 - 1.2;
-      K.buf('holloSign').q([ax0, 3.75, az], [ax1, 3.75, az], [ax1, 4.55, az], [ax0, 4.55, az], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      K.buf('holloSign').q([ax0, 3.75, az], [ax1, 3.75, az], [ax1, 4.55, az], [ax0, 4.55, az], 1, 1, cellUV('holloSign'));
     }
-    K.light((LX0 + HX1) / 2, LH - 0.4, (LZ0 + LZ1) / 2, { color: 0xfff3de, intensity: 12, distance: 16 });
+    K.lightPool((LX0 + HX1) / 2, (LZ0 + LZ1) / 2, 3.0, { y: 0.012, color: 0xfff3de, intensity: 0.2 }); // (lobby: a pool, no real light; budget 8)
     K.navDisc((LX0 + HX1) / 2, (LZ0 + LZ1) / 2, 4.5);
     K.navDisc(CX, CZ, 12);
     K.navDisc(CX, HZ1 - 2.5, 4);
@@ -1308,13 +1331,10 @@ export async function build(G = {}, zone = {}) {
       // downward arena spotlight housing
       K.box(Blm, Math.cos(am) * 14.5, 16.95, Math.sin(am) * 14.5, 0.5, 0.24, 0.5, -am);
     }
-    // 4 high-intensity arena floodlights illuminating Keady Court + 4 dome bounce lights
+    // 4 high-intensity arena floodlights illuminating Keady Court and the bowl (the 4 dome bounce lights are gone, light budget 8:
+    // the floods reach further instead, and the housings above stay emissive)
     for (const [lx, lz] of [[-9, -9], [9, -9], [9, 9], [-9, 9]]) {
-      K.light(lx, 16.4, lz, { color: 0xfffaf0, intensity: 45, distance: 42, decay: 1.3 });
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      K.light(Math.cos(a) * 22, 16.5, Math.sin(a) * 22, { color: 0xffeacc, intensity: 22, distance: 32, decay: 1.4 });
+      K.light(lx, 16.4, lz, { color: 0xfffaf0, intensity: 52, distance: 54, decay: 1.3 });
     }
   }
   // Center-Hung 4-Sided LED Jumbotron Scoreboard (y = 11.4..16.2 m directly over Keady Court)
@@ -1323,10 +1343,11 @@ export async function build(G = {}, zone = {}) {
     const hw = 3.7, y0 = 11.4, y1 = 15.0;
     K.box(BdkJ, 0, (y0 + y1) / 2, 0, hw * 2 - 0.1, y1 - y0 - 0.05, hw * 2 - 0.1);
     // 4 glowing LED video screens
-    Bj.q([-hw, y0, hw], [hw, y0, hw], [hw, y1, hw], [-hw, y1, hw], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    Bj.q([hw, y0, -hw], [-hw, y0, -hw], [-hw, y1, -hw], [hw, y1, -hw], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    Bj.q([hw, y0, hw], [hw, y0, -hw], [hw, y1, -hw], [hw, y1, hw], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    Bj.q([-hw, y0, -hw], [-hw, y0, hw], [-hw, y1, hw], [-hw, y1, -hw], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const jUV = cellUV('jumbotron');
+    Bj.q([-hw, y0, hw], [hw, y0, hw], [hw, y1, hw], [-hw, y1, hw], 1, 1, jUV);
+    Bj.q([hw, y0, -hw], [-hw, y0, -hw], [-hw, y1, -hw], [hw, y1, -hw], 1, 1, jUV);
+    Bj.q([hw, y0, hw], [hw, y0, -hw], [hw, y1, -hw], [hw, y1, hw], 1, 1, jUV);
+    Bj.q([-hw, y0, -hw], [-hw, y0, hw], [-hw, y1, hw], [-hw, y1, -hw], 1, 1, jUV);
     // Upper octagonal black-and-gold "PURDUE BOILERMAKERS" fascia crown (y = 15.1..16.3 m)
     const cw = 4.2, cy0 = 15.15, cy1 = 16.35;
     for (let i = 0; i < 8; i++) {

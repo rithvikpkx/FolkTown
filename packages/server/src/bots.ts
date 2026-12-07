@@ -32,24 +32,27 @@ import {
 } from '@folktown/sim/saltline';
 import type { BotBrain, Room, RoomView } from './room.ts';
 
-/** Bot names, from Purdue's halls. A room's first bot takes `BOT_NAMES[seed % 16]`. */
+/**
+ * Bot names: stand-in residence-hall names (`kind === "dorm"`, `<= 16` chars) from `data/names.json`.
+ * A room's first bot takes `BOT_NAMES[seed % 16]`.
+ */
 export const BOT_NAMES: readonly string[] = Object.freeze([
-  'Hovde',
-  'Krannert',
-  'Stewart',
-  'Elliott',
-  'Armstrong',
-  'Earhart',
-  'Grissom',
-  'Cary',
-  'Wiley',
-  'Hillenbrand',
-  'Owen',
-  'Shreve',
-  'Tarkington',
-  'Windsor',
-  'Meredith',
-  'Harrison',
+  'Carry Quad South',
+  'Carry Quad East',
+  'Carry Quad West',
+  'Airhart Hall',
+  'Harris Hall',
+  'Hawk Hall',
+  'Hill Hall',
+  'McCutch Hall',
+  'Owens Hall',
+  'Shrieve Hall',
+  'Tarkton Hall',
+  'Wily Hall',
+  'Windham Halls',
+  'Fuller House',
+  'Shelley Hall',
+  'Dewey Hall',
 ]);
 
 /** Spreads a count over u32 seeds (the golden ratio, as in rng.ts's mixing). */
@@ -183,6 +186,33 @@ export class RoomBots implements BotBrain {
       this.create(slot);
       total++;
     }
+    if (room.mode === 'tdm') {
+      while (this.teamImbalance() > 1) {
+        const slot = room.botToEvict();
+        if (slot < 0) break;
+        const oldTeam = room.team(slot);
+        const name = room.name(slot) ?? this.nextName();
+        room.removeBot(slot);
+        this.drop(slot);
+        const next = room.addBot(name, this);
+        if (next < 0) break;
+        this.drop(next);
+        this.create(next);
+        if (room.team(next) === oldTeam) break;
+      }
+    }
+  }
+
+  /** Absolute seat-count difference `|team0 - team1|` across occupied TDM seats. */
+  private teamImbalance(): number {
+    let a = 0;
+    let b = 0;
+    for (let i = 0; i < this.room.capacity; i++) {
+      const t = this.room.team(i);
+      if (t === 0) a++;
+      else if (t === 1) b++;
+    }
+    return Math.abs(a - b);
   }
 
   /** Forgets bots whose seats the room emptied or gave to a person (a join into a full room). */

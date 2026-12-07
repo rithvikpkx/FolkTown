@@ -1,29 +1,53 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkName, isBlockedName, MAX_PLAYERS, type MatchMode } from '@folktown/shared/net';
+import {
+  CloseCode,
+  checkName,
+  closeInfo,
+  createCommandBatch,
+  decodeCommands,
+  encodeCommands,
+  isBlockedName,
+  isRoomCode,
+  MAX_COMMANDS_PER_MESSAGE,
+  MAX_PLAYERS,
+  type MatchMode,
+  normalizeRoomCode,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  SNAPSHOT_INTERVAL_TICKS,
+  type WireCommand,
+  Writer,
+} from '@folktown/shared/net';
 import {
   type BakeArena,
   type BakeBox,
   type BakeNav,
   BotMode,
+  Btn,
+  createCommand,
   createMatchRules,
   createNavPath,
   createWorld,
   type MatchRules,
   type MatchSeat,
+  matchDamage,
   Nav,
   navFor,
   PLAYER_STATE_BYTES,
   type PlayerState,
+  TICK_RATE,
   type World,
   writePlayerState,
 } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
 import { BOT_NAMES, botsOf, fillBots } from '../src/bots.ts';
+import type { RoomHandle, SavedRoomState } from '../src/contracts.ts';
 import { silentLogger } from '../src/log.ts';
 import { createRoomFactory, Room, type RoomFactoryDeps } from '../src/room.ts';
+import { Rooms } from '../src/rooms.ts';
 import { buildCollisionWorld, type LoadedWorld, loadCollisionWorld } from '../src/world.ts';
-import { FakeLink } from './helpers/fake-link.ts';
+import { FakeLink, NullLink } from './helpers/fake-link.ts';
 import { makeSyntheticBake, packBake, syntheticBakeData } from './helpers/synthetic-bake.ts';
 
 function box(x0: number, z0: number, x1: number, z1: number, h = 3): BakeBox {
@@ -114,10 +138,32 @@ describe('server bots: names', () => {
     }
   });
 
+  it('every BOT_NAMES entry is a folk dorm name in data/names.json and none equals a differing real name (V-NET-008, V-EXP-018)', () => {
+    const namesPath = fileURLToPath(new URL('../../../data/names.json', import.meta.url));
+    const namesDoc = JSON.parse(readFileSync(namesPath, 'utf8')) as {
+      entries: { id: string; kind: string; real: string; folk: string }[];
+    };
+    const dormFolk = new Set(namesDoc.entries.filter((e) => e.kind === 'dorm').map((e) => e.folk));
+    const differingRealLower = new Set(
+      namesDoc.entries
+        .filter((e) => e.real.toLowerCase() !== e.folk.toLowerCase())
+        .map((e) => e.real.toLowerCase()),
+    );
+
+    expect(BOT_NAMES.length).toBeGreaterThanOrEqual(16);
+    for (const name of BOT_NAMES) {
+      expect(dormFolk.has(name), `${name} must be a folk dorm name in data/names.json`).toBe(true);
+      expect(
+        differingRealLower.has(name.toLowerCase()),
+        `${name} must not match any differing real name`,
+      ).toBe(false);
+    }
+  });
+
   it('skips names that collide with a person as the room compares names (nameKey)', () => {
     const room = makeRoom({ seed: 0 });
-    expect(BOT_NAMES[room.seed % 16]).toBe('Hovde'); // the room's first bot name
-    join(room, 'HÖVDE'); // case and accent differ: the same name to the room
+    expect(BOT_NAMES[room.seed % 16]).toBe('Carry Quad South'); // the room's first bot name
+    join(room, 'CÄRRY QUAD SOUTH'); // case and accent differ: the same name to the room
     steps(room, 1);
     const names = botSlots(room).map((s) => room.name(s));
     expect(names).toHaveLength(7);
@@ -478,5 +524,469 @@ describe.skipIf(!realWorld)('server bots: campus bake', () => {
     // The bridge into the atrium is open in the nav, not in the bake's grid.
     expect(nav.isWalkable(65, -25)).toBe(true);
     expect(plain.isWalkable(65, -25)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Vision acceptance gates: V-NET-008, V-NET-003, V-NET-010, V-NET-015, V-NET-034
+
+describe('vision netcode & seat-rule acceptance checks', () => {
+  it('V-NET-008: target 8 yields 7/0/0 bots for 1/8/12 humans, evicts within 1 tick on join at target, adds within 1 s on leave, and balances short TDM teams', () => {
+    const room = makeRoom({ botFill: 8, deps: { mode: 'tdm' } });
+
+    // 1 human -> 7 bots
+    const seated: { link: FakeLink; slot: number }[] = [join(room, 'Player 1')];
+    steps(room, 1);
+    expect(room.humanCount()).toBe(1);
+    expect(room.botCount()).toBe(7);
+
+    // Join humans one by one up to 8 -> each new human causes the newest bot to leave within 1 tick
+    for (let h = 2; h <= 8; h++) {
+      seated.push(join(room, `Player ${h}`));
+      steps(room, 1);
+      expect(room.humanCount()).toBe(h);
+      expect(room.botCount()).toBe(8 - h);
+    }
+    expect(room.humanCount()).toBe(8);
+    expect(room.botCount()).toBe(0);
+
+    // 12 humans -> 0 bots
+    for (let h = 9; h <= 12; h++) {
+      seated.push(join(room, `Player ${h}`));
+      steps(room, 1);
+    }
+    expect(room.humanCount()).toBe(12);
+    expect(room.botCount()).toBe(0);
+
+    // Leave back down to 8 humans -> still 0 bots
+    for (let h = 12; h > 8; h--) {
+      const p = seated.pop();
+      if (p) room.leave(p.slot);
+    }
+    steps(room, 1);
+    expect(room.humanCount()).toBe(8);
+    expect(room.botCount()).toBe(0);
+
+    // When 1 of the 8 humans leaves -> 1 bot is added within 1 s (<= 60 ticks; happens on the next tick)
+    const leaving = seated.pop();
+    expect(leaving).toBeDefined();
+    room.leave((leaving as { slot: number }).slot);
+    steps(room, 1);
+    expect(room.humanCount()).toBe(7);
+    expect(room.botCount()).toBe(1);
+
+    // Short-team balancing in TDM: if team 1 loses two humans so team 0 has more players + bots,
+    // fillBots rebalances bots so |team0 - team1| <= 1.
+    const tdm = makeRoom({ botFill: 8, deps: { mode: 'tdm' } });
+    const pA = join(tdm, 'Alpha');
+    const pB = join(tdm, 'Bravo');
+    steps(tdm, 1);
+    // Remove two team-1 seats and refill to 8: bots balance whichever team is short.
+    for (const s of botSlots(tdm)) {
+      if (tdm.team(s) === 1) {
+        tdm.removeBot(s);
+        break;
+      }
+    }
+    if (tdm.team(pB.slot) === 1) tdm.leave(pB.slot);
+    else tdm.leave(pA.slot);
+    fillBots(tdm, 8);
+    let team0 = 0;
+    let team1 = 0;
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      if (tdm.team(i) === 0) team0++;
+      else if (tdm.team(i) === 1) team1++;
+    }
+    expect(team0 + team1).toBe(8);
+    expect(Math.abs(team0 - team1)).toBeLessThanOrEqual(1);
+  });
+
+  it('V-NET-003: 100,000 live room codes use only the 31-char alphabet with zero collisions; k7m2qx joins K7M2QX; unknown code returns ROOM_NOT_FOUND', () => {
+    expect(ROOM_CODE_ALPHABET).toBe('23456789ABCDEFGHJKMNPQRSTUVWXYZ');
+    expect(ROOM_CODE_ALPHABET).toHaveLength(31);
+    expect(ROOM_CODE_LENGTH).toBe(6);
+
+    const emptySaved: SavedRoomState = {
+      tick: 0,
+      match: {
+        phase: 'warmup',
+        ticksLeft: 0,
+        matchIndex: 0,
+        arena: 'yard',
+        teamScores: [0, 0],
+        winner: -1,
+      },
+      seats: [],
+    };
+    const liteFactory = (opts: {
+      code: string;
+      isPrivate: boolean;
+      mode?: MatchMode;
+    }): RoomHandle => ({
+      code: opts.code,
+      isPrivate: opts.isPrivate,
+      tick: 0,
+      humanCount: () => 1,
+      botCount: () => 0,
+      hasSpace: () => true,
+      join: () => 0,
+      detach: () => {},
+      reattach: () => {},
+      leave: () => {},
+      commands: () => {},
+      setAway: () => {},
+      step: () => {},
+      describe: () => ({
+        code: opts.code,
+        isPrivate: opts.isPrivate,
+        mode: opts.mode ?? 'tdm',
+        phase: 'warmup',
+        arena: 'yard',
+        tick: 0,
+        humans: 1,
+        bots: 0,
+      }),
+      save: () => emptySaved,
+      dispose: () => {},
+    });
+
+    let rngState = 0x12345678;
+    const fastRand = (max: number): number => {
+      rngState = (Math.imul(rngState ^ (rngState >>> 15), 1 | rngState) + 0x6d2b79f5) | 0;
+      const u = ((rngState ^ (rngState >>> 14)) >>> 0) / 4294967296;
+      return Math.floor(u * max);
+    };
+    let tokSeq = 0;
+    const nextTok = (): string => `tok-${String(++tokSeq).padStart(16, '0')}`;
+
+    // Verify explicit collision retry when RNG repeats an active room's 6 indices
+    let forcedIdx = 0;
+    const forcedDraws = [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5]; // repeats '234567' before falling back to fastRand
+    const collisionLobby = new Rooms({
+      factory: liteFactory,
+      log: silentLogger,
+      maxRooms: 8,
+      maxRoomsPerIp: 8,
+      botFill: 0,
+      randomInt: (max) =>
+        forcedIdx < forcedDraws.length ? (forcedDraws[forcedIdx++] as number) % max : fastRand(max),
+      randomToken: nextTok,
+    });
+    const cLink = new NullLink();
+    const r1 = collisionLobby.join(cLink, {
+      join: { kind: 'create', private: false },
+      resume: null,
+      name: 'Host1',
+    });
+    const r2 = collisionLobby.join(cLink, {
+      join: { kind: 'create', private: false },
+      resume: null,
+      name: 'Host2',
+    });
+    expect(r1.ok && r2.ok).toBe(true);
+    if (r1.ok && r2.ok) {
+      expect(r1.session.room.code).toBe('234567');
+      expect(r2.session.room.code).not.toBe('234567');
+    }
+
+    // Generate 100,000 codes across 100-room live lobbies: only alphabet chars and zero live-room collisions
+    const allowedChars = new Set(ROOM_CODE_ALPHABET);
+    const link = new NullLink();
+    let generated = 0;
+    let badFormat = 0;
+    let badChar = 0;
+    let liveCollisions = 0;
+    const batchSize = 100;
+    for (let b = 0; b < 100_000 / batchSize; b++) {
+      const bulkRooms = new Rooms({
+        factory: liteFactory,
+        log: silentLogger,
+        maxRooms: batchSize,
+        maxRoomsPerIp: batchSize,
+        botFill: 0,
+        randomInt: fastRand,
+        randomToken: nextTok,
+      });
+      const liveCodes = new Set<string>();
+      for (let i = 0; i < batchSize; i++) {
+        const res = bulkRooms.join(link, {
+          join: { kind: 'create', private: false },
+          resume: null,
+          name: 'Host',
+        });
+        if (!res.ok) break;
+        const code = res.session.room.code;
+        if (code.length !== 6 || !isRoomCode(code)) badFormat++;
+        for (let k = 0; k < code.length; k++) {
+          if (!allowedChars.has(code[k] as string)) badChar++;
+        }
+        if (liveCodes.has(code)) liveCollisions++;
+        liveCodes.add(code);
+        generated++;
+      }
+      if (liveCodes.size !== batchSize) liveCollisions++;
+    }
+    expect(generated).toBe(100_000);
+    expect(badFormat).toBe(0);
+    expect(badChar).toBe(0);
+    expect(liveCollisions).toBe(0);
+
+    // Case/whitespace normalization ('  k7m2qx ' -> 'K7M2QX') and unknown code -> ROOM_NOT_FOUND
+    expect(normalizeRoomCode('  k7m2qx ')).toBe('K7M2QX');
+    const lobby = new Rooms({
+      factory: createRoomFactory({ world: loaded, fillBots }),
+      log: silentLogger,
+      maxRooms: 8,
+      botFill: 8,
+      now: () => 1000,
+    });
+    const hostLink = new FakeLink();
+    const restored = lobby.restore(
+      [
+        {
+          code: 'K7M2QX',
+          isPrivate: false,
+          mode: 'tdm',
+          seed: 42,
+          tick: 10,
+          match: {
+            phase: 'warmup',
+            ticksLeft: 600,
+            matchIndex: 0,
+            arena: loaded.level.arenas[0]?.id ?? 'a0',
+            teamScores: [0, 0],
+            winner: -1,
+          },
+          seats: [
+            {
+              slot: 0,
+              token: 'saved-resume-token-0001',
+              name: 'Host',
+              team: 0,
+              eliminations: 0,
+              timesEliminated: 0,
+            },
+          ],
+        },
+      ],
+      0,
+    );
+    expect(restored.rooms).toBe(1);
+    const joinKnown = lobby.join(hostLink, {
+      join: { kind: 'room', code: '  k7m2qx ' },
+      resume: null,
+      name: 'Joiner',
+    });
+    expect(joinKnown.ok).toBe(true);
+    if (joinKnown.ok) expect(joinKnown.session.room.code).toBe('K7M2QX');
+
+    const joinUnknown = lobby.join(new FakeLink(), {
+      join: { kind: 'room', code: 'ZZZZZZ' },
+      resume: null,
+      name: 'Stranger',
+    });
+    expect(joinUnknown).toEqual({
+      ok: false,
+      code: CloseCode.ROOM_NOT_FOUND,
+      reason: 'room not found',
+      metric: 'room-not-found',
+    });
+    expect(closeInfo(CloseCode.ROOM_NOT_FOUND)).toMatchObject({
+      message: 'Room not found',
+      action: 'quick-play',
+    });
+  });
+
+  it('V-NET-010: joining 1..16 humans one at a time keeps |Old Gold - Black| <= 1, and friendly fire applies 0 damage', () => {
+    const room = makeRoom({
+      botFill: 0,
+      world: yard,
+      deps: {
+        mode: 'tdm',
+        rules: { ...GATE_RULES, warmup: 1, protection: 0 },
+      },
+    });
+    for (let n = 1; n <= MAX_PLAYERS; n++) {
+      join(room, `Human ${n}`);
+      steps(room, 1);
+      let oldGold = 0;
+      let black = 0;
+      for (let s = 0; s < MAX_PLAYERS; s++) {
+        if (room.isBot(s)) continue;
+        if (room.team(s) === 0) oldGold++;
+        else if (room.team(s) === 1) black++;
+      }
+      expect(oldGold + black).toBe(n);
+      expect(Math.abs(oldGold - black)).toBeLessThanOrEqual(1);
+    }
+
+    // Step into live match with spawnProtection = 0 and verify teammates deal 0 damage to each other
+    steps(room, 90);
+    expect(room.phase).toBe('live');
+
+    // Direct matchDamage check between two team-0 teammates vs team-1 opponent
+    const team0Slots: number[] = [];
+    const team1Slots: number[] = [];
+    for (let s = 0; s < MAX_PLAYERS; s++) {
+      if (room.team(s) === 0) team0Slots.push(s);
+      else if (room.team(s) === 1) team1Slots.push(s);
+    }
+    const shooter = team0Slots[0] as number;
+    const ally = team0Slots[1] as number;
+    const enemy = team1Slots[0] as number;
+
+    const pShooter = room.player(shooter) as PlayerState;
+    const pAlly = room.player(ally) as PlayerState;
+    const pEnemy = room.player(enemy) as PlayerState;
+    expect(pShooter.alive && pAlly.alive && pEnemy.alive).toBe(true);
+
+    // Place ally directly 3 m in front of shooter in clear space (0, 0) -> (0, -3)
+    pShooter.pos.x = 0;
+    pShooter.pos.y = 0;
+    pShooter.pos.z = 0;
+    pShooter.yaw = 0;
+    pShooter.pitch = 0;
+    pAlly.pos.x = 0;
+    pAlly.pos.y = 0;
+    pAlly.pos.z = -3;
+    steps(room, 2); // record pose into lagComp
+
+    const allyHealthBefore = pAlly.health;
+    const cmd = createCommand();
+    cmd.seq = 1;
+    cmd.yaw = 0;
+    cmd.pitch = 0;
+    cmd.buttons = Btn.ATTACK;
+    cmd.viewTick = room.tick;
+    room.commands(shooter, [cmd], 1);
+    steps(room, 1);
+    expect(pAlly.health).toBe(allyHealthBefore);
+
+    // Also verify matchDamage directly returns 0 between teammates and > 0 against an enemy
+    const playersArr = Array.from(
+      { length: MAX_PLAYERS },
+      (_, i) => room.player(i) as PlayerState | null,
+    );
+    expect(matchDamage(room.match, playersArr, ally, shooter, 40, 0, false)).toBe(0);
+    expect(pAlly.health).toBe(allyHealthBefore);
+    expect(matchDamage(room.match, playersArr, enemy, shooter, 40, 0, false)).toBe(40);
+  });
+
+  it('V-NET-015: a 60 s (3,600-tick) server run with 16 seated clients records 3,600 ± 1 ticks and 1,800 ± 1 snapshots per client', () => {
+    expect(TICK_RATE).toBe(60);
+    expect(SNAPSHOT_INTERVAL_TICKS).toBe(2);
+
+    const room = makeRoom({ botFill: 0, world: yard, deps: { mode: 'tdm', rules: GATE_RULES } });
+    const clients: { link: NullLink; slot: number }[] = [];
+    const probe = new FakeLink();
+    const slot0 = room.join(probe, { name: 'BotClient 0', token: 'v-net-015-token-0000' });
+    expect(slot0).toBe(0);
+    for (let i = 1; i < MAX_PLAYERS; i++) {
+      const link = new NullLink();
+      const slot = room.join(link, {
+        name: `BotClient ${i}`,
+        token: `v-net-015-token-${String(i).padStart(4, '0')}`,
+      });
+      expect(slot).toBe(i);
+      clients.push({ link, slot });
+    }
+
+    const totalTicks = 60 * TICK_RATE; // 3,600 ticks = 60 s at 60 Hz
+    steps(room, totalTicks);
+
+    expect(Math.abs(room.tick - 3_600)).toBeLessThanOrEqual(1);
+    const probeSnaps = probe.snapshots();
+    expect(Math.abs(probeSnaps.length - 1_800)).toBeLessThanOrEqual(1);
+    for (const snap of probeSnaps) {
+      expect(snap.tick % 2).toBe(0);
+    }
+    for (const c of clients) {
+      expect(Math.abs(c.link.binaryFrames - 1_800)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('V-NET-034: encodeCommands produces 18 B (n = 1) and 102 B (n = 8), and a simulated 5% packet-loss stream loses zero commands at the server', () => {
+    const writer = new Writer();
+    const batch = createCommandBatch();
+    for (let i = 0; i < MAX_COMMANDS_PER_MESSAGE; i++) {
+      const c = batch[i] as WireCommand;
+      c.seq = i + 1;
+      c.moveX = 0.5;
+      c.moveZ = -1;
+      c.yaw = 0.25;
+      c.pitch = -0.1;
+      c.buttons = Btn.SPRINT;
+      c.viewTick = 10 + i;
+    }
+
+    expect(encodeCommands(writer, batch, 1).byteLength).toBe(18);
+    expect(encodeCommands(writer, batch, 8).byteLength).toBe(102);
+
+    // Simulate 2,000 ticks at 60 Hz with 5% frame loss (repeating up to 8 unacked commands per frame)
+    const room = makeRoom({ botFill: 0, world: yard, deps: { mode: 'ffa', rules: GATE_RULES } });
+    const { link, slot } = join(room, 'Runner');
+    const history: WireCommand[] = [];
+    const decoded = createCommandBatch();
+
+    let lossRng = 0x5eedc0de;
+    const drop5Pct = (): boolean => {
+      lossRng = (Math.imul(lossRng ^ (lossRng >>> 15), 1 | lossRng) + 0x6d2b79f5) | 0;
+      const u = ((lossRng ^ (lossRng >>> 14)) >>> 0) / 4294967296;
+      return u < 0.05;
+    };
+
+    let lastAcked = 0;
+    let droppedFrames = 0;
+    const totalCommands = 2_000;
+
+    for (let seq = 1; seq <= totalCommands; seq++) {
+      history.push({
+        seq,
+        moveX: seq % 2 === 0 ? 0.25 : -0.25,
+        moveZ: 1,
+        yaw: ((seq % 64) - 32) * 0.05,
+        pitch: 0,
+        buttons: seq % 10 === 0 ? Btn.JUMP : 0,
+        viewTick: Math.max(0, room.tick),
+      });
+
+      const unacked = seq - lastAcked;
+      const n = Math.max(1, Math.min(MAX_COMMANDS_PER_MESSAGE, unacked));
+      const slice = history.slice(seq - n, seq);
+      const wireBytes = encodeCommands(writer, slice, n).slice();
+      expect(wireBytes.byteLength).toBe(6 + 12 * n);
+
+      if (drop5Pct()) {
+        droppedFrames++;
+      } else {
+        const count = decodeCommands(wireBytes, decoded);
+        room.commands(slot, decoded, count);
+      }
+
+      room.step();
+      const snap = link.lastSnapshot();
+      if (snap && snap.ack > lastAcked) {
+        lastAcked = snap.ack;
+      }
+      // Keep FakeLink frame list bounded while retaining latest ack
+      if (link.frames.length > 8) link.clear();
+    }
+
+    // Flush any trailing dropped tail frame (as the next client frame on a live link does)
+    while (lastAcked < totalCommands) {
+      const n = Math.min(MAX_COMMANDS_PER_MESSAGE, totalCommands - lastAcked);
+      const startIdx = lastAcked;
+      const slice = history.slice(startIdx, startIdx + n);
+      const wireBytes = encodeCommands(writer, slice, n).slice();
+      const count = decodeCommands(wireBytes, decoded);
+      room.commands(slot, decoded, count);
+      room.step();
+      const snap = link.lastSnapshot();
+      if (snap && snap.ack > lastAcked) lastAcked = snap.ack;
+    }
+
+    expect(droppedFrames).toBeGreaterThan(50); // ~100 frames dropped at 5% loss
+    expect(lastAcked).toBe(totalCommands);
+    expect(room.stats.commandsDropped).toBe(0);
   });
 });

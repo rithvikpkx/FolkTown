@@ -298,7 +298,7 @@ Spaces
 
 What is modelled
 - Hero: the three interlocking tilted white LED-ring pendants on cables under the black ceiling (photo).
-- The name wall under floor 2 on the SE side: blue-grey paint, bronze "Max W. Brown Atrium" letters (canvas) with a
+- The name wall under floor 2 on the SE side: blue-grey paint, muted bronze-grey "Max W. Brown Atrium" letters (canvas) with a
   soft shadow, limestone wainscot and cap, with the café storefront to its left (photo).
 - The limestone parapet with a stainless rail round the stair well, open at the stair head (photo); round limestone
   columns at the plan's positions; white soffits with linear LED slots under floor 2 (photo).
@@ -311,10 +311,16 @@ Exterior changes (`msee.js`)
   round the interior (a 0 to 35.1 × b 0 to 30.75; a 0 to 35.1 × b 53.1 to 75.5; a 0 to 20.4 × b 44.75 to 53.1) in the
   same list positions. Both stoops have landing and step solids (the NE stoop is new), and the interior adds its own
   solids (walls, vestibules, stair, parapets, columns, furniture). `collision-fixes.json` has no msee references.
+- Lift: the module spans more than 160 m, so `liftModule` lifts each child separately (a sprawl). `msee_near` (stoops,
+  doors, veil) used to get the median lift (0.06) while `msee_far`, the interior, the colliders and the flattened terrain
+  sit at 0.47, so all near geometry was 0.41 m low and grass showed at the facade base through the open riser under
+  the interior floor. `near.userData.liftWith = far` makes near ride far's lift (the windsor/krach pattern). Near's
+  colliders outside far's box now also take far's lift, which is part of the re-bake.
+- Both arch doorways (SW and NE) get a limestone threshold from the stoop landing to the interior floor.
 - Veil (`msee-veil`, hidden while the interior is shown): the door leaves of both entrances, the SW fan light and stair
   windows, and the two café ground windows on the NE face (bays 5 and 6). The interior draws its own glazing there.
-- `afterLift` digs a hidden terrain sink (terrain.js `flattenPoly` opts.hidden) under the grand stair to below the
-  basement landing (local rect a 12.3 to 26.8, b 34.1 to 41.4, world AABB x 111.9 to 127.8, z -237.2 to -222.3), so
+- `afterLift` digs a hidden terrain sink (terrain.js `flattenPoly` opts.hidden) under the grand stair to 3.6 m below the
+  interior's lift (`baseAt` at the atrium centre, not the sprawl median), below the basement landing (local rect a 12.3 to 26.8, b 34.1 to 41.4, world AABB x 111.9 to 127.8, z -237.2 to -222.3), so
   the physics ground lets the flights walk while the rendered ground keeps its height. Its ground hole (opts.holes, world
   AABB x 114.8 to 125.0, z -234.3 to -225.1, inside the building under the atrium floor) cuts the rendered ground out of
   the well and the landing. It is the fifth of the 8 global ground holes (hicks uses 4).
@@ -326,8 +332,8 @@ Exterior changes (`msee.js`)
 
 Numbers
 - `interior-budget.mjs msee` (STRICT): ok. 25 draws, 0 shadow casters, 12.6k tris, 8 lights, own textures 4/6
-  (12.7 MB), build 79 ms in slices [4.2, 0.2, 0, 0.9, 0.8] ms, show 31 ms, lazy.
-- `interior-perf.mjs msee`: inside 110 fps (p95 10.5 ms); approach worst frame 35.2 ms, 0 frames over 50 ms.
+  (12.7 MB), build 86 ms in slices [4.9, 0.1, 0.3, 1, 0.9] ms, show 33 ms, lazy.
+- `interior-perf.mjs msee`: inside 106 fps (p95 11.5 ms); approach worst frame 35.5 ms, 0 frames over 50 ms.
 - saltline-check `?at=msee&interiors=eager`, day and night: 0 errors.
 - `cpu-check --hot=msee`: OK (28 checks).
 

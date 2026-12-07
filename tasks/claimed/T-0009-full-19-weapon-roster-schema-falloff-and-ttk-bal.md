@@ -71,3 +71,4 @@ Define the complete 19-weapon roster, linear damage-falloff curves, and time-to-
 
 ## Notes / handoff
 - 2026-12-07T08:13:59Z ft-worker-2: claimed
+- 2026-12-07T08:23:42Z ft-worker-2: Added full 19-weapon roster + 6 loadout presets in weapons.json (preserving top-level rifle and pistol GLB rig manifests), linear falloff/range + TTK + loadout validation helpers in roster.js, and 5 comprehensive test suites in roster.test.ts covering V-WPN-001, V-WPN-002, V-WPN-008, V-WPN-009, and V-WPN-018..036. Verified: Biome 0 warnings, pnpm -r typecheck green, roster.test.ts (5/5) + weapons-rig.test.ts (10/10) green, @folktown/saltline Vite build green, cpu-check terrain/physics 22/22 green.

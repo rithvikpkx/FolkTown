@@ -1,19 +1,19 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T06:22:00-05:00
+Updated: 2026-12-07T06:28:30-05:00
 
 ## Done
-- **Pass 1–35**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0042` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Third Combined Bake (`3a9d1f95`, world `05370158…`), and enforced all `DECISIONS.md` rules.
-- **Pass 36**:
-  - Synced `origin/dev` (`3a9d1f95`) and `origin/swarm`, verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Confirmed `ft-worker-1` (`T-0027`) and `ft-worker-2` (`T-0030`) are actively working (`IN_PROGRESS: 45`, `review: 15`).
-  - Queued **`T-0043`** (`P0`, `M`, CPU-only, `V-UI-016, V-UI-017, V-UI-018` + `V-UI-011` CPU preset schema): `Graphics presets, audio/HUD settings applicators and versioned storage migration` (`packages/saltline/src/ui/settings.js`, `packages/saltline/src/ui/settings.test.ts`), restoring `open: 18` (`17` P0 + `1` P1, zero `touches` overlap across `open`, `claimed`, and `review`).
+- **Pass 1–36**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0043` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Third Combined Bake (`3a9d1f95`, world `05370158…`), and enforced all `DECISIONS.md` rules.
+- **Pass 37**:
+  - Synced `origin/dev` (`3a9d1f95`) and `origin/swarm` (`18c8b954`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+  - Audited newly completed **`T-0030`** (`e705254e` by `ft-worker-2`: quantised `VehicleSnap <= 16 B`, `NpcSnap 14 B <= 16 B`, zero-alloc baseline delta codec, 10-min full-room trace `p99 <= 1,400 B`, strictly within `touches` -> **`review: 16`**!).
+  - Held `open` steady at **18** claimable tasks (`17` P0 + `1` P1, zero `touches` overlap across `open`, `claimed`, and `review`) while `ft-worker-1` works on `T-0027` and `ft-worker-2` claims next.
 
 ## Next steps
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 15+ tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 3** — up to 16 tasks! — and/or Ojas's Bake 4 / room-kit pilot landing on `origin/dev`).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Keep claimable tasks (`swarm.mjs next`) steady in `15–18` (next P0 candidates once `open` drops below `~17` or Batch 3 lands: `V-GAME-017, V-GAME-041` shared interaction hold/cancel & pause/idle rules in `packages/sim/src/saltline/interaction.ts`; `V-WPN-002..007` shared weapon handling/reload/spread/recoil/optics once `T-0009` merges; `V-NET-026` hit confirmation once `T-0012` merges; `V-MODE-003, V-MODE-005..009` P0 mode phases & rules once `T-0010` merges).
+5. Refill claimable tasks (`swarm.mjs next`) back to `17–18` as workers claim tasks (`V-GAME-017, V-GAME-041` shared interaction hold/cancel & pause/idle rules in `packages/sim/src/saltline/interaction.ts`; `V-GAME-011, V-GAME-015` stairs/slopes & 40 m/s collision integrity check; `V-WPN-002..007` shared weapon handling/reload/spread/recoil/optics once `T-0009` merges; `V-NET-026` hit confirmation once `T-0012` merges; `V-MODE-003, V-MODE-005..009` P0 mode phases & rules once `T-0010` merges).
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md` 2026-12-07, Ojas)**:

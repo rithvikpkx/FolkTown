@@ -163,6 +163,8 @@ The items you named first (paths, trash cans, bike racks) are trivial. The ones 
 | **F. People model, AI does the glue** | Someone models the kit and landmarks in Blender, or has AI drive Blender through an MCP connector. Agents write the pipeline, rules, LOD and placement | Quality that buildings written as code can't reach | Ongoing human time | Needs someone willing to learn Blender |
 | **G. Generic filler buildings** | Use Streets GL or OSM2World to generate windows and roofs for background buildings | Better than grey boxes, for free | Small | Generic, not Purdue |
 
+> **Note (7 December 2026):** Blender is no longer used (owner decision, Ojas; see `AGENTS.md`). The Blender steps in options B and F, including AI driving Blender through an MCP connector, are off the table for agents.
+
 ### Suggested plan
 
 ```mermaid

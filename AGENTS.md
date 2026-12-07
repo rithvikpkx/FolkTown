@@ -13,7 +13,7 @@ Boundaries:
 - Do not bypass paywalls, logins, DRM or anti-scraping, and do not rip assets out of commercial games or purchased products.
 - Generate in code only what no asset can be found for.
 - Use as many real photographs of each building as can be found, for reference and for textures.
-- Any tool needed (Blender, `ktx`, etc.) may be installed.
+- Do not use Blender at all (owner decision, Ojas, 7 December 2026): no Blender models, scenes, scripts, bakes or Blender MCP connectors, and do not install it. Build geometry in code (three.js hotspot modules) or use downloaded assets processed with node tools (`gltf-transform`, `ktx`, etc.); any other tool needed may be installed.
 
 ## Where FolkTown is going
 

@@ -18,7 +18,16 @@ server reboot - by resuming the same conversation, or as a fresh agent.
   agyfleet keys NAME KEY... | interrupt NAME
   agyfleet stop NAME|all | start NAME|all | restart NAME [--fresh]
   agyfleet rm NAME [--purge] | watchdog | install-cron [--remove] | doctor
+  agyfleet cleanup [--dry-run]   (kill leftover / detached session processes now)
+
+Shared-server hygiene (Linux): every process a session spawns carries
+AGYFLEET_NAME=<session> in its environment. stop/restart/rm and every fresh restart kill
+the whole set, and the watchdog (every 3 min) reaps leftovers: processes of stopped or
+missing sessions, processes from an earlier incarnation of a session, and processes a
+session detached (nohup/setsid/&) that outlive max_detached_minutes. Loop nudges pause
+while this user is near the server's thread cap, the load is high, or disk is low.
 """
+import signal
 import argparse
 import datetime as dt
 import fcntl
@@ -59,13 +68,19 @@ DEFAULTS = {
     "loop_idle_minutes": 3,      # idle this long after a finished turn before the nudge
     "loop_max_per_hour": 12,     # safety cap on nudges per session per hour
     "loop_backoff_minutes": 60,  # pause after a quota / rate-limit message
+    # shared-server hygiene (the data server bans users who leave junk running)
+    "max_detached_minutes": 60,  # kill session processes detached from agy older than this
+    "max_user_threads": 380,     # pause loop nudges above this (data: 512 threads/user)
+    "max_load_per_cpu": 0.8,     # pause loop nudges above this 1-min load / nproc
+    "min_free_gb": 8,            # pause loop nudges when the work disk has less free
 }
 
 IS_MAC = sys.platform == "darwin"
 LOOP_STOP = ("DONE", "WAITING_FOR_USER", "BLOCKED")
 LOOP_TEXT = ("[agyfleet loop] Your previous turn ended. Continue: re-read .agyfleet/TASK.md "
              "and .agyfleet/PROGRESS.md, then take the next step of the task. End your turn "
-             "after each meaningful step; you will be prompted again. Set Status: "
+             "after each meaningful step (first stop any dev server, watcher or background job you "
+             "started - nothing may keep running between turns); you will be prompted again. Set Status: "
              "WAITING_FOR_USER / BLOCKED / DONE in PROGRESS.md only if you truly cannot or need not continue.")
 QUOTA_RE = re.compile(r"(quota|rate.?limit|RESOURCE_EXHAUSTED|too many requests|usage limit|\b429\b)", re.I)
 
@@ -305,10 +320,27 @@ def readme_text(m):
     remote = m.get("remote")
     push = (f"Push to `origin {m['branch']}` after each commit." if remote
             else "There is no git remote; commit locally.")
+    if IS_MAC:
+        host = "the user's own Mac"
+        rule4 = ("4. This is the user's personal Mac: GPU and browser work is fine, but never sudo,\n"
+                 "   and leave NOTHING running when your turn ends: stop every dev server, browser,\n"
+                 "   watcher or background job you started. Never use nohup/setsid/disown/`&` to make\n"
+                 "   something outlive your turn; agyfleet kills a session's processes on every restart.")
+    else:
+        host = "a shared Linux server"
+        rule4 = f"""4. Shared university server - the admins ban users who overload it or leave junk behind:
+   - No heavy CPU/memory jobs, no GPU or headless-browser work, never sudo. Run long jobs
+     with `nice` and a `timeout`. Cap parallelism (e.g. vitest `--maxWorkers=2`, make -j2).
+   - Leave NOTHING running when your turn ends: stop every dev server, watcher, test
+     runner or background job you started. Never use nohup/setsid/disown/`&` to make
+     something outlive your turn. agyfleet kills detached processes after
+     {cfg()['max_detached_minutes']} min and all of them on every restart.
+   - Keep disk use small: no copies of the repo, no large downloads outside the workspace;
+     delete temp files you made. Caches are redirected to the work disk for you."""
     return f"""# agyfleet session protocol - read this first
 
-You are session `{m['name']}`: a persistent, unattended agy session running in tmux on a
-shared Linux server. The user is not watching live; they check in occasionally and send
+You are session `{m['name']}`: a persistent, unattended agy session running in tmux on
+{host}. The user is not watching live; they check in occasionally and send
 messages asynchronously. Your process can be killed at any moment (the server reboots
 periodically). You will then be restarted - either in this same conversation or as a
 FRESH agent that only has this directory and the git history. So everything needed to
@@ -334,8 +366,7 @@ Branch:    {m['branch']}
    history. If a push fails (e.g. missing credentials), keep committing locally and
    note it in PROGRESS.md.
 3. Stay inside the workspace unless the task says otherwise.
-4. Shared university server: no heavy CPU/memory jobs, only a few parallel processes,
-   run long jobs with `nice`, never use sudo, leave no background processes behind.
+{rule4}
 5. Make long work resumable (write outputs to files, checkpoint) so a kill loses little.
 6. Need a decision from the user? Write the question in PROGRESS.md, set
    Status: WAITING_FOR_USER, commit/push, and end your turn with the question.
@@ -445,6 +476,163 @@ def wait_ready(name, timeout=60):
     return pane_state(name)
 
 
+# ------------------------------------------------------- process hygiene
+def _proc_table():
+    """This user's processes: {pid: {ppid, start, threads, fleet, comm, cmd}}.
+    Linux reads /proc (incl. AGYFLEET_NAME from environ); macOS falls back to ps."""
+    me, out = os.getuid(), {}
+    if Path("/proc/self/stat").exists():
+        try:
+            btime = next(int(l.split()[1]) for l in open("/proc/stat") if l.startswith("btime"))
+        except Exception:
+            btime = 0
+        hz = os.sysconf("SC_CLK_TCK")
+        for p in Path("/proc").iterdir():
+            if not p.name.isdigit():
+                continue
+            try:
+                if p.stat().st_uid != me:
+                    continue
+                raw = (p / "stat").read_text()
+                comm = raw[raw.index("(") + 1:raw.rindex(")")]
+                f = raw[raw.rindex(")") + 2:].split()
+                env = (p / "environ").read_bytes().split(b"\0")
+                fleet = next((e[14:].decode(errors="replace") for e in env
+                              if e.startswith(b"AGYFLEET_NAME=")), None)
+                cmd = (p / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+                out[int(p.name)] = {"ppid": int(f[1]), "start": btime + int(f[19]) / hz,
+                                    "threads": int(f[17]), "fleet": fleet, "comm": comm,
+                                    "cmd": cmd or comm}
+            except (OSError, ValueError, IndexError):
+                continue
+        return out
+    r = sh(["ps", "-U", str(me), "-o", "pid=,ppid=,comm="])
+    for line in r.stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and parts[0].isdigit():
+            out[int(parts[0])] = {"ppid": int(parts[1]), "start": 0, "threads": 1, "fleet": None,
+                                  "comm": parts[2] if len(parts) > 2 else "", "cmd": ""}
+    return out
+
+
+def _protected(pt):
+    """This process and its ancestors (never kill ourselves or the caller)."""
+    keep, p = set(), os.getpid()
+    while p and p not in keep:
+        keep.add(p)
+        p = pt.get(p, {}).get("ppid") or (os.getppid() if p == os.getpid() else 0)
+    return keep
+
+
+def _descendants(pt, root):
+    kids = {}
+    for pid, i in pt.items():
+        kids.setdefault(i["ppid"], []).append(pid)
+    out, todo = set(), [root]
+    while todo:
+        for k in kids.get(todo.pop(), []):
+            if k not in out:
+                out.add(k)
+                todo.append(k)
+    return out
+
+
+def pane_pid(name):
+    r = tmux("display-message", "-p", "-t", tgt(name), "#{pane_pid}")
+    s = r.stdout.strip()
+    return int(s) if r.returncode == 0 and s.isdigit() else None
+
+
+def terminate(pids, grace=6):
+    """SIGTERM, wait up to grace seconds, then SIGKILL whatever is left."""
+    pids = set(pids)
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for p in list(pids):
+            try:
+                os.kill(p, sig)
+            except ProcessLookupError:
+                pids.discard(p)
+            except PermissionError:
+                pids.discard(p)
+        end = now() + grace
+        while pids and now() < end:
+            time.sleep(0.3)
+            for p in list(pids):
+                try:
+                    os.kill(p, 0)
+                except OSError:
+                    pids.discard(p)
+        if not pids:
+            return
+
+
+def kill_session(name):
+    """Kill the tmux session AND every process it spawned (incl. detached ones)."""
+    pt = _proc_table()
+    pids = {p for p, i in pt.items() if i["fleet"] == name and i["comm"] != "tmux"}
+    pp = pane_pid(name)
+    if pp:
+        pids |= {pp} | _descendants(pt, pp)
+    pids -= _protected(pt)
+    tmux("kill-session", "-t", f"={name}")
+    terminate(pids)
+
+
+def reap(c=None, dry=False):
+    """Find (and unless dry, kill) leftover session processes. Returns [(pid, reason, cmd)]."""
+    c = c or cfg()
+    pt = _proc_table()
+    keep = _protected(pt)
+    metas = {nm: load(nm, must=False) for nm in all_names()}
+    live = {nm: pane_pid(nm) for nm, m in metas.items()
+            if m and not m.get("stopped") and not m.get("failing") and alive(nm)}
+    tree = {nm: ({pp} | _descendants(pt, pp)) if pp else set() for nm, pp in live.items()}
+    found = []
+    for pid, i in pt.items():
+        nm = i["fleet"]
+        if not nm or pid in keep or i["comm"] == "tmux" or now() - i["start"] < 120:
+            continue
+        m = metas.get(nm)
+        if nm not in live:
+            why = "session removed" if not m else "session stopped/not running"
+        elif i["start"] < (m.get("launched_at") or 0) - 5:
+            why = "left over from an earlier run of the session"
+        elif pid not in tree[nm] and now() - i["start"] > c["max_detached_minutes"] * 60:
+            why = f"detached from agy for >{c['max_detached_minutes']}m"
+        else:
+            continue
+        found.append((pid, f"{nm}: {why}", i["cmd"][:120]))
+    # tmux sessions on our socket that no active session owns
+    r = tmux("list-sessions", "-F", "#{session_name}")
+    for s in (r.stdout.split() if r.returncode == 0 else []):
+        m = metas.get(s)
+        if s != "_caffeinate" and (not m or m.get("stopped")):
+            found.append((None, f"{s}: stray tmux session", ""))
+            if not dry:
+                kill_session(s)
+    if not dry and found:
+        terminate({p for p, _, _ in found if p})
+    return found
+
+
+def pressure(c):
+    """Return a reason string if the server is under pressure (pause nudges), else ''."""
+    pt = _proc_table()
+    th = sum(i["threads"] for i in pt.values())
+    if not IS_MAC and th > c["max_user_threads"]:
+        return f"user threads {th} > {c['max_user_threads']}"
+    load1, ncpu = os.getloadavg()[0], os.cpu_count() or 1
+    if load1 / ncpu > c["max_load_per_cpu"]:
+        return f"load {load1:.0f} on {ncpu} cpus"
+    try:
+        free = shutil.disk_usage(WORK if WORK.exists() else ROOT).free / 1e9
+        if free < c["min_free_gb"]:
+            return f"only {free:.1f} GB free on the work disk"
+    except OSError:
+        pass
+    return ""
+
+
 def launch(m, resume=True):
     """(Re)start the agy TUI for session m inside tmux. Returns TUI state."""
     c = cfg()
@@ -463,16 +651,29 @@ def launch(m, resume=True):
             "PATH": f"{HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
             # shared-server thread caps (512 threads/user): runtime + numeric libs + video renders
             "GOMAXPROCS": "4", "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
+            "UV_THREADPOOL_SIZE": "2", "VITEST_MAX_THREADS": "2", "VITEST_MAX_FORKS": "2",
             "VF_JOBS": "4", "VF_FFMPEG_THREADS": "2", "VF_SLOTS": "6", "VF_THREAD_CEIL": "440", "AGYFLEET_NAME": name}
+    if not IS_MAC:
+        # keep package/tool caches off the small home quota, on the work disk (same fs as
+        # the workspaces, so pnpm hard-links instead of copying)
+        cache = WORK / ".cache"
+        envs.update({"XDG_CACHE_HOME": str(cache), "npm_config_cache": str(cache / "npm"),
+                     "npm_config_store_dir": str(cache / "pnpm-store"),     # pnpm <= 10
+                     "pnpm_config_store_dir": str(cache / "pnpm-store"),    # pnpm >= 11
+                     "pnpm_config_cache_dir": str(cache / "pnpm"),
+                     "PLAYWRIGHT_BROWSERS_PATH": str(cache / "ms-playwright")})
     envs.update(c.get("extra_env") or {})
     cmd = (f"cd {shlex.quote(m['workdir'])} && exec env "
            + " ".join(f"{k}={shlex.quote(v)}" for k, v in envs.items()) + " "
            + " ".join(shlex.quote(a) for a in argv))
-    tmux("kill-session", "-t", f"={name}")
+    kill_session(name)
+    ctx = Path(m["workdir"]) / CTX
+    if ctx.is_dir():
+        (ctx / "README.md").write_text(readme_text(m))  # keep the protocol current
+    m["launched_at"] = now()
     r = tmux("new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c", m["workdir"], cmd)
     if r.returncode != 0:
         die(f"tmux failed: {r.stderr.strip()}")
-    m["launched_at"] = now()
     m.pop("stopped", None)
     save(m)
     st = wait_ready(name)
@@ -799,7 +1000,7 @@ def targets(name):
 def cmd_stop(a, extra):
     for nm in targets(a.name):
         m = load(nm)
-        tmux("kill-session", "-t", f"={nm}")
+        kill_session(nm)
         m["stopped"] = True
         save(m)
         print(f"stopped '{nm}' (conversation kept; resume with: agyctl start {nm})")
@@ -824,7 +1025,7 @@ def cmd_start(a, extra):
 
 def cmd_restart(a, extra):
     m = load(a.name)
-    tmux("kill-session", "-t", f"={a.name}")
+    kill_session(a.name)
     m.pop("stopped", None)
     m.pop("failing", None)
     save(m)
@@ -838,7 +1039,7 @@ def cmd_restart(a, extra):
 
 def cmd_rm(a, extra):
     m = load(a.name)
-    tmux("kill-session", "-t", f"={a.name}")
+    kill_session(a.name)
     shutil.rmtree(sdir(a.name), ignore_errors=True)
     wd = Path(m["workdir"])
     if a.purge and WORK in wd.parents:
@@ -853,6 +1054,14 @@ def cmd_watchdog(a, extra):
         if not got:
             return
         c = cfg()
+        try:
+            for pid, why, cmd in reap(c):
+                wlog(f"reaped {pid or ''} ({why}) {cmd}")
+        except Exception as e:
+            wlog(f"reap error {e!r}")
+        c["_pressure"] = pressure(c)
+        if c["_pressure"]:
+            wlog(f"loop nudges paused: {c['_pressure']}")
         for nm in all_names():
             m = load(nm, must=False)
             if not m or m.get("stopped") or m.get("failing"):
@@ -933,7 +1142,7 @@ def loop_tick(m, c):
     """Loop mode: the TUI is idle after a finished turn - prompt the next one (or, every
     fresh_every turns, restart as a fresh conversation, which re-reads the context files)."""
     nm = m["name"]
-    if not m.get("loop") or m.get("backoff_until", 0) > now():
+    if not m.get("loop") or m.get("backoff_until", 0) > now() or c.get("_pressure"):
         return
     if progress_status(m) in LOOP_STOP:
         return
@@ -959,8 +1168,7 @@ def loop_tick(m, c):
     fe = m.get("fresh_every") or 0
     if fe and m["loop_turns"] % fe == 0:
         wlog(f"{nm}: loop turn {m['loop_turns']} - fresh conversation (every {fe})")
-        tmux("kill-session", "-t", f"={nm}")
-        fresh_start(m)
+        fresh_start(m)  # launch() kills the old session and everything it spawned
         return
     type_text(nm, LOOP_TEXT)
     wlog(f"{nm}: loop nudge (turn {m['loop_turns']})")
@@ -1008,6 +1216,14 @@ def cmd_install_cron(a, extra):
     print("watchdog cron removed" if a.remove else "watchdog cron installed (@reboot + every 3 min)")
 
 
+def cmd_cleanup(a, extra):
+    found = reap(dry=a.dry_run)
+    for pid, why, cmd in found:
+        print(f"{'would kill' if a.dry_run else 'killed'} {pid or '-'}  {why}  {cmd}")
+    if not found:
+        print("nothing to clean up")
+
+
 def cmd_doctor(a, extra):
     c = cfg()
     ok = lambda b: "ok " if b else "!! "
@@ -1024,7 +1240,18 @@ def cmd_doctor(a, extra):
     print(f"{ok(CRON_TAG in cron)}watchdog cron: {'installed' if CRON_TAG in cron else 'missing (agyfleet install-cron)'}")
     log = HOME / ".gemini" / "antigravity-cli" / "cli.log"
     print(f"    sessions: {len(all_names())} total, {active_count()} active (max {c['max_sessions']})")
-    print(f"    ulimit -u: {sh(['bash', '-c', 'ulimit -u']).stdout.strip()}   load: {os.getloadavg()[0]:.1f}")
+    pt = _proc_table()
+    print(f"    this user: {len(pt)} processes, {sum(i['threads'] for i in pt.values())} threads "
+          f"(ulimit -u {sh(['bash', '-c', 'ulimit -u']).stdout.strip()}, nudges pause above "
+          f"{c['max_user_threads']})   load: {os.getloadavg()[0]:.1f} on {os.cpu_count()} cpus")
+    pr = pressure(c)
+    print(f"{ok(not pr)}server pressure: {pr or 'none'}")
+    left = reap(c, dry=True)
+    print(f"{ok(not left)}leftover processes: {len(left)}" + (" (agyfleet cleanup)" if left else ""))
+    for pid, why, cmd in left[:10]:
+        print(f"      {pid or '-'}  {why}  {cmd}")
+    if c["max_sessions"] > 4:
+        print(f"!! max_sessions is {c['max_sessions']}; keep it at 4 or less on a shared server")
     if WDLOG.exists():
         tail = WDLOG.read_text().splitlines()[-3:]
         if tail:
@@ -1076,6 +1303,8 @@ def main():
     s = sp.add_parser("install-cron"); s.add_argument("--remove", action="store_true")
     s.set_defaults(fn=cmd_install_cron)
     sp.add_parser("doctor").set_defaults(fn=cmd_doctor)
+    s = sp.add_parser("cleanup"); s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(fn=cmd_cleanup)
 
     a, extra = p.parse_known_args()
     SESS.mkdir(parents=True, exist_ok=True)

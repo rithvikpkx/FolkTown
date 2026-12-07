@@ -18,6 +18,8 @@ import { std } from './lib/common.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { clayTile, carvedTex, hipRoof, sconce, archDormer, railing } from './lib/alt-dorms-w-fh.js';
 import { SU, SV, pieceKit, hostas, walk, bin, replant, agwMats } from './lib/alt-dorms-w-ag-west.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/biochem.json';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
@@ -258,5 +260,6 @@ export async function build() {
   const trees = NOTREES ? [] : replant(K, CLEAR, solids, { gap: 2.5 });
   const h = K.finish({ solids, centre: [-205, 492], trees, stats: {} });
   const vx = -168, vz = 498, tx = -178, tz = 491;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/117396603'] };
+  // room-kit interior from the FMS plan (auto mode: collider-only stoops under the drawn entrance steps up to the 1.2 m floor)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/117396603'] }, { auto: true });
 }

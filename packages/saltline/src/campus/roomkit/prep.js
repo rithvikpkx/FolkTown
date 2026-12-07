@@ -147,6 +147,7 @@ export function prep(L, rec) {
       o: d.o || 0,
       ...(d.g != null ? { g: d.g } : {}),
       ...(d.cut != null ? { cut: d.cut } : {}),
+      ...(d.stoop != null ? { stoop: d.stoop } : {}),
     };
     s.doors.push(door);
     exits.push(door);

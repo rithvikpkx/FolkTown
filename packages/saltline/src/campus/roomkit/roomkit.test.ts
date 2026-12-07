@@ -231,5 +231,17 @@ describe('roomkit auto integration', () => {
     }
     expect(st.mesh?.name).toBe('roomkit-stoops');
     expect(stoops(exits, P, (x, z) => [x, z], { FY: 0.1 }).solids.length).toBe(0); // flush floor: none
+    // colliders under steps the module draws itself: its rise / landing / run / width, no mesh
+    const drawn = [
+        { s: {}, u0: 0, u1: 1.2, stoop: { land: 0.55, run: 0.32, rise: 0.2, pad: 2, mesh: false } },
+      ],
+      sd = stoops(drawn, P, (x, z) => [x, z], { FY: 1.2 });
+    expect(sd.mesh).toBeNull();
+    expect(sd.solids.length).toBe(6);
+    expect(Math.min(...sd.solids[5].poly.map((p) => p[1]))).toBeCloseTo(-2.15, 6);
+    expect(Math.min(...sd.solids[0].poly.map((p) => p[0]))).toBeCloseTo(-2, 6);
+    expect(
+      stoops([{ ...drawn[0], stoop: false }], P, (x, z) => [x, z], { FY: 1.2 }).solids.length,
+    ).toBe(0);
   });
 });

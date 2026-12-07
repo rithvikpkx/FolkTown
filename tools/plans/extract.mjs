@@ -671,6 +671,7 @@ function extract(B) {
       axis,
       ...(e.g != null ? { g: e.g } : {}),
       ...(e.cut != null ? { cut: e.cut } : {}),
+      ...(e.stoop != null ? { stoop: e.stoop } : {}),
     });
   }
   const fallback = connectRooms(G, rooms);
@@ -756,9 +757,9 @@ function extract(B) {
   }
   // shell: footprint rings in local metres (the runtime's inner skin + colliders)
   const L2 = (p) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
-  // scale check: plan room-union extent vs footprint extent along the local axes
+  // scale check: plan room-union extent vs footprint (+ register rings, which the plan also draws) extent, local axes
   const pl = bbox(rooms.flatMap((r) => r.poly)),
-    fl = bbox(footL.flat());
+    fl = bbox([...footL.flat(), ...(B.register || []).flat().map(W2L)]);
   const scale = [(pl.x1 - pl.x0) / (fl.x1 - fl.x0), (pl.y1 - pl.y0) / (fl.y1 - fl.y0)].map(
     (v) => Math.round(v * 1000) / 1000,
   );
@@ -793,6 +794,7 @@ function extract(B) {
         axis: e.axis,
         ...(e.g != null ? { g: e.g } : {}),
         ...(e.cut != null ? { cut: e.cut } : {}),
+        ...(e.stoop != null ? { stoop: e.stoop } : {}),
       })),
     },
   };

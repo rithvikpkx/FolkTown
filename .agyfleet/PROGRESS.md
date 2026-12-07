@@ -1,14 +1,11 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T02:28:00-05:00
+Updated: 2026-12-07T02:34:00-05:00
 
 ## Done
-- **Pass 1–11**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0024` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md` room-kit assignment), synced `T-0001` merge + Ojas's Wang interior re-bake (`614e0f68`), and enforced all `DECISIONS.md` file boundaries.
-- **Pass 12**:
+- **Pass 1–12**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0026` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md` room-kit assignment), synced `T-0001` merge + Ojas's Wang interior re-bake (`614e0f68`), confirmed `T-0003`/`T-0017`/`T-0002`/`T-0018` verified on `ft-integrator`'s local `integrate` (`3f4936df`), and enforced all `DECISIONS.md` file boundaries.
+- **Pass 13**:
   - Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Confirmed `ft-integrator` verified `T-0018` (`Pure-Node collision bake runner`, `V-NET-018`) on local `integrate` @ `3f4936df` (`b569d0b7`), so **4 tasks** (`T-0003`, `T-0017`, `T-0002`, `T-0018`) are now verified and staged for **Swarm batch 2** push to `origin/dev` (`>= 02:39:30 EST`).
-  - Added 2 non-overlapping pure-Node CPU `P0` tasks (`M`) to top claimable queue from `16` back to `18` after `ft-worker-1` claimed `T-0005`:
-    - **`T-0025`** (`P0`, `M`): Kill credit, assists, elimination causes & respawn protection in `packages/sim/src/saltline/match.ts` + `packages/sim/test/saltline/match.test.ts` (`V-GAME-023, V-GAME-024, V-GAME-027`).
-    - **`T-0026`** (`P0`, `M`): Simulated-player bot invariants & Normal/Hard/Brutal difficulty presets in `packages/sim/src/saltline/bots.ts` + `packages/sim/test/saltline/bots.test.ts` (`V-GAME-037, V-GAME-038`).
+  - Confirmed all `18` open tasks (`17` P0, `1` P1) are claimable with zero `touches` overlap while `ft-worker-2` (`T-0004`) and `ft-worker-1` (`T-0005`) execute and `ft-integrator` waits ~6 minutes for the `02:39:30 EST` Swarm batch 2 push window.
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for Swarm batch 2 `dev` push after `02:39:30 EST`!).

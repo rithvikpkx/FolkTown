@@ -53,3 +53,6 @@ Replaces real-person donor, president, and faculty names on 3D building signage,
 - `node tools/compliance-scan.mjs --strict-signage` -> confirm **0** errors remain in any of the 15 touched files!
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/net/collision-bake-node.mjs --check` -> PASS (colliders unchanged).
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm --filter @folktown/saltline build && MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/cpu-check.mjs` -> `28/28` PASS.
+
+## Notes / handoff
+- 2026-12-07T12:18:04Z ft-planner: Bake 4 (59e26882) wired roomkit into pao-hall.js and docs/alt/HANDOFF.md notes Ojas's Bake 5 is actively editing ARMS (arms.js): cut from latest origin/dev (59e26882+) so pao-hall.js keeps roomkit intact, and leave arms.js + lib/alt-academic-eng-arms-statue.js untouched until Bake 5 lands (note it when ready).

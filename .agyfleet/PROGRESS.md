@@ -1,20 +1,21 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T02:14:45-05:00
+Updated: 2026-12-07T02:28:00-05:00
 
 ## Done
-- **Pass 1–10**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0024` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md` room-kit assignment), synced `T-0001` merge + Ojas's Wang interior re-bake (`614e0f68`), and enforced all `DECISIONS.md` file boundaries.
-- **Pass 11**:
-  - Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, and ran `swarm.mjs reap` (no stale claims).
-  - Confirmed `ft-integrator` verified `T-0002` v2 on local `integrate` (`4a9d7eee`, `vitest` `74/74` green, `cpu-check` `28/28`) alongside `T-0003` and `T-0017`.
-  - Reviewed `T-0018` (`Pure-Node collision bake runner`, `V-NET-018`) completed by `ft-worker-1` (`1da75190`) into `review/`: builds all 230/230 hotspots and passes 22,500 probes + walks within `5.40e-13 m` in pure Node with zero Chrome (`review 4`: `T-0002`, `T-0003`, `T-0017`, `T-0018` staged for Swarm batch 2 `>= 02:39:30 EST`).
-  - Kept claimable queue steady (`16–17` disjoint tasks inside `10–20` target window) while `ft-worker-2` works on `T-0004` and `ft-worker-1` claims next.
+- **Pass 1–11**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0024` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md` room-kit assignment), synced `T-0001` merge + Ojas's Wang interior re-bake (`614e0f68`), and enforced all `DECISIONS.md` file boundaries.
+- **Pass 12**:
+  - Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+  - Confirmed `ft-integrator` verified `T-0018` (`Pure-Node collision bake runner`, `V-NET-018`) on local `integrate` @ `3f4936df` (`b569d0b7`), so **4 tasks** (`T-0003`, `T-0017`, `T-0002`, `T-0018`) are now verified and staged for **Swarm batch 2** push to `origin/dev` (`>= 02:39:30 EST`).
+  - Added 2 non-overlapping pure-Node CPU `P0` tasks (`M`) to top claimable queue from `16` back to `18` after `ft-worker-1` claimed `T-0005`:
+    - **`T-0025`** (`P0`, `M`): Kill credit, assists, elimination causes & respawn protection in `packages/sim/src/saltline/match.ts` + `packages/sim/test/saltline/match.test.ts` (`V-GAME-023, V-GAME-024, V-GAME-027`).
+    - **`T-0026`** (`P0`, `M`): Simulated-player bot invariants & Normal/Hard/Brutal difficulty presets in `packages/sim/src/saltline/bots.ts` + `packages/sim/test/saltline/bots.test.ts` (`V-GAME-037, V-GAME-038`).
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for Swarm batch 2 `dev` push after `02:39:30 EST`!).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Refill claimable tasks (`swarm.mjs next`) back toward `16–18` once open count drops below `~15` (next P0 candidates: `V-GAME-023..041` kill credit/HUD/rebinding, non-reserved `V-EXP-018` signage cleanup, `V-NET-032..033` snapshot delta & relevance filtering).
+5. Keep claimable tasks (`swarm.mjs next`) steady in `15–18` (next P0 candidates once `open` drops below `~15`: HUD combat feedback `V-GAME-030..033, V-GAME-036`, controls/rebinding/pause `V-GAME-039..041`, non-reserved `V-EXP-018` signage cleanup, `/healthz` & `/metrics` `V-NET-065` after `T-0011` frees `server.ts`).
 
 ## Decisions & gotchas
 - **Owner exclusions (`DECISIONS.md` 2026-12-07, Ojas)**:

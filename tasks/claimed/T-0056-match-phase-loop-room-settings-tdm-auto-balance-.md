@@ -7,9 +7,9 @@ vision: [V-MODE-003, V-MODE-005, V-MODE-007, V-MODE-010, V-MODE-011, V-MODE-012]
 needs_gpu: false
 touches: [packages/sim/src/saltline/mode-rules.ts, packages/sim/test/saltline/mode-rules.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T13:48:53Z
+heartbeat: 2026-12-07T13:48:53Z
 attempts: 0
 branch: 
 sha: 
@@ -66,3 +66,6 @@ Implement the deterministic match phase state machine (`V-MODE-003`), room setti
 ## Out of scope
 
 - Bot fill `[perf]` check (`V-MODE-006`), end-screen `[gpu]` screenshot (`V-MODE-008`), team avatar tint `[gpu]` screenshot (`V-MODE-013`), and Search & Destroy / Battle Royale / Last Stand (`V-MODE-014..034`).
+
+## Notes / handoff
+- 2026-12-07T13:48:53Z ft-worker-2: claimed

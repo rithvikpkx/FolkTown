@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 87 in progress · 0 regressed · 767 open
+**0 / 880 VERIFIED** · 26 merged · 93 in progress · 0 regressed · 761 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -418,16 +418,16 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-MAP-179 | P1 | Map population by mode | OPEN |  | 2026-12-07 |  |
 | V-MODE-001 | P0 | Mode list | IN_PROGRESS | T-0010 | 2026-12-07 |  |
 | V-MODE-002 | P0 | Mode definitions are data | IN_PROGRESS | T-0010 | 2026-12-07 |  |
-| V-MODE-003 | P0 | Match phases | OPEN |  | 2026-12-07 |  |
+| V-MODE-003 | P0 | Match phases | IN_PROGRESS | T-0056 | 2026-12-07 |  |
 | V-MODE-004 | P0 | Arenas | IN_PROGRESS | T-0010 | 2026-12-07 |  |
-| V-MODE-005 | P0 | Room settings | OPEN |  | 2026-12-07 |  |
+| V-MODE-005 | P0 | Room settings | IN_PROGRESS | T-0056 | 2026-12-07 |  |
 | V-MODE-006 | P0 | Bot fill | OPEN |  | 2026-12-07 |  |
-| V-MODE-007 | P0 | Joining and team balance | OPEN |  | 2026-12-07 |  |
+| V-MODE-007 | P0 | Joining and team balance | IN_PROGRESS | T-0056 | 2026-12-07 |  |
 | V-MODE-008 | P0 | Ties and end screen | OPEN |  | 2026-12-07 |  |
 | V-MODE-009 | P1 | Spectating | OPEN |  | 2026-12-07 |  |
-| V-MODE-010 | P0 | FFA rules | OPEN |  | 2026-12-07 |  |
-| V-MODE-011 | P0 | FFA in single-player | OPEN |  | 2026-12-07 |  |
-| V-MODE-012 | P0 | TDM rules | OPEN |  | 2026-12-07 |  |
+| V-MODE-010 | P0 | FFA rules | IN_PROGRESS | T-0056 | 2026-12-07 |  |
+| V-MODE-011 | P0 | FFA in single-player | IN_PROGRESS | T-0056 | 2026-12-07 |  |
+| V-MODE-012 | P0 | TDM rules | IN_PROGRESS | T-0056 | 2026-12-07 |  |
 | V-MODE-013 | P1 | Team identity | OPEN |  | 2026-12-07 |  |
 | V-MODE-014 | P1 | Search and Destroy rounds | OPEN |  | 2026-12-07 |  |
 | V-MODE-015 | P1 | The charge | OPEN |  | 2026-12-07 |  |

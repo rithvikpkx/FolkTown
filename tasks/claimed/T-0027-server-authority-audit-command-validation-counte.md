@@ -9,7 +9,7 @@ touches: [packages/server/src/connection.ts, packages/server/src/metrics.ts, pac
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T11:10:16Z
-heartbeat: 2026-12-07T11:22:47Z
+heartbeat: 2026-12-07T11:28:39Z
 attempts: 0
 branch: 
 sha: 

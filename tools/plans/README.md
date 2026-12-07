@@ -72,6 +72,7 @@ search (off by default: Matthews registered mirrored by mistake).
 | cov-tel         | TEL  | 0.4°   | .826 | .972 / .990 | 184   | 24    | 341       |
 | cov-chas        | CHAS | 46°    | .733 | .878 / .924 | 580   | 45    | 844       |
 | world-marriott  | MRRT | 270°   | .814 | .913 / .978 | 501   | 60    | 724       |
+| world-lambertus | LMBS | 0°     | .889 | .977 / .997 | 265   | 31    | 348       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a

@@ -6,6 +6,8 @@
 // The south 5 m of the OSM ring belongs to Dudley's main bar (dn-cover-gateway draws it), so the ring stops at z -1.5.
 // Height: topY 23.4 (hsrc fix; the 2017 LiDAR predates the building). Kit: lib/ctx-apt-kit.js.
 import { building, brick, panel, flat, edgePts } from './lib/ctx-apt-kit.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/world-lambertus.json';
 
 const RING = [[194.2, -68.5], [192.4, -68.6], [192.1, -1.5], [217.6, -1.5], [217.5, -21.2], [214.8, -21.2], [214.8, -25.2], [218.1, -25.5],
   [217.8, -45.2], [215.2, -45.2], [215.2, -49.5], [217.3, -49.5], [217.1, -68.8], [205.0, -68.7], [204.9, -70.7], [194.3, -70.7]];
@@ -18,7 +20,7 @@ const GRID = (w) => [ // per bay: a two-storey window over the first floor, then
 ];
 
 export async function build() {
-  return building('world-lambertus', {
+  const r = await building('world-lambertus', {
     mats: {
       brick: brick([118, 56, 43], { seed: 41, mortar: '#8d857b' }),
       silver: panel('#b9bcbd', { n: 2, pw: 1.2, ph: 0.6, rough: 0.45, metal: 0.4 }),
@@ -52,4 +54,6 @@ export async function build() {
     view: { label: 'Lambertus Hall', category: 'Academic' },
     replaces: ['way/1383852532'],
   });
+  // ground floor from the FMS plan (room kit, auto mode): the west, north and east grade doors open
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 13 merged · 18 in progress · 0 regressed · 849 open
+**0 / 880 VERIFIED** · 15 merged · 16 in progress · 0 regressed · 849 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -646,7 +646,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-PERF-005 | P0 | One perf command | MERGED | T-0003 | 2026-12-07 |  |
 | V-PERF-006 | P0 | Fixed scenario scripts | MERGED | T-0003 | 2026-12-07 |  |
 | V-PERF-007 | P0 | The eight scenarios | MERGED | T-0003 | 2026-12-07 |  |
-| V-PERF-008 | P0 | A headless regression gate | IN_PROGRESS | T-0005 | 2026-12-07 |  |
+| V-PERF-008 | P0 | A headless regression gate | MERGED | T-0005 | 2026-12-07 |  |
 | V-PERF-009 | P0 | The frame floor at Medium | OPEN |  | 2026-12-07 |  |
 | V-PERF-010 | P1 | The floor at High and Ultra | OPEN |  | 2026-12-07 |  |
 | V-PERF-011 | P0 | Sixteen players in view | OPEN |  | 2026-12-07 |  |
@@ -662,7 +662,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-PERF-021 | P0 | Shaders compiled before play | IN_PROGRESS | T-0006 | 2026-12-07 |  |
 | V-PERF-022 | P1 | No garbage-collection spikes | OPEN |  | 2026-12-07 |  |
 | V-PERF-023 | P0 | Resolution budgets per tier | IN_PROGRESS | T-0006 | 2026-12-07 |  |
-| V-PERF-024 | P0 | Draw calls and triangles | IN_PROGRESS | T-0005 | 2026-12-07 |  |
+| V-PERF-024 | P0 | Draw calls and triangles | MERGED | T-0005 | 2026-12-07 |  |
 | V-PERF-025 | P0 | Compressed textures | OPEN |  | 2026-12-07 |  |
 | V-PERF-026 | P1 | Main-thread budget | OPEN |  | 2026-12-07 |  |
 | V-PERF-027 | P0 | Memory ceiling and no leaks | OPEN |  | 2026-12-07 |  |

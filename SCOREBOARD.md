@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 97 in progress · 0 regressed · 757 open
+**0 / 880 VERIFIED** · 26 merged · 100 in progress · 0 regressed · 754 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -450,9 +450,9 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-MODE-032 | P1 | Last Stand resupply and scoring | OPEN |  | 2026-12-07 |  |
 | V-MODE-033 | P1 | Co-op Last Stand | OPEN |  | 2026-12-07 |  |
 | V-MODE-034 | P1 | Last Stand setup | OPEN |  | 2026-12-07 |  |
-| V-MODE-035 | P0 | Free Roam world | OPEN |  | 2026-12-07 |  |
-| V-MODE-036 | P0 | Fly mode | OPEN |  | 2026-12-07 |  |
-| V-MODE-037 | P0 | Free Roam is weapon-free | OPEN |  | 2026-12-07 |  |
+| V-MODE-035 | P0 | Free Roam world | IN_PROGRESS | T-0055 | 2026-12-07 |  |
+| V-MODE-036 | P0 | Fly mode | IN_PROGRESS | T-0055 | 2026-12-07 |  |
+| V-MODE-037 | P0 | Free Roam is weapon-free | IN_PROGRESS | T-0055 | 2026-12-07 |  |
 | V-MODE-038 | P1 | Free Roam vehicles | OPEN |  | 2026-12-07 |  |
 | V-MODE-039 | P1 | World controls | OPEN |  | 2026-12-07 |  |
 | V-MODE-040 | P1 | Online Free Roam permissions | OPEN |  | 2026-12-07 |  |

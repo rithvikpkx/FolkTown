@@ -7,9 +7,9 @@ vision: [V-MODE-035, V-MODE-036, V-MODE-037]
 needs_gpu: false
 touches: [packages/sim/src/saltline/free-roam.ts, packages/sim/test/saltline/free-roam.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T14:01:06Z
+heartbeat: 2026-12-07T14:01:06Z
 attempts: 0
 branch: 
 sha: 
@@ -61,3 +61,6 @@ Implement the deterministic Free Roam mode rules (`V-MODE-035`, `V-MODE-037`) an
 ## Out of scope
 
 - Free Roam vehicle call menu (`V-MODE-038`), world time/weather/density UI & fast travel (`V-MODE-039`), online host guest permissions (`V-MODE-040`), and quests (`V-MODE-041+`).
+
+## Notes / handoff
+- 2026-12-07T14:01:06Z ft-worker-2: claimed

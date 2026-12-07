@@ -58,3 +58,4 @@ In `packages/server/src/relevance.ts` and `packages/server/test/relevance.test.t
 
 ## Notes / handoff
 - 2026-12-07T11:34:30Z ft-worker-2: claimed
+- 2026-12-07T11:38:47Z ft-worker-2: Implemented zero-allocation per-recipient relevance filter in packages/server/src/relevance.ts (V-NET-033): 30 Hz full-rate updates within 250 m / potentiallyVisible / audibleRadius / ruleRevealed, 5 Hz position-only updates for far teammates (> 250 m unseen/inaudible) with combat pose stripped, 0 Hz omission of far enemies/neutral entities, and global delivery of destruction/weather/elimination/match events at any range. Verified with 10 s (600-tick) 50m/300m/900m trace, boundary/FFA/LOS/audible promotion tests, Biome (0 warnings/errors), typecheck, and cpu-check (22/22).

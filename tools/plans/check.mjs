@@ -17,6 +17,9 @@ const ROOT = path.resolve(HERE, '../..');
 const argv = process.argv.slice(2);
 const IDS = (argv.find((a) => !a.startsWith('-')) || 'peirce,stone-hall,matthews').split(',');
 const VERBOSE = argv.includes('-v');
+// FT_RK_POSES=<file>: also write screenshot poses (tools/alt-world-shots.mjs format) for each building
+const POSES = process.env.FT_RK_POSES ? {} : null;
+const rarea = (r) => (r[2] - r[0]) * (r[3] - r[1]);
 
 // cpu-check's shared setup (import hooks, DOM shim, terrain), up to its first section, as a module of our own
 const cpu = readFileSync(path.join(ROOT, 'tools/cpu-check.mjs'), 'utf8');
@@ -122,6 +125,20 @@ for (const l of A.hot.list) {
     });
 }
 PH.resetGrid();
+// a pose: world x/z, absolute y (or null + o.eye / o.ty above the terrain) for the camera and its target
+function pose(name, c, cy, t, ty, o = {}) {
+  const h = (p) => T.heightAt(p[0], p[1]);
+  POSES[name] = {
+    x: +c[0].toFixed(2),
+    z: +c[1].toFixed(2),
+    eye: +(cy == null ? o.eye : cy - h(c)).toFixed(2),
+    tx: +t[0].toFixed(2),
+    tz: +t[1].toFixed(2),
+    ty: +(ty == null ? o.ty : ty - h(t)).toFixed(2),
+    fov: o.fov ?? 75,
+    wait: 9000,
+  };
+}
 
 const GRAV = 20,
   DT = 1 / 60,
@@ -256,6 +273,31 @@ for (const id of IDS) {
       got,
       `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from 4 m outside to ${f2(d.reach - 0.4)} m inside${got ? '' : ` (stopped ${f2(Math.hypot(pos.x - b[0], pos.z - b[1]))} m short at ${f2(pos.x)}, ${f2(pos.z)}, ground ${res.onGround})`}, feet ${f2(pos.y - FY)} m above the floor`,
     );
+    if (POSES && i === 0) {
+      const far = toW(...P.P(d.s, c, -12)),
+        near = toW(...P.P(d.s, c, -2.5)),
+        door = toW(...P.P(d.s, c, 0)),
+        deep = toW(...P.P(d.s, c, d.reach + 4));
+      pose(`${id}-out`, far, null, door, null, { eye: 1.7, ty: 1.6 });
+      pose(`${id}-door`, near, null, b, null, { eye: 1.7, ty: 1.5 });
+      pose(`${id}-lobby`, b, FY + 1.6, deep, FY + 1.3);
+      pose(`${id}-back`, b, FY + 1.6, near, FY + 1.3);
+      // the largest teaching / work room: from one corner of its biggest rect toward the opposite one
+      const pick = P.L.ground.rooms
+        .filter((q) => /classroom|lecture|lab|complab|meeting|lounge|office/.test(q.t))
+        .map((q) => ({ q, r: q.rects.reduce((x, y) => (rarea(y) > rarea(x) ? y : x)) }))
+        .sort((x, y) => rarea(y.r) - rarea(x.r))[0];
+      if (pick) {
+        const r = pick.r;
+        pose(
+          `${id}-room`,
+          toW(r[0] + 0.6, r[1] + 0.6),
+          FY + 1.6,
+          toW(r[2] - 0.6, r[3] - 0.6),
+          FY + 0.9,
+        );
+      }
+    }
     if (got && !inside) inside = [pos.x, pos.z];
     if (got) ins.push([i, pos.x, pos.z]);
     if (!got && VERBOSE) {
@@ -448,6 +490,15 @@ for (const id of IDS) {
         break;
       }
     }
+    if (POSES) {
+      const a = W(C.Ln / 2, wA),
+        b = W((C.Ln + C.flights[0].nA * C.flights[0].tr + C.tLen) / 2, wA),
+        up = baseY + C.floors[1].y,
+        m = W(C.Ln / 2, C.W / 2),
+        n = W(C.tLen - 0.4, C.W / 2);
+      pose(`${id}-stair`, a, FY + 1.6, b, FY + 1.8);
+      pose(`${id}-landing`, m, up + 1.6, n, up + 0.6);
+    }
     check(
       okAll,
       `stair core: climbed ${got.length}/${C.flights.length} flights, landing heights ${got.join(', ')} (floors ${C.floors
@@ -459,6 +510,10 @@ for (const id of IDS) {
   results.push(`  stats ${JSON.stringify(rk)}`);
 }
 console.log(results.join('\n'));
+if (POSES) {
+  writeFileSync(process.env.FT_RK_POSES, `${JSON.stringify(POSES, null, 2)}\n`);
+  console.log(`\n${Object.keys(POSES).length} poses -> ${process.env.FT_RK_POSES}`);
+}
 if (fails.length) {
   console.log(`\nroomkit check FAILED (${fails.length}):\n  ${fails.join('\n  ')}`);
   process.exit(1);

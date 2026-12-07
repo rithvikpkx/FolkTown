@@ -7,9 +7,9 @@ vision: [V-PERF-005, V-PERF-006, V-PERF-007]
 needs_gpu: true
 touches: [tools/perf, package.json, docs/perf-report.md]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T05:36:59Z
+heartbeat: 2026-12-07T05:36:59Z
 attempts: 0
 branch: 
 sha: 
@@ -62,3 +62,6 @@ Implement the one-command performance runner `pnpm verify:perf` and the determin
 
 - Launching Chrome on `data.cs.purdue.edu` (strictly forbidden by `.swarm/README.md`).
 - Optimizing building meshes (separate tasks).
+
+## Notes / handoff
+- 2026-12-07T05:36:59Z ft-worker-1: claimed

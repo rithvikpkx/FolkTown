@@ -98,7 +98,7 @@ export async function build(G, zone) {
     fBox(B.stone, f, c - half, c + half, 0, land, -0.4, 0.6, KS);
     for (let j = 1; j <= 3; j++) fBox(B.stone, f, c - sh, c + sh, land, land + run * j, -0.4, 0.6 - 0.15 * j, KS);
     if (rails) { const o0 = land + run * 3 + 0.2, o1 = land - 0.3; for (const s of [c - 1.3, c + 1.3]) { tube(B.black, f.P(s, 0, o0), f.P(s, 0.95, o0), 0.025, 5); tube(B.black, f.P(s, 0.6, o1), f.P(s, 1.55, o1), 0.025, 5); tube(B.black, f.P(s, 0.95, o0), f.P(s, 1.55, o1), 0.025, 5); } }
-    for (const s of [c - sh - 0.5, c + sh + 0.5]) { const p = f.P(s, 0, land + 0.5); pedestal(p[0], p[1], 1.25, 0.95); }
+    for (const s of [c - sh - 0.5, c + sh + 0.5]) { const p = f.P(s, 0, land + 0.5); pedestal(p[0], p[2], 1.25, 0.95); } // P is [x, y, z]
     // brick balustrade walls on the landing edge beside the steps
     for (const [a, b] of [[c - half, c - sh - 1.0], [c + sh + 1.0, c + half]]) { fBox(B.brick, f, a, b, land - 0.35, land, 0.6, 1.3, KB); fBox(B.stone, f, a - 0.04, b + 0.04, land - 0.39, land + 0.04, 1.3, 1.42, KS); }
   }
@@ -291,9 +291,14 @@ export async function build(G, zone) {
   for (let j = 1; j <= 3; j++) stoopSolids.push({ poly: fr.rect(-(3 + 0.36 * j), -(3 + 0.36 * (j - 1)), cb - 3.9, cb + 3.9), baseY: -0.4, topY: 0.6 - 0.15 * j });
   for (const [b0, b1] of [[30.75, 32.85], [42.65, 44.75]]) stoopSolids.push({ poly: fr.rect(-3, -2.65, b0, b1), baseY: 0.6, topY: 1.42 });
   for (const b of [33.35, 42.15]) stoopSolids.push({ poly: fr.rect(-3.5 - 0.56, -3.5 + 0.56, b - 0.56, b + 0.56), baseY: 0, topY: 1.6 });
+  // NE stoop (drawn by stoop(fNE) as on the SW, no walk-in): brick balustrades and cheek pedestals. Appended after the
+  // interior's solids so the indices collision-fixes.json refers to stay put
+  const neSolids = [];
+  for (const [b0, b1] of [[30.75, 32.85], [42.65, 44.75]]) neSolids.push({ poly: fr.rect(A1 + 2.65, A1 + 3, b0, b1), baseY: 0.6, topY: 1.42 });
+  for (const b of [33.35, 42.15]) neSolids.push({ poly: fr.rect(A1 + 3.5 - 0.56, A1 + 3.5 + 0.56, b - 0.56, b + 0.56), baseY: 0, topY: 1.6 });
   void G; void zone; void W3;
   return {
-    id: ID, group, solids: [ringSolids[0], ...siteSolids, ...skySolids, ringSolids[1], ringSolids[2], ...stoopSolids, ...INT.solids], clear, view, stats,
+    id: ID, group, solids: [ringSolids[0], ...siteSolids, ...skySolids, ringSolids[1], ringSolids[2], ...stoopSolids, ...INT.solids, ...neSolids], clear, view, stats,
     boxes: INT.boxes, interiorBoxes: INT.interiorBoxes, lights: INT.lights, navOpen: INT.navOpen, interior: INT.interior,
     update() { const ib = INT.interior.built; veil.visible = !(ib && ib.visible); },
   };

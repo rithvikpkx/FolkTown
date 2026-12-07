@@ -16,6 +16,8 @@ import { std, rng } from './lib/common.js';
 import { canvasTex, blob } from './lib/g7-extras-kit.js';
 import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { SU, SV, pieceKit, hostas, walk, blockBench, bin, replant, agwMats } from './lib/alt-dorms-w-ag-west.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hansen.json';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
@@ -203,5 +205,6 @@ export async function build() {
   const trees = NOTREES ? [] : replant(K, CLEAR, solids, { gap: 2.0, extra });
   const h = K.finish({ solids, centre: [-249, 556], trees, stats: {} });
   const vx = -204, vz = 572, tx = -224, tz = 557;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR] };
+  // room-kit interior from the FMS plan (auto mode: the two east vestibule doors, cut through the drawn lobbies, and the north door)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR] }, { auto: true });
 }

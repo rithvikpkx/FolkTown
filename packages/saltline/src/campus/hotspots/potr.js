@@ -21,6 +21,8 @@ import { MATS, PROTO } from '../env/furniture.js';
 import { Buf, fillPoly, ribbon, std, tex, rng } from './lib/common.js';
 import { canvasTex, makeFace, fq, fRevS, fRevY, fBox, aBox, rBox, xBox, tube, vCyl, blob, lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/potr.json';
 
 const ID = 'potr';
 const C = [141, -26], FAR = 260;
@@ -483,6 +485,7 @@ export async function build(G, zone) {
   const tris = sumTris(B), trisFar = sumTris(F);
   const solids = [MAIN, ANNEX, LIB, rect(138.6, 3.1, 145.9, 6.9)].map((r) => r.map(([x, z]) => [x, z]));
   const clear = [[[104, -70], [178.8, -70], [178.8, 14], [104, 14]]];
-  return { id: ID, group, solids, clear, boxes, update() {}, view: { x: 176, z: 16, yaw: Math.atan2(-(141 - 176), -(-26 - 16)) },
-    stats: { tris, trisFar, draws: near.children.length - 1 + props.children.length, drawsFar: far.children.length, trees: T.length } };
+  // room-kit interior from the FMS plan (auto mode: plan exits cut through the facade, stoops up to the 0.9 m floor)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ id: ID, group, solids, clear, boxes, update() {}, view: { x: 176, z: 16, yaw: Math.atan2(-(141 - 176), -(-26 - 16)) },
+    stats: { tris, trisFar, draws: near.children.length - 1 + props.children.length, drawsFar: far.children.length, trees: T.length } }, { auto: true });
 }

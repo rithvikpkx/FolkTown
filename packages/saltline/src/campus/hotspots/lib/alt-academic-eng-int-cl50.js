@@ -364,7 +364,8 @@ function* plan(K, dry, c) { // world: a generator (yields between sections), so 
     const L = b[0] - a[0], dws = [0.27 * L, 0.73 * L], wins = [], hw = 0.85;
     for (const [u0, u1] of [[0.05, dws[0] - hw - 0.05], [dws[0] + hw + 0.05, dws[1] - hw - 0.05], [dws[1] + hw + 0.05, L - 0.05]]) if (u1 - u0 > 0.15) wins.push({ u0, u1, y0: FL + 0.1, y1: FL + 2.7, glass: true });
     wall([a[0], ZS], [b[0], ZS], FL, VC, 'bronze', { thick: 0.12, frameMat: 'bronze', doors: dws.map((u) => ({ u, width: 1.7, y0: FL, y1: FL + 2.3, glass: true })), windows: wins });
-    face('plaster', [a[0], ZS], [b[0], ZS], VC, CC);
+    // cream bulkhead over the screen's window heads (render only; the screen's collider stays to VC): the concourse header and soffit land on it
+    face('cceil', [a[0], ZS - 0.07], [b[0], ZS - 0.07], FL + 2.72, CC); face('plaster', [a[0], ZS + 0.07], [b[0], ZS + 0.07], FL + 2.72, VC);
     if (dry) K.navOpen.push([(a[0] + b[0]) / 2, ZS + 1.2, (a[0] + b[0]) / 2, ZS - 1.2, 2.2]);
   }
   // closed masses: SW corner rooms, offices 121-129 between the vestibules, SE corner rooms

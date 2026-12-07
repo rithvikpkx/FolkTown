@@ -21,6 +21,8 @@ import { vent } from './lib/alt-dorms-sw-central-a.js';
 import { addMat, curtainTex, curtainWall, curtainFarTex, waveFascia, doorSet, sconce, shrubRow } from './lib/alt-dorms-sw-central-b.js';
 import SITE from './lib/alt-dorms-sw-central-b-site-yg.js';
 import { limeWall, addLimeP, addCorr, juniper, spruce, hydrant, trunkSolids, rect } from './lib/alt-dorms-sw-central-c.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/young-hall.json';
 
 const ID = 'young-hall';
 const C = [285, 493];
@@ -49,6 +51,8 @@ export async function build(G = {}, zone = {}) {
   M.wfr.color.setRGB(0.96, 0.96, 0.94);
   M.brickD.color.setRGB(0.86, 0.62, 0.58); // red-brown sign panel
   const baseY = K.base(G, PAD);
+  // ground floor interior from the FMS plan (tools/plans): ground-floor glass is veiled, the entrances open
+  const RK = roomkit(K, LAYOUT, { baseY });
   const LIME = addLimeP(K), CORR = addCorr(K);
   // pale blue-green reflective glass (x01): little metalness so it does not go dark, a touch of the texture as emission for
   // the sky it reflects
@@ -103,6 +107,7 @@ export async function build(G = {}, zone = {}) {
 
   // ---------------------------------------------------------------- tower
   const tFaces = TOWER.map((_, i) => faceOf(TOWER, i));
+  RK.veil(() => {
   tFaces.forEach((f, i) => {
     const free = spans(f, lowRings);
     if (CW.has(i)) {
@@ -124,16 +129,20 @@ export async function build(G = {}, zone = {}) {
         K.reveals(LIME, f, strip[0], YS[0], strip[1], YS[9], 0.18);
         const sf = { ...f, P: (s, y, o) => f.P(s, y, o - 0.18) };
         curtainWall(K, GLW, sf, strip[0], strip[1], YS.slice(0, 10), { mod: 1.4, dark: 0.7, mull: B.dark });
+        // the tower doors open into closed stair rooms on the plan: they stay shut (the storefront is the way in)
         doorSet(K, f, door[0], door[1], 2.6, { n: 2, transom: 0.45, door: B.alum, rev: LIME, lite: 5 });
         fBox(B.conc, f, door[0] - 0.4, door[1] + 0.4, -0.02, 1.4, 0, 0.12, 1 / 3);
         sconce(K, f, door[1] + 0.35, 2.4);
       }
     }
   });
-  // main entrance behind the porte cochere: storefront with two door pairs
+  // main entrance behind the porte cochere: storefront with two door pairs (its glass veiled, the pairs open)
   {
-    const f = tFaces[8];
-    K.store(f, 0.7, f.L - 0.7, 3.0, { doors: [f.L * 0.33, f.L * 0.67], dep: 0.5, inter: B.lobby, fr: B.alum, mw: 1.25, tr: 2.4 });
+    const f = tFaces[8], ds = [f.L * 0.33, f.L * 0.67], gT = B.glassT;
+    B.glassT = B.glass;
+    K.store(f, 0.7, f.L - 0.7, 3.0, { doors: ds, open: ds, dep: 0.5, inter: null, fr: B.alum, mw: 1.25, tr: 2.4 });
+    B.glassT = gT;
+    for (const c of ds) RK.door(f, c - 1.0, c + 1.0, { y0: 0.02, y1: 2.25, o: 0.5 });
     limeWall(K, f, 0, f.L, 0, H.GF - 0.6, [[0.7, 0, f.L - 0.7, 3.0]]);
     fBox(B.lime, f, 0, f.L, -0.02, 0.3, H.GF - 0.6, H.GF, 1 / 2.5);
   }
@@ -157,6 +166,7 @@ export async function build(G = {}, zone = {}) {
     });
     K.roof(ring, top - 0.55, { ph: 0.47, pw: 0.25, cope: B.alum, wallBuf: LIME });
   }
+  });
 
   // ---------------------------------------------------------------- porte cochere (x01): white slab, scalloped fascia, posts
   const POSTS = [];
@@ -221,9 +231,8 @@ export async function build(G = {}, zone = {}) {
   for (const [x, z, h, r] of SPR) spruce(K, x, z, h, r);
   for (const l of lawns) K.lawnPoly(l);
 
+  // TOWER and LOW: the room-kit's skin, floor and upper-storey colliders
   const solids = [
-    { poly: TOWER, top: H.TOP },
-    ...LOW.map(([ring, top]) => ({ poly: ring, top })),
     ...POSTS.map(([x, z]) => ({ poly: rect(x - 0.14, z - 0.14, x + 0.14, z + 0.14), top: H.PC0 + 0.06, surface: 'metal' })),
     { poly: rect(305.95, 475.5, 306.25, 510.5), top: 0.5 },
     ...trunkSolids([...keepT, ...TL]),
@@ -233,5 +242,5 @@ export async function build(G = {}, zone = {}) {
   const out = K.finish({ id: ID, G, baseY, pad: PAD, C, FAR: 330, trees, solids, clear: [PAD], view, replaces: ['way/117396581'], extra: { lamps: lamps.length } });
   // raised solids: porte cochere slab, roof strip, penthouse, elevator overrun
   for (const [poly, y0, y1, surface] of [[PC, H.PC0, H.PC1, 'metal'], [SPINE, H.ROOF, H.SPINE, 'concrete'], [PEN, H.ROOF, H.PEN, 'metal'], [ELEV, H.ROOF, H.ELEV, 'concrete']]) out.solids.push({ poly, baseY: baseY + y0, topY: baseY + y1, surface });
-  return out;
+  return RK.finish(out, { covers: [TOWER, ...lowRings] });
 }

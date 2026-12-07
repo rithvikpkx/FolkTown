@@ -16,6 +16,8 @@ import { MATS, PROTO } from '../env/furniture.js';
 import { leafMat, hedge, bushRow } from './lib/alt-academic-core-brown-plants.js';
 
 import { trackPaving } from './lib/alt-academic-core-nograss.js';
+import { BI, BROWN_ROOMS, BROWN_HOLES, brownPlan, brownInteriorMats, brownSeats, brownWarm } from './lib/alt-academic-core-brown-interior.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
 let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'brown', FAR = 250;
 const C = [180, 78];
@@ -212,7 +214,8 @@ function south(K, F) {
     const prev = piers[i - 1], next = piers[i];
     if (prev && next && prev[3] === next[3] && prev[2] === next[2] && prev[2] !== 'eo') {
       if (prev[3] === TC) { // main doors under the entrance tower
-        sec(K, F, u0, u1, 0, FL[1], 'concA', [{ u0, u1, v0: 0, v1: FAS0, depth: 1.4, glass: 'door', frame: 'metal', fw: 0.06, mull: [0.25, 0.5, 0.75], tran: [0.8], recessMat: 'concA', noSillFace: true }]);
+        // glass: null, no frame: the interior draws the two glass door pairs, transom and mullion in this plane
+        sec(K, F, u0, u1, 0, FL[1], 'concA', [{ u0, u1, v0: 0, v1: FAS0, depth: 1.4, glass: null, recessMat: 'concA', noSillFace: true }]);
         slab(K, 'metal', F, u0 + 0.1, u1 - 0.1, 2.55, 2.62, -1.38, -1.3);
       } else colonnade(K, F, u0, u1);
     } else if (prev && next && (prev[2] === 'eo' || next[2] === 'eo')) { // recessed brick vestibules either side of the doors
@@ -370,6 +373,7 @@ function site(K) {
   PAVED = trackPaving(K, ['walk']); // grass tufts stay off the paving
   // entrance forecourt and the link passage (concrete walks), hedged mulch beds along the arcade
   K.box('walk', TC - 7.2, 0, ZS, TC + 7.2, 0.045, 99.0, { s: 0.25, skip: ['bottom'] });
+  K.box('walk', TC - 1.12, 0, ZS - 1.42, TC + 1.12, 0.045, ZS, { s: 0.25, skip: ['bottom'] }); // main door recess floor
   K.box('walk', LX0, 0, LZ1, LX1 + 0.01, 0.045, 99.0, { s: 0.25, skip: ['bottom'] });
   K.box('walk', LXP, 0, LZ0, LX1, 0.045, LZ1, { s: 0.25, skip: ['bottom'] });
   K.box('walk', LX0 + 0.6, 0, 57.5, XW - 0.3, 0.045, LZ0, { s: 0.25, skip: ['bottom'] });
@@ -445,9 +449,131 @@ function inst(proto, items) {
   return out;
 }
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+// ---- walk-in interior (lib/alt-academic-core-brown-interior.js): main entrance, corridors 1H02 / 1H01 / 1H03, BRWN 1154 ----
+// The interior frame is the world frame (origin [0, 0], yaw 0, baseY 0). Collider changes for the bake: the FP solid is clipped
+// to x <= 172 and x >= 201; the zone between (IZ) is cut on a grid of the rooms' and openings' edges (cutZone), the rooms'
+// floors, walls, tiers and furniture come from the dry pass; the centre south tower's solid is split into its two piers and
+// a lintel over the door bay (from FAS0), so the recess is open to the doors.
+const IZ = [172.0, ZN, 201.0, ZS];
+// Sutherland-Hodgman: the part of ring P with s * (p[ax] - c) >= 0
+function clipHalf(P, ax, c, s) {
+  const out = [], ins = (p) => s * (p[ax] - c) >= -1e-9;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], ia = ins(a), ib = ins(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (c - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+// zone Z (x0, z0, x1, z1) cut on a grid: solid where no room is, a projectile proxy (proxyFrom 0, noNav) over each room's
+// ceiling up to the coping; over each opening a floor (0 .. FY) and a proxy from its head
+function cutZone(Z) {
+  const [X0, Z0, X1, Z1] = Z, hit = (r) => r[0] < X1 - 1e-6 && r[2] > X0 + 1e-6 && r[1] < Z1 - 1e-6 && r[3] > Z0 + 1e-6;
+  const rooms = BROWN_ROOMS.filter(hit), holes = BROWN_HOLES.filter(hit), all = [...rooms, ...holes];
+  const uniq = (v, a, b) => [...new Set(v.map((x) => Math.round(Math.min(b, Math.max(a, x)) * 1000) / 1000))].sort((p, q) => p - q);
+  const xs = uniq([X0, X1, ...all.flatMap((r) => [r[0], r[2]])], X0, X1), zs = uniq([Z0, Z1, ...all.flatMap((r) => [r[1], r[3]])], Z0, Z1);
+  const inR = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3];
+  const key = (x, z) => {
+    const h = holes.find((r) => inR(r, x, z));
+    if (h) return `D${h[4]}`;
+    const r = rooms.find((q) => inR(q, x, z));
+    return r ? `O${r[4]}` : 'S';
+  };
+  // runs along x per row, merged down the rows while the run and its key repeat
+  let open = new Map();
+  const runs = [];
+  for (let j = 0; j + 1 < zs.length; j++) {
+    const zc = (zs[j] + zs[j + 1]) / 2, row = [];
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const k = key((xs[i] + xs[i + 1]) / 2, zc), last = row[row.length - 1];
+      if (last && last.k === k && last.x1 === xs[i]) last.x1 = xs[i + 1];
+      else row.push({ k, x0: xs[i], x1: xs[i + 1] });
+    }
+    const next = new Map();
+    for (const r of row) {
+      const id = `${r.k}|${r.x0}|${r.x1}`, prev = open.get(id);
+      if (prev) { prev.z1 = zs[j + 1]; next.set(id, prev); } else { const n = { ...r, z0: zs[j], z1: zs[j + 1] }; runs.push(n); next.set(id, n); }
+    }
+    open = next;
+  }
+  const P = { proxyFrom: 0, noNav: true }, out = [];
+  for (const { k, x0, x1, z0, z1 } of runs) {
+    const poly = rect(x0, z0, x1, z1);
+    if (k === 'S') out.push({ poly, baseY: 0, topY: COP, surface: 'concrete' });
+    else if (k[0] === 'D') out.push({ poly, baseY: 0, topY: BI.FY }, { poly, baseY: Number(k.slice(1)), topY: COP, ...P });
+    else out.push({ poly, baseY: Number(k.slice(1)) + 0.1, topY: COP, ...P });
+  }
+  return out;
+}
+// colliders, lights and nav from a dry pass of the plan at load; the geometry (and the instanced seats) is built lazily
+function interiorParts() {
+  const frame = { origin: [0, 0], yaw: 0, baseY: 0, name: 'brown-interior' };
+  const DK = createInterior({ ...frame, dry: true });
+  runPlan(brownPlan(DK, true));
+  const dk = DK.finish();
+  const IM = brownInteriorMats();
+  let building = null;
+  const build = () =>
+    (building ??= (async () => {
+      const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
+      const res = await runPlan(brownPlan(IK, false), 4);
+      IK.finish();
+      // openings whose glass / frames / reveals the shell draws use the invisible 'none' material: drop those meshes
+      for (const o of [...IK.group.children]) if (o.isMesh && o.material?.visible === false) { IK.group.remove(o); o.geometry.dispose(); }
+      for (const s of brownSeats(res.seats, IM.chairV)) IK.group.add(s);
+      let tris = 0;
+      IK.group.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = false; // no sun shadow inside (the shell casts none)
+        o.receiveShadow = false;
+        const g = o.geometry;
+        tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+      });
+      IK.group.userData.tris = Math.round(tris);
+      return { group: IK.group };
+    })());
+  // the loader shows the built interior when the entrance is in view within `see`: the door hole would show the void behind
+  // it otherwise, so see = radius (documented in layout-spec.md)
+  const interior = {
+    anchor: [186.0, 80.0],
+    radius: 120,
+    show: 25,
+    see: 120,
+    entrances: [[TC, ZS, 1.2]],
+    warm: [...brownWarm(), IM],
+    build,
+  };
+  const hazeBoxes = dk.interiorBoxes.map(({ min, max }) => ({
+    c: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+    h: [(max[0] - min[0]) / 2, (max[1] - min[1]) / 2, (max[2] - min[2]) / 2],
+    yaw: 0,
+  }));
+  return {
+    solids: dk.solids,
+    boxes: dk.boxes,
+    lights: dk.lights,
+    interiorBoxes: dk.interiorBoxes,
+    hazeBoxes,
+    navOpen: [...dk.navOpen, [TC, 98.5, TC, 92.0, 1.8]],
+    interior,
+  };
+}
+
 function solids() {
-  const S = [{ poly: FP, baseY: 0, topY: COP, surface: 'concrete' }];
-  for (const c of TS) S.push({ poly: rect(c - TSH - 0.8, ZS - 0.1, c + TSH + 0.8, ZS + (c === TC ? 1.6 : TSD + 0.2)), baseY: 0, topY: TT, surface: 'concrete' });
+  const S = [
+    { poly: clipHalf(FP, 0, IZ[0], -1), baseY: 0, topY: COP, surface: 'concrete' },
+    { poly: clipHalf(FP, 0, IZ[2], 1), baseY: 0, topY: COP, surface: 'concrete' },
+    ...cutZone(IZ),
+  ];
+  for (const c of TS) {
+    if (c !== TC) { S.push({ poly: rect(c - TSH - 0.8, ZS - 0.1, c + TSH + 0.8, ZS + TSD + 0.2), baseY: 0, topY: TT, surface: 'concrete' }); continue; }
+    // the entrance tower: two piers, the door bay open below the fascia
+    const [e0, e1] = BI.ED;
+    S.push({ poly: rect(c - TSH - 0.8, ZS - 0.1, e0, ZS + 1.6), baseY: 0, topY: TT, surface: 'concrete' });
+    S.push({ poly: rect(e1, ZS - 0.1, c + TSH + 0.8, ZS + 1.6), baseY: 0, topY: TT, surface: 'concrete' });
+    S.push({ poly: rect(e0, ZS - 0.1, e1, ZS + 1.6), baseY: FAS0, topY: TT, surface: 'concrete', noNav: true });
+  }
   S.push({ poly: rect(TC - 6.5, ZS - 0.1, TC - 4.9, ZS + TSD + 0.2), baseY: 0, topY: 5.15, surface: 'concrete' }, { poly: rect(TC + 4.9, ZS - 0.1, TC + 6.5, ZS + TSD + 0.2), baseY: 0, topY: 5.15, surface: 'concrete' });
   for (const c of TN) S.push({ poly: rect(c - TNH, ZN - TND, c + TNH, ZN + 0.1), baseY: 0, topY: TT, surface: 'concrete' });
   S.push({ poly: rect(...LB), baseY: 0, topY: LBH + 0.15, surface: 'concrete' });
@@ -466,7 +592,7 @@ export async function build(G = {}, zone) {
   for (const m of near.children) { m.receiveShadow = true; m.castShadow = !/mulch|walk|light/.test(m.name); }
   const racks = []; for (let x = 127.0; x <= 137.5; x += 0.9) racks.push({ x, z: 68.6, yaw: 0 });
   for (let x = 127.0; x <= 133.0; x += 0.9) racks.push({ x, z: 89.4, yaw: 0 });
-  const bins = [{ x: TC - 0.0, z: 97.4 }, { x: 138.2, z: 69.5 }];
+  const bins = [{ x: TC + 3.1, z: 97.4 }, { x: 138.2, z: 69.5 }];
   const lamps = [{ x: 123.0, z: 68.4 }];
   for (const m of [...inst(PROTO.rack, racks), ...inst(PROTO.bin, bins), ...inst(PROTO.lamp, lamps)]) near.add(m);
   const { root } = lodRoot(ID, near, far, C, FAR);
@@ -477,6 +603,7 @@ export async function build(G = {}, zone) {
   for (const m of near.children) if (m.isInstancedMesh) { instDraws++; const g = m.geometry; instTris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * m.count; }
   const stats = { tris: near.userData.tris + instTris, draws: near.userData.draws + instDraws, trisFar: far.userData.tris, drawsFar: far.userData.draws };
   group.userData.stats = stats;
+  const IP = interiorParts();
   return {
     id: ID,
     replaces: ['way/117146480'],
@@ -484,7 +611,14 @@ export async function build(G = {}, zone) {
     clear: [[[LX0, 57.5], [236.2, 57.5], [236.2, 99.0], [LX0, 99.0]]],
     group,
     noGrass: PAVED,
-    solids: solids(),
+    solids: [...solids(), ...IP.solids],
+    boxes: IP.boxes,
+    navOpen: IP.navOpen,
+    lights: IP.lights,
+    interiorBoxes: IP.interiorBoxes,
+    hazeBoxes: IP.hazeBoxes,
+    interior: IP.interior,
+    interiorFog: 0.1,
     view: { x: TC, z: 128, yaw: 0 },
     stats,
     update() {},

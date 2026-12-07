@@ -358,6 +358,7 @@ function* plan(K, live) {
   for (const [x0, x1] of [VW, VE]) {
     const c = (x0 + x1) / 2, zb = arcZ(c) + 0.4;
     K.fixtureStrip([c, VZF + 0.4], [c, zb - 0.4], VH - 0.02, { w: 0.14, housingMat: 'steel' });
+    hp('terrazzo', [[x0, VZF], [x1, VZF], [x1, zb], [x0, zb]], 0.02, false, 0.5); // vestibule floor (under the hall's at FY)
     bx('paint', c - 0.95, 0.03, VZF + 0.15, c + 0.95, 0.045, zb - 0.6, W.mat);
     K.lightPool(c, (VZF + zb) / 2, 1.6, { intensity: 0.22, y: 0.05 });
   }

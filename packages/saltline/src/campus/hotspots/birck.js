@@ -247,5 +247,8 @@ export async function build() {
     ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752221', 'way/941664819'],
     boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass,
     update() { int.update(); const hid = !int.isShown(); for (const m of voids) m.visible = hid; },
+    // the terrain under the hall (noGrass[0]) and the vestibules sinks just below their floors (FY 0.04, 0.02), graded out
+    // over 0.3 m; the vestibules only just, so the lawn round them barely dips
+    afterLift({ terrain: T, baseY }) { if (T.flattenPoly) int.noGrass.forEach((p, i) => { T.flattenPoly(p, baseY - (i ? 0.01 : 0.08), 0.3); }); },
   };
 }

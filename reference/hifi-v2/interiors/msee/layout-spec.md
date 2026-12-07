@@ -45,7 +45,7 @@ Tags: **photo** = seen in a photo; **plan** = from the floor plans; **inferred**
 | SW vestibules 1H04 / 1H05 | 0.45..4.0 × 30.75..34.05 and 41.45..44.75 | 0.6 / 5.45 | plan (glass walls, doors); inferred (finish) |
 | NE vestibules 1H06 / 1H07 | 31.3..34.65 × the same z ranges | 0.6 / 5.45 | plan |
 | Grand stair 1S04 (down) | well 14.3..21.3 × 36.6..38.9 + NE semicircle r 1.15; upper flight 14.3..17.9 (12 risers), mid landing 17.9..19.3 at −1.56, lower flight 19.3..21.7 (8 risers) | down to −3.0 | plan (well, direction, semicircle); photo (limestone parapet, stainless rail); inferred (split into two flights, riser counts) |
-| Basement landing | 21.7..24.8 × 36.1..39.4 with a closed glass door at x 24.8 | −3.0 / 0.15 | inferred (the plan's basement is not modelled; the landing stops the stair) |
+| Basement landing | 21.7..24.8 × 36.1..39.4 with a closed glass door at x 24.8 | −3.0 / 0.15 | inferred (the plan's basement is not modelled; the landing stops the stair). Walkable through a hidden terrain sink with a ground hole (msee.js afterLift) |
 | SE hall 1H02 | 20.4..25.7 × 44.75..53.1 | 0.6 / 4.85 | plan (stair 1S02 door, elevator 1E02, end double door); inferred (finish) |
 | Café 104 | 25.7..34.65 × 44.75..53.1 | 0.6 / 3.9 | plan (outline, door off the hall); photo (glass storefront, warm wood lining); inferred (counter, tables, menu panels; unbranded) |
 
@@ -76,7 +76,9 @@ Tags: **photo** = seen in a photo; **plan** = from the floor plans; **inferred**
   read from the atrium; the plan shows floor-2 slab there.
 - The facade axis CB is 37.75 (msee.js entrance centre, = B1/2); the plan's centre line is about 37.95.
 - Floor 2 is not reachable (fire stair kept shut).
-- The basement landing at the stair foot is inferred; the basement is not modelled.
+- The basement landing at the stair foot is inferred; the basement is not modelled. The stair below ground walks
+  because msee.js `afterLift` sinks the physics terrain there (terrain.js `flattenPoly` opts.hidden) and cuts the
+  rendered ground out of the well (opts.holes).
 - The Rice Design Studio is omitted (its room on the plan could not be identified with certainty).
 - The arch doors are fixed glazing (as drawn on the plan), so the arch itself is not a way in.
 - The café is unbranded.

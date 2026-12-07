@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**7 / 880 VERIFIED** · 19 merged · 113 in progress · 0 regressed · 741 open
+**8 / 880 VERIFIED** · 18 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -124,7 +124,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-018 | P0 | Health and regeneration | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-019 | P1 | Armour | OPEN |  | 2026-12-07 |  |
 | V-GAME-020 | P0 | Hit volumes and headshots | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): head r 0.135 at eye 1.68/1.05, body r 0.24 from 0.24 to 1.28/0.65; ray through the head centre = HEAD, 57.2 (M4A1 26 x 2.2); hit volumes and ray hits identical across body presets and realistic/stylised selfie heads (sim ignores cosmetics, player.ts:455); T-0004 done; verify/2026-12-07-atharv-m5pro.md |
-| V-GAME-021 | P0 | Fall damage | MERGED | T-0004 | 2026-12-07 |  |
+| V-GAME-021 | P0 | Fall damage | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): computeFallDamage and a stepPlayer landing at 16 m/s deal 21; at 12 m/s, 0; a ~3.9 m drop deals 0; T-0004 done; verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-022 | P1 | Explosion damage | OPEN |  | 2026-12-07 |  |
 | V-GAME-023 | P0 | Kill credit and assists | IN_PROGRESS | T-0025 | 2026-12-07 |  |
 | V-GAME-024 | P0 | Elimination causes | IN_PROGRESS | T-0025 | 2026-12-07 |  |

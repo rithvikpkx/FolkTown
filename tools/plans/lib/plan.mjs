@@ -222,7 +222,14 @@ export function roomType(r) {
     u === 'W03'
   )
     return 'restroom';
-  if (/corridor|hallway|\bhall\b(?!.*(lecture|dining))/.test(n) || u === 'W06') return 'corridor';
+  // halls that are rooms, not corridors (rehearsal / recital halls seat rows facing a front, like a lecture room)
+  if (/rehears|orchestra|\bband\b|recital|concert|choral|choir/.test(n)) return 'lecture';
+  if (
+    /corridor|hallway|\bhall\b(?!.*(lecture|dining))/.test(n) &&
+    !/study|exhibit|assembly|banquet|ball ?room|dining|lecture/.test(n)
+  )
+    return 'corridor';
+  if (u === 'W06') return 'corridor';
   if (/lobby|vestibule|commons|entry|entrance|foyer|waiting|reception/.test(n) || u === 'W05')
     return 'lobby';
   if (
@@ -242,6 +249,8 @@ export function roomType(r) {
   // FICM 910/920 sleep-study rooms (residence-hall "Resident Room"s), and 950 apartments
   if (/^9[125]\d$/.test(u) || /resident room|bedroom|dorm room|sleep/.test(n)) return 'dorm';
   if (/conference|meeting|seminar/.test(n) || u === '350' || u === '680') return 'meeting';
+  // a lounge by name wins over the department's space-use code (collaboration lounges are booked as 2xx / 3xx)
+  if (/lounge|collaborat/.test(n)) return 'lounge';
   if (/lecture|auditorium/.test(n)) return 'lecture';
   if (/^1\d\d$/.test(u) || /classroom|class room/.test(n)) return 'classroom';
   if (/computer/.test(n)) return 'complab';

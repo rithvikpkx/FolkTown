@@ -9,7 +9,7 @@ touches: [packages/server/src/profile-store.ts, packages/server/test/profile-sto
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T10:27:24Z
-heartbeat: 2026-12-07T10:27:24Z
+heartbeat: 2026-12-07T10:37:01Z
 attempts: 0
 branch: 
 sha: 

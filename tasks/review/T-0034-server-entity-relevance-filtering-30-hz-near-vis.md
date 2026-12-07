@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T11:34:30Z
 heartbeat: 2026-12-07T11:34:30Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0034-server-relevance-filtering
+sha: 19ac240eaaca92b6b3ba660215c2e3ab37731317
 created_by: ft-planner
 created_at: 2026-12-07T09:33:03Z
 ---
@@ -59,3 +59,4 @@ In `packages/server/src/relevance.ts` and `packages/server/test/relevance.test.t
 ## Notes / handoff
 - 2026-12-07T11:34:30Z ft-worker-2: claimed
 - 2026-12-07T11:38:47Z ft-worker-2: Implemented zero-allocation per-recipient relevance filter in packages/server/src/relevance.ts (V-NET-033): 30 Hz full-rate updates within 250 m / potentiallyVisible / audibleRadius / ruleRevealed, 5 Hz position-only updates for far teammates (> 250 m unseen/inaudible) with combat pose stripped, 0 Hz omission of far enemies/neutral entities, and global delivery of destruction/weather/elimination/match events at any range. Verified with 10 s (600-tick) 50m/300m/900m trace, boundary/FFA/LOS/audible promotion tests, Biome (0 warnings/errors), typecheck, and cpu-check (22/22).
+- 2026-12-07T11:38:49Z ft-worker-2: ready for merge: task/T-0034-server-relevance-filtering @ 19ac240eaaca92b6b3ba660215c2e3ab37731317

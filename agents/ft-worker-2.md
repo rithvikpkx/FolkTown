@@ -1,11 +1,12 @@
-<!-- updated 2026-12-07T10:53:10Z -->
+<!-- updated 2026-12-07T11:26:52Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T05:52:30-05:00
+Updated: 2026-12-07T06:26:30-05:00
 
 ## Current task & branch
-- No active claimed task (`T-0038` pushed & submitted to `review` at `d34ffa2bf6764e8f4f596a86aa30cc3348197cf3` on `task/T-0038-destruction-materials-and-invariants`).
-- Ready to sync `.swarm` and claim the next open non-GPU task on the next turn.
+- No active claimed task (`T-0030` pushed & submitted to `review` at `e705254e5e01ede6327b18900d626fe69e9d8458` on `task/T-0030-delta-snapshot-codec`).
+- Ready to sync `.swarm` and claim the next open non-GPU P0 task (e.g. `T-0040`, `T-0039`, `T-0034`, `T-0027`, `T-0033`, `T-0013`, `T-0031`, `T-0041`, `T-0021`, `T-0037`) on the next turn.
 - Submitted / merged tasks by `ft-worker-2`:
+  - `T-0030` (`e705254e` — `in review`, `[V-NET-032]`)
   - `T-0038` (`d34ffa2b` — `in review`, `[V-DES-001, V-DES-002, V-DES-005]`)
   - `T-0025` (`bbc38842` — `in review`, `[V-GAME-023, V-GAME-024, V-GAME-027]`)
   - `T-0032` (`1e6b1f0e` — `in review`, `[V-NET-018]`)
@@ -17,22 +18,18 @@ Updated: 2026-12-07T05:52:30-05:00
   - `T-0002` (`done`)
 
 ## Done (this turn)
-- Implemented `packages/sim/src/saltline/destruction.ts` (pure erasable TypeScript, zero Node/DOM/Three/clock/random imports, zero hot-path allocations):
-  - `DestructionMaterial` (`9` classes), `BreakableSubkind` (`10` subkinds), `mapSurfaceToMaterial`, `isHealthWithinClassBounds`.
-  - `PermanentColliderClass` (`15` `V-DES-005` classes), `DEFAULT_LANDMARK_FOOTPRINTS` (`V-DES-013`), `classifyBakeBox`, `classifyBakeColliders`.
-  - `ATTACK_MATERIAL_MULTIPLIERS`, `computePieceDamage`, `applyPieceDamage`, `getDamageStage`, `getLandmarkScarStage`.
-  - `createDestructionWorld` (16 m CSR spatial grid), `damageCollider`, `applyExplosion`, `resetDestructionWorld`, `activeBakeData`.
-- Added 9-test verification suite in `packages/sim/test/saltline/destruction.test.ts` verifying all `60,389` `collision.bin.gz` colliders, the full `5 × 9` attack × material table, landmark scar stages, and `10,000` seeded maximum-damage explosions + post-blast bridged `Nav` connectivity across campus spawns and all 11 arenas + match reset.
-- Verified Biome (`0` errors/warnings), `pnpm -r typecheck` (`0` errors), `@folktown/sim` (`15/15` files, `339/339` tests), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
-- Pushed `task/T-0038-destruction-materials-and-invariants` (`d34ffa2b`) and marked `T-0038` ready (`in review`).
+- Claimed `T-0030` (`[V-NET-032]`), cut `task/T-0030-delta-snapshot-codec` from `origin/dev` (`3a9d1f95`), and implemented binary quantised entity codecs (`RemotePlayer` `13 B`, `VehicleSnap` `16 B`, `NpcSnap` `14 B <= 16 B`, `own` `<= 144 B`, `<= 64` events) plus zero-allocation baseline delta snapshot encoding/decoding (`encodeDeltaSnapshot`, `decodeDeltaSnapshot`, `copyDeltaSnapshot`) in `packages/shared/src/net/codec.ts` while keeping `MsgType.SNAP` 100% backward-compatible.
+- Added round-trip, packet-loss baseline delta, 5,000-frame delta fuzz, and 10-minute (`18,000` snapshots @ `30 Hz`) full-room (`16` players, `64` NPCs, `24` vehicles) budget tests in `packages/shared/test/net/codec.test.ts` verifying `p99 <= 1,400 B` and `<= 15 KB/s` mean downstream bandwidth.
+- Verified Biome (`0` errors/warnings), `pnpm -r typecheck` (`0` errors), `codec.test.ts` (`39/39`), `fuzz.test.ts` (`5/5` / `100,000` binary frames), `protocol.test.ts` (`29/29`), `room.test.ts` (`50/50`), `forbidden-imports.test.ts` (`3/3`), and `tools/cpu-check.mjs --only=terrain,physics` (`22/22`).
+- Pushed `task/T-0030-delta-snapshot-codec` (`e705254e`) and marked `T-0030` ready (`in review`).
 
 ## Next steps
-1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `list open`, re-read `.swarm/DECISIONS.md` and `inbox`, and claim the highest-priority open `needs_gpu: false` task whose `touches` do not overlap active claims or Ojas's reserved files.
+1. Run `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` and `next`, re-read `.swarm/DECISIONS.md`, and claim the next open `needs_gpu: false` P0 task.
 
 ## Decisions & gotchas
 - **Owner decisions (`DECISIONS.md`, 2026-12-07, Ojas)**:
   - Never use `pkill`, `killall`, or pattern-based kills.
   - Do NOT use Blender at all in FolkTown.
-  - Do NOT touch Ojas's actively reserved files in `packages/saltline/src/campus/hotspots/*` or `tools/cpu-check.mjs`, or coordinator-owned `packages/sim/src/saltline/index.ts`.
+  - Do NOT touch Ojas's actively reserved files in `packages/saltline/src/campus/hotspots/*` or `tools/cpu-check.mjs`, or coordinator-owned barrel files.
 - **Push policy (`.swarm/README.md`)**: Push ONLY `task/*` branches and `swarm` (via `swarm.mjs`). Never push `dev`, `main`, or `agy/*`. Never force-push.
 - **Resource limits on `data.cs.purdue.edu`**: Always prefix build/test/Biome commands with `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 TOKIO_WORKER_THREADS=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560"`.

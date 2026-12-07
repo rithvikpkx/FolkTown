@@ -307,15 +307,18 @@ function* signPaint(g) {
 const TEXW = [porcTex, carpTex, ceilTex];
 const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 let signW = null; // the atlas being painted in warm slices: { t, it }
+// the atlas is laid out in 2048 x 1024 px (S, uvs are fractions) but painted at half scale into 1024 x 512 (perf #88, V-INT-023)
+const SIGN_SC = 0.5, SIGN_W = 2048 * SIGN_SC, SIGN_H = 1024 * SIGN_SC;
+const signPaintScaled = (g) => { g.scale(SIGN_SC, SIGN_SC); return signPaint(g); };
 /** the whole atlas (finishes one that warm has started) */
 function signTex() {
   if (signW) { const { t, it } = signW; signW = null; while (!it.next().done); return t; }
-  return canvasTex(2048, 1024, (g) => { const it = signPaint(g); while (!it.next().done); }, { repeat: false });
+  return canvasTex(SIGN_W, SIGN_H, (g) => { const it = signPaintScaled(g); while (!it.next().done); }, { repeat: false });
 }
 /** one warm slice of the atlas: the canvas first, then one region a call (a no-op once done) */
 const signStep = () => {
   if (TEXC.has(signTex)) return;
-  if (!signW) { let g = null; const t = canvasTex(2048, 1024, (c) => { g = c; }, { repeat: false }); signW = { t, it: signPaint(g) }; return; }
+  if (!signW) { let g = null; const t = canvasTex(SIGN_W, SIGN_H, (c) => { g = c; }, { repeat: false }); signW = { t, it: signPaintScaled(g) }; return; }
   if (signW.it.next().done) { TEXC.set(signTex, signW.t); signW = null; }
 };
 const SIGN_STEPS = 16; // > the yields in signPaint + 2

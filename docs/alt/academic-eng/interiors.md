@@ -788,16 +788,26 @@ Numbers
   Interior-specific costs found: (1) the sign atlas was painted in one warm call, 55.5 ms in one frame at 6× (32 ms at 4×);
   it is now a generator painted over 16 warm slices, the largest warm slice is 11.7 ms. (2) A 2048 × 2048 ImageBitmap
   upload (57 ms at 6×) in the loader's `uploadTextures` in the frame after `build()` starts: not a Wang interior texture
-  (the interior's largest is the 2048 × 1024 sign canvas, then `maple.jpg` 1024²), so it belongs to another module or the
+  (the interior's largest was then the 2048 × 1024 sign canvas, then `maple.jpg` 1024²), so it belongs to another module or the
   exterior; left for the perf gate. (3) `compileAsync`'s synchronous part, 28 ms (loader). `build()` itself is 10.7 ms sync,
   longest slice 7.9 ms; the show frame has no hitch (61 ms against a 66 ms p50 at 6×).
+- Atlas at half scale (perf #88, V-INT-023): the sign canvas is now 1024 × 512 (laid out in 2048 × 1024 units and
+  painted through `g.scale(0.5)`; UVs are fractions, so nothing else moved). This saves 6 MB of GPU memory and halves
+  the upload. Re-measured on 2-slot load:
+  - `interior-perf.mjs wang`: 400 / 200 / 100 / 50 / 20 m p95 11.8 / 12.5 / 11.6 / 11.5 / 12.0 ms against 11.8 / 13.2 /
+    11.8 / 11.8 / 11.5 ms with no interior; inside 92.6 fps, p95 13.1; approach 2372 frames, 0 new programs.
+  - Hitch tracer (4×): the largest warm slice is 4.4 ms; `build()` is 8.6 ms sync.
+  - `interior-budget.mjs wang` STRICT: ok. 32 draws, 0 shadow, 10.7k tris, 8 lights, textures 5 own / 7 total, own ~10 MB,
+    slice 5.2 ms, build 91 ms, no breaches.
+  - The approach had 1 frame over 50 ms, at 132.5 ms. The tracer's worst frames (70–109 ms) carry no interior work,
+    which matches the GC/render load seen before. Signs stay legible in the hall and lobby shots.
 
 References: `reference/alt/wang/cso-03..07.jpg` (CSO Architects, needs-clearance; `sources.txt`); the FMS plans (internal).
 
 Textures: wood reuses `maple.jpg`; porcelain, carpet tile, acoustic tile and the sign atlas (letters, word panels, plaque,
 mission text, screens, pegboard, whiteboard, exit, room and restroom plates, tenant lettering, wayfinding) are canvas
-generated. The atlas (2048 × 1024) is painted by a generator over 16 warm slices (`signStep`), so no single warm call
-exceeds ~12 ms at 6× throttle.
+generated. The atlas (1024 × 512, laid out at 2048 × 1024 and painted at half scale) is painted by a generator over 16
+warm slices (`signStep`); the largest warm slice is ~4.4 ms at 4× throttle.
 
 Gaps
 - Floors 3 and 4 are not modelled; the offices, commons, tenant, 2599 and the kitchenette are closed or solid.

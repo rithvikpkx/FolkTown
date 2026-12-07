@@ -9,6 +9,8 @@
 // lib/world-extras.js (portico, belfry, spire). The portico floor, steps and columns are solids matching the drawn boxes.
 import { building, brick, flat, shingles } from './lib/ctx-apt-kit.js';
 import { withExtras } from './lib/world-extras.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/world-univ-church.json';
 
 const NAVE = [[327, 109.4], [344, 109.4], [344, 146.2], [327, 146.2]];
 const APSE = [[329.4, 106.8], [341, 106.7], [341, 109.4], [329.4, 109.4]];
@@ -79,7 +81,7 @@ export async function build() {
     ...STEPS.map((s) => ({ poly: sq(s.x0, s.z1 - 0.6, s.x1, s.z1), topY: s.top })),
     ...COLS.map((x) => ({ poly: sq(x - CR, CZ - CR, x + CR, CZ + CR), topY: 9 })),
   ];
-  return withExtras(h, 'world-univ-church', M, (K) => {
+  const r = await withExtras(h, 'world-univ-church', M, (K) => {
     const { B } = K;
     // portico: floor slab and the steps wrapping its front
     K.box(B.stone, PX0, 0, PZ0, PX1, 1.0, PZ1);
@@ -131,4 +133,6 @@ export async function build() {
     K.box(B.dark, tx - 0.04, yd + 11.95, tz - 0.04, tx + 0.04, yd + 13.6, tz + 0.04);
     K.box(B.dark, tx - 0.45, yd + 12.9, tz - 0.04, tx + 0.45, yd + 12.98, tz + 0.04);
   }, { solids });
+  // room-kit ground floor from the FMS plan (auto mode): the two middle portico doors open onto the nave floor (y 1.0)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
 }

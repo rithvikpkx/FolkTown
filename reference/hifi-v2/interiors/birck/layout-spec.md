@@ -55,11 +55,11 @@ committed. No room occupants are named here or in the game.
 - **[inferred]** The doors are shown open (FolkTown keeps walk routes open), and so are the exact leaf widths.
 - Vestibules: terrazzo floor at 0.02, a walk-off mat, a ceiling light strip at 3.68, an interior box with fog. Colliders: side walls, front curtains either side of the doorway, a transom from 2.5 m, the roof, and the swung leaves.
 - Seen from outside while the interior is not built or is hidden, a dark void mesh (`birck-entrance-void`) fills each doorway; it hides once `int.isShown()`.
-- While the atrium shows, birck.js swaps the hall curtain wall to clear arch glass so it can be seen through from inside (verifier #38).
+- While the atrium shows, birck.js swaps the hall curtain wall and the vestibule panes to clear arch glass so they can be seen through from inside (verifier #38, #65).
 
 ## Ground floor
 
-- **[photo]** Near-white polished terrazzo (base `#ebeae5`; the 2022 photos show a white floor). The second floor uses white tile.
+- **[photo]** Near-white polished terrazzo (base `#f3f2ee`, fine chips and faint clouding; the 2022 photos show a white floor). The second floor uses white tile.
 - **[photo] [plan]** Cherry panel wing fronts from FY to 4.6, with a dark skirting.
 - **[plan]** Spine walls (white) with flush double doors (1.8 × 2.4 m) at z 487.6 and 497.8, on both floors and in both walls.
 - **[plan]** Back wall: a 7-point arc in cherry. It has doors on its end segments, and the centre's name sign sits above the middle (y 3.13..3.46).

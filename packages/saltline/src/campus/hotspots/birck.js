@@ -157,7 +157,9 @@ export async function build() {
     K.fillPoly(B.floorL, ring, 0.03, 0.5);
     K.box(F.farB, x0, h, zf - 1.5, x1, h + 0.3, zb);
   };
-  vest(...VW); vest(...VE);
+  // the vestibule panes go in the hall's glass buffer too, so they turn clear with it while the atrium shows (verifier #65:
+  // they read as opaque green from inside)
+  { const g0 = B.glass; B.glass = hallBuf; vest(...VW); vest(...VE); B.glass = g0; }
   // side door vestibules on the stair towers (west and east doors)
   for (const [ring, dir] of [[WV, -1], [EV, 1]]) {
     for (const f of K.ringFaces(ring, 0.2)) {

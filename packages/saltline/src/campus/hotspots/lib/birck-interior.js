@@ -92,11 +92,11 @@ export const BIRCK_F = { AC, AR, ARC, arcZ, C, VW, VE, VZF, VH, SPINE, spW, spE,
 // ---------------------------------------------------------------- canvas textures (mesh pass only)
 function terrazzoTex() { // 2 m of near-white polished terrazzo (2022 photos: white floor): fine pale chips, soft clouding, a divider strip
   return canvasTex(512, 512, (g, w, h) => {
-    const R = rng(201); g.fillStyle = '#ebeae5'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 50; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, R() < 0.5 ? 'rgba(255,255,252,0.18)' : 'rgba(150,148,140,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-    for (let i = 0; i < 9000; i++) {
-      const k = R(), s = 0.8 + R() * 2.6;
-      g.fillStyle = k < 0.32 ? 'rgba(170,168,162,0.4)' : k < 0.6 ? 'rgba(255,255,252,0.8)' : k < 0.66 ? 'rgba(90,88,84,0.35)' : k < 0.8 ? 'rgba(196,180,156,0.35)' : 'rgba(222,222,218,0.6)';
+    const R = rng(201); g.fillStyle = '#f3f2ee'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 24; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, R() < 0.5 ? 'rgba(255,255,252,0.14)' : 'rgba(170,168,160,0.05)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let i = 0; i < 7000; i++) {
+      const k = R(), s = 0.6 + R() * 1.8;
+      g.fillStyle = k < 0.3 ? 'rgba(190,188,182,0.3)' : k < 0.62 ? 'rgba(255,255,252,0.8)' : k < 0.65 ? 'rgba(110,108,104,0.25)' : k < 0.78 ? 'rgba(206,194,172,0.28)' : 'rgba(232,232,228,0.6)';
       g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8));
     }
     g.fillStyle = 'rgba(150,138,112,0.75)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);

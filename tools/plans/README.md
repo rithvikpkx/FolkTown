@@ -51,6 +51,7 @@ search (off by default: Matthews registered mirrored by mistake).
 | peirce     | 1158 | 359.5° | .850 | .981 / .971 | 177   | 54    | 357       |
 | stone-hall | STON | −1.5°  | .872 | .980 / .982 | 605   | 96    | 878       |
 | matthews   | MTHW | 269.5° | .766 | .964 / .856 | 295   | 63    | 570       |
+| potr       | POTR | −1°    | .792 | .929 / .982 | 540   | 70    | 956       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 
@@ -85,6 +86,14 @@ return roomkit(null, LAYOUT, { baseY: 0 }).finish(h, { auto: true, grade: 0.45 }
 - drops the module's solids and boxes that the shell covers (≥70 % inside, below floor + 0.6 m);
 - cuts door apertures through the facade meshes. Geometry is replaced, never edited. Instanced instances inside an opening are hidden;
 - adds concrete stoops where the floor is above `grade` (module y at the doors).
+
+Options: `stoops: false` when the module draws its own entrance steps; `grade` is the default ground at the doors.
+Apertures cut `max(wall depth + 0.5, 1.5)` m inward, so a shallow vestibule behind the facade opens too.
+
+FMS sheets often miss entrance leaves, so list the module's real doors in `buildings/<id>.json` as
+`"exits": [{ "a": [x, z], "b": [x, z], "g": 0.45, "cut": 4.3 }]`: world door endpoints, optional grade above the module base
+(stoop bottom), optional aperture depth (a deep glazed lobby). The list replaces the detected exits and is carved 1.5 m
+each way through the plan's walls.
 
 `veil`/`hide` are unavailable, so facade glass stays as drawn. `stats.roomkit.auto` reports what was dropped, cut and added.
 

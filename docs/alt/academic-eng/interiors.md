@@ -551,6 +551,12 @@ References: `reference/alt/dsai/interior/` (nine MSKTD architect photos, all rig
 Textures: wood reuses `maple.jpg`; the seal is `dsai-seal.jpg` (real artwork, needs-clearance); terrazzo, porcelain, network wall, donor tiles, signs and the PURDUE panel are
 canvas generated.
 
+Build (perf, V-INT-022/023): the donor canvas is 1024 x 768 at 1x (was 2048 x 1536). The materials are a
+`function*` of 10 warm steps (one per canvas and maple), and the plan is a sliced `function*` run by `runPlan(…, 4)`.
+The whiteboard formulas are ASCII (`s(z) = 1 / (1 + e^-z)`, ...), because the Greek glyphs needed a fallback font that
+cost about 30 ms on the first draw. No build slice or warm item exceeds about 4.5 ms. The layout and colliders are
+unchanged.
+
 Gaps
 - The plan is inferred; the upper floors, offices and the locker / slat-ceiling study area (v13) are not modelled.
 - The wingbacks are plain navy, not plaid; the carpet patchwork of v18 is not on the gallery.

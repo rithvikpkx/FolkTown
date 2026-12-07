@@ -18,10 +18,21 @@
  *   `onGround` instead (nothing reads it until the reset that ends the out-of-play state).
  */
 
+import {
+  BODY_RADIUS,
+  bodySegment,
+  CROUCH_EYE,
+  HEAD_RADIUS,
+  type HitPose,
+  headCenter,
+  STAND_EYE,
+} from './hitbox.ts';
 import type { PlayerState } from './state.ts';
 import type { Command, Vec3 } from './types.ts';
 import { Btn, TICK_DT } from './types.ts';
 import { hypot2 } from './vec.ts';
+import { Slot } from './weapons.ts';
+import type { TerrainSampler } from './world.ts';
 
 /**
  * Movement and health tuning. The defaults equal Saltline's constants: `Nt` (audio.js:2374),
@@ -34,6 +45,12 @@ export interface MoveTuning {
   crouchSpeed: number;
   /** Speed cap at full aim-down-sights blend, m/s (`Nt.ads`). */
   adsSpeed: number;
+  /** Backward movement speed multiplier (`V-GAME-004`, literal 0.82 in `N`). */
+  backwardScale: number;
+  /** Base movement mobility multiplier (`V-GAME-004`, default 1). */
+  mobility: number;
+  /** True cancels sprint immediately when the ADS button is held (`V-GAME-006`). */
+  adsCancelsSprint?: boolean;
   /** Acceleration towards the wanted velocity, m/s² (`Nt.accelGround`, `Nt.decelGround`, `Nt.accelAir`). */
   accelGround: number;
   decelGround: number;
@@ -71,12 +88,16 @@ export interface MoveTuning {
   /** Landing faster than this hurts, m/s (literal 13), by `fallDamageScale` hp per m/s (literal 7). */
   fallDamageSpeed: number;
   fallDamageScale: number;
-  /** Damage for falling into the sea, hp (literal 12). */
+  /** Damage for falling into the sea or out-of-world rescue, hp (literal 12). */
   rescueDamage: number;
+  /** Seconds stuck inside solid geometry before out-of-world rescue (`V-GAME-016`, default 2). */
+  stuckRescueTime: number;
   /** Health (`A.maxHealth`), regen delay after damage, s (`Nt.regenDelay`), regen hp/s (`Nt.regenRate`). */
   maxHealth: number;
   regenDelay: number;
   regenRate: number;
+  /** True enables health regeneration after `regenDelay` (`V-GAME-018`; false in BR and S&D). */
+  regenEnabled: boolean;
   /** Horizontal velocity decay rate while out of play, 1/s (literal 5 in `Z`). */
   outDrag: number;
 }
@@ -87,6 +108,8 @@ export const DEFAULT_MOVE_TUNING: Readonly<MoveTuning> = Object.freeze({
   sprintSpeed: 6.4,
   crouchSpeed: 1.9,
   adsSpeed: 2.4,
+  backwardScale: 0.82,
+  mobility: 1,
   accelGround: 34,
   decelGround: 26,
   accelAir: 9,
@@ -111,9 +134,11 @@ export const DEFAULT_MOVE_TUNING: Readonly<MoveTuning> = Object.freeze({
   fallDamageSpeed: 13,
   fallDamageScale: 7,
   rescueDamage: 12,
+  stuckRescueTime: 2,
   maxHealth: 100,
   regenDelay: 4,
   regenRate: 25,
+  regenEnabled: true,
   outDrag: 5,
 });
 
@@ -173,6 +198,12 @@ export interface MoveWorld {
   readonly seaY: number;
   /** Quay edge: only spots up to 1.2 m short of it count as safe (`Kn.quayX`). */
   readonly quayX: number;
+  /** Optional flat ground height when `terrain` is absent (`World.groundY`, default 0). */
+  readonly groundY?: number;
+  /** Optional heightfield terrain sampler (`World.terrain`). */
+  readonly terrain?: TerrainSampler | null;
+  /** Optional surface height query (`World.groundHeight`). */
+  groundHeight?(x: number, z: number, maxY?: number): number;
   /** Moves a capsule with feet at `pos` by `vel · dt`, mutating both like mats.js `moveCapsule`. */
   moveCapsule(
     pos: Vec3,
@@ -284,7 +315,183 @@ export function damagePlayer(p: PlayerState, amount: number): boolean {
   return true;
 }
 
+/** Fall damage dealt for landing at `impactSpeed` m/s (`V-GAME-021`). */
+export function computeFallDamage(
+  impactSpeed: number,
+  m: Readonly<MoveTuning> = DEFAULT_MOVE_TUNING,
+): number {
+  return impactSpeed > m.fallDamageSpeed
+    ? (impactSpeed - m.fallDamageSpeed) * m.fallDamageScale
+    : 0;
+}
+
+/** Read-only interpolated view between two tick `PlayerState` snapshots (`V-GAME-002`). */
+export interface InterpolatedPlayerView {
+  pos: Vec3;
+  vel: Vec3;
+  yaw: number;
+  pitch: number;
+  eye: number;
+  speed: number;
+  health: number;
+  maxHealth: number;
+  alive: boolean;
+  onGround: boolean;
+  crouching: boolean;
+  sprinting: boolean;
+  invulnerable: boolean;
+}
+
+export function createInterpolatedPlayerView(): InterpolatedPlayerView {
+  return {
+    pos: { x: 0, y: 0, z: 0 },
+    vel: { x: 0, y: 0, z: 0 },
+    yaw: 0,
+    pitch: 0,
+    eye: STAND_EYE,
+    speed: 0,
+    health: 100,
+    maxHealth: 100,
+    alive: true,
+    onGround: true,
+    crouching: false,
+    sprinting: false,
+    invulnerable: false,
+  };
+}
+
+function lerpAngle(a: number, b: number, t: number): number {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  else if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+/**
+ * Pure render-frame interpolation between two simulation tick states (`V-GAME-002`).
+ * Never mutates `prev` or `curr`.
+ */
+export function interpolatePlayerState(
+  prev: Readonly<PlayerState>,
+  curr: Readonly<PlayerState>,
+  alpha: number,
+  out: InterpolatedPlayerView = createInterpolatedPlayerView(),
+): InterpolatedPlayerView {
+  const t = Math.min(1, Math.max(0, alpha));
+  out.pos.x = prev.pos.x + (curr.pos.x - prev.pos.x) * t;
+  out.pos.y = prev.pos.y + (curr.pos.y - prev.pos.y) * t;
+  out.pos.z = prev.pos.z + (curr.pos.z - prev.pos.z) * t;
+  out.vel.x = prev.vel.x + (curr.vel.x - prev.vel.x) * t;
+  out.vel.y = prev.vel.y + (curr.vel.y - prev.vel.y) * t;
+  out.vel.z = prev.vel.z + (curr.vel.z - prev.vel.z) * t;
+  out.yaw = lerpAngle(prev.yaw, curr.yaw, t);
+  out.pitch = prev.pitch + (curr.pitch - prev.pitch) * t;
+  out.eye = prev.eye + (curr.eye - prev.eye) * t;
+  out.speed = prev.speed + (curr.speed - prev.speed) * t;
+  const discrete = t < 1 ? prev : curr;
+  out.health = discrete.health;
+  out.maxHealth = discrete.maxHealth;
+  out.alive = discrete.alive;
+  out.onGround = discrete.onGround;
+  out.crouching = discrete.crouching;
+  out.sprinting = discrete.sprinting;
+  out.invulnerable = discrete.invulnerable;
+  return out;
+}
+
+/** Cosmetic avatar metadata (`V-GAME-020`): ignored by hit-volume construction. */
+export interface AvatarCosmeticDescriptor {
+  readonly bodyPreset?: string;
+  readonly headType?: 'default' | 'selfie-realistic' | 'selfie-stylised' | string;
+  readonly skinId?: string;
+  readonly scale?: number;
+}
+
+/** Hit-volume dimensions derived strictly from simulation state and tuning (`V-GAME-020`). */
+export interface PlayerHitVolumeSummary {
+  headCenter: Vec3;
+  headRadius: number;
+  bodyBottom: Vec3;
+  bodyTop: Vec3;
+  bodyRadius: number;
+}
+
+/** Fills `out` with `p`'s hit-volume pose using only simulation state and room eye tuning. */
+export function fillHitPoseFromPlayer(
+  p: Readonly<PlayerState>,
+  out: HitPose,
+  m: Pick<MoveTuning, 'standEye' | 'crouchEye'> = DEFAULT_MOVE_TUNING,
+  id = 0,
+  team = -1,
+): HitPose {
+  out.id = id;
+  out.team = team;
+  out.alive = p.alive;
+  out.x = p.pos.x;
+  out.y = p.pos.y;
+  out.z = p.pos.z;
+  out.eye = p.eye;
+  out.standEye = m.standEye;
+  out.crouchEye = m.crouchEye;
+  out.yaw = p.yaw;
+  return out;
+}
+
+const scratchPose: HitPose = {
+  id: 0,
+  team: -1,
+  alive: true,
+  x: 0,
+  y: 0,
+  z: 0,
+  eye: STAND_EYE,
+  standEye: STAND_EYE,
+  crouchEye: CROUCH_EYE,
+  yaw: 0,
+};
+
+/**
+ * Computes exact head-sphere and body-capsule geometry for `p` (`V-GAME-020`).
+ * Any cosmetic body preset, selfie head, or skin passed in `_cosmetic` is ignored so hit volumes
+ * remain identical across all avatars.
+ */
+export function hitVolumesForPlayer(
+  p: Readonly<PlayerState>,
+  m: Pick<MoveTuning, 'standEye' | 'crouchEye'> = DEFAULT_MOVE_TUNING,
+  _cosmetic?: AvatarCosmeticDescriptor,
+): PlayerHitVolumeSummary {
+  fillHitPoseFromPlayer(p, scratchPose, m);
+  const head: Vec3 = { x: 0, y: 0, z: 0 };
+  const bottom: Vec3 = { x: 0, y: 0, z: 0 };
+  const top: Vec3 = { x: 0, y: 0, z: 0 };
+  headCenter(scratchPose, head);
+  bodySegment(scratchPose, bottom, top);
+  return {
+    headCenter: head,
+    headRadius: HEAD_RADIUS,
+    bodyBottom: bottom,
+    bodyTop: top,
+    bodyRadius: BODY_RADIUS,
+  };
+}
+
+/** Tuning slice read by `stepPlayer`. */
+export interface StepPlayerTuning {
+  readonly move: Readonly<MoveTuning>;
+  readonly weapons?: {
+    readonly primary?: { readonly mobility?: number };
+    readonly sidearm?: { readonly mobility?: number };
+  };
+}
+
 const moveOut: MoveOut = { onGround: false, hitWall: false, hitCeil: false, surface: '' };
+const probeOut: MoveOut = { onGround: false, hitWall: false, hitCeil: false, surface: '' };
+const rescueProbePos: Vec3 = { x: 0, y: 0, z: 0 };
+const rescueProbeVel: Vec3 = { x: 0, y: 0, z: 0 };
+const stuckTicksByPlayer = new WeakMap<PlayerState, number>();
+
+const RESCUE_RADII: readonly number[] = [0, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24];
+const RESCUE_DIRS = 8;
 
 /**
  * Advances `p` by one tick of command `c`. Clears and fills the movement fields of `ev`.
@@ -295,7 +502,7 @@ export function stepPlayer(
   w: MoveWorld,
   p: PlayerState,
   c: Command,
-  t: { readonly move: Readonly<MoveTuning> },
+  t: StepPlayerTuning,
   ev: MoveEvents,
 ): void {
   const m = t.move;
@@ -306,6 +513,7 @@ export function stepPlayer(
   clearMoveEvents(ev);
 
   if (!p.alive) {
+    stuckTicksByPlayer.set(p, 0);
     stepOutOfPlay(w, p, m, dt);
     return;
   }
@@ -333,21 +541,28 @@ export function stepPlayer(
     mz /= len;
   }
   const moving = mx * mx + mz * mz > 0.01;
+  const slotMobility =
+    p.weapon.slot === Slot.SIDEARM ? t.weapons?.sidearm?.mobility : t.weapons?.primary?.mobility;
+  const mobility = (m.mobility ?? 1) * (slotMobility ?? 1);
   const sprint =
     (buttons & Btn.SPRINT) !== 0 &&
     mz > 0.55 &&
     Math.abs(mx) < 0.6 &&
     !p.crouching &&
     ads < 0.35 &&
+    (!m.adsCancelsSprint || (buttons & Btn.ADS) === 0) &&
     (buttons & Btn.ATTACK) === 0;
+  const sprintFloor = mobility !== 1 ? m.walkSpeed * mobility * 0.6 : m.walkSpeed * 0.6;
   p.sprinting =
-    (sprint && p.onGround && p.speed > m.walkSpeed * 0.6) || (sprint && !p.onGround && p.sprinting);
+    (sprint && p.onGround && p.speed > sprintFloor) || (sprint && !p.onGround && p.sprinting);
 
   let speed = m.walkSpeed;
   if (p.crouching) speed = m.crouchSpeed;
   else if (sprint) speed = m.sprintSpeed;
   speed = speed + (Math.min(speed, m.adsSpeed) - speed) * ads;
-  if (mz < 0) speed *= 1 + (0.82 - 1) * -mz;
+  const backScale = m.backwardScale ?? 0.82;
+  if (mz < 0) speed *= 1 + (backScale - 1) * -mz;
+  if (mobility !== 1) speed *= mobility;
 
   const sin = Math.sin(p.yaw);
   const cos = Math.cos(p.yaw);
@@ -396,46 +611,73 @@ export function stepPlayer(
   p.vel.y -= m.gravity * dt * 0.5;
   if (p.vel.y < -m.maxFallSpeed) p.vel.y = -m.maxFallSpeed;
 
-  const impactVelY = p.vel.y;
-  const hit = w.moveCapsule(p.pos, p.vel, dt, m.radius, height, wasGrounded, moveOut);
-  if (!hit.onGround) p.vel.y -= m.gravity * dt * 0.5;
-  const b = w.bounds;
-  if (b) {
-    p.pos.x = Math.min(b.max.x - 0.4, Math.max(b.min.x + 0.4, p.pos.x));
-    p.pos.z = Math.min(b.max.z - 0.4, Math.max(b.min.z + 0.4, p.pos.z));
-  }
-  p.onGround = hit.onGround;
-
-  if (p.onGround) {
-    if (!wasGrounded && p.airTicks >= lim.landAir) {
-      const impact = Math.max(0, -impactVelY, p.fallSpeed);
-      ev.landed = true;
-      ev.landSpeed = impact;
-      if (impact > m.fallDamageSpeed) hurt(p, (impact - m.fallDamageSpeed) * m.fallDamageScale, ev);
-      p.stride = 0.35;
-    }
-    p.airTicks = 0;
-    p.fallSpeed = 0;
-    if (p.pos.x <= w.quayX - 1.2 && p.pos.y > -0.5) {
-      p.lastSafe.x = p.pos.x;
-      p.lastSafe.y = p.pos.y;
-      p.lastSafe.z = p.pos.z;
-    }
+  const preBounds = w.bounds;
+  const outOfBoundsBeforeMove =
+    preBounds !== null &&
+    (p.pos.x < preBounds.min.x ||
+      p.pos.x > preBounds.max.x ||
+      p.pos.z < preBounds.min.z ||
+      p.pos.z > preBounds.max.z);
+  const belowSurfaceBeforeMove = isBelowWalkableFloor(w, p.pos);
+  if (outOfBoundsBeforeMove || belowSurfaceBeforeMove) {
+    rescueToNearestWalkable(w, p, m, ev);
+    stuckTicksByPlayer.set(p, 0);
   } else {
-    p.airTicks = Math.min(TIMER_SPENT, p.airTicks + 1);
-    p.fallSpeed = Math.max(p.fallSpeed, -p.vel.y);
-  }
+    const impactVelY = p.vel.y;
+    const hit = w.moveCapsule(p.pos, p.vel, dt, m.radius, height, wasGrounded, moveOut);
+    if (!hit.onGround) p.vel.y -= m.gravity * dt * 0.5;
+    const hitWall = hit.hitWall;
+    const b = w.bounds;
+    if (b) {
+      p.pos.x = Math.min(b.max.x - 0.4, Math.max(b.min.x + 0.4, p.pos.x));
+      p.pos.z = Math.min(b.max.z - 0.4, Math.max(b.min.z + 0.4, p.pos.z));
+    }
+    p.onGround = hit.onGround;
 
-  if (p.pos.y < w.seaY - 2.2) {
-    p.pos.x = p.lastSafe.x;
-    p.pos.y = p.lastSafe.y;
-    p.pos.z = p.lastSafe.z;
-    p.vel.x = 0;
-    p.vel.y = 0;
-    p.vel.z = 0;
-    p.onGround = true;
-    hurt(p, m.rescueDamage, ev);
-    ev.rescued = true;
+    if (p.onGround) {
+      if (!wasGrounded && p.airTicks >= lim.landAir) {
+        const impact = Math.max(0, -impactVelY, p.fallSpeed);
+        ev.landed = true;
+        ev.landSpeed = impact;
+        const fallDmg = computeFallDamage(impact, m);
+        if (fallDmg > 0) hurt(p, fallDmg, ev);
+        p.stride = 0.35;
+      }
+      p.airTicks = 0;
+      p.fallSpeed = 0;
+      if (p.pos.x <= w.quayX - 1.2 && p.pos.y > -0.5) {
+        p.lastSafe.x = p.pos.x;
+        p.lastSafe.y = p.pos.y;
+        p.lastSafe.z = p.pos.z;
+      }
+    } else {
+      p.airTicks = Math.min(TIMER_SPENT, p.airTicks + 1);
+      p.fallSpeed = Math.max(p.fallSpeed, -p.vel.y);
+    }
+
+    if (p.alive && p.pos.y < w.seaY - 2.2) {
+      p.pos.x = p.lastSafe.x;
+      p.pos.y = p.lastSafe.y;
+      p.pos.z = p.lastSafe.z;
+      p.vel.x = 0;
+      p.vel.y = 0;
+      p.vel.z = 0;
+      p.onGround = true;
+      hurt(p, m.rescueDamage, ev);
+      ev.rescued = true;
+      stuckTicksByPlayer.set(p, 0);
+    } else if (p.alive && hitWall && isEmbeddedInSolid(w, p.pos, m.radius, height)) {
+      const nextStuck = (stuckTicksByPlayer.get(p) ?? 0) + 1;
+      const stuckLimit = Math.max(1, Math.round((m.stuckRescueTime ?? 2) / dt));
+      if (nextStuck >= stuckLimit) {
+        stuckTicksByPlayer.set(p, 0);
+        rescueToNearestWalkable(w, p, m, ev);
+      } else {
+        stuckTicksByPlayer.set(p, nextStuck);
+      }
+    } else if ((stuckTicksByPlayer.get(p) ?? 0) !== 0) {
+      stuckTicksByPlayer.set(p, 0);
+    }
   }
   p.speed = hypot2(p.vel.x, p.vel.z);
 
@@ -450,7 +692,7 @@ export function stepPlayer(
   }
 
   p.damageTicks = Math.min(DAMAGE_TICKS_MAX, p.damageTicks + 1);
-  if (p.damageTicks >= lim.regen && p.health < p.maxHealth) {
+  if (m.regenEnabled !== false && p.damageTicks >= lim.regen && p.health < p.maxHealth) {
     p.health = Math.min(p.maxHealth, p.health + m.regenRate * dt);
   }
 
@@ -479,4 +721,121 @@ function hurt(p: PlayerState, amount: number, ev: MoveEvents): void {
   if (!damagePlayer(p, amount)) return;
   ev.damaged += amount;
   if (!p.alive) ev.eliminated = true;
+}
+
+function baseFloorAt(w: MoveWorld, x: number, z: number): number | null {
+  if (w.terrain) return w.terrain.heightAt(x, z);
+  if (x <= w.quayX) return w.groundY ?? 0;
+  return null;
+}
+
+function isBelowWalkableFloor(w: MoveWorld, pos: Vec3): boolean {
+  const floorY = baseFloorAt(w, pos.x, pos.z);
+  return floorY !== null && pos.y < floorY - 1;
+}
+
+function isEmbeddedInSolid(w: MoveWorld, pos: Vec3, radius: number, height: number): boolean {
+  const coreRadius = Math.max(0.05, radius - 0.05);
+  rescueProbePos.x = pos.x;
+  rescueProbePos.y = pos.y;
+  rescueProbePos.z = pos.z;
+  rescueProbeVel.x = 0;
+  rescueProbeVel.y = 0;
+  rescueProbeVel.z = 0;
+  const hit = w.moveCapsule(rescueProbePos, rescueProbeVel, 0, coreRadius, height, true, probeOut);
+  return hit.hitWall;
+}
+
+function clampToPlayArea(w: MoveWorld, x: number, z: number, out: Vec3): void {
+  let cx = x;
+  let cz = z;
+  const b = w.bounds;
+  if (b) {
+    cx = Math.min(b.max.x - 0.4, Math.max(b.min.x + 0.4, cx));
+    cz = Math.min(b.max.z - 0.4, Math.max(b.min.z + 0.4, cz));
+  }
+  if (Number.isFinite(w.quayX) && cx > w.quayX - 1.2) {
+    cx = b ? Math.max(b.min.x + 0.4, w.quayX - 1.2) : w.quayX - 1.2;
+  }
+  out.x = cx;
+  out.z = cz;
+}
+
+const candidatePos: Vec3 = { x: 0, y: 0, z: 0 };
+
+function tryWalkableAt(
+  w: MoveWorld,
+  x: number,
+  z: number,
+  m: Readonly<MoveTuning>,
+  out: Vec3,
+): boolean {
+  clampToPlayArea(w, x, z, candidatePos);
+  const px = candidatePos.x;
+  const pz = candidatePos.z;
+  const baseY = w.terrain ? w.terrain.heightAt(px, pz) : (w.groundY ?? 0);
+  candidatePos.y = baseY;
+  if (
+    !isEmbeddedInSolid(w, candidatePos, m.radius, m.standHeight) &&
+    w.headroom(candidatePos, m.radius, m.crouchHeight, m.standHeight)
+  ) {
+    out.x = px;
+    out.y = baseY;
+    out.z = pz;
+    return true;
+  }
+  if (w.groundHeight) {
+    const slabY = w.groundHeight(px, pz, baseY + 1.2);
+    if (slabY > baseY) {
+      candidatePos.y = slabY;
+      if (
+        !isEmbeddedInSolid(w, candidatePos, m.radius, m.standHeight) &&
+        w.headroom(candidatePos, m.radius, m.crouchHeight, m.standHeight)
+      ) {
+        out.x = px;
+        out.y = slabY;
+        out.z = pz;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function rescueToNearestWalkable(
+  w: MoveWorld,
+  p: PlayerState,
+  m: Readonly<MoveTuning>,
+  ev: MoveEvents,
+): void {
+  const sx = p.pos.x;
+  const sz = p.pos.z;
+  let found = false;
+  for (let ri = 0; ri < RESCUE_RADII.length && !found; ri++) {
+    const r = RESCUE_RADII[ri] as number;
+    if (r === 0) {
+      found = tryWalkableAt(w, sx, sz, m, p.pos);
+      continue;
+    }
+    for (let di = 0; di < RESCUE_DIRS; di++) {
+      const angle = (di * Math.PI * 2) / RESCUE_DIRS;
+      if (tryWalkableAt(w, sx + Math.cos(angle) * r, sz + Math.sin(angle) * r, m, p.pos)) {
+        found = true;
+        break;
+      }
+    }
+  }
+  if (!found) {
+    p.pos.x = p.lastSafe.x;
+    p.pos.y = p.lastSafe.y;
+    p.pos.z = p.lastSafe.z;
+  }
+  p.vel.x = 0;
+  p.vel.y = 0;
+  p.vel.z = 0;
+  p.onGround = true;
+  p.airTicks = 0;
+  p.fallSpeed = 0;
+  hurt(p, m.rescueDamage, ev);
+  ev.rescued = true;
 }

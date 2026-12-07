@@ -9,7 +9,7 @@ touches: [tools/net/follow-site.mjs, tools/net/follow-site.test.ts, packages/ser
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T06:04:48Z
-heartbeat: 2026-12-07T06:04:48Z
+heartbeat: 2026-12-07T06:19:25Z
 attempts: 0
 branch: 
 sha: 

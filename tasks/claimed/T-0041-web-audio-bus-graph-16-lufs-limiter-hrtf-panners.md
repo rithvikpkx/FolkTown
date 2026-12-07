@@ -9,7 +9,7 @@ touches: [packages/saltline/src/audio/bus-graph.js, packages/saltline/src/audio/
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T13:00:30Z
-heartbeat: 2026-12-07T13:00:30Z
+heartbeat: 2026-12-07T13:10:04Z
 attempts: 0
 branch: 
 sha: 

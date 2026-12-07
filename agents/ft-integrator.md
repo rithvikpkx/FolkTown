@@ -1,19 +1,19 @@
-<!-- updated 2026-12-07T08:39:51Z -->
+<!-- updated 2026-12-07T08:47:24Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T03:39:30-05:00
+Updated: 2026-12-07T03:45:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
 - Workspace branch: `integrate` (`9aecefe1`), 3 merge commits ahead of `origin/dev` (`6c38afdd`).
 - **Current world id on `dev`**: `a8e9df6b…` (colliders unchanged since Ojas's Wang interior + re-bake at `614e0f68`).
 - **Last `dev` push by integrator**: `2026-12-07T02:58:00-05:00` (`6c38afdd`, Swarm batch 2: 6 tasks).
-- **Next `dev` push eligible at**: `>= 2026-12-07T04:58:00-05:00` (2-hour Vercel deploy budget cooldown — ~79 minutes away).
+- **Next `dev` push eligible at**: `>= 2026-12-07T04:58:00-05:00` (2-hour Vercel deploy budget cooldown — ~73 minutes away).
 - **Unpushed tasks verified & staged on `integrate` for Batch 3** (in merge order):
   1. `T-0006` (`origin/task/T-0006-quality-auto-detect-pixel-caps-light-pool` @ `b9688584`, merge `a630fa6492371bb1b55a6eb895c6b962f5b931d9`, `V-PERF-001`, `V-PERF-021`, `V-PERF-023`, `needs_gpu: true`, colliders unchanged).
   2. `T-0011` (`origin/task/T-0011-crash-safe-room-checkpoints` @ `a513e596`, merge `a63a7ae86e8392ee2eb7a2a07d1bdd03c281a890`, `V-NET-039`, `V-OPS-009`, `needs_gpu: false`, colliders unchanged).
   3. `T-0009` (`origin/task/T-0009-weapon-roster-falloff-ttk` @ `8bc76767`, merge `9aecefe1b7fadc820f2b48959179edd353e5e82b`, `V-WPN-001`, `V-WPN-008`, `V-WPN-009`, `V-WPN-018`, `V-WPN-029`, `needs_gpu: false`, colliders unchanged).
   *(All 3 kept in `review` until `integrate` is pushed to `origin/dev` at `>= 04:58:00 EST`.)*
-- Review queue: `3` tasks (`T-0006`, `T-0011`, `T-0009` — all 3 already staged); active claims: `T-0010` (`ft-worker-2`), `T-0028` (`ft-worker-1`); `17` open; `2` merged; `5` done; `1` blocked.
+- Review queue: `3` tasks (`T-0006`, `T-0011`, `T-0009` — all 3 already staged); active claims: `T-0010` (`ft-worker-2`), `T-0028` (`ft-worker-1`); `18` open; `2` merged; `5` done; `1` blocked.
 
 ## Done
 - Synced `origin` (`origin/dev` unchanged at `6c38afdd`) and checked `.swarm` status (no new `review` tasks beyond the 3 staged tasks).

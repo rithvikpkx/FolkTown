@@ -31,6 +31,7 @@ const OUT = path.join(ROOT, 'packages/saltline/src/campus/roomkit/layouts');
 const DEBUG = process.env.FT_PLAN_DEBUG || '/tmp/ft-roomkit';
 const RES = 0.1; // raster cell (m)
 const SKIN = 0.3; // exterior wall band kept clear of interior walls (the runtime's inner skin sits here)
+const MIN_DOOR = 0.9; // clear width doorways are widened to (the 0.6 m capsule needs slack; real doors are ~0.9 m)
 const WALL = -1,
   OUT_ = -2,
   EXT = -3,
@@ -499,6 +500,55 @@ function connectRooms(G, rooms) {
   return { joins, doors };
 }
 
+/** what lies beyond the wall along the normal from (px, py): a room label, 'out', or null (void / wall deeper than 0.6) */
+function across(G, px, py, nx, ny) {
+  for (let o = 0; o <= 0.6; o += RES / 2) {
+    const v = G.at(px + nx * o, py + ny * o);
+    if (v === undefined) return null;
+    if (v >= 0) return v;
+    if (v === OUT_) return 'out';
+    if (v !== WALL && v !== DOOR && v !== EXT) return null;
+  }
+  return null;
+}
+
+/** widen a door edge { ax, ay, bx, by, L, nx, ny } in place to MIN_DOOR: centred, else slid toward b, else toward a.
+ * Every added point must cross the same wall between the same two spaces as the door's middle (so the opening neither
+ * runs into a T junction nor breaks into a neighbouring room); otherwise the door keeps its drawn width. */
+function widenDoor(G, d) {
+  const ux = (d.bx - d.ax) / d.L,
+    uy = (d.by - d.ay) / d.L,
+    mx = (d.ax + d.bx) / 2,
+    my = (d.ay + d.by) / 2,
+    refA = across(G, mx, my, d.nx, d.ny),
+    refB = across(G, mx, my, -d.nx, -d.ny);
+  if (refA === null || refB === null || refA === refB) return;
+  const need = MIN_DOOR - d.L;
+  const ok = (t) => {
+    const px = d.ax + ux * t,
+      py = d.ay + uy * t;
+    return across(G, px, py, d.nx, d.ny) === refA && across(G, px, py, -d.nx, -d.ny) === refB;
+  };
+  for (const [t0, t1] of [
+    [-need / 2, d.L + need / 2],
+    [0, d.L + need],
+    [-need, d.L],
+  ]) {
+    let good = true;
+    for (let t = t0; t < 0 && good; t += RES / 2) good = ok(t);
+    for (let t = t1; t > d.L && good; t -= RES / 2) good = ok(t);
+    if (!good) continue;
+    const ax = d.ax + ux * t0,
+      ay = d.ay + uy * t0;
+    d.bx = d.ax + ux * t1;
+    d.by = d.ay + uy * t1;
+    d.ax = ax;
+    d.ay = ay;
+    d.L = t1 - t0;
+    return;
+  }
+}
+
 /** walk both ways along the normal from every point of a door opening through wall (<= maxO m) until a room */
 function carveDoor(G, ax, ay, bx, by, nx, ny, maxO) {
   const L = Math.hypot(bx - ax, by - ay),
@@ -691,6 +741,9 @@ function extract(B) {
       if (!best || sc > best.sc) best = { sc, ax, ay, bx, by, L, nx, ny };
     }
     if (!best || best.sc < 0.6) continue;
+    // narrow leaves (dorm rooms draw 0.7-0.8 m) widen to MIN_DOOR clear, centred, else slid toward either end, where
+    // the wall run allows: every added point must cross the same wall between the same two spaces as the middle
+    if (best.L < MIN_DOOR) widenDoor(G, best);
     // carve: from every point along the opening walk both ways along the normal through wall until a room (<= 0.9 m)
     const { ax, ay, bx, by, L, nx, ny } = best,
       { touched, carved, ext } = carveDoor(G, ax, ay, bx, by, nx, ny, 0.9);

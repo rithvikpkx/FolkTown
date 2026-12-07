@@ -18,6 +18,7 @@ import {
 import { buildWalkTrees } from '../env/trees.js';
 import { liftLeaves, liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { coniferSolids, conifers, walkTreeSolids } from './lib/alt-academic-core-conifer.js';
+import { knoyCut, knoyInterior, knoyStorefrontGlass } from './lib/knoy-interior.js'; // interior: the entrance sequence (lib/knoy-interior.js)
 
 const ID = 'knoy', C = [252, -58], FAR = 250;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -122,6 +123,7 @@ function mats() {
     roof: flat(0xd6d5ce, { roughness: 0.9 }),
     glass: parallaxGlass({ color: 0x6f8296, room: [3.0, 3.2, 6.0], lit: 0.08, blinds: 0.5, fresnel: 2.2, seed: 71, name: 'kn_glass' }),
     gglass: parallaxGlass({ color: 0x2c3540, room: [3.0, 3.4, 8.0], lit: 0.55, strength: 1.1, blinds: 0.0, fresnel: 1.3, seed: 72, name: 'kn_door' }),
+    cglass: knoyStorefrontGlass(), // interior: the storefront's real glass (tinted from outside, cleared while the lobby is drawn)
     frame: flat(0x3b3026, { roughness: 0.45, metalness: 0.4 }),
     letters: flat(0xd6d8da, { roughness: 0.3, metalness: 0.7 }),
     soffit: flat(0xd9d4c8, { roughness: 0.85 }),
@@ -190,15 +192,17 @@ function bar(K, i) {
   if (!prev) wallR(K, P2(u0, v0), P2(u0, v1), [-NU[0], -NU[1]], 0, H, { m0: 1.4, m1: 1.8 });
   else {
     const ov0 = Math.max(v0, prev.v0), ov1 = Math.min(v1, prev.v1);
-    for (const [a, c] of minus(v0, v1, ov0, ov1)) wallR(K, P2(u0, a), P2(u0, c), [-NU[0], -NU[1]], 0, H, { m0: a === v0 ? 1.4 : 1.0, m1: c === v1 ? 1.8 : 1.0 });
+    // interior: bars 1 and 2's NW faces past the lower bar sit inside the massing over the lobby (lib/knoy-interior.js): skipped
+    if (i > 2) for (const [a, c] of minus(v0, v1, ov0, ov1)) wallR(K, P2(u0, a), P2(u0, c), [-NU[0], -NU[1]], 0, H, { m0: a === v0 ? 1.4 : 1.0, m1: c === v1 ? 1.8 : 1.0 });
     if (ov1 > ov0) wallR(K, P2(u0, ov0), P2(u0, ov1), [-NU[0], -NU[1]], prev.hs, H, { m0: 1.4, m1: 1.4 });
   }
   // SE low face (0..hs) where no next bar covers it
   const seA = b.seVis ?? v0;
   const segs = next ? minus(seA, v1, next.v0, next.v1) : [[seA, v1]];
-  for (const [a, c] of segs) wallR(K, P2(u1, a), P2(u1, c), NU, 0, hs, { m0: 1.2, m1: c === v1 ? 1.8 : 1.0, ground: !next });
+  for (const [a, c] of segs) if (!(i === 2 && Math.abs(a - 207.7) < 0.05)) wallR(K, P2(u1, a), P2(u1, c), NU, 0, hs, { m0: 1.2, m1: c === v1 ? 1.8 : 1.0, ground: !next });
   // ends (pentagon): low rectangle u0..u1 x 0..hs, upper rectangle u0..uk x hs..H, triangle uk..u1
   for (const [v, n] of [[v1, NV], [v0, [-NV[0], -NV[1]]]]) {
+    if (v === v0 && i >= 1) continue; // interior: bars 1-3's SW ends are buried in the south block's massing (never seen)
     const far = v === v1;
     wallR(K, P2(u0, v), P2(u1, v), n, 0, hs, { rib: far, m0: 1.6, m1: 1.6 });
     wallR(K, P2(u0, v), P2(uk, v), n, hs, H, { rib: far, m0: 1.6, m1: 1.2 });
@@ -240,11 +244,25 @@ function walls(K) {
   K.cap('soffit', rect(BX0, EP[4][1] + 1.7, BX1, EP[0][1] - 1.7), BY0 - 0.005, 1);
   for (const [z0, z1] of [[EP[4][1], EP[4][1] + 1.7], [EP[0][1] - 1.7, EP[0][1]]]) K.box('brick', BX0, 0, z0, BX1, BY0, z1, { skip: ['bottom', 'top', 'nx'] });
   {
-    const za = EP[4][1] + 1.7, zb = EP[0][1] - 1.7, L = zb - za, mull = [];
-    for (let k = 1; k < 8; k++) mull.push(k / 8);
-    K.wall([BX0, za], [BX0, zb], { y0: 0, y1: BY0, mat: 'frame', normal: [1, 0], ops: [{ u0: 0, u1: L, v0: 0, v1: BY0, depth: 0.04, glass: 'gglass', frame: 'frame', fw: 0.09, mull, tran: [0.72] }] });
-    // door pulls
-    for (let k = 2; k <= 6; k++) { const z = za + (L * k) / 8; K.box('pole', BX0 + 0.02, 0.9, z - 0.18, BX0 + 0.08, 1.1, z + 0.18); }
+    // interior: real glass (cglass) over the lobby, and the centre door pair standing open outward (lib/knoy-interior.js has the
+    // colliders); the panes stay on the 8-bay pitch, the pair fills bays 4-5 (symmetric about the door axis, so K.wall's u flip is moot)
+    const za = EP[4][1] + 1.7, zb = EP[0][1] - 1.7, L = zb - za, P = L / 8, dh = 0.72 * BY0;
+    const side = (u0, u1) => ({ u0, u1, v0: 0, v1: BY0, depth: 0.04, glass: 'cglass', frame: 'frame', fw: 0.09, mull: [1 / 3, 2 / 3], tran: [0.72] });
+    K.wall([BX0, za], [BX0, zb], { y0: 0, y1: BY0, mat: 'frame', normal: [1, 0], ops: [
+      side(0, 3 * P), side(5 * P, L),
+      { u0: 3 * P, u1: 5 * P, v0: 0, v1: dh, depth: 0.04, glass: null, frame: 'frame', fw: 0.09 },
+      { u0: 3 * P, u1: 5 * P, v0: dh, v1: BY0, depth: 0.04, glass: 'cglass', frame: 'frame', fw: 0.09 },
+    ] });
+    // door pulls on the fixed doors either side
+    for (const k of [2, 6]) { const z = za + (L * k) / 8; K.box('pole', BX0 + 0.02, 0.9, z - 0.18, BX0 + 0.08, 1.1, z + 0.18); }
+    // the open pair: each leaf hinged at the storefront, swung 90 deg out (east), glass between bronze stiles and rails
+    for (const [z0, z1] of [[DZ - P, DZ - P + 0.06], [DZ + P - 0.06, DZ + P]]) {
+      const x0 = BX0 + 0.05, x1 = BX0 + 1.05, zm = (z0 + z1) / 2, h = dh - 0.004;
+      K.box('frame', x0, 0, z0, x0 + 0.09, h, z1); K.box('frame', x1 - 0.09, 0, z0, x1, h, z1);
+      K.box('frame', x0 + 0.09, 0, z0, x1 - 0.09, 0.25, z1); K.box('frame', x0 + 0.09, h - 0.09, z0, x1 - 0.09, h, z1);
+      K.b('cglass').q([x0 + 0.09, 0.25, zm], [x1 - 0.09, 0.25, zm], [x1 - 0.09, h - 0.09, zm], [x0 + 0.09, h - 0.09, zm]);
+      K.box('pole', x1 - 0.2, 0.85, z0 - 0.05, x1 - 0.16, 1.15, z1 + 0.05);
+    }
   }
   K.cap('roof', EP, EPH - 0.02, 0.5);
   beam(K, 'coping', [BX1 - 0.1, EPH, EP[4][1]], [BX1 - 0.1, EPH, EP[0][1]], 0.5, 0.14);
@@ -261,10 +279,10 @@ function walls(K) {
   // ---- windowless wedge tower between the south block and the bars ----
   {
     const { x0, x1, z0, z1, yN, yS } = M, Bk = K.b('brick');
-    wallR(K, [x0, z0], [x1, z0], [0, -1], 0, yN, { rib: false });
+    wallR(K, [x0, z0], [x1, z0], [0, -1], 12.2, yN, { rib: false }); // interior: below 12.2 it is hidden behind bars 1-2 (and over the lobby)
     wallR(K, [x0, z1], [x1, z1], [0, 1], SBH - 0.3, yS, { rib: false });
     for (const x of [x0, x1]) {
-      wallR(K, [x, z0], [x, z1], [x === x0 ? -1 : 1, 0], 0, yN, { rib: false });
+      wallR(K, [x, z0], [x, z1], [x === x0 ? -1 : 1, 0], x === x1 ? 12.2 : 0, yN, { rib: false }); // interior: the east face's foot is inside bar 1
       Bk.tri([x, yN, z0], [x, yN, z1], [x, yS, z1], [z0, yN], [z1, yN], [z1, yS]);
       beam(K, 'coping', [x, yN, z0], [x, yS, z1]);
     }
@@ -518,6 +536,7 @@ function solids() {
 export async function build(G = {}, zone) {
   void G; void zone;
   const Mt = mats();
+  const I = knoyInterior({ glass: Mt.cglass }), cut = knoyCut(solids()); // interior: the entrance sequence; massing hollowed round it
   const { K: nearK, flagAt } = nearKit(Mt), farK = farKit(Mt);
   packPlain(nearK, farK, /walk|ivy|conc/);
   const near = nearK.group(ID + '-near'), far = farK.group(ID + '-far');
@@ -583,10 +602,13 @@ export async function build(G = {}, zone) {
     clear: [offsetRing(FP, 2.0), rect(258.5, -57.5, 280.5, -42.5)],
     noGrass: [rect(BX0 - 0.2, EP[4][1], 263.2, EP[0][1]), rect(262.8, -51.4, 280.4, -47.4), rect(262.8, -60.2, 278.8, -51.2), rect(262.8, -47.6, 278.8, -40.8)], // court walk + R9 ivy beds: keep the grass tufts off
     group,
-    solids: [...solids(), ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids(), ...coniferSolids(firSolidPts2)], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended; R9 second-row fir trunks appended
+    solids: [...cut.solids, ...walkTreeSolids(walkPts), ...coniferSolids(firSolidPts), ...courtWallSolids(), ...coniferSolids(firSolidPts2), ...cut.extra, ...I.solids], // trunk colliders appended (R6; R7 keeps the R6 trunk sizes); R8 court wall runs appended; R9 second-row fir trunks appended
     view: { x: vx, z: vz, yaw: Math.atan2(-(258.7 - vx), -(DZ - vz)) },
     stats,
-    update() {},
+    // interior (lib/knoy-interior.js): colliders, nav and lights now, meshes on approach; covers keep the hollowed footprint whole
+    boxes: I.boxes, interiorBoxes: I.interiorBoxes, hazeBoxes: I.hazeBoxes, navOpen: I.navOpen, lights: I.lights,
+    interior: I.interior, interiorFog: I.interiorFog, covers: [FP],
+    update() { I.update(); },
   };
 }
 void inPoly;

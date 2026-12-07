@@ -103,6 +103,9 @@ FMS sheets often miss entrance leaves, so list the module's real doors in `build
 `"exits": [{ "a": [x, z], "b": [x, z], "g": 0.45, "cut": 4.3 }]`: world door endpoints, optional grade above the module base
 (stoop bottom), optional aperture depth (a deep glazed lobby). The list replaces the detected exits and is carved 1.5 m
 each way through the plan's walls.
+`"exitSeeds": true` makes the connectivity pass also flood from the rooms the exits open into, not only from the largest
+circulation room. Use it where an outdoor breezeway splits the plan into blocks that the main flood can't reach
+(frieda-parker). It is off by default, so turning it on is the only way it changes a layout.
 Where the module already draws entrance steps, give the exit `"stoop": { "land", "run", "rise", "pad", "mesh": false }`
 (landing depth, tread run, riser, half-width beyond the door): colliders matching the drawn steps, no mesh (players
 could not climb drawn steps before: they had no colliders). `"stoop": false` builds none.

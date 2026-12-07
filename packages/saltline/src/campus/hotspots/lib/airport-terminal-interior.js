@@ -13,13 +13,15 @@
 //   Portrait: Wikimedia Commons "Amelia Earhart, 1928.jpg" (Wide World Photos, public domain), sepia-toned
 //   (public/campus/hotspots/airport/earhart-portrait.jpg, docs/assets.md). Everything else is canvas.
 //
-// Lazy (hifi/hotspots.js "Lazy interiors"). plan() runs on a dry kit at load (colliders, lights, interiorBoxes,
-// navOpen) and on a meshOnly kit on first approach, and it stays deterministic. Frame: world x/z, y above the
+// Lazy (hifi/hotspots.js "Lazy interiors") and SLICED (perf, V-INT-022): plan() is a generator with a yield between
+// sections. It runs whole on a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~3 ms slices on a
+// meshOnly kit on first approach; interior.warm paints the canvases and makes the materials ahead of it, and build()
+// returns one memoised promise. Deterministic. Frame: world x/z, y above the
 // terminal floor datum `ab` (airport-terminal.js is terrainAware, so the kit carries baseY = ab and every collider is
 // in world y).
-import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { createInterior } from './interior-kit.js';
-import { canvasTex } from './g7-extras-kit.js';
+import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { createInterior, runPlan } from './interior-kit.js';
+import { composer, flushCanvas, premesh, trackBufs } from './niswonger-interior.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { motionPWide } from './alt-airport-kit.js';
 import { BASE, rng } from './common.js';
@@ -52,9 +54,11 @@ const BANDS = [1235.0, 1239.4, 1243.8], GROUPS = [[-1492.8, -1485.0], [-1481.3, 
 
 export const AIRPORT_TERMINAL_INT = { WX, EX, NZ, SZ, FY, DK, PZ0, PZ1, PX0, PX1, PTH, DX0, DX1, DH, TX0, TX1, BW, BE };
 
-// ---------------------------------------------------------------- canvas textures (mesh pass only)
-const AW = 2048, AH = 1024;
-const UV = (r) => { const u0 = r[0] / AW, u1 = r[2] / AW, v0 = 1 - r[1] / AH, v1 = 1 - r[3] / AH; return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]; };
+// ---------------------------------------------------------------- canvas textures (warm / mesh pass only)
+// A is source pixels on the 2048 x 1024 sign canvas; perf (V-INT-023: no interior texture over 1024 px): each item is
+// copied, scaled, into one 1024 x 1024 atlas (PACK, below) and UV() maps a source rect through it
+const AW = 2048, AH = 1024, PS = 1024;
+const UVr = (r, W, H) => { const u0 = r[0] / W, u1 = r[2] / W, v0 = 1 - r[1] / H, v1 = 1 - r[3] / H; return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]; };
 const A = {
   P: [0, 0, 1024, 512], tsa: [1024, 0, 1536, 112], bag: [1536, 0, 2048, 112], tan: [1030, 120, 1040, 124],
   uaSign: [1024, 128, 1280, 512], uaLogo: [1280, 128, 2048, 256], fids: [1280, 256, 2048, 512],
@@ -62,14 +66,36 @@ const A = {
   men: [768, 640, 896, 768], women: [896, 640, 1024, 768], tsaWall: [1152, 512, 2048, 640], rules: [1152, 640, 1408, 960],
   tsaR: [1408, 640, 1920, 752], ada: [1920, 640, 2048, 768],
 };
+// [source rect, atlas x, y, scale]: 2 px between items (filled with one pixel of the item's own source neighbourhood)
+const PACK = [
+  [A.P, 0, 768, 0.5], [A.tsa, 564, 0, 0.875], [A.bag, 114, 228, 0.875], [[1028, 116, 1044, 128], 564, 100, 1] /* tan */,
+  [A.uaSign, 792, 382, 0.875], [A.uaLogo, 0, 654, 0.875], [A.fids, 0, 428, 0.875], [A.tv, 514, 768, 0.875],
+  [A.kiosk, 564, 228, 0.875], [A.gate, 114, 0, 0.875], [A.exit, 0, 342, 0.875], [A.men, 0, 0, 0.875], [A.women, 0, 228, 0.875],
+  [A.tsaWall, 0, 114, 0.875], [A.rules, 786, 100, 0.875], [A.tsaR, 114, 328, 0.875], [A.ada, 678, 382, 0.875],
+];
+/** atlas uvs (BL, BR, TR, TL) of a source rect: through the PACK item that holds it */
+const UV = (r) => {
+  const [s, x, y, k] = PACK.find(([q]) => r[0] >= q[0] && r[1] >= q[1] && r[2] <= q[2] && r[3] <= q[3]);
+  return UVr([x + (r[0] - s[0]) * k, y + (r[1] - s[1]) * k, x + (r[2] - s[0]) * k, y + (r[3] - s[1]) * k], PS, PS);
+};
+// the mural (2048 x 564 source px over 13.2 m) as two halves, 0.9 scale, one over the other in a 1024 x 1024 texture
+const MW = 2048, MH = 564, MK = 0.9, MUV = (i) => UVr([0, i * 512, 1024 * MK, i * 512 + MH * MK], PS, PS);
+const cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+/** a canvas painted by a generator, a part per warm step (step()); canvas() finishes it (perf: flushed, so each part is rasterised in its own step) */
+function stepped(w, h, paint) {
+  let c = null, it = null, done = false;
+  const step = () => { if (done) return; if (!c) { c = cnv(w, h); it = paint(c.getContext('2d'), w, h); } if (it.next().done) done = true; flushCanvas(c); };
+  return { step, canvas: () => { while (!done) step(); return c; } };
+}
 const FONT = (w, s) => `${w} ${s}px "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif`;
 function txt(g, s, x, y, font, fill, align = 'center') { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; g.fillText(s, x, y); }
-function atlasTex() {
-  return canvasTex(AW, AH, (g) => {
+function* atlasPaint(g) { // perf: a generator, a section a step (warm)
+  {
     g.clearRect(0, 0, AW, AH);
     const GOLD = '#d8bf86', TAN = '#d9c48f', UA = '#1c3f94';
     // floor P inlay: tan fill, white keyline, wide black rim (2:1)
     motionPWide(g, 512, 256, 400, { fill: '#cdb47c', key: '#efede6', rim: '#18191a', rw: 64, kw: 22 });
+    yield;
     // hanging signs: tan with black type
     // (tsaR: the lobby ref's arrow sign over the mural, arrow turned to point at this layout's checkpoint)
     for (const [r, s] of [[A.tsa, '\u2191  TSA'], [A.bag, '\u2190  Baggage Claim'], [A.tsaR, 'TSA  \u2192']]) {
@@ -77,6 +103,7 @@ function atlasTex() {
       txt(g, s, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 + 2, FONT('600', 64), '#1a1a1a');
     }
     g.fillStyle = TAN; g.fillRect(1028, 116, 16, 12);
+    yield;
     // United sign stand (blue)
     { const [x, y] = A.uaSign; g.fillStyle = UA; g.fillRect(x, y, 256, 384); g.fillStyle = '#ffffff';
       txt(g, 'UNITED', x + 128, y + 34, FONT('700', 34), '#ffffff'); g.fillRect(x + 20, y + 60, 216, 2);
@@ -86,6 +113,7 @@ function atlasTex() {
     { const [x, y] = A.uaLogo; g.fillStyle = '#f4f5f6'; g.fillRect(x, y, 768, 128); g.fillStyle = UA; g.beginPath(); g.arc(x + 80, y + 64, 44, 0, 7); g.fill();
       g.strokeStyle = '#ffffff'; g.lineWidth = 5; for (let k = -2; k <= 2; k++) { g.beginPath(); g.ellipse(x + 80, y + 64, 44, 14 + Math.abs(k) * 6, 0, 0, 7); if (k === 0) g.stroke(); } g.beginPath(); g.moveTo(x + 36, y + 64); g.lineTo(x + 124, y + 64); g.stroke();
       txt(g, 'UNITED', x + 160, y + 66, FONT('700', 80), UA, 'left'); }
+    yield;
     // FIDS departures board
     { const [x, y] = A.fids; g.fillStyle = '#0b1a3a'; g.fillRect(x, y, 768, 256); g.fillStyle = '#16326e'; g.fillRect(x, y, 768, 44);
       txt(g, 'DEPARTURES', x + 20, y + 23, FONT('700', 30), '#ffffff', 'left'); txt(g, 'PURDUE UNIVERSITY AIRPORT  LAF', x + 748, y + 23, FONT('500', 20), '#cfd8ea', 'right');
@@ -93,6 +121,7 @@ function atlasTex() {
       R.forEach((r, i) => { const yy = y + 76 + i * 46; if (i % 2) { g.fillStyle = '#0f2249'; g.fillRect(x, yy - 22, 768, 44); }
         txt(g, r[0], x + 20, yy, FONT('600', 28), '#ffffff', 'left'); txt(g, r[1], x + 140, yy, FONT('600', 28), '#ffd27a', 'left'); txt(g, r[2], x + 300, yy, FONT('600', 28), '#ffffff', 'left');
         txt(g, r[3], x + 748, yy, FONT('700', 26), r[3] === 'BOARDING' ? '#7dff9a' : '#9fd0ff', 'right'); }); }
+    yield;
     // TV: welcome slide (dark, gold)
     { const [x, y] = A.tv; const gr = g.createLinearGradient(x, y, x + 512, y + 288); gr.addColorStop(0, '#151a22'); gr.addColorStop(1, '#2a2f38'); g.fillStyle = gr; g.fillRect(x, y, 512, 288);
       motionPWide(g, x + 110, y + 120, 70, { fill: GOLD, key: '#111', rim: '#111', rw: 6, kw: 2 });
@@ -101,6 +130,7 @@ function atlasTex() {
     // kiosk screen
     { const [x, y] = A.kiosk; g.fillStyle = '#e9eef6'; g.fillRect(x, y, 128, 192); g.fillStyle = UA; g.fillRect(x, y, 128, 36); txt(g, 'UNITED', x + 64, y + 19, FONT('700', 20), '#fff');
       txt(g, 'Check in', x + 64, y + 70, FONT('600', 20), '#1c2a4a'); g.fillStyle = UA; g.fillRect(x + 18, y + 100, 92, 30); g.fillRect(x + 18, y + 142, 92, 30); txt(g, 'START', x + 64, y + 116, FONT('700', 16), '#fff'); txt(g, 'BAGS', x + 64, y + 158, FONT('700', 16), '#fff'); }
+    yield;
     // gate sign
     { const [x, y] = A.gate; g.fillStyle = '#0d1b3c'; g.fillRect(x, y, 512, 128); g.fillStyle = GOLD; g.fillRect(x, y, 112, 128);
       txt(g, '1', x + 56, y + 66, FONT('700', 96), '#111'); txt(g, 'UA 5212  CHICAGO', x + 130, y + 42, FONT('700', 34), '#ffffff', 'left'); txt(g, 'BOARDING  2:15P', x + 130, y + 92, FONT('600', 30), '#7dff9a', 'left'); }
@@ -119,32 +149,39 @@ function atlasTex() {
       g.beginPath(); g.moveTo(x + 54, y + 38); g.lineTo(x + 54, y + 72); g.lineTo(x + 82, y + 72); g.lineTo(x + 94, y + 102); g.stroke();
       g.beginPath(); g.moveTo(x + 54, y + 52); g.lineTo(x + 78, y + 52); g.stroke();
       g.beginPath(); g.arc(x + 54, y + 86, 26, -0.6, 3.6); g.stroke(); }
+    yield;
     // TSA checkpoint panel
     { const [x, y] = A.tsaWall; g.fillStyle = '#17181a'; g.fillRect(x, y, 896, 128); g.fillStyle = GOLD; g.fillRect(x, y + 118, 896, 10);
       txt(g, 'TSA SECURITY CHECKPOINT', x + 448, y + 52, FONT('700', 58), '#ffffff'); txt(g, 'GATE 1  \u2192', x + 448, y + 98, FONT('600', 26), GOLD); }
     // rules frame (white)
     { const [x, y] = A.rules; g.fillStyle = '#f2f2f0'; g.fillRect(x, y, 256, 320); g.strokeStyle = '#222'; g.lineWidth = 8; g.strokeRect(x + 4, y + 4, 248, 312);
       txt(g, 'WELCOME', x + 128, y + 44, FONT('700', 30), '#1a1a1a'); for (let i = 0; i < 9; i++) { g.fillStyle = '#9a9a9a'; g.fillRect(x + 30, y + 86 + i * 24, 196 - (i % 3) * 30, 8); } }
-  }, { repeat: false });
+  }
 }
-/** the east-wall mural: dark charcoal, the sepia portrait at the north end, the welcome panel, a ghosted Electra */
-function muralTex() {
-  const W = 2048, H = 564, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), GOLD = '#d8bf86';
-  const bg = () => { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#2b2724'); gr.addColorStop(0.35, '#272727'); gr.addColorStop(1, '#2d2d2f'); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
-  // left panel (the portrait's, warm sepia charcoal) meets the cooler welcome panel on a slanted seam, as in the ref;
-  // "A LEGEND. / A BOILERMAKER." set large over the portrait's shoulder
-  const LP = '#3a332d', LPa = (a) => `rgba(58,51,45,${a})`;
-  const left = () => { txt(g, 'A LEGEND.', 30, 74, FONT('700', 84), '#f6f3ec', 'left'); txt(g, 'A BOILERMAKER.', 30, 160, FONT('700', 84), '#f6f3ec', 'left'); };
-  bg();
+const ATLAS = stepped(AW, AH, atlasPaint);
+// the 1024² atlas: the PACK items copied scaled (1 px gutters) from the painted canvas, 4 a warm step (niswonger composer)
+const ATLAS_C = composer(PS, PS, PACK, () => ATLAS.canvas(), 4);
+const atlasTex = () => ATLAS_C.tex();
+/** the east-wall mural: dark charcoal, the sepia portrait at the north end, the welcome panel, a ghosted Electra
+ *  (perf: painted at its old 2048 x 564 on a scratch canvas, over warm steps, then copied as two halves (MUV) into the
+ *  1024 x 1024 texture; the portrait arrives async and is painted on the scratch canvas, then copied again) */
+const GOLD_M = '#d8bf86', LP = '#3a332d', LPa = (a) => `rgba(58,51,45,${a})`;
+// "A LEGEND. / A BOILERMAKER." set large over the portrait's shoulder
+const muralLeft = (g) => { txt(g, 'A LEGEND.', 30, 74, FONT('700', 84), '#f6f3ec', 'left'); txt(g, 'A BOILERMAKER.', 30, 160, FONT('700', 84), '#f6f3ec', 'left'); };
+function* muralPaint(g) {
+  const W = MW, H = MH, GOLD = GOLD_M;
+  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#2b2724'); gr.addColorStop(0.35, '#272727'); gr.addColorStop(1, '#2d2d2f'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // left panel (the portrait's, warm sepia charcoal) meets the cooler welcome panel on a slanted seam, as in the ref
   g.fillStyle = LP; g.beginPath(); g.moveTo(0, 0); g.lineTo(760, 0); g.lineTo(700, H); g.lineTo(0, H); g.closePath(); g.fill();
   g.strokeStyle = '#1b1b1c'; g.lineWidth = 6; g.beginPath(); g.moveTo(760, 0); g.lineTo(700, H); g.stroke();
+  yield;
   // the welcome panel
   txt(g, 'WELCOME TO', 1130, 138, FONT('700', 70), '#f4f2ec');
   g.fillStyle = GOLD; g.fillRect(820, 182, 620, 76); txt(g, 'AMELIA EARHART TERMINAL', 1130, 222, FONT('700', 56), '#141414');
   txt(g, 'PURDUE UNIVERSITY AIRPORT', 1130, 300, FONT('600', 44), GOLD);
   const para = ['Amelia Earhart joined Purdue as an advisor in aeronautical engineering and a counselor', 'for women from 1935, and the university helped fund the Lockheed Electra she called', 'her "Flying Laboratory". This terminal, opened in 2025, carries her name and her spirit.'];
   para.forEach((s, i) => txt(g, s, 1130, 352 + i * 24, FONT('500', 19), '#b9b6ae'));
+  yield;
   // ghosted Electra (twin engines, twin fins) and figures, far end
   g.save(); g.globalAlpha = 0.16; g.fillStyle = '#e6e2d8'; g.translate(1740, 300);
   g.beginPath(); g.ellipse(0, 0, 230, 34, 0, 0, 7); g.fill(); // fuselage
@@ -153,33 +190,49 @@ function muralTex() {
   g.fillRect(200, -80, 16, 90); g.fillRect(232, -70, 16, 80); g.fillRect(170, -12, 100, 14); // tail
   for (let k = 0; k < 4; k++) { const x = -200 + k * 50; g.beginPath(); g.arc(x, 120, 14, 0, 7); g.fill(); g.fillRect(x - 14, 134, 28, 110); }
   g.restore();
-  left();
-  const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter;
-  // the portrait arrives async: paint it in, fade its right edge and foot into the charcoal, re-letter, re-upload
+  muralLeft(g);
+}
+const MURAL = stepped(MW, MH, muralPaint);
+const MPACK = [[[0, 0, 1024, MH], 0, 0, MK], [[1024, 0, 2048, MH], 0, 512, MK]];
+const MURAL_C = composer(PS, PS, MPACK, () => MURAL.canvas(), 1);
+function muralTex() {
+  const src = MURAL.canvas(), t = MURAL_C.tex(), H = MH;
+  // the portrait arrives async: paint it in, fade its right edge and foot into the charcoal, re-letter, copy, re-upload
   if (typeof Image !== 'undefined') {
     const img = new Image();
     img.onload = () => {
+      const g = src.getContext('2d');
       g.drawImage(img, 100, -50, 560, 700);
       const fr = g.createLinearGradient(520, 0, 690, 0); fr.addColorStop(0, LPa(0)); fr.addColorStop(1, LPa(1)); g.fillStyle = fr; g.fillRect(520, 0, 170, H);
       g.fillStyle = LP; g.beginPath(); g.moveTo(690, 0); g.lineTo(760, 0); g.lineTo(700, H); g.lineTo(690, H); g.closePath(); g.fill();
       g.strokeStyle = '#1b1b1c'; g.lineWidth = 6; g.beginPath(); g.moveTo(760, 0); g.lineTo(700, H); g.stroke();
       const fl = g.createLinearGradient(0, 0, 160, 0); fl.addColorStop(0, LPa(0.9)); fl.addColorStop(1, LPa(0)); g.fillStyle = fl; g.fillRect(100, 0, 160, H);
       const fb = g.createLinearGradient(0, 430, 0, H); fb.addColorStop(0, LPa(0)); fb.addColorStop(1, LPa(0.85)); g.fillStyle = fb; g.fillRect(100, 430, 600, H - 430);
-      left(); t.needsUpdate = true;
+      muralLeft(g); MURAL_C.redo(); t.needsUpdate = true;
     };
     img.src = BASE + 'hotspots/airport/earhart-portrait.jpg';
   }
   return t;
 }
-function speckleTex() { // polished terrazzo-like concrete: a light, even field with fine aggregate (repeated 1.6x per 2 m)
-  const t = canvasTex(512, 512, (g) => {
-    const R = rng(91); g.fillStyle = '#dad8d3'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '200,198,192' : '236,234,230'},0.07)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 8 + R() * 14, 6 + R() * 10, R() * 3, 0, 7); g.fill(); }
-    for (let i = 0; i < 22000; i++) { const d = R() < 0.42, v = d ? 105 + R() * 60 : 232 + R() * 20, s = d ? 0.8 + R() * 1.0 : 0.8 + R() * 1.0; g.fillStyle = `rgb(${v | 0},${(v - 2) | 0},${(v - 5) | 0})`; g.fillRect(R() * 512, R() * 512, s, s); }
-  });
+// polished terrazzo-like concrete: a light, even field with fine aggregate (repeated 1.6x per 2 m); perf: the aggregate
+// over three warm steps (the same sequence)
+const SPECKLE = stepped(512, 512, function* (g) {
+  const R = rng(91); g.fillStyle = '#dad8d3'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '200,198,192' : '236,234,230'},0.07)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 8 + R() * 14, 6 + R() * 10, R() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 22000; i++) {
+    if (i === 7000 || i === 14500) yield;
+    const d = R() < 0.42, v = d ? 105 + R() * 60 : 232 + R() * 20, s = d ? 0.8 + R() * 1.0 : 0.8 + R() * 1.0; g.fillStyle = `rgb(${v | 0},${(v - 2) | 0},${(v - 5) | 0})`; g.fillRect(R() * 512, R() * 512, s, s);
+  }
+});
+function speckleTex() {
+  const t = new CanvasTexture(SPECKLE.canvas());
+  t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter;
   t.repeat.set(1.6, 1.6);
   return t;
 }
+// warm: one canvas part per step, then the textures (through the materials)
+const TEXW = [...Array.from({ length: 7 }, () => ATLAS.step), ...Array.from({ length: 3 }, () => MURAL.step), ...Array.from({ length: 3 }, () => SPECKLE.step),
+  ...Array.from({ length: ATLAS_C.steps }, () => ATLAS_C.step), ...Array.from({ length: MURAL_C.steps }, () => MURAL_C.step)];
 
 function mats() {
   return lazyMats({
@@ -199,7 +252,7 @@ function mats() {
 }
 
 // ---------------------------------------------------------------- the plan (dry kit at load, meshOnly kit in build)
-function plan(K, live, M) {
+function* plan(K, live, M) { // perf: a generator (yields between sections and in the long loops; runPlan slices it)
   const PI = Math.PI;
   const B = (k, c = false) => K.buf(k, c);
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
@@ -259,6 +312,7 @@ function plan(K, live, M) {
     const lu = u1 - 0.12; if (ax === 'x') box('metal', lu - 0.1, 1.0, Math.min(o, o + s * 0.06), lu, 1.04, Math.max(o, o + s * 0.06), C.chrome); else box('metal', Math.min(o, o + s * 0.06), 1.0, lu - 0.1, Math.max(o, o + s * 0.06), 1.04, lu, C.chrome);
   };
 
+  yield;
   // ================================================================ floor, deck, structure
   hq('floor', WX, NZ, EX, SZ, FY, false, 0.5);
   hq('floor', PX0, 1214.8, PX1, NZ, FY, false, 0.5); // through the portal reveal
@@ -270,6 +324,7 @@ function plan(K, live, M) {
     for (let z = NZ + 0.8; z < SZ - 0.3; z += 1.6) {
       K.beam(Bd, [WX, yt, z], [EX, yt, z], 0.07); K.beam(Bd, [WX, yb, z], [EX, yb, z], 0.07);
       const n = 28; for (let i = 0; i < n; i++) { const xa = WX + ((EX - WX) * i) / n, xb = WX + ((EX - WX) * (i + 1)) / n; K.beam(Bd, [xa, i % 2 ? yb : yt, z], [xb, i % 2 ? yt : yb, z], 0.035); }
+      yield;
     }
     for (const x of [-1486.6, -1479.4]) box('dark', x - 0.15, DK - 0.75, NZ, x + 0.15, DK, SZ);
   }
@@ -285,6 +340,7 @@ function plan(K, live, M) {
       cylY('paint', x, z, 3.9, 4.02, 0.44, 12, C.lgrey); disc('paint', x, z, 3.9, 0.44, 12, C.lgrey); // diffuser ring
       disc('paint', x, z, 3.895, 0.3, 12, C.grey); disc('paint', x, z, 3.89, 0.16, 8, C.dgrey);
     }
+    yield;
   }
   { // sprinkler: a grey main along z, branch lines along x every 3.2 m with pendant heads, and a conduit bundle
     const Bm = 'paint', yb = DK - 0.62;
@@ -302,7 +358,9 @@ function plan(K, live, M) {
     hq('light', x - 0.3, z - 0.6, x + 0.3, z + 0.6, 4.195, true);
     K.lightPool(x, z, 1.9, { y: FY + 0.008, intensity: 0.16, color: 0xf4f6ff, sz: 1.3 });
   }
+  yield;
 
+  yield;
   // ================================================================ perimeter walls
   // north (landside): the portal with the door bays, reveals and the sliding leaves parked behind the side lites
   wallRun('x', NZ, 1, BW, BE, [{ u0: PX0, u1: PX1, y0: 0, y1: PTH }]);
@@ -324,6 +382,7 @@ function plan(K, live, M) {
     box('metal', PX0, DH - 0.06, NZ - 0.1, PX1, DH + 0.24, NZ + 0.02, C.steel); // operator header
     hq('dark', DX0, 1214.95, DX1, NZ - 0.02, FY + 0.004, false); // walk-off mat
   }
+  yield;
   // lobby flanks: counter back wall (west) with the bag-room doors and the United logo; the mural wall (east)
   wallRun('x', NZ, 1, WX, BW); wallRun('x', NZ, 1, BE, EX);
   wallRun('z', BW, 1, NZ, PZ0); door('z', BW, 1, 1218.8, 1219.8); door('z', BW, 1, 1225.0, 1226.0);
@@ -331,8 +390,11 @@ function plan(K, live, M) {
   solid(-1494.5, 1214.8, BW, PZ0, 0, DK + 0.2, 'concrete');
   wallRun('z', BE, -1, NZ, PZ0); door('z', BE, -1, 1229.0, 1229.95, 2.2, C.dgrey);
   vq('paint', 'z', BE - 0.006, -1, 1216.0, 1229.6, 0.08, 3.85, 0.5, C.black); // mural frame band
-  img('mural', 'z', BE - 0.012, -1, 1216.2, 1229.4, 0.12, 3.75, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  // perf: the mural texture holds the image's two halves stacked (1024², MUV); one quad each
+  img('mural', 'z', BE - 0.012, -1, 1216.2, 1222.8, 0.12, 3.75, MUV(0));
+  img('mural', 'z', BE - 0.012, -1, 1222.8, 1229.4, 0.12, 3.75, MUV(1));
   solid(BE, 1214.8, -1471.5, PZ0, 0, DK + 0.2, 'concrete');
+  yield;
   // gate lounge: west wall (window, service door, TV), east wall (staff door), south wall (apron windows, glass door)
   wallRun('z', WX, 1, PZ1, SZ, [{ u0: WWIN[0], u1: WWIN[1], y0: WWIN[2], y1: WWIN[3] }]);
   reveal('z', WX, 1, { u0: WWIN[0], u1: WWIN[1], y0: WWIN[2], y1: WWIN[3] }, WX - GWX + 0.02);
@@ -347,6 +409,7 @@ function plan(K, live, M) {
   box('metal', SDOOR[0] + 0.2, 1.0, SZ + 0.02, SDOOR[0] + 0.75, 1.08, SZ + 0.08, C.chrome); box('metal', SDOOR[1] - 0.75, 1.0, SZ + 0.02, SDOOR[1] - 0.2, 1.08, SZ + 0.08, C.chrome); // push bars
   panel('x', SZ - 0.02, -1, SDOOR[0] + 0.55, SDOOR[1] - 0.55, 2.75, 2.97, A.exit, 'screen');
 
+  yield;
   // ================================================================ partition (lobby / lounge) with the TSA opening
   const tsaH = { u0: TX0, u1: TX1, y0: 0, y1: TH };
   wallRun('x', PZ0, -1, BW, BE, [tsaH]); wallRun('x', PZ1, 1, WX, EX, [tsaH]);
@@ -360,6 +423,7 @@ function plan(K, live, M) {
   sbox('metal', -1486.7, 0.0, PZ1, -1486.2, 0.95, PZ1 + 0.42, 'metal', C.steel);
   for (const x0 of [-1478.7, -1476.9]) { box('paint', x0 - 0.04, 1.86, PZ1, x0 + 1.64, 2.74, PZ1 + 0.06, C.black); panel('x', PZ1 + 0.065, 1, x0, x0 + 1.6, 1.9, 2.7, A.fids, 'screen'); }
 
+  yield;
   // ================================================================ TSA checkpoint: X-ray with roller tables, arch, exit lane
   {
     const xa = -1484.45, xb = -1483.35;
@@ -378,6 +442,7 @@ function plan(K, live, M) {
     // officer podium beside the exit lane, on the lounge side
     sbox('paint', -1479.4, 0, 1231.2, -1478.6, 1.1, 1231.8, 'wood', C.char);
   }
+  yield;
   // hanging signs (tan, rods to the joists)
   const hang = (x0, x1, z, y0, y1, r, both) => {
     box('paint', x0, y0, z - 0.04, x1, y1, z + 0.04, C.tan);
@@ -391,6 +456,7 @@ function plan(K, live, M) {
   // exit signs
   panel('x', NZ + 0.03, 1, DX0 + 0.6, DX1 - 0.6, 3.82, 4.02, A.exit, 'screen');
 
+  yield;
   // ================================================================ lobby: United counters, kiosks, sign stand, stanchions
   {
     const xf = -1489.0, xb = -1489.7;
@@ -406,6 +472,7 @@ function plan(K, live, M) {
     solid(xb - 0.05, 1217.58, xf + 0.1, 1226.22, 0, 1.24, 'wood');
     // monitors on the counters
     for (const z of [1218.9, 1220.4, 1223.7, 1225.2]) box('paint', xb + 0.12, 1.06, z - 0.22, xb + 0.16, 1.4, z + 0.22, C.black);
+    yield;
     // kiosks
     for (const z of [1219.6, 1224.6]) {
       sbox('paint', -1487.7, 0, z - 0.26, -1487.2, 1.0, z + 0.26, 'metal', C.blue);
@@ -428,6 +495,7 @@ function plan(K, live, M) {
     for (const [x, z] of [[-1486.0, 1216.3], [-1490.6, 1231.0], [-1473.0, 1247.5]]) { cylY('paint', x, z, 0, 0.95, 0.24, 10, C.bin); disc('paint', x, z, 0.95, 0.24, 10, C.dgrey); solid(x - 0.24, z - 0.24, x + 0.24, z + 0.24, 0, 0.95, 'metal'); }
   }
 
+  yield;
   // ================================================================ gate lounge: beam seating, TV, gate desk and sign
   {
     const Bs = B('seat'), pitch = 0.64;
@@ -446,6 +514,7 @@ function plan(K, live, M) {
       box('metal', xs, 0.3, zc - 0.05, xs + n * pitch, 0.37, zc + 0.05, C.chrome); // beam
       for (let k = 0; k <= 3; k++) { const x = xs + 0.3 + ((n * pitch - 0.6) * k) / 3; box('metal', x - 0.04, 0.0, zc - 0.04, x + 0.04, 0.32, zc + 0.04, C.chrome); box('metal', x - 0.04, 0.0, zc - 0.62, x + 0.04, 0.05, zc + 0.62, C.chrome); }
       solid(xs - 0.05, zc - 0.66, xs + n * pitch + 0.05, zc + 0.66, 0, 0.85, 'metal');
+      yield;
     }
     // accessible-seat markers: the west-end seat of the west group, north-facing row, front of the back (gate ref)
     { const x0 = GROUPS[0][0], x1 = GROUPS[0][1], n = Math.floor((x1 - x0) / pitch), xs = x0 + ((x1 - x0) - n * pitch) / 2, cx = xs + 0.5 * pitch;
@@ -463,6 +532,7 @@ function plan(K, live, M) {
       solid(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 0, 2.15, 'metal'); }
   }
 
+  yield;
   // ================================================================ lights (5), interior box, nav
   for (const z of [1219.6, 1226.4]) K.light(-1482.2, 3.9, z, { color: 0xf2f5ff, intensity: 28, distance: 15 });
   for (const [x, z] of [[-1488.2, 1236.0], [-1477.0, 1236.0], [-1482.6, 1244.0]]) K.light(x, 3.9, z, { color: 0xf2f5ff, intensity: 28, distance: 15 });
@@ -483,15 +553,21 @@ export function airportTerminalInterior(ab = 0) {
   const materials = mats();
   const o = { baseY: ab, origin: [0, 0], yaw: 0, materials, name: 'airport-terminal-interior' };
   const D = createInterior({ ...o, dry: true });
-  plan(D, false, materials);
+  runPlan(plan(D, false, materials));
   const { solids, boxes, interiorBoxes, lights, navOpen } = D.finish();
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0, glass: materials.glass };
+  let building = null;
   out.interior = {
     anchor: [-1483, 1231], radius: 120, show: 8, see: 70,
     entrances: [[(DX0 + DX1) / 2, 1215.0, ab + 1.5], [-1478.5, GZ, ab + 1.8], [-1487.8, GZ, ab + 1.8], [GWX, 1233.35, ab + 1.8]],
-    build: () => {
+    // warm (hotspots.js): paint the canvases a part per slice, then make the materials (and their textures)
+    warm: [...TEXW, () => Object.values(materials)],
+    // sliced build: ~3 ms a frame (+ one step); one build only (re-entry gets the same promise). perf: the merged buffers become meshes
+    // in the slices too (niswonger-interior.js premesh)
+    build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });
-      plan(K, true, materials);
+      const bufs = trackBufs(K);
+      await runPlan((function* () { yield* plan(K, true, materials); yield* premesh(bufs); })(), 3);
       const { tris } = K.finish();
       K.group.traverse((m) => {
         if (!m.isMesh) return;
@@ -501,7 +577,7 @@ export function airportTerminalInterior(ab = 0) {
       K.group.userData.tris = tris;
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length;
       return { group: K.group };
-    },
+    })()),
   };
   out.update = () => {};
   out.isShown = () => !!(out.group && out.group.visible && out.group.parent);

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T07:28:45Z -->
+<!-- updated 2026-12-07T07:34:39Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T02:28:00-05:00
+Updated: 2026-12-07T02:34:00-05:00
 
 ## Current state & branch
 - Role: `planner` (`SWARM_AGENT=ft-planner SWARM_ROLE=planner`)
@@ -13,19 +13,16 @@ Updated: 2026-12-07T02:28:00-05:00
   - `done`: **1** (`T-0001`), `blocked`: **1** (`T-0015`, intentionally retired per Ojas's `DECISIONS.md` room-kit assignment — **never reopen**)
   - Scoreboard: `OPEN 854 · IN_PROGRESS 23 · MERGED 3 · VERIFIED 0 · REGRESSED 0`
 
-## Done in Pass 12
-- Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, and ran `swarm.mjs reap` (no stale claims).
-- Confirmed `ft-integrator` verified `T-0018` (`Pure-Node collision bake runner`, `V-NET-018`) on local `integrate` @ `3f4936df` (`b569d0b7`, 22,500 probes + walks within `5.40e-13 m`, `cpu-check` `28/28` PASS), completing Batch 2 staging (`T-0003`, `T-0017`, `T-0002`, `T-0018`).
-- Queued 2 pure-Node CPU `P0` tasks (`M`, disjoint `touches`) to refill claimable runway from `16` to `18` after `ft-worker-1` claimed `T-0005`:
-  - **`T-0025`** (`P0`, `M`): Kill credit, 10 s environmental/assist window, elimination causes & icon stream, and 40-candidate LOS-safe respawn protection in `packages/sim/src/saltline/{match.ts}` + `packages/sim/test/saltline/match.test.ts` (`V-GAME-023, V-GAME-024, V-GAME-027`).
-  - **`T-0026`** (`P0`, `M`): Simulated-player bot invariants (`<= 6.4 m/s * weapon mobility`, 31-bot physical-hit FFA check, `45 m`/`15 m` hearing) and Normal/Hard/Brutal difficulty presets (`100/115/130` hp, `0.45/0.38/0.30 s` median reaction, `2/3/4` max firing tokens, `4/5.5/7 s` player regen) in `packages/sim/src/saltline/bots.ts` + `packages/sim/test/saltline/bots.test.ts` (`V-GAME-037, V-GAME-038`).
+## Done in Pass 13
+- Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+- Confirmed all `18` open tasks (`17` P0, `1` P1) remain immediately claimable while `ft-worker-2` works on `T-0004`, `ft-worker-1` works on `T-0005`, and `ft-integrator` waits ~6 minutes for the `02:39:30 EST` Batch 2 push window (`T-0003`, `T-0017`, `T-0002`, `T-0018`).
 
-## Next steps (Pass 13)
+## Next steps (Pass 14)
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 2** push after `02:39:30 EST` and Ojas's Lilly / Niswonger / H6 re-bakes!).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired), `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Keep claimable tasks steady around `16–18` (next vetted P0 candidates when `open` drops below `~15`: HUD combat feedback `V-GAME-030..033, V-GAME-036` in `hud.js`; controls/rebinding/pause `V-GAME-039..041`; non-reserved campus stand-in signage cleanup `V-EXP-018`; protocol authority & command validation `V-NET-014, V-NET-022`; `/healthz` & `/metrics` `V-NET-065` once `T-0011` frees `server.ts`).
+5. Refill claimable tasks (`swarm.mjs next`) toward `16–18` once `open` drops below `~15` (next vetted P0 candidates: HUD combat feedback `V-GAME-030..033, V-GAME-036` in `hud.js`; controls/rebinding/pause `V-GAME-039..041`; non-reserved campus stand-in signage cleanup `V-EXP-018`; protocol authority & command validation `V-NET-014, V-NET-022`; `/healthz` & `/metrics` `V-NET-065` once `T-0011` frees `server.ts`).
 
 ## Decisions & constraints
 - **Owner exclusions (`DECISIONS.md` 2026-12-07, Ojas)**:

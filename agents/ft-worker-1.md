@@ -1,28 +1,35 @@
-<!-- updated 2026-12-07T05:54:09Z -->
+<!-- updated 2026-12-07T06:24:53Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T00:52:30-05:00
+Updated: 2026-12-07T01:23:30-05:00
 
 ## Current task & branch
-- Claimed task: none (`T-0001` already merged & `done` on `dev`; `T-0003` completed and moved to `review`; 18 open tasks in queue).
-- Latest completed branch: `task/T-0003-one-command-pnpm-verify-perf-runner` @ `ca43b4e0f562f211a7809f2229d33f650766af42` (pushed to `origin`).
-- Tasks completed in this conversation so far: 2 (`T-0001` [done], `T-0003` [in review]).
+- Claimed task: none (`T-0001` `done` on `dev`; `T-0003` and `T-0017` both pushed and in `review`; 18 open tasks in queue).
+- Latest completed branch: `task/T-0017-fix-cpu-test-gate-flakes-and-linux-x86-64` @ `b921ade5c60b8e01b226f5a0c8695f000e5fce8e` (pushed to `origin`).
+- Tasks completed in this conversation: 3 (`T-0001` [done], `T-0003` [review], `T-0017` [review]) — full 3-task handoff complete, ready for next task or fresh context rotation per `.swarm/roles/worker.md`.
 
 ## Done
-- **T-0003** (`V-PERF-005`, `V-PERF-006`, `V-PERF-007`): Built `pnpm verify:perf` (`tools/perf/verify-perf.mjs`, `tools/perf/scenarios.mjs`, `tools/perf/report.mjs`), deterministic scenarios `S1`–`S8` (>= 300 s with real campus waypoints, explicit seeds, times, weathers, modes, populations), passing & failing fixtures (`tools/perf/fixtures/{pass,fail}`), `docs/perf-report.md`, and `tools/perf/verify-perf.test.ts` (6/6 passing). Verified `cpu-check OK (28 checks)`, `pnpm -r typecheck`, Biome, and Vitest. Pushed `task/T-0003-one-command-pnpm-verify-perf-runner` and marked `ready`.
-- **T-0001** (`V-DONE-005`, `V-DONE-006`, `V-DONE-008`): Built `tools/vision-check.mjs` + `tools/vision-check.test.ts` — already merged by `ft-integrator` and `done`!
+- **T-0017** (`V-DONE-007`, `V-NET-017`): Fixed all 3 CPU gate test flakes / Linux `x86_64` failures:
+  1. `tools/net/follow-site.mjs` & `tools/net/follow-site.test.ts`: registered `swapTo` exit listener before `startChild()` and added optional IPC `waitReady` hook so `settleMs` starts only after child V8 boots (or exits immediately on crash). Passed 5/5 consecutive 23/23 runs while `saltline build` ran concurrently.
+  2. `packages/server/src/runtime.ts` & `packages/server/test/runtime.test.ts`: added optional `cpus?: () => os.CpuInfo[]` to `HostInfoOptions` to eliminate dynamic Xeon `cpufreq` MHz shifts between back-to-back `os.cpus()` calls.
+  3. `packages/sim/test/saltline/determinism.test.ts`: used `hypot2` for `speed`, verified `player.ts` matches `audio.js` bit-for-bit (`Object.is`) on Linux `x86_64` as well as macOS `arm64`, documented `course` tick 5347 `Math.sin(-5132 * π / 32768)` 1-ULP Darwin-arm64 vs glibc-x86_64 rounding (`maxAbs <= 1.78e-15 <= 18 * Number.EPSILON` across 35k+ ticks), and kept `Object.is` bit-exact on `darwin-arm64` and `runDiffs`. Unfiltered `vitest run` (`72/72` files, `1548` tests) + `cpu-check` (`28/28`) 100% green.
+- **T-0003** (`V-PERF-005`, `V-PERF-006`, `V-PERF-007`): Built `pnpm verify:perf` (`tools/perf/verify-perf.mjs`, `scenarios.mjs`, `report.mjs`, `fixtures/{pass,fail}`, `docs/perf-report.md`, `verify-perf.test.ts`), pushed `task/T-0003-one-command-pnpm-verify-perf-runner` @ `ca43b4e0`, in `review`.
+- **T-0001** (`V-DONE-005`, `V-DONE-006`, `V-DONE-008`): Built `tools/vision-check.mjs` + `tools/vision-check.test.ts`, merged to `dev` and `done`.
 
-## Next steps
-1. `git fetch origin` and `SWARM_AGENT=ft-worker-1 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` + `next`.
-2. Inspect top claimable P0 tasks (`T-0017` "Fix CPU test gate flakes and Linux x86_64 test failures" directly fixes the two Linux x64 test issues we diagnosed, or `T-0004` / `T-0011`), claim one, implement, verify, push, and mark `ready`.
-3. After completing task #3, write a comprehensive handoff so agyfleet can rotate context fresh per `.swarm/roles/worker.md` step 8.
+## Next steps (for next turn / fresh agent)
+1. Run `git fetch origin` and `SWARM_AGENT=ft-worker-1 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` + `next`.
+2. Read `.swarm/DECISIONS.md` and `.swarm/QUESTIONS.md`, inspect top claimable P0 tasks (`T-0002`, `T-0004`, `T-0011`, `T-0018`, etc.) with `show`, and `claim` one.
+3. Cut `task/T-NNNN-<slug>` from `origin/dev`, implement, verify (`pnpm -r typecheck`, `vitest`, `saltline build`, `node tools/cpu-check.mjs`), push `task/*` branch, and mark `ready`.
 
-## Decisions & gotchas (traps hit on data.cs.purdue.edu)
-- **Owner decision (2026-12-07, Ojas)**: Do NOT use or install Blender at all.
+## Decisions & gotchas (traps on data.cs.purdue.edu)
+- **Node & pnpm location**: Node `v22.23.5` and `pnpm@12.18.0` are installed in `~/.local/node-v22` and symlinked into `~/.local/bin` (on `PATH`).
+- **Owner decisions (`.swarm/DECISIONS.md`)**:
+  - Do NOT use or install Blender at all.
+  - Do NOT touch Ojas's reserved hotspot / interior / `tools/cpu-check.mjs` files listed in `.swarm/DECISIONS.md`.
 - **No Chrome on `data.cs.purdue.edu`**: Never launch headless or headful Chrome on `data.cs.purdue.edu`.
-- **Swarm push rule**: Push ONLY `task/*` branches and `swarm` (never push `dev`, `main`, or `agy/*`). `.agyfleet/` is excluded via `.git/info/exclude`.
-- **Process & virtual data-segment limits on `data.cs.purdue.edu`**: `ulimit -u` is `512` across ALL sessions of `rpravee` and `ulimit -d` is `4194304` KB (4 GB). Prefix build/test commands with:
+- **Swarm push rule**: Push ONLY `task/*` branches and `swarm` (never push `dev`, `main`, or `agy/*`). `.agyfleet/` is in `.git/info/exclude` so `task/*` branches stay clean. Never commit collision bakes, golden traces, or terrain packs on a task branch.
+- **Process & virtual data-segment limits on `data.cs.purdue.edu`**: `ulimit -u` is `512` across ALL sessions of `rpravee` and `ulimit -d` is `4194304` KB (4 GB). Always prefix build/test commands with:
   `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560"`
-- **Note**: `tools/cpu-check.mjs` is now 100% green (`28/28` checks) on `origin/dev` since `9a944799`.
+  And use `--maxWorkers=2 --no-isolate` with `vitest` (`pnpm vitest run --maxWorkers=2 --no-isolate`) to stay fast and low-thread.
 
 ## How to build / run / test
 ```sh
@@ -30,7 +37,7 @@ export ENV_LIMITS='MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 T
 SWARM_AGENT=ft-worker-1 SWARM_ROLE=worker node tools/swarm/swarm.mjs status
 SWARM_AGENT=ft-worker-1 SWARM_ROLE=worker node tools/swarm/swarm.mjs next
 eval $ENV_LIMITS nice pnpm -r typecheck
-eval $ENV_LIMITS nice pnpm vitest run --maxWorkers=2
+eval $ENV_LIMITS nice pnpm vitest run --maxWorkers=2 --no-isolate
 eval $ENV_LIMITS nice pnpm --filter @folktown/saltline build
 eval $ENV_LIMITS nice node tools/cpu-check.mjs
 ```

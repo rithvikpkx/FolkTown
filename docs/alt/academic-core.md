@@ -75,7 +75,42 @@ Rounds: 1 tower too wide/squat, bell mansard flat, hip too prominent, brick satu
 
 Gaps: west façade, roof behind the cornice and the west sides of the mansards and tower are inferred (no west or aerial photos found); lancet tracery and gable trim simplified; stair layout from photos (OSM shows east steps only).
 
-### University Hall Student Commons interior (6 Dec, lazy)
+### University Hall interior from the plans (7 Dec, lazy)
+
+Supersedes the 6 Dec Commons below (its north-edge oak stair, north balcony, six columns and the closed end blocks are
+gone). Layout from the official floor plans (G/1/2, not committed) registered on the OSM outline; finishes from the two
+Commons renderings. Spec with plan/photo/inferred tags and the deviations: `reference/hifi-v2/interiors/univ/layout-spec.md`.
+
+- **Walk-in:** all three pavilion doors. East doors -> vestibules 1H03/1H04 -> iron-and-glass screens (open glass
+  leaves, hanging EXIT signs) -> cross corridors 1H01/1H06 -> the Student Commons (void, west aisle with the oak counter,
+  east aisle under the slat ceiling with the booths, north-east bay, glass huddle room 136, north-west lobby with the
+  elevator). West door -> stair 1S02 (13 + 11 risers, mid landing over the door) -> F2: west corridor 2H02 (glass
+  conference room 217, study alcove 213), north corridor 2H06, the Academy Overlook (booths, desks). Classroom 129 off
+  1H06 (whiteboard, 36 tablet chairs). Other rooms are closed oak doors with number plaques.
+- **Code:** `lib/alt-academic-core-univ-interior.js`: `UNIV_ROOMS` (room rectangles), `univShellSolids(RING)` (the
+  outline minus the rooms, merged into wall / floor / slab / roof solids; replaces the footprint prism and the old hand
+  solids), `UNIV_SEE` (the windows seen from inside; university-hall.js gives exactly those the see-through `glassC`),
+  `univPlan(K, dry)` (generator: dry pass = colliders, 8 lights, nav, containment at load; lazy pass = meshes in ~3 ms
+  slices), `univInteriorWarm()` (canvas textures and materials one step at a time, `interior.warm`).
+- **Colliders change** (shell, stair, partitions, furniture): needs a re-bake. `collision-fixes.json` has no
+  `university-hall` entry on dev 59e26882; run a fresh rect audit (world x -112..-78, z 200..249) after the bake.
+
+- **Numbers:** STRICT interior gate ok: 28 draws, 0 shadow, 26,452 tris, 8 lights, 6/7 own textures (10.7 MB),
+  worst build slice 3.5 ms, build 118 ms, no live breaches. interior-perf: inside 84 fps (p95 13.8 ms); approach 83.5
+  fps, worst frame 33.5 ms, 0 frames over 50 ms. saltline-check day (eager) and night (walk) 0 errors; cpu-check OK
+  (module built in 39 ms). Colliders: 261 solids, none coplanar with another (the old module had 97 coplanar
+  same-side face pairs, from the stair rails and the tower; all now inset 1 mm).
+- **Walk (capsule, colfix off):** both east doors -> screens -> 1H01/1H06 -> Commons; west door -> stair up (y 2.13 ->
+  4.68 -> 6.83) -> 2H02 -> conference 217 and alcove 213, and -> 2H06 -> Overlook; stair down and out the west door;
+  classroom 129 to its back wall; huddle 136 through its door. Pushes stop on their own side: Commons north wall
+  (z -2.48), east wall (x 8.43), balcony rail (x -3.74), vestibule screen (x 6.18).
+- **Shots:** `docs/alt/shots/academic-core/univ-int-{commons,commons-night,overlook,overlook2,screen,stair,classroom,f2west,huddle}.jpg`
+  (poses: `reference/hifi-v2/interiors/univ/poses.json`, world x/z; eye = height above the module base, floors at 1.9 / 6.6).
+- **Gaps:** no people or loose props; the G floor and the closed rooms are not built; finishes beyond the Commons
+  renderings are inferred; a neighbouring module's tree crown pokes through classroom 129's north ceiling (not this
+  module's geometry).
+
+### University Hall Student Commons interior (6 Dec, lazy; superseded)
 
 The 2025 renovation's two-storey Student Commons is enterable through the three pavilion doors (both east, NW). The plan is in `hotspots/lib/alt-academic-core-univ-interior.js` (`univPlan`, `univInteriorMats`, `UI`); a dry pass gives the colliders, 8 lights, 6 navOpen carves and the interior boxes at load, and the meshes are built on first approach (meshOnly kit, castShadow false): 20 meshes, 31.1k tris, about 450 ms in Chrome. `interiorFog: 0.25`.
 

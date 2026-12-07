@@ -108,6 +108,51 @@ Measured on 6 December, local build, line held to the rate given, each pair one 
 
 Not finished: these are numbers from this machine with Chrome's line throttle, which serves the site over HTTP/1.1; Vercel serves it over HTTP/2, where all the downloads share one connection. The hold should matter more there, not less, but it has not been measured on a real slow line. Known gap 112 has what is left.
 
+## Seventh combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
+
+This is `dev` (`1c302fb0`, world `3682c9e4…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**
+
+- **Plan-based hero interiors** (laid out from the official floor plans; the plans themselves are not committed):
+  - **Stanley Coulter** (SC, `?at=stanley-coulter`, `7775730d`): portal doors → airlock vestibule → bronze storefront → 6-step stair → south corridor → west leg → classrooms A and B. The shell is cut round 5 hollow rects. The west-strip maple moved off classroom A.
+  - **Wetherill** (WTHR, `?at=wetherill`, `40f2806e`, then the render-only nits `5b39266d`): lobby flights, Leighty Commons (molecule, display wall, Nobel niche), Catalyst Cafe, and Room 200 with its tiers and stage. Shell solids replace the footprint prism, and the interior-budget waiver is removed.
+- **The roomkit** (`ojas/roomkit` `acfb6801`):
+  - meeting tables are capped at 6 m; 16 rooms now get two tables end to end;
+  - B9: `worship` and `chancel` room types, so University Church gets pews, an open timber roof, a chancel platform and an altar.
+- **Render-only:**
+  - The HOVD nits (`acd2257a`): full-length portrait, dark rear-hall carpet, warmer walnut, see-through bronze glass, and a beamed stair-hall ceiling.
+  - The BRNG and ELLT nits (`0b4f6fef`): the drum-side dado, cream terrazzo and ashlar, and the stair-hall marble.
+  - perf `30cf434f`:
+    - armory, mackey and windsor each down to 8 real lights, with lightPool fakes;
+    - mackey textures 18 → 8;
+    - the cordova warm slice 17.6 → 8.9 ms;
+    - honors warm 10.9 → 5.6 ms.
+
+**It changes the colliders: the Collision bake has world id `779fe9cd…`** (sha256 `779fe9cd240e4cdc84e2abcbf3cb4e140f602fc3815a31b182c390bc885e13c9`; it was `3682c9e4…`).
+- Boxes 100,810 → 101,045; prisms 47,680 → 47,803; 14.3 MB gzipped.
+- All 40 rect audits were re-run on the final build, because the roomkit's shared code changed again. Two new rects were added: SC −128, 0, 64, 128 and WTHR 0, 64, 128, 128.
+- Only two modules' fixes changed:
+  - **wetherill:** the same front-step cheek fixes (2 drops, 4 adds), re-indexed to the new shell solids s73/s74.
+  - **world-univ-church:** 0/0/7 → 0/0/6.
+- Every other module is unchanged, including stanley-coulter's 5 exterior adds, hawkins 20 and meredith 95.
+
+- Capsule walks on the new bake:
+  - Regression walks: PMU, Hicks, Lilly, Birck, Niswonger, CL50, Rawls, Wang and Math. They match the sixth bake.
+  - Physics and Brown Chrome walks pass, with every push held. The Knoy walk test passes. `tools/plans/check.mjs` is OK.
+  - The verifier's walk of the bake is the gate for the push to `dev`.
+- Checks:
+  - `pnpm test`: 2,123 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, the same as on `dev`.
+  - Chrome `collision-bake.mjs --check`: current. `collision-bake-node.mjs --check`: passes, all 22,500 probes.
+  - The golden traces: campus re-recorded, `--check` current.
+  - `pnpm -r typecheck`; `cpu-check` on all the modules above (28 checks OK).
+  - The smoke checks: shooter, `?walk=1&tod=night`, and `?at=` stanley-coulter, wetherill, world-univ-church, hawkins, armory, mackey, windsor, cordova, honors, elliott, beering, hovde and stone-hall with `interiors=eager`. No console errors.
+
+Not in this bake, and planned for an eighth:
+- MSEE from the plans (`ojas/msee-plan`): it needs a re-bake, and a render-only threshold fix is pending.
+- KRCH (claimed).
+- The SC nits and the church nits (the chancel ceiling and the arched windows).
+- Multi-layout roomkit support.
+- perf's next batch: dsai, trec, union and the 7-texture modules.
+
 ## Sixth combined bake, 7 December 2026 (Ojas's local swarm, branch `ojas/land`): ON DEV, NOT ON MAIN
 
 This is `dev` (`2fc31d23`, world `666f6c1a…`) plus the work below, absorbed on `ojas/land` and re-baked once. Each piece passed a verifier before it was absorbed. **When `dev` goes to `main`, the release server must be deployed with it.**

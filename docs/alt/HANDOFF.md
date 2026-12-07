@@ -1,6 +1,14 @@
 # Handoff: `high-fidelity-alternate` coordinator
 
 > [!IMPORTANT]
+> **7 Dec 2026, seventh combined bake: `dev` = `1c302fb0` plus:**
+> - the plan-based Stanley Coulter and Wetherill interiors, the latter with its nits;
+> - roomkit `acfb6801`: B9 church pews and chancel, and the 6 m meeting-table cap;
+> - render-only HOVD, BRNG and ELLT nits;
+> - perf `30cf434f`: lights and textures for armory, mackey, windsor, cordova and honors.
+>
+> **Re-baked to world id `779fe9cd…` (was `3682c9e4…`).** All 40 audit rects were re-run; only the wetherill and world-univ-church fixes changed. Next bake: MSEE, KRCH, the SC and church nits. When `dev` goes to `main`, deploy the release server with it. See `docs/build-status.md` ("Seventh combined bake").
+>
 > **7 Dec 2026, sixth combined bake: `dev` = `2fc31d23` plus the plan-based ELLT, UNIV (with its nits), ME, BRNG and HOVD interiors; the roomkit up to `77b34a9a`; and the render-only Meredith South atlas and Ford Dining perf.**
 > - **Roomkit:** B6 (TSS, BCC, Cov Curtain, Cov Lyle), the furniture fix, B7 (FST east/west/central, Hagle), no coplanar collider faces, and B8 (University Church, Hort greenhouse, Schwartz Tennis).
 > - **Re-baked to world id `3682c9e4…` (was `666f6c1a…`).** `collision-fixes.json` was spliced per module from fresh raw rect audits, and the campus golden trace was re-recorded.

@@ -7,9 +7,9 @@ vision: [V-ID-001, V-ID-002, V-ID-006, V-ID-007]
 needs_gpu: false
 touches: [packages/saltline/src/ui/idcard.js, packages/saltline/src/ui/device-token.js, packages/saltline/src/ui/idcard.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T12:24:58Z
+heartbeat: 2026-12-07T12:24:58Z
 attempts: 0
 branch: 
 sha: 
@@ -56,3 +56,6 @@ Implement the persistent device identity token, deterministic `#NNNN` player tag
 
 - Server SQLite profile store (`V-ID-003` / `V-OPS-017`, planned as a separate server task).
 - Webcam 3D selfie reconstruction (`V-ID-009` / `V-ID-010`).
+
+## Notes / handoff
+- 2026-12-07T12:24:58Z ft-worker-1: claimed

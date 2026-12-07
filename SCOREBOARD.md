@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 57 in progress · 0 regressed · 797 open
+**0 / 880 VERIFIED** · 26 merged · 61 in progress · 0 regressed · 793 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -145,13 +145,13 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-039 | P0 | Default controls | IN_PROGRESS | T-0031 | 2026-12-07 |  |
 | V-GAME-040 | P0 | Options and rebinding | IN_PROGRESS | T-0031 | 2026-12-07 |  |
 | V-GAME-041 | P0 | Pausing | IN_PROGRESS | T-0044 | 2026-12-07 |  |
-| V-ID-001 | P0 | Device token | OPEN |  | 2026-12-07 |  |
-| V-ID-002 | P0 | Player names | OPEN |  | 2026-12-07 |  |
+| V-ID-001 | P0 | Device token | IN_PROGRESS | T-0013 | 2026-12-07 |  |
+| V-ID-002 | P0 | Player names | IN_PROGRESS | T-0013 | 2026-12-07 |  |
 | V-ID-003 | P0 | Profile store | IN_PROGRESS | T-0023 | 2026-12-07 |  |
 | V-ID-004 | P1 | Moving to another device | OPEN |  | 2026-12-07 |  |
 | V-ID-005 | P1 | Offline profile | OPEN |  | 2026-12-07 |  |
-| V-ID-006 | P0 | ID card contents | OPEN |  | 2026-12-07 |  |
-| V-ID-007 | P0 | Editing the card | OPEN |  | 2026-12-07 |  |
+| V-ID-006 | P0 | ID card contents | IN_PROGRESS | T-0013 | 2026-12-07 |  |
+| V-ID-007 | P0 | Editing the card | IN_PROGRESS | T-0013 | 2026-12-07 |  |
 | V-ID-008 | P1 | Where the card appears | OPEN |  | 2026-12-07 |  |
 | V-ID-009 | P1 | Selfie capture | OPEN |  | 2026-12-07 |  |
 | V-ID-010 | P1 | Head reconstruction in the browser | OPEN |  | 2026-12-07 |  |

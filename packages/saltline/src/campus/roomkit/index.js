@@ -105,7 +105,7 @@ export function roomkit(K, L, o = {}) {
       let autoSt = null;
       if (opts.auto) {
         if (!rec.doors.length) rec.doors.push(...exitsFromLayout(L, F.toW, FY, CY));
-        const d = dropCovered(h, rings, { yTop: FY + 0.6, yTopBox: baseY + FY + 0.6 });
+        const d = dropCovered(h, rings, { yTop: baseY + FY + 0.6, yTopBox: baseY + FY + 0.6 }); // solids/boxes carry world y (terrainAware) or module y with baseY 0
         h.solids = d.solids;
         h.boxes = d.boxes;
         opts = { ...opts, covers: [...(opts.covers || []), ...d.dropped, ...rings] };
@@ -208,7 +208,9 @@ export function roomkit(K, L, o = {}) {
       };
       h.interior = interior;
       if (opts.auto) {
-        // the entrances, cut through whatever the module drew there (sill kept: the cut starts 2 cm up)
+        // the entrances, cut through whatever the module drew there (sill kept: the cut starts 2 cm up). cutApertures and the
+        // stoop mesh live in the group frame: terrainAware modules sit the group at baseY, so take its position off
+        const gp = h.group.position;
         const aps = P.exits.map((d) => {
           const w = (u, o) => D.toW(...P.P(d.s, u, o)),
             a = w(d.u0, 0),
@@ -217,7 +219,7 @@ export function roomkit(K, L, o = {}) {
             mi = w((d.u0 + d.u1) / 2, 1),
             len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
           return {
-            c: [m[0], baseY + d.y0 + 0.02, m[1]],
+            c: [m[0] - gp.x, baseY + d.y0 + 0.02 - gp.y, m[1] - gp.z],
             u: [(b[0] - a[0]) / len, (b[1] - a[1]) / len],
             n: [mi[0] - m[0], mi[1] - m[1]],
             hu: len / 2,
@@ -230,7 +232,10 @@ export function roomkit(K, L, o = {}) {
         // a raised ground floor: steps up to each entrance (opts.grade: the ground there above the module base)
         if (opts.stoops !== false) {
           const st = stoops(P.exits, P, D.toW, { FY, baseY, grade: opts.grade || 0 });
-          if (st.mesh) h.group.add(st.mesh);
+          if (st.mesh) {
+            st.mesh.position.set(-gp.x, -gp.y, -gp.z);
+            h.group.add(st.mesh);
+          }
           h.solids.push(...st.solids);
           autoSt.stoops = st.solids.length;
         }

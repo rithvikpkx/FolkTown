@@ -19,8 +19,8 @@ import {
   drawPiece,
   FRAME,
   lin,
-  NY,
   NX,
+  NY,
   NZ,
   PX,
   PY,
@@ -45,7 +45,9 @@ const FSCALE = { vct: 1 / 1.22, wood: 1 / 1.2, carpet: 1 };
 const LIT = new Set(['corridor', 'lobby', 'lounge']);
 const NOTROFFER = new Set(['stair', 'lift', 'mechanical', 'worship', 'chancel']);
 const TIMBER = lin(0x6b4a32),
-  BEAM = lin(0x4a3222);
+  BEAM = lin(0x4a3222),
+  WINFRAME = lin(0xe8e2d4),
+  SILL = lin(0xd8cfb6);
 
 /**
  * @param K   interior-kit (createInterior)
@@ -82,6 +84,14 @@ export function* plan(K, P, o = {}) {
       x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
     if (x[0] * n[0] + x[1] * n[1] + x[2] * n[2] >= 0) B.q(a, b, c, d, 1, 1, uvs, col);
     else B.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col);
+  };
+  /** triangle facing n */
+  const tn = (B, a, b, c, n, col) => {
+    const e = sub(b, a),
+      f = sub(c, a),
+      x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    if (x[0] * n[0] + x[1] * n[1] + x[2] * n[2] >= 0) B.tri(a, b, c, [0, 0], [0, 0], [0, 0], col);
+    else B.tri(a, c, b, [0, 0], [0, 0], [0, 0], col);
   };
   const P3 = (s, t, o, y) => [
     s.a[0] + s.u[0] * t + s.n[0] * o,
@@ -517,6 +527,58 @@ export function* plan(K, P, o = {}) {
           K.lightPool(x, z, 2.2, { y: FY + 0.012, intensity: 0.2, seg: 8, color: 0xffe2bc });
         }
       }
+      // tall side windows (prep hall.wins, the facade's): a glowing pane (a round head: a fan of 8) just off the wall, a
+      // cream frame strip round it, a mullion between columns, transoms at the rows, a stone sill
+      for (const w of rm.hall.wins) {
+        const n = ax === 0 ? [-w.sg, 0, 0] : [0, 0, -w.sg],
+          v0 = w.v - w.sg * 0.03,
+          v1 = w.v - w.sg * 0.045,
+          r = w.arch ? w.w / 2 : 0,
+          ys = w.y1 - r,
+          l0 = w.l - w.w / 2,
+          l1 = w.l + w.w / 2,
+          fw = 0.09,
+          arc = (vv, rr, a) => pt(vv, w.l + rr * Math.cos(a), ys + rr * Math.sin(a)),
+          head = (dl) => (r ? ys + Math.sqrt(Math.max(0, r * r - dl * dl)) : w.y1),
+          bar = (a0, a1, y0, y1) =>
+            qn(FU, pt(v1, a0, y0), pt(v1, a1, y0), pt(v1, a1, y1), pt(v1, a0, y1), n, WINFRAME);
+        qn(LI, pt(v0, l0, w.y0), pt(v0, l1, w.y0), pt(v0, l1, ys), pt(v0, l0, ys), n);
+        bar(l0 - fw, l0, w.y0, ys);
+        bar(l1, l1 + fw, w.y0, ys);
+        if (r)
+          for (let k = 0; k < 8; k++) {
+            const a0 = (Math.PI * k) / 8,
+              a1 = (Math.PI * (k + 1)) / 8;
+            tn(LI, pt(v0, w.l, ys), arc(v0, r, a0), arc(v0, r, a1), n);
+            qn(
+              FU,
+              arc(v1, r, a0),
+              arc(v1, r, a1),
+              arc(v1, r + fw, a1),
+              arc(v1, r + fw, a0),
+              n,
+              WINFRAME,
+            );
+          }
+        else bar(l0 - fw, l1 + fw, w.y1, w.y1 + fw);
+        for (let k = 1; k < w.cols; k++) {
+          const lm = l0 + (w.w * k) / w.cols;
+          bar(lm - 0.03, lm + 0.03, w.y0, head(lm - w.l));
+        }
+        for (const t of w.rows) {
+          const y = w.y0 + (w.y1 - w.y0) * t;
+          if (y > ys) continue;
+          bar(l0, l1, y - 0.03, y + 0.03);
+        }
+        aab(
+          FU,
+          R2(...(w.sg > 0 ? [w.v - 0.16, w.v] : [w.v, w.v + 0.16]), l0 - fw, l1 + fw),
+          w.y0 - 0.1,
+          w.y0,
+          SILL,
+          ALL,
+        );
+      }
       yield;
     }
 
@@ -613,21 +675,56 @@ export function* plan(K, P, o = {}) {
             troffers++;
           }
       }
-      // a chancel: four downlights over its platform and a pool of light on it (no troffer grid in a sanctuary)
+      // a chancel: four downlights over its platform and a pool of light on it (no troffer grid in a sanctuary); where a
+      // hall's open roof runs on over it (prep underHall) a pendant drum on a rod to the timber ceiling instead
       const dais = rm.t === 'chancel' && rm.furn?.find((p) => p.y0 === 0 && p.y1 === 0.18);
       if (dais) {
         const q = dais.b,
           cx = (q[0] + q[2]) / 2,
           cz = (q[1] + q[3]) / 2,
           hx = (q[2] - q[0]) / 4,
-          hz = (q[3] - q[1]) / 4;
-        for (const [x, z] of [
+          hz = (q[3] - q[1]) / 4,
+          H = rm.underHall?.hall;
+        for (const [x0, z0] of [
           [cx - hx, cz - hz],
           [cx + hx, cz - hz],
           [cx - hx, cz + hz],
           [cx + hx, cz + hz],
-        ])
-          quadUp(LI, [x - 0.15, z - 0.15, x + 0.15, z + 0.15], CY - 0.012, undefined, 1, -1);
+        ]) {
+          // under the open roof or within 0.3 m of it (then moved 0.3 m in, clear of the band over the apse arch)
+          const hr = H?.rects.find(
+            (r) =>
+              r[2] - r[0] > 0.8 &&
+              r[3] - r[1] > 0.8 &&
+              x0 > r[0] - 0.3 &&
+              x0 < r[2] + 0.3 &&
+              z0 > r[1] - 0.3 &&
+              z0 < r[3] + 0.3,
+          );
+          if (hr) {
+            const x = Math.max(hr[0] + 0.3, Math.min(hr[2] - 0.3, x0)),
+              z = Math.max(hr[1] + 0.3, Math.min(hr[3] - 0.3, z0)),
+              v = H.ax === 0 ? x : z,
+              top = H.HY + H.rise * Math.max(0, 1 - Math.abs(v - H.vr) / H.half);
+            aab(
+              LI,
+              [x - 0.2, z - 0.2, x + 0.2, z + 0.2],
+              FY + 4.2,
+              FY + 4.65,
+              undefined,
+              ALL & ~PY,
+            );
+            aab(
+              FU,
+              [x - 0.015, z - 0.015, x + 0.015, z + 0.015],
+              FY + 4.65,
+              top,
+              RAIL,
+              PX | NX | PZ | NZ,
+            );
+          } else
+            quadUp(LI, [x0 - 0.15, z0 - 0.15, x0 + 0.15, z0 + 0.15], CY - 0.012, undefined, 1, -1);
+        }
         K.lightPool(cx, cz, Math.min(3, Math.max(hx, hz) * 1.6), {
           y: FY + 0.192,
           intensity: 0.22,
@@ -742,10 +839,9 @@ export function* plan(K, P, o = {}) {
       );
     }
     for (const m of P.L.mass) K.interior({ x0: m[0], z0: m[1], x1: m[2], z1: m[3] }, FY - 0.2, CY);
-    for (const rm of halls) {
-      const f = rm.fit;
-      K.interior({ x0: f[0], z0: f[1], x1: f[2], z1: f[3] }, CY, rm.hall.HY + rm.hall.rise);
-    }
+    for (const rm of halls)
+      for (const f of rm.hall.boxes)
+        K.interior({ x0: f[0], z0: f[1], x1: f[2], z1: f[3] }, CY, rm.hall.HY + rm.hall.rise);
     for (const d of exits) {
       const s = d.s,
         c = (d.u0 + d.u1) / 2,

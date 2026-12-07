@@ -23,6 +23,7 @@ const TOP = 10, TT = 16.5; // nave eave, tower shaft top
 const PX0 = 329.6, PX1 = 341.9, PZ0 = 146.2, PZ1 = 150.2, CX = (PX0 + PX1) / 2; // portico floor
 const COLS = [330.6, 334.2, 337.8, 341.4], CZ = 149.4, CR = 0.5;
 const STEPS = [0, 1, 2, 3].map((i) => ({ x0: 328.5, x1: 343, z0: PZ1, z1: PZ1 + 0.6 * (i + 1), top: 0.8 - 0.2 * i }));
+const ARCHED = { y0: 2.6, y1: 8.4, w: 1.5, arch: true, cols: 2, rows: [0.33, 0.66] };
 const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 export async function build() {
@@ -35,7 +36,7 @@ export async function build() {
     dark: flat('#1d2024', { rough: 0.9 }),
   };
   const side = (c) => Math.abs(c.f.n[0]) > 0.9, front = (c) => c.f.n[1] > 0.9;
-  const arched = { y0: 2.6, y1: 8.4, w: 1.5, arch: true, cols: 2, rows: [0.33, 0.66], sillBuf: 'stone', blinds: 0, tint: [0.32, 0.34, 0.36] };
+  const arched = { ...ARCHED, sillBuf: 'stone', blinds: 0, tint: [0.32, 0.34, 0.36] };
   const h = building('world-univ-church', {
     mats: M,
     far: { wall: '#86392b', win: '#2a2f35', frame: '#d9d0bb', bay: 4.2, storey: 5, ww: 1.4, wh: 4.2, sill: 2.6 },
@@ -136,5 +137,12 @@ export async function build() {
     K.box(B.dark, tx - 0.45, yd + 12.9, tz - 0.04, tx + 0.45, yd + 12.98, tz + 0.04);
   }, { solids });
   // room-kit ground floor from the FMS plan (auto mode): the middle-bay (bay 2) portico door opens onto the nave floor (y 1.0)
-  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false });
+  // the nave's arched windows (the style above: 9 bays down each side) go on the interior's hall walls too
+  const nb = Math.round((NAVE[2][1] - NAVE[0][1]) / 4.2), bw = (NAVE[2][1] - NAVE[0][1]) / nb, hallWins = [];
+  for (let i = 0; i < nb; i++) {
+    const z = NAVE[0][1] + (i + 0.5) * bw;
+    if (z > 126 && z < 137.5) hallWins.push({ c: [NAVE[1][0], z], ...ARCHED });
+    if (z > 113 && z < 137.5) hallWins.push({ c: [NAVE[0][0], z], ...ARCHED });
+  }
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(r, { auto: true, stoops: false, hallWins });
 }

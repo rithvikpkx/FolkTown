@@ -38,7 +38,7 @@ Lib: `packages/saltline/src/campus/hotspots/lib/alt-academic-core-math-interior.
 
 ## Budgets (measured)
 
-See the perf section of `reference/hifi-v2/interiors/math/layout-spec.md`.
+See the Budgets section of `reference/hifi-v2/interiors/math/layout-spec.md` (gate STRICT ok: 17 draws, 17,846 tris, 7 lights, 6 own textures, slice ≤3.5 ms).
 
 ## Shots
 

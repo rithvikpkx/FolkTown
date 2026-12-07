@@ -72,7 +72,20 @@ Tags: **photo** = seen in a photo; **plan** = from the floor plan or the seating
 ## Budgets
 
 The targets are ≤40 draws, ≤150k tris, ≤8 lights, ≤6 own textures of ≤1024 px, no interior shadows, and build slices
-≤4 ms. Measured results are in the perf section below.
+≤4 ms.
+
+| Measure | Result |
+|---|---|
+| Draws / tris | 17 / 17,846 (seats 2 instanced draws, 181 seats) |
+| Lights | 7 interior lamps (no real lights, 0 shadow draws) |
+| Own textures | 6, ≤1024 px (terrazzo 512, carpet / acoustic / block 256, sign atlas 1024×512, oak 512), ~6.3 MB |
+| Dry pass (eager colliders) | 98 solids, 62 boxes, 6 interior boxes, 7 lights, 9 nav openings |
+| Gate (`interior-budget.mjs math`, STRICT) | ok: slice sync / lamp / slice / tail / warm 3.5 / 0.2 / 0 / 1.2 / 2.5 ms, lazy build 88 ms, first show worst 38 ms |
+| Warm list | `mathWarm()`: terrazzo in 5 steps, the atlas in 11 (3 font primes, 3 boards, slide, directory, EXIT, flyers, signs), then the materials; every step ≤ ~4 ms in headless Chrome |
+| interior-perf (M5, 2-slot load) | 17 meshes, 7 lights, lazy; p95 with / without the interior 33.4 / 32.6 ms at 400 m, 33.7 / 33.6 at 200, 32.1 / 31.8 at 100, 33.7 / 32.9 at 50, 31.3 / 29.5 at 20; inside 42 fps (vsync-bound page under load); approach 26 s: worst 52.7 ms, 6 frames over 50 ms, 1 new program (an earlier run on 652c41a6: worst 38 ms, 0 over 50, 0 new programs) |
+
+The chalkboard and slide text use Latin-1 glyphs only (`x -> 0`, `integral`, `^5`): a glyph missing from the primary font
+costs a ~40 ms font fallback on first use, which would break the slice budget.
 
 ## Matched pose
 

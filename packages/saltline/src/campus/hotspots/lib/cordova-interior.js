@@ -37,17 +37,31 @@ const DGLASS = [0.02, 0.026, 0.032], CYAN = [0.1, 0.45, 0.6], RED = [0.6, 0.03, 
 const HOLD = [[0.75, 0.05, 0.03], [0.03, 0.22, 0.75], [0.85, 0.62, 0.02], [0.05, 0.5, 0.1], [0.8, 0.2, 0.5], [0.02, 0.02, 0.02], [0.9, 0.35, 0.02], [0.6, 0.15, 0.75], [0.85, 0.85, 0.8]];
 
 // ---------- code-drawn textures ----------
-function floorTex() { // polished cream terrazzo (rw-24965997414): warm matrix, grey / tan / black chips, divider strips every 2.4 m (1024 px = 2.4 m)
+// polished cream terrazzo (rw-24965997414): warm matrix, grey / tan / black chips, divider strips every 2.4 m (1024 px = 2.4 m).
+// Painted in two warm steps (one was the module's ~15 ms build-slice spike): half() = matrix + the first half of the chips,
+// tex() = the rest + the texture (calls half() itself if the warm never ran); same rng sequence, same pixels as one pass.
+function floorPainter() {
   const c = cv(1024, 1024), g = c.getContext('2d'), R = rng(31);
-  g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 70; i++) { const t = R(); g.fillStyle = t < 0.5 ? 'rgba(214,204,182,0.18)' : 'rgba(246,242,230,0.2)'; g.beginPath(); g.ellipse(R() * 1024, R() * 1024, 40 + R() * 140, 30 + R() * 90, R() * 3, 0, 6.3); g.fill(); }
   const chips = ['#8f897e', '#b8ad99', '#5e5952', '#2a2826', '#cdc2ab', '#9c907a', '#dcd2bb', '#a4a29c'];
-  for (let i = 0; i < 9000; i++) { const r = 0.7 + R() * R() * 3.4; g.globalAlpha = 0.35 + R() * 0.5; g.fillStyle = chips[(R() * chips.length) | 0]; g.beginPath(); g.ellipse(R() * 1024, R() * 1024, r, r * (0.5 + R() * 0.5), R() * 3, 0, 6.3); g.fill(); }
-  g.globalAlpha = 1; g.fillStyle = 'rgba(150,138,112,0.55)'; g.fillRect(0, 0, 1024, 2); g.fillRect(0, 0, 2, 1024);
-  return rep(ctex(c), 1 / 2.4);
+  let i = -1, tex = null;
+  const chipsTo = (n) => { for (; i < n; i++) { const r = 0.7 + R() * R() * 3.4; g.globalAlpha = 0.35 + R() * 0.5; g.fillStyle = chips[(R() * chips.length) | 0]; g.beginPath(); g.ellipse(R() * 1024, R() * 1024, r, r * (0.5 + R() * 0.5), R() * 3, 0, 6.3); g.fill(); } };
+  const half = () => {
+    if (i >= 0) return;
+    g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, 1024, 1024);
+    for (let k = 0; k < 70; k++) { const t = R(); g.fillStyle = t < 0.5 ? 'rgba(214,204,182,0.18)' : 'rgba(246,242,230,0.2)'; g.beginPath(); g.ellipse(R() * 1024, R() * 1024, 40 + R() * 140, 30 + R() * 90, R() * 3, 0, 6.3); g.fill(); }
+    i = 0; chipsTo(4500);
+  };
+  return {
+    half,
+    tex: () => (tex ??= (() => {
+      half(); chipsTo(9000);
+      g.globalAlpha = 1; g.fillStyle = 'rgba(150,138,112,0.55)'; g.fillRect(0, 0, 1024, 2); g.fillRect(0, 0, 2, 1024);
+      return rep(ctex(c), 1 / 2.4);
+    })()),
+  };
 }
 function rockTex() { // dark grey sculpted climbing-wall panels (rw-25070524024), 3 m tile
-  const c = cv(512, 512), g = c.getContext('2d'), R = rng(57);
+  const c = cv(512, 512), g = c.getContext('2d', { willReadFrequently: true }), R = rng(57);
   g.fillStyle = '#625e58'; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 900; i++) { const l = R() < 0.5 ? 60 + R() * 40 : 110 + R() * 50; g.fillStyle = `rgba(${l | 0},${(l * 1.01) | 0},${(l * 1.03) | 0},0.22)`; g.beginPath(); g.ellipse(R() * 512, R() * 512, 6 + R() * 38, 4 + R() * 22, R() * 3, 0, 6.3); g.fill(); }
   g.strokeStyle = 'rgba(25,26,28,0.55)'; g.lineWidth = 2;
@@ -57,7 +71,7 @@ function rockTex() { // dark grey sculpted climbing-wall panels (rw-25070524024)
   return rep(ctex(c), 1 / 3);
 }
 function rockNrm() { // relief normal map for the sculpted panels (same 3 m tile): blob heights + crack grooves + panel joints -> central-difference normals
-  const N = 256, c = cv(N, N), g = c.getContext('2d'), R = rng(58);
+  const N = 256, c = cv(N, N), g = c.getContext('2d', { willReadFrequently: true }), R = rng(58);
   g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 300; i++) {
     const x = R() * N, y = R() * N, rx = 5 + R() * R() * 46, ry = rx * (0.4 + R() * 0.6), a = R() * 3, up = R() < 0.62, l = up ? 255 : 0, al = 0.12 + R() * 0.3;
@@ -78,7 +92,7 @@ function rockNrm() { // relief normal map for the sculpted panels (same 3 m tile
   return rep(ctex(c, false), 1 / 3);
 }
 function cmuTex() { // painted CMU, 0.4 x 0.2 m blocks, running bond (512 px = 3.2 m)
-  const c = cv(512, 512), g = c.getContext('2d'), R = rng(23);
+  const c = cv(512, 512), g = c.getContext('2d', { willReadFrequently: true }), R = rng(23);
   g.fillStyle = '#b8b4ab'; g.fillRect(0, 0, 512, 512);
   for (let r = 0; r < 16; r++) for (let x = -(r % 2) * 32; x < 512; x += 64) { const t = 208 + Math.round((R() - 0.5) * 10); g.fillStyle = `rgb(${t},${t - 2},${t - 7})`; g.fillRect(x + 2, r * 32 + 2, 60, 28); }
   const im = g.getImageData(0, 0, 512, 512), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0);
@@ -588,17 +602,22 @@ function* plan(K, live, ctx) { // world: a generator (yields between sections), 
  * corner), e (fE unit direction), LE1, rs0, rs1, cols: [[s, d]] the shell's full-height columns }.
  */
 export function cordovaInterior({ brick, ctx }) {
+  // canvas textures as their own warm steps (each <= ~5 ms; the rock getter used to paint both rock canvases in one), and
+  // one CMU canvas for both CMU materials
+  const fl = floorPainter();
+  let rk = null, rn = null, cm = null;
+  const rockMap = () => (rk ??= rockTex()), rockNormal = () => (rn ??= rockNrm()), cmuMap = () => (cm ??= cmuTex());
   const materials = lazyMats({
-    floor: () => S({ map: floorTex(), roughness: 0.14, metalness: 0.02, envMapIntensity: 1.3, name: 'corec_int_tile' }),
+    floor: () => S({ map: fl.tex(), roughness: 0.14, metalness: 0.02, envMapIntensity: 1.3, name: 'corec_int_tile' }),
     paint: () => S({ vertexColors: true, roughness: 0.85, name: 'corec_int_paint' }),
     gloss: () => S({ vertexColors: true, roughness: 0.3, metalness: 0.08, name: 'corec_int_gloss' }),
     brick: () => brick,
     silver: () => S({ color: 0xc9ccd0, metalness: 0.85, roughness: 0.28, name: 'corec_int_silver' }),
     glass: () => clearArchGlassMaterial({ tint: 0xd2e2e8, minAlpha: 0.08, maxAlpha: 0.6, name: 'corec_int_glass' }),
     perf: () => S({ color: 0xb4b8bc, metalness: 0.55, roughness: 0.42, alphaMap: perfTex(), transparent: true, depthWrite: false, name: 'corec_int_perf' }),
-    rock: () => S({ map: rockTex(), normalMap: rockNrm(), normalScale: new Vector2(2.2, 2.2), roughness: 0.92, name: 'corec_int_rock' }),
-    cmu: () => S({ map: cmuTex(), roughness: 0.9, name: 'corec_int_cmu' }),
-    cmug: () => S({ map: cmuTex(), color: 0x8c8b88, roughness: 0.95, name: 'corec_int_cmu_grey' }), // split-face grey parapet (rw-25070524024)
+    rock: () => S({ map: rockMap(), normalMap: rockNormal(), normalScale: new Vector2(2.2, 2.2), roughness: 0.92, name: 'corec_int_rock' }),
+    cmu: () => S({ map: cmuMap(), roughness: 0.9, name: 'corec_int_cmu' }),
+    cmug: () => S({ map: cmuMap(), color: 0x8c8b88, roughness: 0.95, name: 'corec_int_cmu_grey' }), // split-face grey parapet (rw-25070524024)
     court: () => S({ map: mapleTex(), roughness: 0.35, name: 'corec_int_maple' }),
     ceiling: () => S({ color: 0xedede9, emissive: 0xfffcf4, emissiveIntensity: 0.14, roughness: 0.95, name: 'corec_int_ceiling' }), // emissive: stand-in for the bounce off the white ceiling
     led: () => S({ color: 0xffffff, emissive: 0xfff4e2, emissiveIntensity: 2.2, roughness: 0.4, name: 'corec_int_led' }),
@@ -619,7 +638,7 @@ export function cordovaInterior({ brick, ctx }) {
   const an = W(16, 8, 0);
   let building = null;
   out.interior = {
-    warm: materials, anchor: [an[0], an[1]], radius: 120, show: 12, see: 40, entrances, // see 40: past ~45 m the shell's vertex-coloured stand-in (fk) shows instead (far cost = old)
+    warm: [fl.half, rockMap, rockNormal, materials], anchor: [an[0], an[1]], radius: 120, show: 12, see: 40, entrances, // see 40: past ~45 m the shell's vertex-coloured stand-in (fk) shows instead (far cost = old)
     // world: build in slices (~6 ms a frame); one build only (a re-entry gets the same promise)
     build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true });

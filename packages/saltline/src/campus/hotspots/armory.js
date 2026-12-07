@@ -687,9 +687,14 @@ function buildInterior(M) {
     BN.q([bx + 5.2, Y_FL2 - 0.20, -54.56], [bx - 5.2, Y_FL2 - 0.20, -54.56], [bx - 5.2, Y_FL2 + 0.85, -54.56], [bx + 5.2, Y_FL2 + 0.85, -54.56], 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
   // 2nd-Floor Headhouse Ceiling Grid + Lights, plus 1st-Floor South Lobby/Balcony Under-Soffit Lights
-  K.ceilingGrid({ x0: IX0 + 0.2, z0: ZF + 0.2, x1: IX1 - 0.2, z1: IZS - 0.2 }, 8.15, { every: 3.6, maxLights: 6, intensity: 16, distance: 18 });
-  for (const lx of [-204, -193, -187, -181, -170]) K.light(lx, 3.95, -45.0, { intensity: 14, distance: 16, color: 0xfff2da });
-  for (const lx of [-200, -187, -174]) K.light(lx, 3.95, -53.2, { intensity: 14, distance: 16, color: 0xfff2da });
+  // Light budget (8 per interior, V-INT-022): 2 real lights per floor here, the troffers and soffit lamps are emissive and
+  // each former point light leaves a soft lightPool on the floor below it (one additive draw for all pools)
+  K.ceilingGrid({ x0: IX0 + 0.2, z0: ZF + 0.2, x1: IX1 - 0.2, z1: IZS - 0.2 }, 8.15, { every: 3.6, lights: false });
+  for (const lx of [-200, -174]) K.light(lx, 7.2, -44.5, { intensity: 30, distance: 26, color: 0xfff1dc });
+  for (const lx of [-192, -182]) K.light(lx, 3.95, -46.5, { intensity: 34, distance: 22, color: 0xfff2da });
+  for (const lx of [-206, -196, -187, -178, -168]) K.lightPool(lx, -44.5, 3.2, { y: Y_FL2 + 0.012, intensity: 0.16 });
+  for (const lx of [-204, -193, -187, -181, -170]) K.lightPool(lx, -45.0, 2.6, { y: Y_FL1 + 0.012, color: 0xfff2da, intensity: 0.26 });
+  for (const lx of [-200, -187, -174]) K.lightPool(lx, -53.2, 2.6, { y: Y_FL1 + 0.012, color: 0xfff2da, intensity: 0.26 });
   // South Lobby ROTC Honor Display Cases (flanking the central walkway, leaving x -190..-184 wide open!)
   for (const s of [-1, 1]) {
     const cx = XM + s * 5.2;
@@ -745,9 +750,12 @@ function buildInterior(M) {
   const MZ0 = -122.5, MZ1 = -55.5;
   WD.q([XM - 4.0, 18.60, MZ0], [XM + 4.0, 18.60, MZ0], [XM + 4.0, 18.60, MZ1], [XM - 4.0, 18.60, MZ1], 0.25, 0.25);
   // Clerestory daylight + North Arch Window daylight + high-bay warm lights
+  // 4 real lights for the drill hall (was 14): the arch window, 2 clerestory, 1 warm high-bay fill; the high-bay pendants
+  // stay emissive and leave warm lightPools on the drill floor
   K.light(XM, 11.5, -122.5, { intensity: 48, distance: 46, color: 0xe6f2ff });
-  for (const lz of [-114, -100, -86, -72, -58]) K.light(XM, 16.2, lz, { intensity: 36, distance: 36, color: 0xf2f7ff });
-  for (const lz of [-112, -96, -80, -64]) for (const lx of [-197.0, -177.0]) K.light(lx, 10.0, lz, { intensity: 22, distance: 26, color: 0xffe8c4 });
+  for (const lz of [-102, -70]) K.light(XM, 16.2, lz, { intensity: 70, distance: 46, color: 0xf2f7ff });
+  K.light(XM, 10.0, -86, { intensity: 46, distance: 48, color: 0xffe8c4 });
+  for (const lz of [-112, -96, -80, -64]) for (const lx of [-197.0, -177.0]) K.lightPool(lx, lz, 6.5, { y: Y_FL1 + 0.012, color: 0xffe8c4, intensity: 0.1 });
 
   // ---- 5. Drill Floor Gold Court / Track Markings + West Athletic Wall Padding + Perimeter ROTC Rooms ----
   const PNT = K.buf('paint'), ly = Y_FL1 + 0.008;

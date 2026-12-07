@@ -82,7 +82,7 @@ function begoniaTexture() {
   if (!hasDOM) return null;
   const c = cv(256, 256), g = c.getContext('2d');
   g.fillStyle = '#35502a'; g.fillRect(0, 0, 256, 256);
-  let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${95 + r() * 30},${35 + r() * 20}%,${18 + r() * 14}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 3 + r() * 5, 0, 7); g.fill(); }
   for (let i = 0; i < 2100; i++) { g.fillStyle = `hsl(${346 + r() * 18},${62 + r() * 22}%,${36 + r() * 22}%)`; g.beginPath(); g.arc(r() * 256, r() * 256, 1.6 + r() * 2.4, 0, 7); g.fill(); }
   return ctex(c);
@@ -561,7 +561,7 @@ export async function build(G, zone) {
   const site = rect(-37, -38.6, 37, ZFP);
   const clear = [site.map(([x, z]) => W(x, z)), ringW, rect(-3.6, ZBB, 3.8, 19.3).map(([x, z]) => W(x, z)), ...bedClear.map((p) => p.map(([x, z]) => W(x, z)))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
-    [WALK, FORE, rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, ZF)].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly: p.map(([x, z]) => W(x, z)) }));
+    [WALK, FORE, rect(-PODW - 0.6, STAIR_Z0 - 0.4, PODW + 0.6, ZF)].forEach((p, i) => { zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly: p.map(([x, z]) => W(x, z)) }); });
   }
   const floor = (X, Z) => {
     const [x, z] = L(X, Z), ax = Math.abs(x);

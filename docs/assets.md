@@ -416,6 +416,10 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | canvas begonia, lattice, far facades | generated in code | FolkTown | n/a |
 | canvas Spanish tile (`spanishTileTexture`, Hovde roofs) | generated in code | FolkTown | n/a |
 | Esri World Imagery ortho tiles (roof-plan reference only, not shipped; `data/raw/alt-academic-core/hovde/ortho20.jpg`) | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer | Esri, Maxar, Earthstar Geographics | needs-clearance (reference use only) |
+| Hovde interior reference photo (not shipped) `reference/hifi-v2/interiors/hovde/photo-stair-1.jpg` | https://www.flickr.com/photos/dashdrum/5889636490/ | dashdrum (Flickr) | All rights reserved, needs-clearance (reference only) |
+| Hovde interior reference frames (not shipped) `reference/hifi-v2/interiors/hovde/photo-hall-walnut-1/2.jpg`, `photo-tour-storyboard-1..3.jpg` | https://www.youtube.com/watch?v=YzpUN79ilcQ (thumbnails and storyboard frames, listed in `sources.txt`) | Purdue University (YouTube, "Tuesday Tour", 2018) | needs-clearance (reference only) |
+| Hovde interior archive photos (not shipped) `reference/hifi-v2/interiors/hovde/photo-entrance-doors-1.jpg`, `photo-boardroom-1..4.jpg` | https://earchives.lib.purdue.edu/digital/collection/pada (ids 191, 197, 179, 177, 180; listed in `sources.txt`) | Purdue University Archives | Copyright Purdue University Libraries, needs-clearance (reference only) |
+| canvas Hovde interior tiles, portrait/flag/sign atlas, contact ramp | generated in code (`lib/alt-academic-core-hovde-interior.js`) | FolkTown | n/a |
 | Beering assets | see `docs/alt/academic-core/beering.md` | | |
 | Krannert assets (recoloured textures, reference photos) | see `docs/alt/academic-core/krannert.md` | | |
 | Rawls textures `hifi/rawls/` (brick, stone) | https://polyhaven.com/a/red_brick, https://polyhaven.com/a/beige_wall_001 (toned in a script), see `docs/alt/academic-core/rawls.md` | Poly Haven | CC0 |

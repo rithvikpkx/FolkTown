@@ -7,9 +7,9 @@ vision: [V-NET-039, V-OPS-009]
 needs_gpu: false
 touches: [packages/server/src/statefile.ts, packages/server/src/server.ts, packages/server/test/statefile.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T07:55:26Z
+heartbeat: 2026-12-07T07:55:26Z
 attempts: 0
 branch: 
 sha: 
@@ -49,3 +49,6 @@ Add periodic atomic room-state checkpointing every `10 s` on the game server so 
 ## Out of scope
 
 - Editing `packages/server/src/config.ts` or `packages/server/src/room.ts` (reserved by another task).
+
+## Notes / handoff
+- 2026-12-07T07:55:26Z ft-worker-2: claimed

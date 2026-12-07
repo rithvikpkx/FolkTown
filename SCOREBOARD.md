@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 3 merged · 26 in progress · 0 regressed · 851 open
+**0 / 880 VERIFIED** · 3 merged · 28 in progress · 0 regressed · 849 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -507,7 +507,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-036 | P1 | Avatar delivery online | OPEN |  | 2026-12-07 |  |
 | V-NET-037 | P0 | Drop recovery | OPEN |  | 2026-12-07 |  |
 | V-NET-038 | P0 | Reload keeps the seat | OPEN |  | 2026-12-07 |  |
-| V-NET-039 | P0 | Server restarts and crash recovery | OPEN |  | 2026-12-07 |  |
+| V-NET-039 | P0 | Server restarts and crash recovery | IN_PROGRESS | T-0011 | 2026-12-07 |  |
 | V-NET-040 | P1 | Away and idle players | OPEN |  | 2026-12-07 |  |
 | V-NET-041 | P0 | Close codes map to cards | OPEN |  | 2026-12-07 |  |
 | V-NET-042 | P1 | Vehicles online | OPEN |  | 2026-12-07 |  |
@@ -621,7 +621,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-OPS-006 | P2 | Test servers that look after themselves | OPEN |  | 2026-12-07 |  |
 | V-OPS-007 | P0 | Site and server ship together | OPEN |  | 2026-12-07 |  |
 | V-OPS-008 | P1 | Versioned builds | OPEN |  | 2026-12-07 |  |
-| V-OPS-009 | P1 | Restarts lose nothing | OPEN |  | 2026-12-07 |  |
+| V-OPS-009 | P1 | Restarts lose nothing | IN_PROGRESS | T-0011 | 2026-12-07 |  |
 | V-OPS-010 | P1 | One-command rollback | OPEN |  | 2026-12-07 |  |
 | V-OPS-011 | P0 | Certificates renew themselves | OPEN |  | 2026-12-07 |  |
 | V-OPS-012 | P0 | No secrets in the repo | IN_PROGRESS | T-0002 | 2026-12-07 |  |

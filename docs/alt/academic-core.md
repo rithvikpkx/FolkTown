@@ -8,7 +8,7 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 
 | Building | Module id | World centre | Near tris / draws | Far tris / draws | State |
 |---|---|---|---|---|---|
-| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy plan-based interior (vestibule, main hall, cross corridor, 2 stair halls, rear hall, room 119) 14.1k / 22 |
+| Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy plan-based interior (vestibule, main hall, cross corridor, 2 stair halls, rear hall, room 119) 14.3k / 24 |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
 | Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds); plan-based hero interior (vestibule, commons hall, drum classroom) 19.1k / 21, see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
@@ -46,21 +46,23 @@ This replaces the 6 Dec invented lobby and imperial stair. The layout now follow
 
 The way in is the centre bronze door of the portico (the side pairs stay closed). Spaces (local y 0 = the porch, 2.75 m above the module base):
 - Vestibule (|x| ≤ 3.7, z −9.5..−6.9, ceiling 3.35): tan marble lining, three bronze door pairs, a glazed bronze screen with its centre pair open, the directory (room numbers only) and the dedication plaque.
-- Main hall (z −6.9..−3.09): pale grey-green polished tiles, walnut wainscot on a dark marble base, flat white ceiling with flush panels, the red-robed portrait (unnamed) and gilt-framed portraits, the US and Indiana flags.
+- Main hall (z −6.9..−3.09): pale grey-green polished tiles, walnut wainscot on a dark marble base, flat white ceiling with flush panels, the full-length red-robed portrait (unnamed, on a pale ground, as in the tour video) and gilt-framed portraits, the US and Indiana flags.
 - Cross corridor (|x| ≤ 12.77, z −3.09..0.3): office doors with transoms (100, 101, 147, 148), the elevator in a marble surround, benches, EXIT signs.
-- Two stair halls (|x| 3.7..12.77, z 0.3..2.6, ceiling 6.95, white beamed ceiling): one straight marble flight each side (20 risers to the landing at 3.6) behind a solid walnut panelled parapet with a dark marble plinth and square newels (photo), a landing with a closed second-floor door, a low nook under each landing.
-- Rear hall (|x| ≤ 3.7, to z 9.05): full-height walnut panelling, cove light troughs, marble pilasters round the glazed doors to the Elliott bridge, restroom door.
+- Two stair halls (|x| 3.7..12.77, z 0.3..2.6, ceiling 6.95, white beamed ceiling): one straight marble flight each side (20 risers to the landing at 3.6) behind a solid walnut panelled parapet with a dark marble plinth and square newels (photo), a landing with a closed second-floor door, a low nook under each landing. The ceiling has four stepped cross beams, perimeter bands and a ceiling rose for the drum pendant.
+- Rear hall (|x| ≤ 3.7, to z 9.05): dark grey-green carpet, full-height walnut panelling, cove light troughs, marble pilasters round the glazed doors to the Elliott bridge, restroom door.
 - Room 119 (x 3.9..14.1, z 3.19..9.05): fluted walnut panelling, carpet, two windows with blinds, a long walnut table with leather chairs, a credenza under John Purdue's portrait, two bowl pendants, the Purdue flag (finish from the Trustees' Room archive photos; the use is inferred).
 
 Implementation: `hotspots/lib/alt-academic-core-hovde-interior.js` (`hovdePlan` generator, `HVI`, `HV_ATLAS`, `hovdeInteriorMats`). A dry pass at load gives the solids, 8 lights, the navOpen carves and the interior boxes; the meshes are built on approach through `interior.build` (`runPlan`, 3 ms budget), castShadow false. Textures: `hifi/univ/marble.jpg` (tinted tan / cream / dark) and `hifi/univ/oak.jpg` (tinted walnut); tiles, the portrait / sign atlas and the contact ramp are canvases. No new runtime download.
 
-Gate (`STRICT=1 interior-budget.mjs hovde`): ok, 22 draws, 14,146 tris, 8 lights, 0 shadow casters, 5 / 6 own textures, worst build slice 3.3 ms, build 79 ms, no live breaches. `cpu-check --hot=hovde`: OK (106 ms build).
+Gate (`STRICT=1 interior-budget.mjs hovde`): ok, 24 draws, 14,338 tris, 8 lights, 0 shadow casters, 5 / 6 own textures, worst build slice 3.3 ms, build 95 ms, no live breaches. `cpu-check --hot=hovde`: OK (106 ms build).
 
 Walk (`.scratch/hovd.mjs`, real physics, `&colfix=0`): porch → vestibule → main hall → both corridor ends → both flights up to the landings and back down → the nooks → rear hall → round room 119 → out to the forecourt, all legs OK; all 8 wall pushes hold.
 
 Perf (`interior-perf.mjs hovde`): inside 75.8 fps (p95 15.7 ms, 865 calls); at 400..20 m, shipped and no-interior are within noise (70–81 fps); approach 25 s: 72 fps, 0 frames over 50 ms, 0 new programs. `saltline-check` with `?at=hovde&interiors=eager`, day and night: 0 errors.
 
-Shots: `shots/academic-core/hovde-int-*.jpg` (vestibule, vest-back, hall, hall-portrait, corr-e, stair-e, landing-e, rear, r119).
+Shots: `shots/academic-core/hovde-int-*.jpg` (vestibule, vest-back, hall, hall-portrait, corr-e, stair-e, stair-ceil, landing-e, rear, r119).
+
+Render-only nits (7 Dec, verifier-brng review of the first pass; no collider change, the solids / interiorBoxes / navOpen hashes are identical): the red-robed portrait is now full length on a pale ground; the rear hall has dark grey-green carpet; the walnut is warmer (0xb07a40 over oak); the closed bronze door pairs (porch sides, screen sides) have see-through glass; the stair-hall ceiling has four stepped cross beams, perimeter bands and a ceiling rose. The 84 ms frame at 20 m does not reproduce: two `interior-perf` runs gave shipped worst frames of 16.5 and 17.2 ms at 20 m, while the no-interior baseline run had a 70.5 ms frame at the same pose. Approach: 0 frames over 50 ms, 0 new programs (the interior is compiled and its textures uploaded while hidden). Inside 78.7–81 fps.
 
 Exterior changes: the `ringW` block solid is split on a coordinate-compressed grid over the rooms and the centre door: cells outside the rooms are solid to the roof; the rooms get the basement under the floor and the upper floors over their ceilings (`proxyFrom 0`); the door gets a lintel. **Needs a re-bake** (the collision bake still has the old shell; check `collision-fixes.json` modules.hovde for stale boxes). The centre door is an open frame (no glass) with a granite threshold. The front flight, the porch and the two side flights are now stepped solids. Before this they were only in `floor()`, so the shooter and the bots could not climb to the porch (the shooter walked through the steps at ground level). The far proxy is unchanged.
 

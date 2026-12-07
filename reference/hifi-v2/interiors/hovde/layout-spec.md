@@ -56,16 +56,16 @@ Tags: **photo** = seen in a photo; **plan** = from the floor plans; **inferred**
 
 | Element | Tag | Notes |
 | --- | --- | --- |
-| Portico doors: centre pair open (leaves swung against the reveals), side pairs closed with daylight panels and grille transoms | photo (doors); plan (positions) | The porch doors are at x ±2.56 to match the exterior's column bays; the plan has ±2.66. |
+| Portico doors: centre pair open (leaves swung against the reveals), side pairs closed with clear glass (you see into the vestibule) and grille transoms | photo (doors); plan (positions) | The porch doors are at x ±2.56 to match the exterior's column bays; the plan has ±2.66. |
 | Vestibule: tan marble lining, dark marble base, EXIT over the door, a bronze-edged walk-off runner, the directory (rooms by number only) and the bronze dedication plaque, a bronze drum light | photo (marble, doors); inferred (directory, plaque, runner, light) | |
-| Inner screen: marble-lined wall with the glazed bronze centre pair open and closed glazed pairs either side | plan (screen); photo (marble-lined openings, glass doors) | |
+| Inner screen: marble-lined wall with the glazed bronze centre pair open and closed pairs of clear glass either side | plan (screen); photo (marble-lined openings, see-through glass doors) | |
 | Main hall: pale grey-green polished tiles, walnut wainscot (1.1 m) on a dark marble base, cream plaster, stepped cornice, flat white ceiling with flush fluorescent panels | photo | |
-| Portraits: the red-robed portrait in the main hall (no name), presidents' portraits in gilt frames with picture lights, a US and an Indiana flag at the crossing | photo (red-robed portrait, gilt frames); inferred (sitters, flags) | The red-robed sitter is not named. |
+| Portraits: the full-length red-robed portrait on a pale ground in the main hall (no name; between the wainscot cap and the cornice, no picture light), presidents' portraits in gilt frames with picture lights, a US and an Indiana flag at the crossing | photo (red-robed portrait, gilt frames); inferred (sitters, flags) | The red-robed sitter is not named. |
 | Corridor: four office doors with transoms and number signs (100, 101, 147, 148), the elevator in a tan marble surround, benches, EXIT signs at both ends, marble piers at the hall corners | plan (doors, elevator); photo (doors with transoms, marble surround) | |
 | Stairs: straight marble flights, solid walnut parapets with a cap rail, panel stiles and a dark marble plinth, square walnut newels at the foot and the landing, a walnut wall rail on bronze brackets, a raking marble skirting | photo (parapet, newel, plinth); plan (flight position) | |
 | Landings: tiled, walnut guard on the open edge, a closed second-floor door at the corridor end, a bench | plan (landing); inferred (door at the end wall, bench) | |
-| Stair-hall ceiling: white plaster beams, cornice, bronze drum pendant | photo (beamed ceiling); inferred (pendant) | |
-| Rear hall: floor-to-ceiling walnut panelling with reeded stiles, cove light troughs along both sides, tan marble pilasters round the glazed bridge doors (ELLIOTT HALL sign), restroom door, two portraits, a bench, a bronze plaque | photo (panelling, coves, pilasters, glazed doors); plan (door positions); inferred (sign, bench, plaque) | |
+| Stair-hall ceiling: four white plaster cross beams with stepped soffits, perimeter bands, a ceiling rose, bronze drum pendant | photo (beamed ceiling); inferred (beam count and spacing, rose, pendant) | |
+| Rear hall: dark grey-green carpet, floor-to-ceiling walnut panelling with reeded stiles, cove light troughs along both sides, tan marble pilasters round the glazed bridge doors (ELLIOTT HALL sign), restroom door, two portraits, a bench, a bronze plaque | photo (carpet, panelling, coves, pilasters, glazed doors); plan (door positions); inferred (sign, bench, plaque) | |
 | Room 119: fluted walnut panelling with a walnut cornice, carpet, two windows with walnut casings, marble stools and venetian blinds, a long walnut table with leather chairs, a credenza under John Purdue's portrait, a frieze of small portraits, two bowl pendants, the Purdue flag | archive photo (Trustees' Room finish); plan (outline, windows) | The room's use as a conference room is inferred. |
 
 ## Deviations from the plan
@@ -103,6 +103,7 @@ See `docs/alt/academic-core.md` (Hovde interior) for the gate, perf and walk num
 | `hovde-int-hall-portrait` | [1.6, 4.45, −5.6] → [−3.7, 4.6, −4.7], 70 |
 | `hovde-int-corr-e` | [2.5, 4.45, −1.6] → [13, 4.3, −1.2], 72 |
 | `hovde-int-stair-e` | [2.2, 4.45, 1.5] → [10, 6.6, 1.6], 72 |
+| `hovde-int-stair-ceil` | [3.0, 4.45, 1.45] → [9.5, 9.7, 1.45], 72 |
 | `hovde-int-landing-e` | [12.2, 8.05, 1.5] → [4, 5.4, 1.4], 72 |
 | `hovde-int-rear` | [0, 4.45, 2.8] → [0, 4.2, 9.05], 70 |
 | `hovde-int-r119` | [4.6, 4.45, 8.2] → [13, 3.8, 4.5], 72 |

@@ -21,6 +21,9 @@ import { lathe, column } from './lib/alt-academic-core-classical.js';
 import { spanishTileTexture, capRoll } from './lib/alt-academic-core-tile.js';
 import { tileRing, prismX } from './lib/alt-academic-core-recitation-roof.js';
 import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
+import { clearArchGlassMaterial } from './lib/glass.js';
+import { recPlan, recInteriorMats, recShellSolids, REC } from './lib/alt-academic-core-recitation-interior.js';
 
 const ID = 'recitation';
 const OSM = 'way/117147167';
@@ -161,6 +164,11 @@ export async function build(G, zone) {
     tileF: flat(0x9a6250, { roughness: 0.85 }),
     roofF: flat(0x9a9892, { roughness: 0.95 }),
   };
+  // enterable ground floor: glass into the built rooms (G = windows, T = east door transoms) swaps to clear while the
+  // interior is shown; the east door leaves (E buckets) hide then (the interior draws them standing open)
+  M.glassG = parallaxGlass({ color: 0x7d8a92, room: [2.8, 3.4, 5.0], lit: 0.4, blinds: 0.35, fresnel: 1.2, seed: 71, name: 'rc_glassG' });
+  M.glassT = parallaxGlass({ color: 0x56616a, room: [2.4, 3.4, 6.0], lit: 0.05, blinds: 0, fresnel: 1.6, seed: 73, name: 'rc_doorglassT' });
+  Object.assign(M, { frameE: M.frameD, pullE: M.pull, decalE: M.decal, glassE: M.glassDoor });
   const K = new Kit(M), F = new Kit(M), GK = new Kit(M);
   const solids = [];
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -199,16 +207,16 @@ export async function build(G, zone) {
         for (const b of BAYS) {
           fc.O.push({ c: b, w: 2.0, v0: F3[0], v1: F3[1] });
           fc.O.push(Math.abs(b) > 12 ? { c: b, w: 2.0, v0: 6.55, v1: F2[1] } : { c: b, w: 2.0, v0: F2[0], v1: F2[1] });
-          if (Math.abs(b) < 8) fc.O.push({ c: b, w: 2.0, v0: GF[0], v1: GF[1] });
-          else if (Math.abs(b) < 11) fc.O.push({ c: Math.sign(b) * 9.52, w: 1.1, v0: GF[0], v1: GF[1] });
+          if (Math.abs(b) < 8) fc.O.push({ c: b, w: 2.0, v0: GF[0], v1: GF[1], g: 1 });
+          else if (Math.abs(b) < 11) fc.O.push({ c: Math.sign(b) * 9.52, w: 1.1, v0: GF[0], v1: GF[1], g: 1 });
           else fc.O.push({ c: b, w: 2.55, v0: 0.39, v1: 3.66, kind: 'door' }); // R9: doors + transom nearly fill the bay between the antae (east-porch-closeup)
         }
         for (let i = 0; i + 1 < BAYS.length; i++) fc.corb.push((BAYS[i] + BAYS[i + 1]) / 2);
         fc.corb.push(-ZP + 0.3, ZP - 0.3);
         break;
-      case 'flank': for (const c of [-2.5, 0, 2.5]) all3(c, 1.3); fc.pil = [-3.75, -1.25, 1.25, 3.75]; break;
+      case 'flank': for (const c of [-2.5, 0, 2.5]) all3(c, 1.3); for (const o of fc.O) if (o.v0 === GF[0]) o.g = 1; fc.pil = [-3.75, -1.25, 1.25, 3.75]; break;
       case 'step':
-        for (const c of [10.45, 13.35]) for (const [v0, v1] of [GF, F2, F3]) fc.O.push({ c: sg * c, w: 2.0, v0, v1, kind: sg > 0 && c < 11 && v0 === GF[0] ? 'louvre' : undefined });
+        for (const c of [10.45, 13.35]) for (const [v0, v1] of [GF, F2, F3]) fc.O.push({ c: sg * c, w: 2.0, v0, v1, kind: sg > 0 && c < 11 && v0 === GF[0] ? 'louvre' : undefined, g: c > 11 && v0 === GF[0] ? 1 : 0 });
         fc.corb = [8.9, 11.9, 14.9].map((c) => sg * c);
         break;
       case 'cenW':
@@ -230,10 +238,18 @@ export async function build(G, zone) {
         const dt = o.v0 + 2.29, lo = 0.3, hi = dt - o.v0 - 0.12, row = (hi - lo) / 4;
         // bronze double door, 2 x 4 lites per leaf, under a transom bar and one tall glazed transom (east-porch-closeup):
         // thin muntins from the wall op, stiles / rails / transom bar drawn heavier in front (doorBars below)
-        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassDoor', frame: 'frameD', fw: 0.03, mull: [0.5], // R9: one centre bar through the transom (one big sheet per side); leaf muntins drawn below the transom bar
-          tran: [lo, lo + row, lo + 2 * row, lo + 3 * row, hi, dt - o.v0 + 0.08].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
+        const E = fc.sec === 'cenE'; // the east doors open into the vestibules: leaves (E buckets) and transom (glassT) split off
+        if (E) {
+          const vt = dt + 0.16, H1 = vt - o.v0;
+          ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: vt, depth: 0.32, glass: null, frame: 'frameE', fw: 0.03, mull: [0.5],
+            tran: [lo, lo + row, lo + 2 * row, lo + 3 * row, hi].map((v) => v / H1), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameE', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
+          ops.push({ u0: u - hw, u1: u + hw, v0: vt, v1: o.v1, depth: 0.32, glass: 'glassT', frame: 'frameD', fw: 0.03, mull: [0.5], recessMat: 'limeP', noSillFace: true });
+        } else {
+          ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.32, glass: 'glassDoor', frame: 'frameD', fw: 0.03, mull: [0.5], // R9: one centre bar through the transom (one big sheet per side); leaf muntins drawn below the transom bar
+            tran: [lo, lo + row, lo + 2 * row, lo + 3 * row, hi, dt - o.v0 + 0.08].map((v) => v / H), recessMat: 'limeP', noSillFace: true, overlay: [{ mat: 'frameD', v0: o.v0, v1: o.v0 + 0.32, d: 0.02 }] });
+        }
         gaps.push([o.c - hw - 0.02, o.c + hw + 0.02]);
-        doorBars.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, dt });
+        doorBars.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, dt, E });
       } else if (o.kind === 'arch') {
         const vs = 10.9, rise = 1.0;
         ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.24, glass: 'glass', frame: 'frame', fw: 0.05, mull: [0.2, 0.4, 0.6, 0.8], tran: [6.2, 7.2, 8.25, 8.65, 9.55, 10.25, vs].map((v) => (v - o.v0) / H), recessMat: 'limeP', overlay: [{ mat: 'frame', v0: 8.25, v1: 8.65, d: 0.02 }] });
@@ -242,7 +258,7 @@ export async function build(G, zone) {
         // multi-light steel sash (window-bays-corbels-frieze): light muntins, 3 rows of lights over 2, a heavier olive-bronze
         // outer frame, centre mullion and meeting rail drawn in front of the muntins (sashBars below)
         const big = o.w > 1.5, lv = o.kind === 'louvre';
-        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.22, glass: lv ? 'louvre' : 'glass', frame: lv ? 'frame' : 'sash', fw: lv ? 0.05 : 0.035,
+        ops.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, depth: 0.22, glass: lv ? 'louvre' : o.g ? 'glassG' : 'glass', frame: lv ? 'frame' : 'sash', fw: lv ? 0.05 : 0.035,
           mull: lv ? [] : big ? [0.25, 0.5, 0.75] : [0.5], tran: lv ? [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] : [0.2, 0.4, 0.6, 0.8],
           recessMat: 'brick', sill: { mat: 'limeP', h: 0.12, out: 0.06, ext: 0.1 } });
         if (!lv) sashBars.push({ u0: u - hw, u1: u + hw, v0: o.v0, v1: o.v1, big });
@@ -259,22 +275,23 @@ export async function build(G, zone) {
       } }
     // door leaves: stiles, rails, meeting stiles and the transom bar in front of the thin muntins; white "Recitation Building" decal on the right leaf
     for (const s of doorBars) {
-      const F = K.b('frameD'), d = -0.275, um = (s.u0 + s.u1) / 2, st = 0.11, of = 0.07;
-      const bar = (u0, v0, u1, v1) => F.q(Wret.P(u0, v0, d), Wret.P(u1, v0, d), Wret.P(u1, v1, d), Wret.P(u0, v1, d));
+      const F = K.b('frameD'), FE = K.b(s.E ? 'frameE' : 'frameD'), d = -0.275, um = (s.u0 + s.u1) / 2, st = 0.11, of = 0.07;
+      const bar = (u0, v0, u1, v1, B = F) => B.q(Wret.P(u0, v0, d), Wret.P(u1, v0, d), Wret.P(u1, v1, d), Wret.P(u0, v1, d));
       bar(s.u0, s.v0, s.u0 + of, s.v1); bar(s.u1 - of, s.v0, s.u1, s.v1); bar(s.u0, s.v1 - of, s.u1, s.v1); // opening frame
-      for (const [a, b] of [[s.u0 + of, um], [um, s.u1 - of]]) { bar(a, s.v0, a + st, s.dt); bar(b - st, s.v0, b, s.dt); } // leaf stiles
-      bar(s.u0 + of, s.v0, s.u1 - of, s.v0 + 0.3); bar(s.u0 + of, s.dt - 0.12, s.u1 - of, s.dt); // bottom and top rails
+      for (const [a, b] of [[s.u0 + of, um], [um, s.u1 - of]]) { bar(a, s.v0, a + st, s.dt, FE); bar(b - st, s.v0, b, s.dt, FE); } // leaf stiles
+      bar(s.u0 + of, s.v0, s.u1 - of, s.v0 + 0.3, FE); bar(s.u0 + of, s.dt - 0.12, s.u1 - of, s.dt, FE); // bottom and top rails
       bar(s.u0 + of, s.dt, s.u1 - of, s.dt + 0.16); // transom bar
-      for (const lu of [(s.u0 + of + um) / 2, (um + s.u1 - of) / 2]) bar(lu - 0.0175, s.v0 + 0.3, lu + 0.0175, s.dt - 0.12); // R9: leaf-centre muntins (2 lites wide per leaf) below the transom only
+      for (const lu of [(s.u0 + of + um) / 2, (um + s.u1 - of) / 2]) bar(lu - 0.0175, s.v0 + 0.3, lu + 0.0175, s.dt - 0.12, FE); // R9: leaf-centre muntins (2 lites wide per leaf) below the transom only
+      if (s.E) { const G = K.b('glassE'), dg = -0.31; G.q(Wret.P(s.u0, s.v0, dg), Wret.P(s.u1, s.v0, dg), Wret.P(s.u1, s.dt, dg), Wret.P(s.u0, s.dt, dg), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
       { // brushed-metal vertical pull handles on the meeting stiles, standing 6 cm proud
-        const M = K.b('pull'), pv0 = s.v0 + 0.85, pv1 = s.v0 + 1.85, df = -0.215, w = 0.04; // d is along the outward normal: the leaves sit at -0.275, so the pulls stand out at -0.215
+        const M = K.b(s.E ? 'pullE' : 'pull'), pv0 = s.v0 + 0.85, pv1 = s.v0 + 1.85, df = -0.215, w = 0.04; // d is along the outward normal: the leaves sit at -0.275, so the pulls stand out at -0.215
         for (const pu of [um - st / 2 - w / 2, um + st / 2 - w / 2]) {
           M.q(Wret.P(pu, pv0, df), Wret.P(pu + w, pv0, df), Wret.P(pu + w, pv1, df), Wret.P(pu, pv1, df));
           for (const su of [pu, pu + w]) M.q(Wret.P(su, pv0, d), Wret.P(su, pv0, df), Wret.P(su, pv1, df), Wret.P(su, pv1, d));
           for (const sv of [pv0, pv1 - 0.03]) M.q(Wret.P(pu, sv, d), Wret.P(pu + w, sv, d), Wret.P(pu + w, sv, df), Wret.P(pu, sv, df));
         }
       }
-      const D = K.b('decal'), u0 = um + st + 0.03, u1 = s.u1 - of - st - 0.03, v0 = 1.95, v1 = 2.1, dd = -0.29;
+      const D = K.b(s.E ? 'decalE' : 'decal'), u0 = um + st + 0.03, u1 = s.u1 - of - st - 0.03, v0 = 1.95, v1 = 2.1, dd = -0.29;
       D.q(Wret.P(u0, v0, dd), Wret.P(u1, v0, dd), Wret.P(u1, v1, dd), Wret.P(u0, v1, dd), 1, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     for (const a of arches) {
@@ -466,7 +483,7 @@ export async function build(G, zone) {
   F.box('corn', XWC - 1.95, -0.3, WPZ - 2.1, XWC, BELT1 + 1.0, WPZ + 2.1, { skip: ['bottom'] });
 
   // ================= assemble =================
-  packPlain(K, F, GK);
+  packPlain(K, F, GK, /^(frameE|pullE|glassE|decalE)$/);
   const near = K.group(ID + ':near'), far = F.group(ID + ':far'), always = GK.group(ID + ':ground');
   for (const m of always.children) m.castShadow = false;
   const inner = new Group(); inner.name = ID + ':local'; inner.position.set(C0, 0, C1); inner.rotation.y = TH;
@@ -485,7 +502,46 @@ export async function build(G, zone) {
 
   // ================= solids / clear / masks / floor =================
   const ringW = Wr(RING);
-  solids.push({ poly: ringW });
+  // enterable ground floor (lib/alt-academic-core-recitation-interior.js): the footprint prism becomes the shell solids
+  // (walls, floor/slab/roof mass around the built rooms); the east porch stoop + landing get step colliders (floor() too)
+  for (const zc of EP) {
+    solids.push({ poly: Wr(rect(XC, zc - 2.27, XC + 2.45, zc + 2.27)), topY: 0.2, noNav: true, noProxy: true });
+    solids.push({ poly: Wr(rect(XC, zc - 1.275, XC + 1.25, zc + 1.275)), topY: REC.FL, noNav: true, noProxy: true });
+  }
+  solids.push(...recShellSolids(RING).map((s) => ({ ...s, poly: Wr(s.poly) })));
+  const DK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, dry: true, name: ID + '-interior' });
+  runPlan(recPlan(DK, true)); // world: unsliced (colliders now)
+  const dk = DK.finish();
+  solids.push(...dk.solids);
+  // world: the materials (canvas textures) ahead of the build (hotspots.js warmList), then the build in ~6 ms slices, once
+  let warmM = null, building = null, built = null;
+  const iwarm = () => { warmM ??= recInteriorMats(); };
+  const ibuild = () => (building ??= (async () => {
+    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: warmM ?? recInteriorMats(), name: ID + '-interior' });
+    warmM = null; await runPlan(recPlan(IK, false), 6);
+    const { tris } = IK.finish();
+    IK.group.userData.tris = tris;
+    IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    built = IK.group;
+    return { group: IK.group };
+  })());
+  const ey = REC.FL + 1.5;
+  const entrances = [[XC, -EP[1]], [XC, EP[1]], [XC, -4], [XC, 6.4], [0, -ZN], [0, ZN], [XWS, -13.35], [XWS, 13.35]].map(([x, z]) => [...W(x, z), ey]);
+  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances, warm: iwarm, build: ibuild };
+  // exterior swap while the interior is shown: E buckets (the closed east door leaves) hide, the G/T glass goes clear
+  let swap = null, swapped = false;
+  const update = () => {
+    if (!swap) {
+      const by = (n) => near.children.filter((m) => m.name === ID + ':near:' + n);
+      const clr = clearArchGlassMaterial({ tint: 0x9fb2b8, name: 'rc_clear', minAlpha: 0.2, maxAlpha: 0.82 }); // daylight: still reads as glass from outside
+      swap = { hide: ['frameE', 'pullE', 'glassE', 'decalE'].flatMap(by), glass: ['glassG', 'glassT'].flatMap(by).map((m) => [m, m.material]), clr };
+    }
+    const on = !!(built && built.visible && built.parent);
+    if (on === swapped) return;
+    swapped = on;
+    for (const m of swap.hide) m.visible = !on;
+    for (const [m, mat] of swap.glass) m.material = on ? swap.clr : mat;
+  };
   const clear = [ringW, ...PORCHES.map((p) => Wr(rect(p.x0 - 0.3, p.z0 - 0.3, p.x1 + 0.3, p.z1 + 0.3))), Wr(TERR), Wr(rect(-13.2, -2.2, XWC, 1.8))];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) {
     [...PADS, ...BEDS].forEach((p, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pad-${i}`, src: ID, poly: Wr(p) }));
@@ -504,9 +560,10 @@ export async function build(G, zone) {
   void G;
   const [vx, vz] = W(19.5, EP[1]), [tx, tz] = W(XC, EP[1]);
   return {
-    id: ID, group, solids, clear, replaces: [OSM], footprints: [ringW], floor,
+    id: ID, group, solids, interiorFog: 0.25, boxes: dk.boxes, interiorBoxes: dk.interiorBoxes, lights: dk.lights, navOpen: dk.navOpen, interior, covers: [ringW], update,
+    clear, replaces: [OSM], footprints: [ringW], floor,
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, stats,
-    noGrass: [...PADS, ...BEDS].map(Wr), // paving and mulch beds: no grass tufts
+    noGrass: [...PADS, ...BEDS].map(Wr).concat([ringW]), // paving, beds and the (enterable) footprint: no grass tufts
   };
 }
 

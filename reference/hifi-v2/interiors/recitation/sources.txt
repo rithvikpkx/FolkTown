@@ -1,0 +1,27 @@
+Recitation Building / Helen B. Schleman Hall (SCHM) interior references
+=======================================================================
+
+Exterior photographs (already in the repo): reference/alt/recitation/ (13 photos, aerial,
+notes.md, sources.txt). Used for the east porch doors (bronze frames, transoms), the
+window rhythm the classrooms sit behind, the vestibule depth seen through the doors,
+and the west stair window. Licence status: as listed in reference/alt/recitation/sources.txt.
+
+Purdue internal floor plans, SCHM floors 1 and 2
+  Where:   owner's machine only, NOT committed (internal document)
+  Gives:   room outlines and door positions: the north-south corridor, the two cross
+           corridors to the east porches, the vestibules behind the porch doors, the
+           stair halls beside the cross corridors, classrooms 103 / 108 / 113 / 122,
+           the elevator, the F2 corridor and its doors.
+  Use:     only derived metres (room rectangles, door positions, room numbers) are used;
+           no plan image or text is committed. Room numbers only, no occupant names.
+
+Interior photographs
+  A search of Wikimedia Commons, Openverse, Purdue News and the general web (2026-12-07)
+  found no freely downloadable interior photographs of the corridors or classrooms.
+  Finishes are therefore inferred (see layout-spec.md), matched to 1920s Purdue
+  classroom buildings already in the game (University Hall's Commons).
+
+Textures
+  hifi/univ/oak.jpg: already recorded in docs/assets.md (University Hall interior).
+  Terrazzo, VCT, slate board, room-plaque/clock/cork atlas and EXIT sign: canvas,
+  drawn in code (lib/alt-academic-core-recitation-interior.js).

@@ -296,6 +296,9 @@ export async function build(G, zone) {
   const neSolids = [];
   for (const [b0, b1] of [[30.75, 32.85], [42.65, 44.75]]) neSolids.push({ poly: fr.rect(A1 + 2.65, A1 + 3, b0, b1), baseY: 0.6, topY: 1.42 });
   for (const b of [33.35, 42.15]) neSolids.push({ poly: fr.rect(A1 + 3.5 - 0.56, A1 + 3.5 + 0.56, b - 0.56, b + 0.56), baseY: 0, topY: 1.6 });
+  // NE landing (top 0.6) + its three steps, as on the SW (the doors stay shut; the landing and steps are walkable)
+  neSolids.push({ poly: fr.rect(A1, A1 + 3, cb - 7, cb + 7), baseY: -0.4, topY: 0.6 });
+  for (let j = 1; j <= 3; j++) neSolids.push({ poly: fr.rect(A1 + 3 + 0.36 * (j - 1), A1 + 3 + 0.36 * j, cb - 3.9, cb + 3.9), baseY: -0.4, topY: 0.6 - 0.15 * j });
   void G; void zone; void W3;
   return {
     id: ID, group, solids: [ringSolids[0], ...siteSolids, ...skySolids, ringSolids[1], ringSolids[2], ...stoopSolids, ...INT.solids, ...neSolids], clear, view, stats,

@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T13:31:37Z
 heartbeat: 2026-12-07T13:31:37Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0049-hud-overlays
+sha: 99ffcb524c066655bc7d49b10bfdc82e5d01634d
 created_by: ft-planner
 created_at: 2026-12-07T12:32:23Z
 ---
@@ -81,3 +81,4 @@ Build the FolkTown online connection-quality indicator (`V-UI-020`), nearest-onl
 ## Notes / handoff
 - 2026-12-07T13:31:37Z ft-worker-2: claimed
 - 2026-12-07T13:40:32Z ft-worker-2: Implemented connection quality HUD + 6s reconnect banner (V-UI-020), nearest-only binding-glyph interaction prompt with <=100ms hide (V-UI-023), 120m teammate & 40m LOS-gated opponent nameplates (V-UI-024), 5-entry 5s kill feed with tags and local-player highlight (V-UI-028), 16-player Tab scoreboard with BOT tag and online-only Mute/Report (V-UI-029), and match-rules-driven phase banners/timers (V-UI-030) in packages/saltline/src/ui/hud-overlays.js + hud-overlays.test.ts (6/6). Verified Biome, workspace typecheck, Vitest, and cpu-check (22/22).
+- 2026-12-07T13:40:35Z ft-worker-2: ready for merge: task/T-0049-hud-overlays @ 99ffcb524c066655bc7d49b10bfdc82e5d01634d

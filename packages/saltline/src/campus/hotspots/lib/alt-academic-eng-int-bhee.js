@@ -1049,6 +1049,8 @@ function* plan(K, dry) {
   { const za = cen(10) - 1.7, zb = cen(8) + 1.7;
     for (let k = 0; k < 3; k++) hit(57.0, za, 57 + 1.5 + 0.35 * (2 - k), zb, -0.5, 0.15 * (k + 1), fl);
     for (const z of [cen(8) + 1.45, edg(9), edg(10), cen(10) - 1.45]) hit(58.25, z - 0.04, 59.75, z + 0.04, 0, 1.4); }
+  // the keyhole cuts the RING full height at the centre door's channel: close it above the door head (else the mid landing walks out)
+  hit(XF, DZ0, 57.0, DZ1, DY, HCE);
   // ---------------------------------------------------------------- lights (8), pools
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xffe2c0, decay: 1.6 });
   lt(52.0, 8.4, 34.7, 26, 20); // stair hall

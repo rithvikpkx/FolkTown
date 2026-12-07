@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 8 merged · 23 in progress · 0 regressed · 849 open
+**0 / 880 VERIFIED** · 12 merged · 19 in progress · 0 regressed · 849 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -67,8 +67,8 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DES-036 | P1 | Pre-fractured pieces | OPEN |  | 2026-12-07 |  |
 | V-DES-037 | P1 | Destruction soak test | OPEN |  | 2026-12-07 |  |
 | V-DES-038 | P1 | Destruction by mode | OPEN |  | 2026-12-07 |  |
-| V-DONE-001 | P0 | No real people | IN_PROGRESS | T-0002 | 2026-12-07 |  |
-| V-DONE-002 | P0 | No Purdue marks | IN_PROGRESS | T-0002 | 2026-12-07 |  |
+| V-DONE-001 | P0 | No real people | MERGED | T-0002 | 2026-12-07 |  |
+| V-DONE-002 | P0 | No Purdue marks | MERGED | T-0002 | 2026-12-07 |  |
 | V-DONE-003 | P0 | Only allowed outside services | OPEN |  | 2026-12-07 |  |
 | V-DONE-004 | P1 | Unsupported devices are told | OPEN |  | 2026-12-07 |  |
 | V-DONE-005 | P0 | Every requirement VERIFIED at one commit | MERGED | T-0001 | 2026-12-07 |  |
@@ -101,7 +101,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-EXP-013 | P1 | Your face in the game | OPEN |  | 2026-12-07 |  |
 | V-EXP-014 | P0 | Affectionate, unofficial, fictional people | OPEN |  | 2026-12-07 |  |
 | V-EXP-015 | P0 | Civilians only in peaceful Free Roam | OPEN |  | 2026-12-07 |  |
-| V-EXP-016 | P0 | Free, with nothing for sale | IN_PROGRESS | T-0002 | 2026-12-07 |  |
+| V-EXP-016 | P0 | Free, with nothing for sale | MERGED | T-0002 | 2026-12-07 |  |
 | V-EXP-017 | P0 | Smooth is part of the experience | OPEN |  | 2026-12-07 |  |
 | V-EXP-018 | P0 | Stand-in names, exact architecture | OPEN |  | 2026-12-07 |  |
 | V-GAME-001 | P0 | Single source of gameplay rules | OPEN |  | 2026-12-07 |  |
@@ -624,7 +624,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-OPS-009 | P1 | Restarts lose nothing | IN_PROGRESS | T-0011 | 2026-12-07 |  |
 | V-OPS-010 | P1 | One-command rollback | OPEN |  | 2026-12-07 |  |
 | V-OPS-011 | P0 | Certificates renew themselves | OPEN |  | 2026-12-07 |  |
-| V-OPS-012 | P0 | No secrets in the repo | IN_PROGRESS | T-0002 | 2026-12-07 |  |
+| V-OPS-012 | P0 | No secrets in the repo | MERGED | T-0002 | 2026-12-07 |  |
 | V-OPS-013 | P1 | Uptime and alerts | OPEN |  | 2026-12-07 |  |
 | V-OPS-014 | P1 | Logs and error reports | OPEN |  | 2026-12-07 |  |
 | V-OPS-015 | P2 | Counting players | OPEN |  | 2026-12-07 |  |

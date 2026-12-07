@@ -74,6 +74,12 @@
 - **Wheelchair gaps.** Each hall's gap is in its outer block. The SW hall chart also shows partial seats in row H and a
   missing right-block seat run; the game simply opens rows G..K.
 - **Upper floors and the ground floor** are not walk-in. Everything outside the cut is solid.
+- **Terrazzo grain.** The terrazzo texture repeats every 0.5 m (repeat 2.0 per metre), so the chips read at ≈1 cm, like the
+  real cement-matrix floors. Repeat 0.3 made the chips look like gravel.
+- **Corridor corner shading (known, renderer-wide).** In the 2.7 m corridor, the corners where the walls meet the floor and
+  the ceiling near the camera get soft dark wedges. This comes from the game's global screen-space AO (`render.js`,
+  `aoRadius` 0.9), whose sample radius is large relative to a narrow corridor seen close up. It is not geometry, and the
+  interior cannot opt out, so it is left for the renderer owner.
 
 ### Colliders (eager, dry kit)
 - `phys.js` splits its footprint solids: `HR1` + `HR2` (the main ring less the corridor and stair-hall keyhole) and `LOW1`

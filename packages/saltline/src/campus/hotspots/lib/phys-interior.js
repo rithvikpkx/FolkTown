@@ -118,7 +118,7 @@ function materials(chalk, scr) {
     wall: std({ color: 0xe6dfcc, roughness: 0.9 }),
     hall: std({ color: 0xd9cdb4, roughness: 0.92 }),
     trim: std({ color: 0xb9ae98, roughness: 0.8 }),
-    floor: std({ map: rep(tex('hotspots/academic-eng/terrazzo.jpg'), 0.3), color: 0xe9e2d4, roughness: 0.45 }),
+    floor: std({ map: rep(tex('hotspots/academic-eng/terrazzo.jpg'), 2.0), color: 0xe9e2d4, roughness: 0.45 }),
     carpet: std({ map: rep(tex('hotspots/academic-eng/carpet-blue.jpg'), 0.6), color: 0x8a8f9c, roughness: 0.98 }),
     ceiling: std({ color: 0xf0eee6, roughness: 0.95 }),
     wood: std({ map: rep(tex('hotspots/academic-eng/walnut.jpg'), 0.5), color: 0xc8a888, roughness: 0.6 }),

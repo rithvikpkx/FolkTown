@@ -19,6 +19,8 @@ import { brickTex } from './lib/alt-dorms-w-tudor.js';
 import { westSite, SU, SV } from './lib/alt-dorms-w-modern.js';
 import { clayTile, carvedTex, hipRoof, railing, sconce, archDormer, chimney, leafMat, leafyShrubs } from './lib/alt-dorms-w-fh.js';
 import data from './data/alt-dorms-w.json';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/fowler.json';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search); // comparison shots against tree-less archive photos
 
@@ -212,7 +214,8 @@ export async function build() {
     racks: [[-668.5, 290, Math.PI / 2, 5], [-716.5, 271.5, Math.PI / 2, 4]], benches: [[-700, 302.5, Math.PI, 1.8], [-689, 302.5, Math.PI, 1.8], [-670, 278, -Math.PI / 2, 1.8]],
     treeGap: 2.5 });
 
-  const h = K.finish({ solids: [data.gis.fwlr.ring, FX], centre: [-694, 266], trees: NOTREES ? [] : site.trees, stats: {} });
+  const h = K.finish({ solids: [MAIN, WPROJ, EPROJ, WF, MID, EF, WING, STRIP, FX] /* the pieces, not gis.fwlr: the 1924 block's go to the room-kit interior */, centre: [-694, 266], trees: NOTREES ? [] : site.trees, stats: {} });
   const vx = -694, vz = 322, tx = -694, tz = 284;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/283275001', 'way/1095783106'] };
+  // room-kit interior from the FMS plan in the 1924 block (auto mode: collider-only stoop under the nine drawn steps)
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/283275001', 'way/1095783106'] }, { auto: true });
 }

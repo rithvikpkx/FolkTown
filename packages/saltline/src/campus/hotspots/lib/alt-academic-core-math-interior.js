@@ -120,7 +120,7 @@ const xRange = (P, z) => {
 // ---------------------------------------------------------------------------------------------------------------------------
 // canvases (each tiles once per period metres; the kit's uvs are metric)
 const PER = { terr: 1.6, carpet: 1.0, acoustic: 0.6, block: 0.8 };
-function terrCanvas() {
+function terrSteps() {
   // warm grey terrazzo, chips of white / grey / ochre, a brass divider strip on the 1.6 m grid
   const N = 512,
     c = cv(N, N),
@@ -138,7 +138,7 @@ function terrCanvas() {
   ];
   // batched: one path (one fill) per colour x opacity bucket; the small chips are rects and only the big ones (1 in 10) are
   // ellipses, so the canvas paints within the warm-item budget
-  for (let b = 0; b < cols.length * 3; b++) {
+  const bucket = (b) => {
     g.fillStyle = `rgba(${cols[b % cols.length]},${(0.45 + 0.2 * Math.floor(b / cols.length)).toFixed(2)})`;
     g.beginPath();
     for (let k = 0; k < 420; k++) {
@@ -154,11 +154,17 @@ function terrCanvas() {
       }
     }
     g.fill();
-  }
-  g.fillStyle = 'rgba(150,118,62,0.9)';
-  g.fillRect(0, 0, N, 3);
-  g.fillRect(0, 0, 3, N);
-  return c;
+  };
+  // four warm steps of 4-5 buckets each (one step of 18 painted in ~9 ms)
+  const steps = [0, 5, 10, 14].map((b0, i, a) => () => {
+    for (let b = b0; b < (a[i + 1] ?? cols.length * 3); b++) bucket(b);
+  });
+  steps.push(() => {
+    g.fillStyle = 'rgba(150,118,62,0.9)';
+    g.fillRect(0, 0, N, 3);
+    g.fillRect(0, 0, 3, N);
+  });
+  return { c, steps };
 }
 function carpetCanvas() {
   // blue-grey loop pile with a darker fleck and a faint 0.5 m tile seam
@@ -257,7 +263,7 @@ export const MATH_ATLAS = {
 };
 export const MATH_SIGNS = ['MATH 175', '175A', '125', '122', '128', '130', 'STAIR', '1H03'];
 const signCell = (t) => [Math.max(0, MATH_SIGNS.indexOf(t)) * 128, 400, 128, 56];
-function atlasCanvas() {
+function atlasSteps() {
   const c = cv(AW, AH),
     g = c.getContext('2d'),
     r = rng(71);
@@ -265,27 +271,35 @@ function atlasCanvas() {
   g.fillRect(0, 0, AW, AH);
   // chalkboards: slate green, chalk dust, a lecture's worth of calculus
   const notes = [
-    ['lim  (sin x)/x = 1', 'x→0', "f'(x) = lim [f(x+h) - f(x)]/h", '∫ x² dx = x³/3 + C'],
-    ['d/dx eˣ = eˣ', '∫₀¹ 2x dx = 1', 'y = mx + b', 'Σ 1/n²  = π²/6'],
-    ['MA 16100   Exam 2 Thu', 'chain rule:', "(f∘g)' = f'(g) · g'", 'x = (-b ± √(b²-4ac)) / 2a'],
+    ['lim  (sin x)/x = 1', 'x -> 0', "f'(x) = lim [f(x+h) - f(x)]/h", 'integral x² dx = x³/3 + C'],
+    ['d/dx e^x = e^x', 'integral 0..1  2x dx = 1', 'y = mx + b', 'sum 1/n²  = pi²/6'],
+    [
+      'MA 16100   Exam 2 Thu',
+      'chain rule:',
+      "(f o g)' = f'(g) · g'",
+      'x = (-b ± sqrt(b²-4ac)) / 2a',
+    ],
   ];
-  MATH_ATLAS.boards.forEach(([x, y, w, h], i) => {
-    g.fillStyle = '#2f4a3c';
-    g.fillRect(x, y, w, h);
-    for (const al of [0.04, 0.07, 0.1]) {
-      g.fillStyle = `rgba(230,236,226,${al})`;
-      g.beginPath();
-      for (let k = 0; k < 167; k++) g.rect(x + r() * w, y + r() * h, 2 + r() * 14, 1 + r() * 4);
-      g.fill();
-    }
-    g.fillStyle = 'rgba(238,240,232,0.85)';
-    g.font = 'italic 17px serif';
-    notes[i].forEach((t, j) => {
-      g.fillText(t, x + 14 + (j % 2) * 10, y + 32 + j * 36);
+  // one warm step per board, the slide, the directory, EXIT, the flyers, the signs
+  const steps = [];
+  for (const [i, [x, y, w, h]] of MATH_ATLAS.boards.entries())
+    steps.push(() => {
+      g.fillStyle = '#2f4a3c';
+      g.fillRect(x, y, w, h);
+      for (const al of [0.04, 0.07, 0.1]) {
+        g.fillStyle = `rgba(230,236,226,${al})`;
+        g.beginPath();
+        for (let k = 0; k < 167; k++) g.rect(x + r() * w, y + r() * h, 2 + r() * 14, 1 + r() * 4);
+        g.fill();
+      }
+      g.fillStyle = 'rgba(238,240,232,0.85)';
+      g.font = 'italic 17px serif';
+      notes[i].forEach((t, j) => {
+        g.fillText(t, x + 14 + (j % 2) * 10, y + 32 + j * 36);
+      });
     });
-  });
   // projected slide
-  {
+  steps.push(() => {
     const [x, y, w, h] = MATH_ATLAS.slide;
     g.fillStyle = '#f4f3ee';
     g.fillRect(x, y, w, h);
@@ -299,8 +313,8 @@ function atlasCanvas() {
     [
       'If y = f(u) and u = g(x), then',
       '      dy/dx = (dy/du) · (du/dx)',
-      'Example:  y = (3x² + 1)⁵',
-      "      y' = 5(3x² + 1)⁴ · 6x",
+      'Example:  y = (3x² + 1)^5',
+      "      y' = 5(3x² + 1)^4 · 6x",
     ].forEach((t, j) => {
       g.fillText(t, x + 18, y + 64 + j * 34);
     });
@@ -314,9 +328,9 @@ function atlasCanvas() {
       else g.moveTo(px, py);
     }
     g.stroke();
-  }
+  });
   // lobby directory (room numbers and departments only)
-  {
+  steps.push(() => {
     const [x, y, w, h] = MATH_ATLAS.dir;
     g.fillStyle = '#1d2228';
     g.fillRect(x, y, w, h);
@@ -342,9 +356,9 @@ function atlasCanvas() {
     ].forEach((t, j) => {
       g.fillText(t, x + 10, y + 46 + j * 15.5);
     });
-  }
+  });
   // EXIT, wheelchair symbol
-  {
+  steps.push(() => {
     const [x, y, w, h] = MATH_ATLAS.exit;
     g.fillStyle = '#16120f';
     g.fillRect(x, y, w, h);
@@ -365,31 +379,61 @@ function atlasCanvas() {
     g.beginPath();
     g.arc(wx + 30, wy + 11, 4, 0, Math.PI * 2);
     g.fill();
-  }
+  });
   // flyers for the corridor board
-  MATH_ATLAS.flyers.forEach(([x, y, w, h], i) => {
-    const hue = [44, 205, 0, 120, 280, 30][i];
-    g.fillStyle = `hsl(${hue},45%,86%)`;
-    g.fillRect(x + 2, y + 2, w - 4, h - 4);
-    g.fillStyle = `hsl(${hue},55%,35%)`;
-    g.fillRect(x + 6, y + 8, w - 12, 12);
-    g.fillStyle = 'rgba(40,40,40,0.6)';
-    for (let k = 0; k < 7; k++) g.fillRect(x + 7, y + 30 + k * 8, w - 14 - (k % 3) * 8, 3);
+  steps.push(() => {
+    MATH_ATLAS.flyers.forEach(([x, y, w, h], i) => {
+      const hue = [44, 205, 0, 120, 280, 30][i];
+      g.fillStyle = `hsl(${hue},45%,86%)`;
+      g.fillRect(x + 2, y + 2, w - 4, h - 4);
+      g.fillStyle = `hsl(${hue},55%,35%)`;
+      g.fillRect(x + 6, y + 8, w - 12, 12);
+      g.fillStyle = 'rgba(40,40,40,0.6)';
+      for (let k = 0; k < 7; k++) g.fillRect(x + 7, y + 30 + k * 8, w - 14 - (k % 3) * 8, 3);
+    });
   });
   // room signs: dark bronze plate, cream letters
-  for (const t of MATH_SIGNS) {
-    const [x, y, w, h] = signCell(t);
-    g.fillStyle = '#3a3128';
-    g.fillRect(x + 2, y + 2, w - 4, h - 4);
-    g.fillStyle = '#efe6d2';
-    g.font = `bold ${t.length > 5 ? 24 : 30}px sans-serif`;
-    g.textAlign = 'center';
-    g.fillText(t, x + w / 2, y + h / 2 + 10);
-    g.textAlign = 'left';
-  }
-  return c;
+  steps.push(() => {
+    for (const t of MATH_SIGNS) {
+      const [x, y, w, h] = signCell(t);
+      g.fillStyle = '#3a3128';
+      g.fillRect(x + 2, y + 2, w - 4, h - 4);
+      g.fillStyle = '#efe6d2';
+      g.font = `bold ${t.length > 5 ? 24 : 30}px sans-serif`;
+      g.textAlign = 'center';
+      g.fillText(t, x + w / 2, y + h / 2 + 10);
+      g.textAlign = 'left';
+    }
+  });
+  return { c, steps };
 }
 
+// staged painters ({ c, steps }): interior.warm paints one step per item (mathWarm), the material's first read finishes the rest
+const staged = {};
+const stage = (k, mk) => {
+  staged[k] ??= mk();
+  return staged[k];
+};
+const finish = (k, mk) => () => {
+  const s = stage(k, mk);
+  while (s.steps.length) s.steps.shift()();
+  return s.c;
+};
+const STAGED = [
+  ['terr', terrSteps, 5],
+  ['atlas', atlasSteps, 8],
+];
+/** interior.warm items ahead of the materials: one painter step each (≤ ~3 ms), in order */
+export function mathWarm() {
+  if (!hasDOM) return [];
+  const out = [];
+  for (const [k, mk, n] of STAGED)
+    for (let i = 0; i < n; i++)
+      out.push(() => {
+        stage(k, mk).steps.shift()?.();
+      });
+  return out;
+}
 const cache = {};
 const tex = (k, mk) => {
   if (!cache[k]) {
@@ -421,7 +465,7 @@ export function mathInteriorMats() {
     return s;
   };
   const atlas = (ei) => {
-    const t = hasDOM ? tex('atlas', atlasCanvas) : null;
+    const t = hasDOM ? tex('atlas', finish('atlas', atlasSteps)) : null;
     const s = m(
       t ? 0xffffff : 0x2a2e34,
       0.6,
@@ -432,7 +476,7 @@ export function mathInteriorMats() {
   };
   const paint = { emissive: 0xfff2e2, emissiveIntensity: 0.06, envMapIntensity: 0.06 };
   return lazyMats({
-    terr: () => canvas('terr', terrCanvas, 0xb9b1a3, 0.3, { envMapIntensity: 0.45 }),
+    terr: () => canvas('terr', finish('terr', terrSteps), 0xb9b1a3, 0.3, { envMapIntensity: 0.45 }),
     carpet: () => canvas('carpet', carpetCanvas, 0x4a5566, 0.97, { envMapIntensity: 0.03 }),
     acoustic: () =>
       canvas('acoustic', acousticCanvas, 0xe9e6df, 0.95, {

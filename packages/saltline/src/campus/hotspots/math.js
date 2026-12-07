@@ -26,7 +26,7 @@ import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { fillPoly, rng, std, tex } from './lib/common.js';
 import { Kit, T, pbr, flat, glassMat, clearGlass, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { soffitTexture, louvreTexture, paveTexture, paverTexture } from './lib/alt-academic-core-math-tex.js';
-import { MI, MATH_ROOMS, mathPlan, mathInteriorMats, mathSeats } from './lib/alt-academic-core-math-interior.js';
+import { MI, MATH_ROOMS, mathPlan, mathInteriorMats, mathSeats, mathWarm } from './lib/alt-academic-core-math-interior.js';
 import { createInterior, runPlan } from './lib/interior-kit.js';
 
 const ID = 'math', OSM = 'way/117147177', C = [-144, 122], FAR = 250;
@@ -194,7 +194,7 @@ function interiorParts() {
     show: 25,
     see: 120,
     entrances: [[-134.8, 98.5, 1.25], [-147.75, PZ0, 1.5], [-143.8, PZ0, 1.5], [-139.85, PZ0, 1.5]],
-    warm: IM,
+    warm: [...mathWarm(), IM],
     build,
   };
   const hazeBoxes = dk.interiorBoxes.map(({ min, max }) => ({

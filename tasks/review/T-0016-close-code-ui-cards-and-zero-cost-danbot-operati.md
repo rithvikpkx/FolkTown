@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T09:39:21Z
 heartbeat: 2026-12-07T09:46:46Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0016-close-code-ui-cards-and-operations-runbook
+sha: a2c372027fb474d11cdd5298fa90d57bdeab0328
 created_by: ft-planner
 created_at: 2026-12-07T05:22:42Z
 ---
@@ -67,3 +67,4 @@ Complete the close-code error card coverage (`V-NET-041`) and write the canonica
 ## Notes / handoff
 - 2026-12-07T09:39:21Z ft-worker-1: claimed
 - 2026-12-07T09:49:20Z ft-worker-1: Added closeCardFor(), showCloseCard(), and 60s RELOAD_GUARD_MS rate-limiter in packages/saltline/src/net/status-ui.js (+ packages/saltline/src/net/status-ui.test.ts, V-NET-041) covering every CloseCode (1000, 1002, 1009, 1011, 1012, 4000-4008) plus unknown codes with plain-language titles, one-sentence reasons, and 1-3 allowed actions. Wrote canonical docs/operations.md (+ tools/operations-doc.test.ts) covering DanBot-only host inventory (V-OPS-003), bash.00/mo pre-launch outside-service table (V-OPS-020, V-DONE-018), and all 10 step-by-step runbook procedures including both data.cs.purdue.edu accounts (V-OPS-023, V-OPS-004, V-OPS-026). Verified vitest (42/42 PASS), typecheck, saltline build, and cpu-check (28/28 PASS).
+- 2026-12-07T09:49:23Z ft-worker-1: ready for merge: task/T-0016-close-code-ui-cards-and-operations-runbook @ a2c372027fb474d11cdd5298fa90d57bdeab0328

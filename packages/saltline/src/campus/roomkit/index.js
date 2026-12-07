@@ -184,7 +184,7 @@ export function roomkit(K, L, o = {}) {
             built = interior.built = M.group;
             return { group: M.group };
           };
-          const r = runPlan(plan(M, P, { mats }), 4);
+          const r = runPlan(plan(M, P, { mats }), 3);
           building = r && typeof r.then === 'function' ? r.then(done) : Promise.resolve(done());
           return building;
         },

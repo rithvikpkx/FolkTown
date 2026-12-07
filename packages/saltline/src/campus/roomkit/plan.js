@@ -305,12 +305,15 @@ export function* plan(K, P, o = {}) {
         [core.rect],
       )
     : P.L.mass.map((m) => m.slice(0, 4));
+  yield;
   if (!dry)
-    for (const r of ceil)
+    for (let i = 0; i < ceil.length; i++) {
       for (const ring of P.L.shell) {
-        const c = clipRing(ring, r);
+        const c = clipRing(ring, ceil[i]);
         if (c.length >= 3) fill(CE, c, CY, 1 / 1.2, undefined, true);
       }
+      if (i % 8 === 7) yield;
+    }
   yield;
 
   // ------------------------------------------------------------------ interior walls (plan), lintels over doorways
@@ -320,7 +323,7 @@ export function* plan(K, P, o = {}) {
     const w = walls[i];
     if (Math.max(w[2] - w[0], w[3] - w[1]) >= 0.45) colRect(w, FY, CY, NOP);
     if (!dry) rbox(W, w, FY, CY, WALL);
-    if (i % 150 === 149) yield;
+    if (i % 50 === 49) yield;
   }
   if (CY - FY > 2.25)
     for (const d of doorRects) {
@@ -433,6 +436,15 @@ export function* plan(K, P, o = {}) {
       K.navOpen.push([a[0], a[1], b[0], b[1], d.u1 - d.u0 + 0.4]);
     }
     for (const r of doorRects) K.navDisc((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 1.0);
+  } else {
+    // merge the buffers into meshes a frame each (the build's tail, K.finish, then only collects them): one big merge in
+    // finish() was the longest frame of a large building's build
+    for (const B of [W, FL, CE, FU, LI, GL]) {
+      if (!B.p.length) continue;
+      const m = B.mesh();
+      B.mesh = () => m;
+      yield;
+    }
   }
 
   // ------------------------------------------------------------------ switchback stairs in the core

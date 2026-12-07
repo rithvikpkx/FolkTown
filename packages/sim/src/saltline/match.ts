@@ -18,7 +18,7 @@ import { damagePlayer } from './player.ts';
 import { hash32, Rng } from './rng.ts';
 import { type PlayerState, resetPlayer } from './state.ts';
 import type { Tuning } from './tuning.ts';
-import { TICK_RATE, type Vec3 } from './types.ts';
+import { Btn, TICK_RATE, type Vec3 } from './types.ts';
 import { createMoveResult, type MoveResult, STEP_HEIGHT } from './world.ts';
 
 export type MatchModeName = 'ffa' | 'tdm';
@@ -48,6 +48,133 @@ export const MatchEventType = {
 
 /** Why a player went out of play. Equal to the snapshot codec's `ElimCause` values. */
 export const EliminationCause = { ATTACK: 0, FALL: 1, ARENA_EDGE: 2, OTHER: 3 } as const;
+
+/** Seconds within which prior damage credits environmental kills and assists (V-GAME-023). */
+export const CREDIT_WINDOW_SECONDS = 10;
+/** Minimum damage dealt within `CREDIT_WINDOW_SECONDS` by a non-killer to earn an assist (V-GAME-023). */
+export const ASSIST_DAMAGE_MIN = 25;
+/** Optional button bit for throwing equipment/grenades (`Command.buttons`, V-GAME-027). */
+export const BTN_THROW = 256;
+
+/** Rich elimination cause categories for the kill feed, death card, and stats (V-GAME-024). */
+export const EliminationCauseKind = {
+  WEAPON: 'weapon',
+  HEADSHOT: 'headshot',
+  EXPLOSION: 'explosion',
+  MELEE: 'melee',
+  FALL: 'fall',
+  ZONE: 'zone',
+  RESCUE: 'rescue',
+  VEHICLE: 'vehicle',
+  SELF: 'self',
+  TEAM_KILL: 'team_kill',
+} as const;
+
+export type EliminationCauseKindName =
+  (typeof EliminationCauseKind)[keyof typeof EliminationCauseKind];
+
+/** Canonical kill-feed icon identifier per `EliminationCauseKind` (V-GAME-024). */
+export const ELIMINATION_ICON_IDS: Readonly<Record<EliminationCauseKindName, string>> =
+  Object.freeze({
+    weapon: 'icon-kill-weapon',
+    headshot: 'icon-kill-headshot',
+    explosion: 'icon-kill-explosion',
+    melee: 'icon-kill-melee',
+    fall: 'icon-kill-fall',
+    zone: 'icon-kill-zone',
+    rescue: 'icon-kill-rescue',
+    vehicle: 'icon-kill-vehicle',
+    self: 'icon-kill-self',
+    team_kill: 'icon-kill-team',
+  });
+
+export function eliminationIconId(causeKind: EliminationCauseKindName): string {
+  return ELIMINATION_ICON_IDS[causeKind];
+}
+
+/** Rich kill-feed / death-card elimination record (V-GAME-023, V-GAME-024, V-GAME-026). */
+export interface KillFeedEntry {
+  tick: number;
+  victim: number;
+  /** Credited killer seat (-1 when environmental without damager; `victim` on `self`; teammate on `team_kill`). */
+  killer: number;
+  /** Seat ids that earned an assist (entries `[0, assistCount)` are active, ascending slot order). */
+  readonly assisters: number[];
+  assistCount: number;
+  /** Wire-compatible `EliminationCause` value. */
+  cause: number;
+  /** Rich cause category. */
+  causeKind: EliminationCauseKindName;
+  /** Kill-feed icon identifier. */
+  iconId: string;
+  /** Weapon slot (0 primary, 1 sidearm, -1 none). */
+  weapon: number;
+  /** Weapon/source identifier (e.g. 'm4a1', 'm17', 'frag', 'knife', '' when none). */
+  weaponId: string;
+  headshot: boolean;
+  selfKill: boolean;
+  teamKill: boolean;
+  /** 3D distance between killer and victim, m (0 without a distinct killer). */
+  distanceM: number;
+  /** Killer's remaining health at elimination (0 without a distinct killer). */
+  killerHealth: number;
+  /** Respawn countdown in seconds. */
+  respawnSeconds: number;
+}
+
+export function createKillFeedEntry(seatCapacity = 16): KillFeedEntry {
+  return {
+    tick: 0,
+    victim: -1,
+    killer: -1,
+    assisters: new Array<number>(seatCapacity).fill(-1),
+    assistCount: 0,
+    cause: EliminationCause.OTHER,
+    causeKind: EliminationCauseKind.FALL,
+    iconId: ELIMINATION_ICON_IDS.fall,
+    weapon: -1,
+    weaponId: '',
+    headshot: false,
+    selfKill: false,
+    teamKill: false,
+    distanceM: 0,
+    killerHealth: 0,
+    respawnSeconds: 0,
+  };
+}
+
+/** Returns an immutable snapshot copy of a pooled `KillFeedEntry` with `assisters` trimmed to `assistCount`. */
+export function eliminationFeedEntry(entry: Readonly<KillFeedEntry>): KillFeedEntry {
+  return {
+    tick: entry.tick,
+    victim: entry.victim,
+    killer: entry.killer,
+    assisters: entry.assisters.slice(0, entry.assistCount),
+    assistCount: entry.assistCount,
+    cause: entry.cause,
+    causeKind: entry.causeKind,
+    iconId: entry.iconId,
+    weapon: entry.weapon,
+    weaponId: entry.weaponId,
+    headshot: entry.headshot,
+    selfKill: entry.selfKill,
+    teamKill: entry.teamKill,
+    distanceM: entry.distanceM,
+    killerHealth: entry.killerHealth,
+    respawnSeconds: entry.respawnSeconds,
+  };
+}
+
+export interface MatchDamageOptions {
+  /** Optional weapon/source identifier (e.g. 'm4a1', 'm17', 'frag', 'knife', 'bus'). */
+  weaponId?: string;
+  /** Delivery category when not a standard firearm shot. */
+  damageKind?: 'weapon' | 'explosion' | 'melee' | 'vehicle';
+  /** True allows `actor === target` self-damage (e.g. own explosion/vehicle). */
+  allowSelf?: boolean;
+  /** Friendly-fire multiplier in TDM (> 0 enables team damage & team-kill tracking; default 0). */
+  friendlyFireScale?: number;
+}
 
 /** Where a seat is in the respawn cycle. */
 export const MatchSeatState = {
@@ -137,6 +264,10 @@ export interface MatchStepEvents {
   readonly damaged: number;
   /** Attacks made this tick. */
   readonly attackCount: number;
+  /** Optional out-of-world / sea rescue flag (`MoveEvents.rescued`, V-GAME-024). */
+  readonly rescued?: boolean;
+  /** Optional throw/grenade action flag ending spawn protection early (V-GAME-027). */
+  readonly threw?: boolean;
 }
 
 /** One seat's standing in the match. */
@@ -148,10 +279,14 @@ export interface MatchSeat {
   team: number;
   /** Opponents this seat eliminated in the live phase. */
   eliminations: number;
+  /** Assists (>= 25 damage within 10 s on an opponent eliminated by another player) in the live phase. */
+  assists: number;
   /** Times this seat went out of play in the live phase. */
   timesEliminated: number;
   /** The last seat that damaged this one, credited with its elimination; -1 for none. */
   lastDamager: number;
+  /** Tick when `lastDamager` most recently damaged this seat; -1 for none. */
+  lastDamageTick: number;
   /** That seat's weapon (`Slot`), -1 for none. */
   lastWeapon: number;
   /** That damage hit the head. */
@@ -243,6 +378,9 @@ export interface MatchState {
   /** Event pool: entries [0, eventCount) are this tick's events, oldest first. */
   readonly events: MatchEvent[];
   eventCount: number;
+  /** Kill-feed pool: entries [0, killFeedCount) are this tick's rich elimination records. */
+  readonly killFeed: KillFeedEntry[];
+  killFeedCount: number;
   /** Line-of-sight rays left for spawn checks this tick. */
   sightBudget: number;
 }
@@ -262,6 +400,9 @@ export interface MatchOptions {
 
 const NONE = -1;
 const EVENT_POOL = 64;
+const ASSIST_RING = 128;
+const CREDIT_WINDOW_TICKS = CREDIT_WINDOW_SECONDS * TICK_RATE;
+const PROTECTION_CANCEL_BUTTONS = Btn.ATTACK | Btn.ADS | BTN_THROW;
 /** Spawn streams use player ids above any seat's, so they never repeat a weapon stream. */
 const SPAWN_STREAM = 0x10000;
 /** Spawns keep this far inside the world bounds, m. */
@@ -275,6 +416,98 @@ const FALLBACK_PROBES = 512;
 const UNSEEN = 0;
 const SEEN = 1;
 const UNKNOWN = 2;
+
+interface AssistBuffers {
+  readonly seatCount: number;
+  readonly ringTick: Int32Array;
+  readonly ringActor: Int16Array;
+  readonly ringDamage: Float64Array;
+  readonly ringHead: Int32Array;
+  readonly ringLen: Int32Array;
+  readonly totals: Float64Array;
+}
+
+const assistBuffers = new WeakMap<MatchState, AssistBuffers>();
+
+function getAssistBuffers(m: MatchState): AssistBuffers {
+  let b = assistBuffers.get(m);
+  if (b === undefined) {
+    const n = m.seats.length;
+    b = {
+      seatCount: n,
+      ringTick: new Int32Array(n * ASSIST_RING).fill(-1),
+      ringActor: new Int16Array(n * ASSIST_RING).fill(-1),
+      ringDamage: new Float64Array(n * ASSIST_RING),
+      ringHead: new Int32Array(n),
+      ringLen: new Int32Array(n),
+      totals: new Float64Array(n),
+    };
+    assistBuffers.set(m, b);
+  }
+  return b;
+}
+
+function recordAssistHit(
+  m: MatchState,
+  target: number,
+  actor: number,
+  amount: number,
+  hitTick: number,
+): void {
+  const b = getAssistBuffers(m);
+  if (target < 0 || target >= b.seatCount) return;
+  const base = target * ASSIST_RING;
+  const head = b.ringHead[target] as number;
+  const len = b.ringLen[target] as number;
+  const writeIdx = len < ASSIST_RING ? (head + len) % ASSIST_RING : head;
+  b.ringTick[base + writeIdx] = hitTick;
+  b.ringActor[base + writeIdx] = actor;
+  b.ringDamage[base + writeIdx] = amount;
+  if (len < ASSIST_RING) {
+    b.ringLen[target] = len + 1;
+  } else {
+    b.ringHead[target] = (head + 1) % ASSIST_RING;
+  }
+}
+
+function clearTargetAssistRing(m: MatchState, target: number): void {
+  const b = getAssistBuffers(m);
+  if (target < 0 || target >= b.seatCount) return;
+  b.ringHead[target] = 0;
+  b.ringLen[target] = 0;
+}
+
+function clearAllAssistRings(m: MatchState): void {
+  const b = getAssistBuffers(m);
+  b.ringHead.fill(0);
+  b.ringLen.fill(0);
+}
+
+function scrubLeaverFromAssists(m: MatchState, leaver: number): void {
+  const b = getAssistBuffers(m);
+  for (let t = 0; t < b.seatCount; t++) {
+    const len = b.ringLen[t] as number;
+    if (len === 0) continue;
+    const base = t * ASSIST_RING;
+    const head = b.ringHead[t] as number;
+    for (let k = 0; k < len; k++) {
+      const idx = base + ((head + k) % ASSIST_RING);
+      if (b.ringActor[idx] === leaver) b.ringActor[idx] = -1;
+    }
+  }
+}
+
+function defaultWeaponIdForSlot(weapon: number): string {
+  if (weapon === 0) return 'm4a1';
+  if (weapon === 1) return 'm17';
+  return '';
+}
+
+function recentDamager(s: MatchSeat, tick: number): number {
+  if (s.lastDamager < 0) return NONE;
+  if (s.lastDamageTick >= 0 && tick - s.lastDamageTick > CREDIT_WINDOW_TICKS) return NONE;
+  return s.lastDamager;
+}
 
 function ticksOf(seconds: number): number {
   return Math.round(seconds * TICK_RATE);
@@ -292,8 +525,10 @@ export function createMatch(o: MatchOptions): MatchState {
       state: MatchSeatState.EMPTY,
       team: NONE,
       eliminations: 0,
+      assists: 0,
       timesEliminated: 0,
       lastDamager: NONE,
+      lastDamageTick: NONE,
       lastWeapon: NONE,
       lastHead: false,
       respawnTick: NONE,
@@ -303,7 +538,11 @@ export function createMatch(o: MatchOptions): MatchState {
     });
   }
   const events: MatchEvent[] = [];
-  for (let i = 0; i < EVENT_POOL; i++) events.push(createMatchEvent());
+  const killFeed: KillFeedEntry[] = [];
+  for (let i = 0; i < EVENT_POOL; i++) {
+    events.push(createMatchEvent());
+    killFeed.push(createKillFeedEntry(seatCount));
+  }
   const m: MatchState = {
     rules,
     mode: o.mode,
@@ -324,16 +563,20 @@ export function createMatch(o: MatchOptions): MatchState {
     seats,
     events,
     eventCount: 0,
+    killFeed,
+    killFeedCount: 0,
     sightBudget: rules.spawnSightRays,
   };
+  getAssistBuffers(m);
   const usable = usableArenaCount(o.arenas);
   setArena(m, nthUsableArena(o.arenas, hash32(m.seed) % usable));
   return m;
 }
 
-/** Empties the event list; call after draining `m.events`. */
+/** Empties the event and kill-feed lists; call after draining `m.events`. */
 export function clearMatchEvents(m: MatchState): void {
   m.eventCount = 0;
+  m.killFeedCount = 0;
 }
 
 /** Seats that aren't empty on `team`. */
@@ -366,11 +609,13 @@ export function joinMatch(m: MatchState, id: number): number {
   return s.team;
 }
 
-/** Empties seat `id`. Credit others owed to it lapses. */
+/** Empties seat `id`. Credit and assist history others owed to it lapse. */
 export function leaveMatch(m: MatchState, id: number): void {
   const s = m.seats[id];
   if (s === undefined || s.state === MatchSeatState.EMPTY) return;
   clearSeat(s);
+  clearTargetAssistRing(m, id);
+  scrubLeaverFromAssists(m, id);
   for (let i = 0; i < m.seats.length; i++) {
     const o = m.seats[i] as MatchSeat;
     if (o.lastDamager === id) clearCredit(o);
@@ -379,9 +624,9 @@ export function leaveMatch(m: MatchState, id: number): void {
 
 /**
  * Applies attack damage from seat `actor` (-1 for none) to seat `target`. Ignored on the
- * scoreboard, for targets out of play or protected, against oneself and between TDM teammates.
- * Records credit and emits HIT; a lethal hit also emits ELIMINATION (and SCORE in the live phase).
- * Returns the damage applied, 0 when ignored.
+ * scoreboard, for targets out of play or protected, against oneself (unless `opts.allowSelf`) and
+ * between TDM teammates (unless `opts.friendlyFireScale > 0`). Records credit/assists and emits HIT;
+ * a lethal hit also emits ELIMINATION (and SCORE in the live phase). Returns the damage applied.
  */
 export function matchDamage(
   m: MatchState,
@@ -391,31 +636,55 @@ export function matchDamage(
   amount: number,
   weapon: number,
   head: boolean,
+  opts?: MatchDamageOptions,
 ): number {
-  if (m.phase === 'scoreboard' || actor === target) return 0;
+  if (m.phase === 'scoreboard') return 0;
+  const selfHit = actor >= 0 && actor === target;
+  if (selfHit && !opts?.allowSelf) return 0;
   const s = m.seats[target];
   const p = players[target];
   if (s === undefined || s.state !== MatchSeatState.IN_PLAY || !p) return 0;
   const a = actor >= 0 ? m.seats[actor] : undefined;
   if (actor >= 0 && (a === undefined || a.state === MatchSeatState.EMPTY)) return 0;
-  if (a !== undefined && m.mode === 'tdm' && a.team === s.team) return 0;
-  if (!damagePlayer(p, amount)) return 0;
-  if (a !== undefined) {
+  const teamHit = a !== undefined && !selfHit && m.mode === 'tdm' && a.team === s.team;
+  let applied = amount;
+  if (teamHit) {
+    const ffScale = opts?.friendlyFireScale ?? 0;
+    if (!(ffScale > 0) || !(amount > 0)) return 0;
+    applied = Math.max(1, Math.round(amount * ffScale));
+  }
+  if (!damagePlayer(p, applied)) return 0;
+  const hitTick = m.tick + 1;
+  if (a !== undefined && !selfHit && !teamHit) {
     s.lastDamager = actor;
+    s.lastDamageTick = hitTick;
     s.lastWeapon = weapon;
     s.lastHead = head;
+    recordAssistHit(m, target, actor, applied, hitTick);
   }
   const e = pushEvent(m, MatchEventType.HIT, target);
   e.actor = a !== undefined ? actor : NONE;
-  e.damage = amount;
+  e.damage = applied;
   const q = a !== undefined ? players[actor] : null;
-  e.dir = q ? Math.atan2(-(q.pos.x - p.pos.x), -(q.pos.z - p.pos.z)) : 0;
+  e.dir = q && !selfHit ? Math.atan2(-(q.pos.x - p.pos.x), -(q.pos.z - p.pos.z)) : 0;
   e.head = head;
   e.lethal = !p.alive;
-  e.cause = EliminationCause.ATTACK;
+  e.cause = selfHit ? EliminationCause.OTHER : EliminationCause.ATTACK;
   e.weapon = a !== undefined ? weapon : NONE;
-  if (!p.alive) eliminate(m, target, e.actor, e.weapon, head, EliminationCause.ATTACK);
-  return amount;
+  if (!p.alive) {
+    const kind = opts?.damageKind ?? 'weapon';
+    let causeKind: EliminationCauseKindName;
+    if (selfHit) causeKind = EliminationCauseKind.SELF;
+    else if (teamHit) causeKind = EliminationCauseKind.TEAM_KILL;
+    else if (kind === 'explosion') causeKind = EliminationCauseKind.EXPLOSION;
+    else if (kind === 'melee') causeKind = EliminationCauseKind.MELEE;
+    else if (kind === 'vehicle') causeKind = EliminationCauseKind.VEHICLE;
+    else if (head) causeKind = EliminationCauseKind.HEADSHOT;
+    else causeKind = EliminationCauseKind.WEAPON;
+    const weaponId = opts?.weaponId ?? defaultWeaponIdForSlot(weapon);
+    eliminate(m, players, target, e.actor, e.weapon, head, e.cause, causeKind, weaponId, hitTick);
+  }
+  return applied;
 }
 
 /**
@@ -445,20 +714,39 @@ export function stepMatch(
       const e = pushEvent(m, MatchEventType.HIT, i);
       e.damage = ev.damaged;
       e.lethal = s.state === MatchSeatState.IN_PLAY && !p.alive;
-      e.cause = EliminationCause.FALL;
+      e.cause = ev.rescued ? EliminationCause.OTHER : EliminationCause.FALL;
     }
     if (s.state === MatchSeatState.IN_PLAY) {
       if (!p.alive) {
+        const rescued = ev?.rescued === true;
         const cause =
-          ev !== null && ev.damaged > 0 ? EliminationCause.FALL : EliminationCause.OTHER;
-        eliminate(m, i, s.lastDamager, NONE, false, cause);
+          !rescued && ev !== null && ev.damaged > 0
+            ? EliminationCause.FALL
+            : EliminationCause.OTHER;
+        const damager = recentDamager(s, tick);
+        const causeKind: EliminationCauseKindName = rescued
+          ? EliminationCauseKind.RESCUE
+          : ev !== null && ev.damaged > 0
+            ? EliminationCauseKind.FALL
+            : damager >= 0
+              ? EliminationCauseKind.FALL
+              : EliminationCauseKind.SELF;
+        eliminate(m, players, i, damager, NONE, false, cause, causeKind, '', tick);
       } else {
-        if (s.lastDamager >= 0 && p.health >= p.maxHealth) clearCredit(s);
-        if (
-          !scoreboard &&
-          s.protectionEndTick >= 0 &&
-          (tick >= s.protectionEndTick || (ev !== null && ev.attackCount > 0))
+        if (p.health >= p.maxHealth) {
+          if (s.lastDamager >= 0) clearCredit(s);
+          clearTargetAssistRing(m, i);
+        } else if (
+          s.lastDamager >= 0 &&
+          s.lastDamageTick >= 0 &&
+          tick - s.lastDamageTick > CREDIT_WINDOW_TICKS
         ) {
+          clearCredit(s);
+        }
+        const acted =
+          (p.buttons & PROTECTION_CANCEL_BUTTONS) !== 0 ||
+          (ev !== null && (ev.attackCount > 0 || ev.threw === true));
+        if (!scoreboard && s.protectionEndTick >= 0 && (tick >= s.protectionEndTick || acted)) {
           p.invulnerable = false;
           s.protectionEndTick = NONE;
           pushEvent(m, MatchEventType.PROTECTION_END, i);
@@ -473,7 +761,19 @@ export function stepMatch(
             } else if (tick >= s.edgeTick) {
               p.invulnerable = false;
               damagePlayer(p, p.health);
-              eliminate(m, i, s.lastDamager, NONE, false, EliminationCause.ARENA_EDGE);
+              const damager = recentDamager(s, tick);
+              eliminate(
+                m,
+                players,
+                i,
+                damager,
+                NONE,
+                false,
+                EliminationCause.ARENA_EDGE,
+                EliminationCauseKind.ZONE,
+                '',
+                tick,
+              );
             }
           } else if (s.edgeTick >= 0) {
             s.edgeTick = NONE;
@@ -511,6 +811,7 @@ export function stepMatch(
 
 function clearCredit(s: MatchSeat): void {
   s.lastDamager = NONE;
+  s.lastDamageTick = NONE;
   s.lastWeapon = NONE;
   s.lastHead = false;
 }
@@ -519,6 +820,7 @@ function clearSeat(s: MatchSeat): void {
   s.state = MatchSeatState.EMPTY;
   s.team = NONE;
   s.eliminations = 0;
+  s.assists = 0;
   s.timesEliminated = 0;
   clearCredit(s);
   s.respawnTick = NONE;
@@ -544,35 +846,135 @@ function pushEvent(m: MatchState, type: number, target: number): MatchEvent {
   return e;
 }
 
-/** Takes seat `id` out of play (its player already is) and scores it in the live phase. */
+function pushKillFeed(m: MatchState): KillFeedEntry {
+  if (m.killFeedCount === m.killFeed.length) {
+    m.killFeed.push(createKillFeedEntry(m.seats.length));
+  }
+  const f = m.killFeed[m.killFeedCount++] as KillFeedEntry;
+  f.tick = 0;
+  f.victim = NONE;
+  f.killer = NONE;
+  f.assistCount = 0;
+  f.cause = EliminationCause.OTHER;
+  f.causeKind = EliminationCauseKind.FALL;
+  f.iconId = ELIMINATION_ICON_IDS.fall;
+  f.weapon = NONE;
+  f.weaponId = '';
+  f.headshot = false;
+  f.selfKill = false;
+  f.teamKill = false;
+  f.distanceM = 0;
+  f.killerHealth = 0;
+  f.respawnSeconds = 0;
+  return f;
+}
+
+/** Takes seat `id` out of play (its player already is), records kill-feed/assists, and scores it. */
 function eliminate(
   m: MatchState,
+  players: ArrayLike<PlayerState | null>,
   id: number,
   actor: number,
   weapon: number,
   head: boolean,
   cause: number,
+  causeKind: EliminationCauseKindName,
+  weaponId: string,
+  elimTick: number,
 ): void {
   const s = m.seats[id] as MatchSeat;
+  const selfKill = causeKind === EliminationCauseKind.SELF;
+  const explicitTeamKill = causeKind === EliminationCauseKind.TEAM_KILL;
   const a = actor >= 0 && actor !== id ? m.seats[actor] : undefined;
-  // Credit lapses if the damager left or (TDM) has since switched to this seat's team.
+  // Credit lapses if the damager left or (TDM, without friendly fire) has since switched to this seat's team.
   const teammate = a !== undefined && m.mode === 'tdm' && a.team === s.team;
-  const credit = a !== undefined && a.state !== MatchSeatState.EMPTY && !teammate ? actor : NONE;
+  const credit =
+    !selfKill &&
+    !explicitTeamKill &&
+    a !== undefined &&
+    a.state !== MatchSeatState.EMPTY &&
+    !teammate
+      ? actor
+      : NONE;
+
+  // Compute non-killer assists (>= ASSIST_DAMAGE_MIN within CREDIT_WINDOW_TICKS) without allocations.
+  const b = getAssistBuffers(m);
+  const totals = b.totals;
+  totals.fill(0);
+  const ringLen = b.ringLen[id] as number;
+  if (ringLen > 0) {
+    const base = id * ASSIST_RING;
+    const rHead = b.ringHead[id] as number;
+    const minTick = elimTick - CREDIT_WINDOW_TICKS;
+    for (let k = 0; k < ringLen; k++) {
+      const idx = base + ((rHead + k) % ASSIST_RING);
+      const tHit = b.ringTick[idx] as number;
+      if (tHit < minTick) continue;
+      const att = b.ringActor[idx] as number;
+      if (att < 0 || att >= b.seatCount || att === id || att === credit) continue;
+      if (explicitTeamKill && att === actor) continue;
+      const attSeat = m.seats[att] as MatchSeat;
+      if (attSeat.state === MatchSeatState.EMPTY) continue;
+      if (m.mode === 'tdm' && attSeat.team === s.team) continue;
+      totals[att] = (totals[att] as number) + (b.ringDamage[idx] as number);
+    }
+  }
+  clearTargetAssistRing(m, id);
+
   s.state = MatchSeatState.OUT;
   s.respawnTick = NONE;
   s.protectionEndTick = NONE;
   s.edgeTick = NONE;
   clearCredit(s);
+
+  const eventActor = explicitTeamKill && a !== undefined ? actor : credit;
   const e = pushEvent(m, MatchEventType.ELIMINATION, id);
-  e.actor = credit;
+  e.actor = eventActor;
   e.cause = cause;
-  e.weapon = credit >= 0 ? weapon : NONE;
-  e.head = credit >= 0 && head;
+  e.weapon = eventActor >= 0 ? weapon : NONE;
+  e.head = eventActor >= 0 && head;
   e.lethal = true;
-  if (m.phase !== 'live' || m.winner >= 0) return;
+
+  const feed = pushKillFeed(m);
+  feed.tick = elimTick;
+  feed.victim = id;
+  feed.killer = selfKill ? id : eventActor;
+  feed.cause = cause;
+  feed.causeKind = causeKind;
+  feed.iconId = eliminationIconId(causeKind);
+  feed.weapon = eventActor >= 0 ? weapon : NONE;
+  feed.weaponId = weaponId;
+  feed.headshot = eventActor >= 0 && head;
+  feed.selfKill = selfKill;
+  feed.teamKill = explicitTeamKill;
+  feed.respawnSeconds = m.rules.respawnDelay;
+  const victimPlayer = players[id];
+  const killerPlayer = eventActor >= 0 ? players[eventActor] : null;
+  if (victimPlayer && killerPlayer) {
+    const dx = killerPlayer.pos.x - victimPlayer.pos.x;
+    const dy = killerPlayer.pos.y - victimPlayer.pos.y;
+    const dz = killerPlayer.pos.z - victimPlayer.pos.z;
+    feed.distanceM = Math.hypot(dx, dy, dz);
+    feed.killerHealth = killerPlayer.health;
+  }
+
+  let assistCount = 0;
+  const liveScoring = m.phase === 'live' && m.winner < 0;
+  for (let j = 0; j < b.seatCount; j++) {
+    if ((totals[j] as number) >= ASSIST_DAMAGE_MIN) {
+      feed.assisters[assistCount++] = j;
+      if (liveScoring) (m.seats[j] as MatchSeat).assists++;
+    }
+  }
+  feed.assistCount = assistCount;
+
+  if (!liveScoring) return;
   s.timesEliminated++;
   let value = 0;
-  if (credit >= 0) {
+  if (explicitTeamKill && a !== undefined) {
+    a.eliminations -= 1;
+    value = a.eliminations;
+  } else if (credit >= 0) {
     const c = m.seats[credit] as MatchSeat;
     c.eliminations++;
     if (m.mode === 'tdm' && c.team >= 0) {
@@ -585,7 +987,7 @@ function eliminate(
     }
   }
   const sc = pushEvent(m, MatchEventType.SCORE, id);
-  sc.actor = credit;
+  sc.actor = explicitTeamKill && a !== undefined ? actor : credit;
   sc.value = value;
 }
 
@@ -593,8 +995,10 @@ function resetScores(m: MatchState): void {
   for (let i = 0; i < m.seats.length; i++) {
     const s = m.seats[i] as MatchSeat;
     s.eliminations = 0;
+    s.assists = 0;
     s.timesEliminated = 0;
   }
+  clearAllAssistRings(m);
   m.teamScores[0] = 0;
   m.teamScores[1] = 0;
   m.winner = NONE;
@@ -756,6 +1160,7 @@ function spawnSeat(
   s.protectionEndTick = tick + ticksOf(m.rules.protection);
   s.spawnTick = tick;
   clearCredit(s);
+  clearTargetAssistRing(m, id);
   pushEvent(m, MatchEventType.RESPAWN, id);
 }
 
@@ -766,6 +1171,15 @@ const eyeTo: Vec3 = { x: 0, y: 0, z: 0 };
 const probePos: Vec3 = { x: 0, y: 0, z: 0 };
 const probeVel: Vec3 = { x: 0, y: 0, z: 0 };
 const probeOut: MoveResult = createMoveResult();
+const MAX_CLOSE_CANDS = 256;
+const closeCandX = new Float64Array(MAX_CLOSE_CANDS);
+const closeCandY = new Float64Array(MAX_CLOSE_CANDS);
+const closeCandZ = new Float64Array(MAX_CLOSE_CANDS);
+const closeCandD2 = new Float64Array(MAX_CLOSE_CANDS);
+const closeCandMateD2 = new Float64Array(MAX_CLOSE_CANDS);
+const MAX_OPP_ORDER = 128;
+const oppSlots = new Int32Array(MAX_OPP_ORDER);
+const oppD2 = new Float64Array(MAX_OPP_ORDER);
 
 /**
  * The yaw a player spawned at (x, z) faces: toward the arena's centre, forward being
@@ -798,42 +1212,182 @@ function chooseSpawn(
   const nav = navFor(world, move);
   const reach = m.arenaRadius * rules.spawnRadius;
   const minD2 = rules.spawnMinDistance * rules.spawnMinDistance;
+  const hasMates = m.mode === 'tdm' && hasAliveTeammate(m, id, players);
   spawnRng.seed(m.seed, SPAWN_STREAM + id, tick);
   let bestX = m.arenaX;
   let bestZ = m.arenaZ;
-  let bestD2 = -1;
+  let bestAnyX = m.arenaX;
+  let bestAnyZ = m.arenaZ;
+  let bestAnyD2 = -1;
+  let bestMateD2 = Number.POSITIVE_INFINITY;
   let fitted = false;
   let found = false;
+  let foundTier1 = false;
+  let closeCount = 0;
+  sharedSightStats.blocked = 0;
+  sharedSightStats.lastSeer = NONE;
+  sharedSightStats.exhausted = false;
+  const sightStats = sharedSightStats;
+
   for (let k = 0; k < rules.spawnCandidates && !found; k++) {
-    // Uniform in the unit disc by rejection: plain arithmetic, so every engine agrees. A
-    // candidate whose 8 tries all miss the disc (p ≈ 5e-6) is skipped.
-    let u = 0;
-    let v = 0;
-    let inDisc = false;
-    for (let tries = 0; tries < 8 && !inDisc; tries++) {
-      u = spawnRng.float() * 2 - 1;
-      v = spawnRng.float() * 2 - 1;
-      inDisc = u * u + v * v <= 1;
+    // Uniform in the unit disc by rejection: plain arithmetic, so every engine agrees. When a nav
+    // grid is present, retry up to 4 disc draws so building footprints don't waste candidate slots.
+    let x = m.arenaX;
+    let z = m.arenaZ;
+    let walkable = false;
+    const maxDraws = nav === null ? 1 : 4;
+    for (let draw = 0; draw < maxDraws && !walkable; draw++) {
+      let u = 0;
+      let v = 0;
+      let inDisc = false;
+      for (let tries = 0; tries < 8 && !inDisc; tries++) {
+        u = spawnRng.float() * 2 - 1;
+        v = spawnRng.float() * 2 - 1;
+        inDisc = u * u + v * v <= 1;
+      }
+      if (!inDisc) continue;
+      x = m.arenaX + u * reach;
+      z = m.arenaZ + v * reach;
+      walkable = spawnWalkable(world, nav, x, z);
     }
-    if (!inDisc) continue;
-    const x = m.arenaX + u * reach;
-    const z = m.arenaZ + v * reach;
-    if (!spawnWalkable(world, nav, x, z)) continue;
+    if (!walkable) continue;
     const y = spawnHeight(world, x, z);
     if (!spawnClear(world, x, y, z, move)) continue;
     fitted = true;
     const d2 = nearestOpponentD2(m, id, players, x, z);
-    if (d2 >= minD2 && sightOf(m, id, players, world, x, y + move.standEye, z) === UNSEEN) {
-      bestX = x;
-      bestZ = z;
-      found = true;
+    if (d2 > bestAnyD2) {
+      bestAnyD2 = d2;
+      bestAnyX = x;
+      bestAnyZ = z;
     }
-    if (!found && d2 > bestD2) {
-      bestD2 = d2;
-      bestX = x;
-      bestZ = z;
+    if (d2 >= minD2) {
+      const s = sightOf(m, id, players, world, x, y + move.standEye, z, sightStats, false);
+      if (s === UNSEEN) {
+        if (!hasMates) {
+          bestX = x;
+          bestZ = z;
+          found = true;
+          foundTier1 = true;
+        } else {
+          const mateD2 = nearestTeammateD2(m, id, players, x, z);
+          if (!foundTier1 || mateD2 < bestMateD2) {
+            foundTier1 = true;
+            bestMateD2 = mateD2;
+            bestX = x;
+            bestZ = z;
+          }
+        }
+      } else if (s === UNKNOWN && closeCount < MAX_CLOSE_CANDS) {
+        // Save budget-exhausted >=25 m candidates so worlds with cover still verify LOS on them.
+        const mateD2 = hasMates
+          ? nearestTeammateD2(m, id, players, x, z)
+          : Number.POSITIVE_INFINITY;
+        let ins = closeCount++;
+        while (ins > 0 && (closeCandD2[ins - 1] as number) < d2) {
+          closeCandX[ins] = closeCandX[ins - 1] as number;
+          closeCandY[ins] = closeCandY[ins - 1] as number;
+          closeCandZ[ins] = closeCandZ[ins - 1] as number;
+          closeCandD2[ins] = closeCandD2[ins - 1] as number;
+          closeCandMateD2[ins] = closeCandMateD2[ins - 1] as number;
+          ins--;
+        }
+        closeCandX[ins] = x;
+        closeCandY[ins] = y;
+        closeCandZ[ins] = z;
+        closeCandD2[ins] = d2;
+        closeCandMateD2[ins] = mateD2;
+      }
+    } else if (closeCount < MAX_CLOSE_CANDS) {
+      // Insertion-keep sorted by descending enemy distance so the farthest <25 m candidates
+      // get line-of-sight tested first when no >=25 m candidate was out of enemy sight.
+      const mateD2 = hasMates ? nearestTeammateD2(m, id, players, x, z) : Number.POSITIVE_INFINITY;
+      let ins = closeCount++;
+      while (ins > 0 && (closeCandD2[ins - 1] as number) < d2) {
+        closeCandX[ins] = closeCandX[ins - 1] as number;
+        closeCandY[ins] = closeCandY[ins - 1] as number;
+        closeCandZ[ins] = closeCandZ[ins - 1] as number;
+        closeCandD2[ins] = closeCandD2[ins - 1] as number;
+        closeCandMateD2[ins] = closeCandMateD2[ins - 1] as number;
+        ins--;
+      }
+      closeCandX[ins] = x;
+      closeCandY[ins] = y;
+      closeCandZ[ins] = z;
+      closeCandD2[ins] = d2;
+      closeCandMateD2[ins] = mateD2;
     }
   }
+
+  if (!foundTier1) {
+    // When rules allow LOS rays and the map has actual cover (`sightStats.blocked > 0`), never
+    // skip LOS verification on the remaining candidates even if `sightBudget` hit 0 mid-tick.
+    const forceCoverLos = rules.spawnSightRays > 0 && sightStats.blocked > 0;
+    let foundUnseenClose = false;
+    let bestUnseenCloseD2 = -1;
+    let bestUnseenCloseMate = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < closeCount; i++) {
+      if (m.sightBudget <= 0 && !forceCoverLos) break;
+      const cx = closeCandX[i] as number;
+      const cy = closeCandY[i] as number;
+      const cz = closeCandZ[i] as number;
+      const cd2 = closeCandD2[i] as number;
+      const cmate = closeCandMateD2[i] as number;
+      if (
+        sightOf(m, id, players, world, cx, cy + move.standEye, cz, sightStats, forceCoverLos) ===
+        UNSEEN
+      ) {
+        if (!hasMates) {
+          bestX = cx;
+          bestZ = cz;
+          foundUnseenClose = true;
+          break;
+        }
+        if (!foundUnseenClose || (cd2 > bestUnseenCloseD2 * 0.64 && cmate < bestUnseenCloseMate)) {
+          foundUnseenClose = true;
+          if (cd2 > bestUnseenCloseD2) bestUnseenCloseD2 = cd2;
+          bestUnseenCloseMate = cmate;
+          bestX = cx;
+          bestZ = cz;
+        }
+      }
+    }
+    if (!foundUnseenClose && forceCoverLos) {
+      // All random draws landed in sightlines on a map that has cover: scan a deterministic 64-point
+      // golden-angle lattice (checking LOS before `spawnClear` so capsule probes stay minimal),
+      // preferring >= minD2 first and farthest < minD2 second.
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const phase = ((tick * 0x9e3779b1 + id * 0x85ebca6b) >>> 0) * (1 / 4294967296) * Math.PI * 2;
+      let bestFallbackD2 = -1;
+      for (let pass = 0; pass < 2 && bestFallbackD2 < 0; pass++) {
+        for (let g = 0; g < 64; g++) {
+          const rad = reach * Math.sqrt((g + 0.5) / 64);
+          const ang = phase + g * goldenAngle;
+          const gx = m.arenaX + Math.cos(ang) * rad;
+          const gz = m.arenaZ + Math.sin(ang) * rad;
+          if (!spawnWalkable(world, nav, gx, gz)) continue;
+          const gd2 = nearestOpponentD2(m, id, players, gx, gz);
+          if (pass === 0 ? gd2 < minD2 : gd2 >= minD2 || gd2 <= bestFallbackD2) continue;
+          const gy = spawnHeight(world, gx, gz);
+          if (
+            sightOf(m, id, players, world, gx, gy + move.standEye, gz, sightStats, true) !== UNSEEN
+          ) {
+            continue;
+          }
+          if (!spawnClear(world, gx, gy, gz, move)) continue;
+          bestX = gx;
+          bestZ = gz;
+          bestFallbackD2 = gd2;
+          foundUnseenClose = true;
+          if (pass === 0) break;
+        }
+      }
+    }
+    if (!foundUnseenClose) {
+      bestX = bestAnyX;
+      bestZ = bestAnyZ;
+    }
+  }
+
   spawn.x = bestX;
   spawn.z = bestZ;
   if (!fitted) nearestFit(m, world, nav, move);
@@ -958,7 +1512,59 @@ function nearestOpponentD2(
   return best;
 }
 
-/** Whether any opponent in play sees the eye point (x, y, z), within this tick's ray budget. */
+function isTeammate(m: MatchState, id: number, other: number): boolean {
+  if (other === id || m.mode !== 'tdm') return false;
+  const selfTeam = (m.seats[id] as MatchSeat).team;
+  if (selfTeam < 0) return false;
+  const o = m.seats[other] as MatchSeat;
+  return o.state === MatchSeatState.IN_PLAY && o.team === selfTeam;
+}
+
+function hasAliveTeammate(
+  m: MatchState,
+  id: number,
+  players: ArrayLike<PlayerState | null>,
+): boolean {
+  for (let j = 0; j < m.seats.length; j++) {
+    if (players[j]?.alive && isTeammate(m, id, j)) return true;
+  }
+  return false;
+}
+
+function nearestTeammateD2(
+  m: MatchState,
+  id: number,
+  players: ArrayLike<PlayerState | null>,
+  x: number,
+  z: number,
+): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let j = 0; j < m.seats.length; j++) {
+    const q = players[j];
+    if (!q?.alive || !isTeammate(m, id, j)) continue;
+    const dx = q.pos.x - x;
+    const dz = q.pos.z - z;
+    const d2 = dx * dx + dz * dz;
+    // Avoid stacking right on top of a teammate (< 2 m counts as slightly worse than 2..12 m).
+    const eff = d2 < 4 ? 144 + (4 - d2) : d2;
+    if (eff < best) best = eff;
+  }
+  return best;
+}
+
+interface SightStats {
+  blocked: number;
+  lastSeer: number;
+  exhausted: boolean;
+}
+
+const sharedSightStats: SightStats = { blocked: 0, lastSeer: NONE, exhausted: false };
+
+/**
+ * Whether any opponent in play sees the eye point (x, y, z), within this tick's ray budget (unless
+ * `ignoreBudget` is set for fallback LOS safety on cover maps). Tests `lastSeer` and nearest
+ * opponents first so visible points fail in ~1 ray.
+ */
 function sightOf(
   m: MatchState,
   id: number,
@@ -967,19 +1573,50 @@ function sightOf(
   x: number,
   y: number,
   z: number,
+  stats: SightStats,
+  ignoreBudget: boolean,
 ): number {
+  let count = 0;
+  const limit = Math.min(m.seats.length, MAX_OPP_ORDER);
+  for (let j = 0; j < limit; j++) {
+    const q = players[j];
+    if (!q?.alive || !isOpponent(m, id, j)) continue;
+    const dx = q.pos.x - x;
+    const dz = q.pos.z - z;
+    // Test the last opponent who saw the previous candidate first (priority -1).
+    const d2 = j === stats.lastSeer ? -1 : dx * dx + dz * dz;
+    let ins = count++;
+    while (ins > 0 && (oppD2[ins - 1] as number) > d2) {
+      oppSlots[ins] = oppSlots[ins - 1] as number;
+      oppD2[ins] = oppD2[ins - 1] as number;
+      ins--;
+    }
+    oppSlots[ins] = j;
+    oppD2[ins] = d2;
+  }
   eyeTo.x = x;
   eyeTo.y = y;
   eyeTo.z = z;
-  for (let j = 0; j < m.seats.length; j++) {
-    const q = players[j];
-    if (!q?.alive || !isOpponent(m, id, j)) continue;
-    if (m.sightBudget <= 0) return UNKNOWN;
-    m.sightBudget--;
+  for (let k = 0; k < count; k++) {
+    if (!ignoreBudget) {
+      if (m.sightBudget <= 0) {
+        stats.exhausted = true;
+        return UNKNOWN;
+      }
+      m.sightBudget--;
+    } else if (m.sightBudget > 0) {
+      m.sightBudget--;
+    }
+    const slot = oppSlots[k] as number;
+    const q = players[slot] as PlayerState;
     eyeFrom.x = q.pos.x;
     eyeFrom.y = q.pos.y + q.eye;
     eyeFrom.z = q.pos.z;
-    if (world.lineOfSight(eyeFrom, eyeTo)) return SEEN;
+    if (world.lineOfSight(eyeFrom, eyeTo)) {
+      stats.lastSeer = slot;
+      return SEEN;
+    }
+    stats.blocked++;
   }
   return UNSEEN;
 }

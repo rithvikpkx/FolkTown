@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { BakeNav } from '../../src/saltline/bake.ts';
 import {
+  ASSIST_DAMAGE_MIN,
+  BTN_THROW,
+  CREDIT_WINDOW_SECONDS,
   clearMatchEvents,
   createMatch,
   createMatchEvent,
   createMatchRules,
   DEFAULT_MATCH_RULES,
+  ELIMINATION_ICON_IDS,
   EliminationCause,
+  EliminationCauseKind,
+  type EliminationCauseKindName,
+  eliminationFeedEntry,
+  eliminationIconId,
   joinMatch,
+  type KillFeedEntry,
   leaveMatch,
   MATCH_PHASES,
   type MatchArena,
+  type MatchDamageOptions,
   type MatchEvent,
   MatchEventType,
   type MatchModeName,
@@ -33,7 +43,7 @@ import {
   type StepEvents,
 } from '../../src/saltline/state.ts';
 import { DEFAULT_TUNING } from '../../src/saltline/tuning.ts';
-import type { Vec3 } from '../../src/saltline/types.ts';
+import { Btn, type Vec3 } from '../../src/saltline/types.ts';
 import { Slot } from '../../src/saltline/weapons.ts';
 import { createWorld, type World } from '../../src/saltline/world.ts';
 
@@ -141,8 +151,30 @@ function hit(
   amount: number,
   weapon: number = Slot.PRIMARY,
   head = false,
+  opts?: MatchDamageOptions,
 ): number {
-  return matchDamage(r.m, r.players, target, actor, amount, weapon, head);
+  return matchDamage(r.m, r.players, target, actor, amount, weapon, head, opts);
+}
+
+function stepWithFeed(
+  r: Room,
+  before?: () => void,
+): { events: MatchEvent[]; feed: KillFeedEntry[] } {
+  clearMatchEvents(r.m);
+  for (const ev of r.events) {
+    if (ev) {
+      ev.damaged = 0;
+      ev.attackCount = 0;
+      ev.rescued = false;
+    }
+  }
+  r.tick++;
+  before?.();
+  stepMatch(r.m, r.tick, r.world, r.players, r.events, T);
+  return {
+    events: r.m.events.slice(0, r.m.eventCount).map((e) => ({ ...e })),
+    feed: r.m.killFeed.slice(0, r.m.killFeedCount).map(eliminationFeedEntry),
+  };
 }
 
 /** Puts seat `id`'s player at (dx, dz) from the arena centre, on the ground. */
@@ -1004,5 +1036,327 @@ describe('events', () => {
     expect(ofType(a.log, SCORE).length).toBeGreaterThan(10);
     expect(play(99)).toEqual(a);
     expect(play(100).at).not.toEqual(a.at);
+  });
+});
+
+describe('kill credit, assists, causes, and respawn rules (V-GAME-023, V-GAME-024, V-GAME-027)', () => {
+  it('credits B with the kill and A with an assist when A deals 40 damage and B finishes 3 s later (V-GAME-023)', () => {
+    expect(CREDIT_WINDOW_SECONDS).toBe(10);
+    expect(ASSIST_DAMAGE_MIN).toBe(25);
+    const r = liveRoom('ffa', 4);
+    step(r, () => {
+      hit(r, 0, 1, 40, Slot.PRIMARY, false, { weaponId: 'm4a1' });
+      hit(r, 0, 3, 24, Slot.SIDEARM, false, { weaponId: 'm17' });
+    });
+    run(r, 179);
+    const { events, feed } = stepWithFeed(r, () => {
+      hit(r, 0, 2, 40, Slot.PRIMARY, false, { weaponId: 'akm' });
+    });
+    const elim = ofType(events, ELIMINATION)[0];
+    expect(elim).toMatchObject({ target: 0, actor: 2, cause: EliminationCause.ATTACK });
+    expect(seat(r, 2).eliminations).toBe(1);
+    expect(seat(r, 2).assists).toBe(0);
+    expect(seat(r, 1).eliminations).toBe(0);
+    expect(seat(r, 1).assists).toBe(1);
+    expect(seat(r, 3).assists).toBe(0);
+    expect(feed).toHaveLength(1);
+    expect(feed[0]).toMatchObject({
+      victim: 0,
+      killer: 2,
+      assisters: [1],
+      assistCount: 1,
+      weaponId: 'akm',
+    });
+  });
+
+  it('lapses both kill credit and assist damage on full heal, and enforces the 10 s rolling window (V-GAME-023)', () => {
+    const r = liveRoom('ffa', 4);
+    step(r, () => hit(r, 0, 1, 40));
+    player(r, 0).health = 100;
+    step(r);
+    const healedFall = stepWithFeed(r, () => fall(r, 0, 100));
+    expect(healedFall.feed[0]).toMatchObject({
+      victim: 0,
+      killer: -1,
+      assisters: [],
+      causeKind: EliminationCauseKind.FALL,
+    });
+    expect(seat(r, 1).eliminations).toBe(0);
+    expect(seat(r, 1).assists).toBe(0);
+
+    run(r, RESPAWN_DELAY + PROTECTION);
+
+    // Environmental fall at 9 s (540 ticks <= 600) credits last damager and >=25 assister.
+    step(r, () => {
+      hit(r, 0, 2, 30);
+      hit(r, 0, 1, 15);
+    });
+    run(r, 539);
+    const at9s = stepWithFeed(r, () => fall(r, 0, 55));
+    expect(at9s.feed[0]).toMatchObject({
+      victim: 0,
+      killer: 1,
+      assisters: [2],
+      causeKind: EliminationCauseKind.FALL,
+    });
+    expect(seat(r, 1).eliminations).toBe(1);
+    expect(seat(r, 2).assists).toBe(1);
+
+    run(r, RESPAWN_DELAY + PROTECTION);
+
+    // Environmental fall at 11 s (660 ticks > 600) gives no credit and expires old assist damage.
+    step(r, () => hit(r, 0, 1, 40));
+    run(r, 540);
+    step(r, () => hit(r, 0, 2, 15));
+    run(r, 660);
+    const at11s = stepWithFeed(r, () => fall(r, 0, 45));
+    expect(at11s.feed[0]).toMatchObject({
+      victim: 0,
+      killer: -1,
+      assisters: [],
+      causeKind: EliminationCauseKind.FALL,
+    });
+    expect(seat(r, 1).eliminations).toBe(1);
+    expect(seat(r, 1).assists).toBe(0);
+  });
+
+  it('produces all 10 elimination cause types with matching kill-feed icon IDs (V-GAME-024)', () => {
+    const seen = new Map<EliminationCauseKindName, KillFeedEntry>();
+    const r = liveRoom('ffa', 3, {
+      rules: { edgeCountdown: 0.5, respawnDelay: 0.5, protection: 0.1 },
+    });
+    const waitReady = () => run(r, 40);
+
+    seen.set(
+      'weapon',
+      stepWithFeed(r, () => hit(r, 0, 1, 100, Slot.PRIMARY, false, { weaponId: 'm4a1' }))
+        .feed[0] as KillFeedEntry,
+    );
+    waitReady();
+
+    seen.set(
+      'headshot',
+      stepWithFeed(r, () => hit(r, 0, 1, 100, Slot.PRIMARY, true, { weaponId: 'awm' }))
+        .feed[0] as KillFeedEntry,
+    );
+    waitReady();
+
+    seen.set(
+      'explosion',
+      stepWithFeed(r, () =>
+        hit(r, 0, 1, 100, -1, false, { damageKind: 'explosion', weaponId: 'frag' }),
+      ).feed[0] as KillFeedEntry,
+    );
+    waitReady();
+
+    seen.set(
+      'melee',
+      stepWithFeed(r, () =>
+        hit(r, 0, 1, 100, -1, false, { damageKind: 'melee', weaponId: 'knife' }),
+      ).feed[0] as KillFeedEntry,
+    );
+    waitReady();
+
+    seen.set('fall', stepWithFeed(r, () => fall(r, 0, 100)).feed[0] as KillFeedEntry);
+    waitReady();
+
+    place(r, 0, 200, 0);
+    step(r);
+    run(r, 29);
+    seen.set('zone', stepWithFeed(r).feed[0] as KillFeedEntry);
+    waitReady();
+
+    seen.set(
+      'rescue',
+      stepWithFeed(r, () => {
+        const p = player(r, 0);
+        p.health = 0;
+        p.alive = false;
+        const ev = stepEvents(r, 0);
+        ev.damaged = 12;
+        ev.rescued = true;
+      }).feed[0] as KillFeedEntry,
+    );
+    waitReady();
+
+    seen.set(
+      'vehicle',
+      stepWithFeed(r, () =>
+        hit(r, 0, 1, 100, -1, false, { damageKind: 'vehicle', weaponId: 'campus-bus' }),
+      ).feed[0] as KillFeedEntry,
+    );
+    waitReady();
+
+    seen.set(
+      'self',
+      stepWithFeed(r, () =>
+        hit(r, 0, 0, 100, -1, false, {
+          damageKind: 'explosion',
+          weaponId: 'frag',
+          allowSelf: true,
+        }),
+      ).feed[0] as KillFeedEntry,
+    );
+
+    const tdm = liveRoom('tdm', 4);
+    expect(seat(tdm, 0).team).toBe(seat(tdm, 2).team);
+    expect(hit(tdm, 0, 2, 26)).toBe(0);
+    expect(
+      hit(tdm, 0, 2, 26, Slot.PRIMARY, false, { friendlyFireScale: 0.5, weaponId: 'm4a1' }),
+    ).toBe(13);
+    const tk = stepWithFeed(tdm, () => {
+      hit(tdm, 0, 2, 200, Slot.PRIMARY, false, { friendlyFireScale: 0.5, weaponId: 'm4a1' });
+    });
+    seen.set('team_kill', tk.feed[0] as KillFeedEntry);
+    expect(seat(tdm, 2).eliminations).toBe(-1);
+
+    const allKinds: EliminationCauseKindName[] = [
+      'weapon',
+      'headshot',
+      'explosion',
+      'melee',
+      'fall',
+      'zone',
+      'rescue',
+      'vehicle',
+      'self',
+      'team_kill',
+    ];
+    for (const kind of allKinds) {
+      const entry = seen.get(kind);
+      expect(entry, `missing kill-feed entry for ${kind}`).toBeDefined();
+      expect(entry?.causeKind).toBe(kind);
+      expect(entry?.iconId).toBe(ELIMINATION_ICON_IDS[kind]);
+      expect(entry?.iconId).toBe(eliminationIconId(kind));
+    }
+    expect(seen.get('headshot')?.headshot).toBe(true);
+    expect(seen.get('self')?.selfKill).toBe(true);
+    expect(seen.get('team_kill')?.teamKill).toBe(true);
+  });
+
+  it('cancels spawn protection at 0.5 s on fire, aim, or throw and applies normal damage (V-GAME-027)', () => {
+    for (const action of ['fire-btn', 'aim-btn', 'throw-btn', 'throw-ev'] as const) {
+      const r = room('ffa');
+      join(r, 0, 1);
+      step(r);
+      run(r, 29);
+      expect(player(r, 0).invulnerable).toBe(true);
+      expect(hit(r, 0, 1, 25)).toBe(0);
+
+      const evs = step(r, () => {
+        if (action === 'fire-btn') player(r, 0).buttons = Btn.ATTACK;
+        else if (action === 'aim-btn') player(r, 0).buttons = Btn.ADS;
+        else if (action === 'throw-btn') player(r, 0).buttons = BTN_THROW;
+        else (stepEvents(r, 0) as StepEvents & { threw?: boolean }).threw = true;
+      });
+      player(r, 0).buttons = 0;
+      (stepEvents(r, 0) as StepEvents & { threw?: boolean }).threw = false;
+
+      expect(ofType(evs, PROTECTION_END), action).toHaveLength(1);
+      expect(player(r, 0).invulnerable, action).toBe(false);
+      expect(seat(r, 0).protectionEndTick, action).toBe(-1);
+      expect(hit(r, 0, 1, 26), action).toBe(26);
+      expect(player(r, 0).health, action).toBe(74);
+    }
+  });
+
+  it('keeps >= 95% of 1,000 respawns >= 25 m from enemies and 0 in enemy LOS in a 16-player FFA, and prefers teammates in TDM (V-GAME-027)', () => {
+    const world = openWorld();
+    for (let gx = -90; gx <= 90; gx += 30) {
+      for (let gz = -90; gz <= 90; gz += 30) {
+        if (gx === 0 && gz === 0) continue;
+        world.addBox([gx - 6, 0, gz - 6], [gx + 6, 8, gz + 6]);
+      }
+    }
+    const arenas: MatchArena[] = [{ id: 'plaza', x: 0, z: 0, radius: 140 }];
+    const r = liveRoom('ffa', 16, {
+      arenas,
+      world,
+      seed: 2026,
+      rules: { timeLimit: 10_000, ffaScoreLimit: 10_000 },
+    });
+    const eye = T.move.standEye;
+
+    let totalRespawns = 0;
+    let clearDistCount = 0;
+    let inEnemySightCount = 0;
+
+    const zones: readonly [number, number][] = [
+      [-52, -48],
+      [52, -46],
+      [-48, 52],
+      [50, 48],
+      [0, -56],
+    ];
+    let victim = 0;
+    while (totalRespawns < 1000) {
+      // Advance active FFA combatants around 5 arena engagement zones.
+      for (let j = 0; j < 16; j++) {
+        if (seat(r, j).state !== IN_PLAY) continue;
+        const pj = player(r, j);
+        const [zx, zz] = zones[(j + Math.floor(totalRespawns / 20)) % zones.length] as [
+          number,
+          number,
+        ];
+        const angle = (r.tick * 0.02 + j * 1.3) % (Math.PI * 2);
+        const rad = 8 + ((j * 5 + totalRespawns) % 14);
+        pj.pos.x = zx + Math.cos(angle) * rad;
+        pj.pos.z = zz + Math.sin(angle) * rad;
+        pj.pos.y = world.groundHeight(pj.pos.x, pj.pos.z, 0.42);
+      }
+      const killer = (victim + 1) % 16;
+      player(r, victim).invulnerable = false;
+      seat(r, victim).protectionEndTick = -1;
+      seat(r, killer).eliminations = 0;
+      step(r, () => hit(r, victim, killer, 100));
+      run(r, RESPAWN_DELAY - 1);
+      const evs = step(r);
+      const resp = ofType(evs, RESPAWN).find((e) => e.target === victim);
+      expect(resp).toBeDefined();
+
+      const pv = player(r, victim);
+      let minEnemyDist = Number.POSITIVE_INFINITY;
+      let seenByEnemy = false;
+      const spawnEye = v(pv.pos.x, pv.pos.y + eye, pv.pos.z);
+      for (let j = 0; j < 16; j++) {
+        if (j === victim || seat(r, j).state !== IN_PLAY) continue;
+        const pj = player(r, j);
+        if (!pj.alive) continue;
+        const d = Math.hypot(pj.pos.x - pv.pos.x, pj.pos.z - pv.pos.z);
+        if (d < minEnemyDist) minEnemyDist = d;
+        if (world.lineOfSight(v(pj.pos.x, pj.pos.y + pj.eye, pj.pos.z), spawnEye)) {
+          seenByEnemy = true;
+        }
+      }
+
+      totalRespawns++;
+      if (minEnemyDist >= 25) clearDistCount++;
+      if (seenByEnemy) inEnemySightCount++;
+      victim = (victim + 1) % 16;
+    }
+
+    expect(clearDistCount / totalRespawns).toBeGreaterThanOrEqual(0.95);
+    expect(inEnemySightCount).toBe(0);
+
+    // TDM teammate proximity check: team 0 holds (-60, 0) behind cover while team 1 holds (+60, 0).
+    const tdmWorld = openWorld();
+    tdmWorld.addBox([-5, 0, -150], [5, 12, 150]);
+    const tdm = liveRoom('tdm', 4, { arenas, world: tdmWorld, seed: 77 });
+    place(tdm, 2, -60, 0);
+    place(tdm, 1, 60, -20);
+    place(tdm, 3, 60, 20);
+    for (let k = 0; k < 20; k++) {
+      player(tdm, 0).invulnerable = false;
+      seat(tdm, 0).protectionEndTick = -1;
+      seat(tdm, 1).eliminations = 0;
+      tdm.m.teamScores[1] = 0;
+      step(tdm, () => hit(tdm, 0, 1, 100));
+      run(tdm, RESPAWN_DELAY);
+      const p0 = player(tdm, 0);
+      const distToMate = Math.hypot(p0.pos.x - -60, p0.pos.z);
+      const distToEnemy = Math.hypot(p0.pos.x - 60, p0.pos.z);
+      expect(p0.pos.x).toBeLessThan(0);
+      expect(distToMate).toBeLessThan(distToEnemy);
+    }
   });
 });

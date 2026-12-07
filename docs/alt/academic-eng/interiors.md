@@ -274,63 +274,83 @@ Shots: `docs/alt/shots/academic-eng/int-arms-*.jpg` (photo pair, stair, landing,
 ## MSEE, Max W. Brown Atrium (`msee`)
 
 Lib: `lib/alt-academic-eng-int-msee.js` (`mseeInterior()`), called from `msee.js`. The kit frame is the msee module frame
-(origin (80.8, -246.5), local a along the SW facade normal, b along the facade), so local (a, b) maps to world
-x = 80.8 + a·sin 50.6° + b·cos 50.6°, z = -246.5 - a·cos 50.6° + b·sin 50.6°. Anchor local (9, 37.75) = world
-(111.7, -223.0).
+(origin (80.8, -246.5), local a = metres NE into the building from the SW face, b = metres SE along it), so local (a, b)
+maps to world x = 80.8 + a·sin 50.6° + b·cos 50.6°, z = -246.5 - a·cos 50.6° + b·sin 50.6°. Anchor local (17, 37.75) =
+world (117.9, -228.1). Layout spec with photo / plan / inferred tags: `reference/hifi-v2/interiors/msee/layout-spec.md`.
 
-Inferred plan and heights (no wide photo or floor plan exists; all inferred from the facade and the three ECE photos)
-- The atrium fills the 7-bay entrance zone behind the SW arch: a 0.45 to 18, b 29.75 to 45.75 (17.5 × 16 m).
-- Floor 0.6 above the module base (the stoop landing level). Galleries at 5.8 (L2) and 10.4 (L3), 0.35 slabs,
-  3 m deep, on the NW, SE and NE sides; the SW side is open to the arch and the stair windows. Black ceiling at 14.9,
-  roof at 20.6 (unchanged exterior).
-- Stair: 26 risers of 0.2 m from (7.2, 33.75) running +a along the NW gallery edge up to L2 at a 15, granite treads,
-  limestone cheeks.
-- Two limestone columns carry the NE gallery corners at a 15.3, b 32.45 and 43.05.
-- Rooms behind glass storefronts on the ground floor: ECE advising (NW, carpet, maple back wall), a café (NE, lit maple
-  wall, counter, display case) and the Bill and Shirley Rice Design Studio (SE, charcoal walls, magenta band with the
-  name, 15 white tables, blue-seat chairs). Gallery levels have office doors and the elevator at the SE end of the NE wall.
+Plan-based (7 Dec; replaces the 6 Dec guess of a one-storey atrium behind the SW arch only). It follows the Purdue FMS
+floor plans of floors B, 1, 2 and 3 (internal, not committed; derived metres only, no occupant names) and the three
+Purdue ECE 2019 photos.
+
+Spaces
+- The atrium runs the full building depth on the facade axis: a 0.45 to 34.65, b 30.75 to 44.75, floor 0.6 (the stoop
+  landing level). It is two storeys: floor 2 is a ring of slab (5.8) round the plan's OPEN TO BELOW void behind limestone
+  parapets, under a black ceiling at 10.0 with a downlight grid. Floor 2 is seen, not reached (its stair from here is the
+  enclosed fire stair, kept shut).
+- Ways in: the four side doors beside the central arch on both long faces, each through a glass vestibule (two on the SW,
+  two on the NE). The three arch doors on each face are fixed glazing, as drawn on the plan.
+- The grand stair goes DOWN from a well with a NE semicircle: two flights (mid landing -1.56) to a basement landing at
+  -3.0 with a closed glass door. The basement itself is not modelled.
+- The SE hall (a 20.4 to 25.7, b 44.75 to 53.1) with the enclosed stair door, the elevator and a double door at its end,
+  and the café off it (a 25.7 to 34.65), wood-lined behind a glass storefront, unbranded.
+- Atrium floor: the lounge (sofas, low and round tables) on the SW half, study tables with blue-seat chairs on the NE
+  half, a laptop bar under lit lab sidelights on the NW wall.
 
 What is modelled
-- Hero: the triple interlocking white LED-ring pendant hung on cables from the black ceiling, with a downlight grid.
-- The name wall under the NE gallery: blue-grey paint, bronze "Max W. Brown Atrium" letters (canvas, with a soft shadow
-  quad), limestone wainscot and cap.
-- The SW wall is a plaster Shape with real holes for the arch, the 5 entrance doors (kit double glass doors that swing in,
-  navOpen through each), the two tall stair windows and the w3 windows, with reveals and clear glass.
-- Gallery parapets in limestone with steel rails and soffit LED strips; atrium tables and chairs; light pools.
-- Floor: polished granite tile.
+- Hero: the three interlocking tilted white LED-ring pendants on cables under the black ceiling (photo).
+- The name wall under floor 2 on the SE side: blue-grey paint, muted bronze-grey "Max W. Brown Atrium" letters (canvas) with a
+  soft shadow, limestone wainscot and cap, with the café storefront to its left (photo).
+- The limestone parapet with a stainless rail round the stair well, open at the stair head (photo); round limestone
+  columns at the plan's positions; white soffits with linear LED slots under floor 2 (photo).
+- The fan light and SW stair windows seen from inside (the floor-2 void is widened to the arch width at the SW end so
+  they read); the NE fan and stair windows are behind floor-2 offices and keep the exterior parallax glass.
+- Floor: granite-look tile; café floor maple.
 
 Exterior changes (`msee.js`)
-- The entrance glass, frames and door metal moved into an `msee-veil` group that hides while the interior is shown.
-- Colliders changed: the solid ring around the atrium is split into three rects (NW, SE, NE) so the atrium is open,
-  the SW stoop gets a landing, 3 steps, 2 balustrades and 2 pedestals, and the interior adds its own solids (walls,
-  stair chunks, cheeks, parapets, columns, room furniture). The two new ring rects are appended after the site and
-  skywalk solids so the existing `collision-fixes.json` msee references (solids 37 to 48) keep their indices. The bake
-  is stale for `msee`.
-- Capsule walk (`moveCapsule`, msee.js colliders, flat ground): all five entrance doors lead in onto the 0.6 floor,
-  the stair climbs to L2 (5.8) and back, and the gallery parapet, studio glass and name wall block.
+- Colliders change, so the bake is stale for `msee` and a re-bake is needed. The slab collider is split into three rects
+  round the interior (a 0 to 35.1 × b 0 to 30.75; a 0 to 35.1 × b 53.1 to 75.5; a 0 to 20.4 × b 44.75 to 53.1) in the
+  same list positions. Both stoops have landing and step solids (the NE stoop is new), and the interior adds its own
+  solids (walls, vestibules, stair, parapets, columns, furniture). `collision-fixes.json` has no msee references.
+- Lift: the module spans more than 160 m, so `liftModule` lifts each child separately (a sprawl). `msee_near` (stoops,
+  doors, veil) used to get the median lift (0.06) while `msee_far`, the interior, the colliders and the flattened terrain
+  sit at 0.47, so all near geometry was 0.41 m low and grass showed at the facade base through the open riser under
+  the interior floor. `near.userData.liftWith = far` makes near ride far's lift (the windsor/krach pattern). Near's
+  colliders outside far's box now also take far's lift, which is part of the re-bake.
+- Both arch doorways (SW and NE) get a limestone threshold from the stoop landing to the interior floor.
+- Veil (`msee-veil`, hidden while the interior is shown): the door leaves of both entrances, the SW fan light and stair
+  windows, and the two café ground windows on the NE face (bays 5 and 6). The interior draws its own glazing there.
+- `afterLift` digs a hidden terrain sink (terrain.js `flattenPoly` opts.hidden) under the grand stair to 3.6 m below the
+  interior's lift (`baseAt` at the atrium centre, not the sprawl median), below the basement landing (local rect a 12.3 to 26.8, b 34.1 to 41.4, world AABB x 111.9 to 127.8, z -237.2 to -222.3), so
+  the physics ground lets the flights walk while the rendered ground keeps its height. Its ground hole (opts.holes, world
+  AABB x 114.8 to 125.0, z -234.3 to -225.1, inside the building under the atrium floor) cuts the rendered ground out of
+  the well and the landing. It is the fifth of the 8 global ground holes (hicks uses 4).
+- Capsule walk (in-page, `moveCapsule` against the live colliders): in through both SW and both NE doors and
+  vestibules, the atrium, down the stair to the mid landing (-1.56) and the basement landing (-3.0) and back up, round
+  the well, the name wall, the SE hall, into the café and out. Pushes are held by the arch glazing (both faces, in and
+  out), the vestibule partitions, the name wall, the NW and SE walls, the café storefront and counter, the stair
+  parapet, the hall end door and the basement door.
 
-Numbers (`tools/hifi/interior-perf.mjs msee`)
-- Interior: 27 meshes, 11.1k tris, 8 lights, lazy, no interior mesh casts shadows.
-- Approach walk: worst frame 46.7 ms, 0 frames over 50 ms, 0 new shader programs. Inside: 650 calls (whole scene).
-- Far-pack: interior meshes are never packed (only `msee_far:pack`). At about 130 m out it is hidden and the veil is
-  back. Within the 90 m `see` range, looking at the entrance, it stays shown by design.
+Numbers
+- `interior-budget.mjs msee` (STRICT): ok. 25 draws, 0 shadow casters, 12.6k tris, 8 lights, own textures 4/6
+  (12.7 MB), build 86 ms in slices [4.9, 0.1, 0.3, 1, 0.9] ms, show 33 ms, lazy.
+- `interior-perf.mjs msee`: inside 106 fps (p95 11.5 ms); approach worst frame 35.5 ms, 0 frames over 50 ms.
+- saltline-check `?at=msee&interiors=eager`, day and night: 0 errors.
+- `cpu-check --hot=msee`: OK (28 checks).
 
-References: `reference/alt/msee/interior/` (three Purdue ECE 2019 news photos, needs-clearance; facts in `sources.txt`).
+References: `reference/alt/msee/interior/` (three Purdue ECE 2019 news photos, needs-clearance, already in
+`docs/assets.md`); `reference/hifi-v2/interiors/msee/sources.txt`.
 
-Textures: `granite-tile.jpg` (new, Poly Haven CC0). Limestone reuses `hotspots/union/limestone-buff.jpg`; wood reuses
-`maple.jpg`. The name letters and the studio band are canvas generated.
-
-Build (perf, V-INT-022/023): the studio band canvas is 1024 x 93 (was 2048 x 186). The plan is a sliced `function*`
-(9 yields) run by `runPlan(…, 4)`, with the materials made in one warm item, so no build slice or warm item exceeds
-about 4.5 ms. The layout and colliders are unchanged.
+Textures: no new asset. `granite-tile.jpg` and `maple.jpg` (academic-eng), limestone reuses
+`hotspots/union/limestone-buff.jpg`. The name letters are a canvas.
 
 Gaps
-- The atrium volume, gallery depth and stair position are inferred.
-- Rooms are shallow set dressing (advising 3 m, café 3.5 m, studio 6 m deep); gallery office doors are decorative.
-- Upper floors beyond the galleries are not modelled.
+- The heights (floor-2 level, the 10.0 ceiling) and the stair split into two flights are inferred; the ring pendants'
+  size and position are matched to the photo by eye.
+- The basement, floor 2 and the rooms off the atrium (doors 150, 190, the NW labs, the floor-2 offices) are closed.
+- The Rice Design Studio is omitted (its room on the plan could not be identified with certainty).
 
-Shots: `docs/alt/shots/academic-eng/int-msee-*.jpg` (name-wall photo pair, ring photo pair, studio photo pair, wide,
-stair, L2 gallery, entry day, entry night).
+Shots: `docs/alt/shots/academic-eng/int-msee-*.jpg`: entry, vest-sw, wide, photo-rings, photo-name, photo-stair,
+landing, hall, cafe, study, vest-ne, l2, entry-ne, night-entry, night-wide, night-entry-ne (poses in the layout spec).
 
 ## Krannert Building, Krannert Drawing Room (`krannert`)
 

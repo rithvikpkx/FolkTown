@@ -1,0 +1,6 @@
+MSEE interior references live in reference/alt/msee/interior/ (see sources.txt there; all three photos are from the Purdue
+ECE news story "MSEE building opens two new spaces for students", 2019,
+https://engineering.purdue.edu/ECE/News/2019/msee-building-opens-two-new-spaces-for-students; licence unknown,
+needs-clearance; recorded in docs/assets.md).
+Facts: Purdue Imprints fall 2018, https://engineering.purdue.edu/Imprints/fall-2018/materials-and-electrical-engineering-atrium-gets-a-major-upgrade
+Plan geometry: Purdue FMS floor plans MSEE floors B, 1, 2, 3 (internal, not committed; derived metres only).

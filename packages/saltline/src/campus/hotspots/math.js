@@ -24,7 +24,7 @@ import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { fillPoly, rng, std, tex } from './lib/common.js';
-import { Kit, T, pbr, flat, glassMat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
+import { Kit, T, pbr, flat, glassMat, clearGlass, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { soffitTexture, louvreTexture, paveTexture, paverTexture } from './lib/alt-academic-core-math-tex.js';
 import { MI, MATH_ROOMS, mathPlan, mathInteriorMats, mathSeats } from './lib/alt-academic-core-math-interior.js';
 import { createInterior, runPlan } from './lib/interior-kit.js';
@@ -165,7 +165,7 @@ function interiorParts() {
   runPlan(mathPlan(DK, true, NWING));
   const dk = DK.finish();
   const IM = mathInteriorMats();
-  let building = null;
+  let building = null, built = null;
   const build = () =>
     (building ??= (async () => {
       const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
@@ -183,6 +183,7 @@ function interiorParts() {
         tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
       });
       IK.group.userData.tris = Math.round(tris);
+      built = IK.group;
       return { group: IK.group };
     })());
   // the loader shows the built interior when an entrance is in view within `see`: the door hole would show the void behind
@@ -209,6 +210,7 @@ function interiorParts() {
     hazeBoxes,
     navOpen: [...dk.navOpen, [-132.0, 98.5, -139.5, 98.5, 1.6]],
     interior,
+    shown: () => !!built?.visible,
   };
 }
 
@@ -330,6 +332,8 @@ export async function build(G = {}, zone) {
     glassP: parallaxGlass({ color: 0x3c4650, room: [3.0, 3.3, 4.0], lit: 0.2, blinds: 0.7, fresnel: 0.6, strength: 0.6, envMapIntensity: 0.7, wall: [0.4, 0.39, 0.37], seed: 72, name: 'math_punch' }),
     paneL: flat(0xcfcbc0, { roughness: 0.7 }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
+    // see-through glazing of the walk-in lobby / entrance (dark glassD whenever the interior is not shown)
+    glassC: clearGlass({ tint: 0xb8c8cc, minAlpha: 0.12, maxAlpha: 0.8, name: 'math_clear_glass' }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.5 }),
     // R7: the lifted sky light under the canopy read mint / blue-grey; photo 05 shows a warm grey-brown soffit and warm columns
     soffit: liftMaterial(std({ map: soffitT, roughness: 0.9, color: 0xecc6a6 }), { gain: 1.5, through: 0 }),
@@ -432,9 +436,9 @@ export async function build(G = {}, zone) {
   for (const z of NZ) { disc(XE + 0.75, z); if (z < 129) disc(XW - 0.6, z); }
   for (const x of COLX) for (const z of PIER) K.box('col', x - 0.4, -0.8, z - 0.4, x + 0.4, SOF, z + 0.4, { skip: ['top', 'bottom'] });
   // stone lobbies at both ends of the undercroft: bronze storefronts toward it, a tall narrow window in the NE lobby's east wall (01)
-  const store = () => [[-149.5, -146.0, [0.5]], [-145.6, -142.0, [0.25, 0.5, 0.75]], [-141.6, -138.1, [0.5]]].map(([c0, c1, mull]) => ({ c0, c1, v0: 0, v1: 3.1, depth: 0.12, glass: 'glassD', frame: 'bronze', fw: 0.06, mull, tran: [0.75], recessMat: 'bronze' }));
-  wallA(K, [LX0, PZ0], [LX1, PZ0], [0, 1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store(), align: true });
-  wallA(K, [LX1, 102.6], [LX1, PZ0], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: [{ c0: 104.6, c1: 105.4, v0: 0.5, v1: 3.0, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.05 }], align: true });
+  const store = (glass = 'glassD') => [[-149.5, -146.0, [0.5]], [-145.6, -142.0, [0.25, 0.5, 0.75]], [-141.6, -138.1, [0.5]]].map(([c0, c1, mull]) => ({ c0, c1, v0: 0, v1: 3.1, depth: 0.12, glass, frame: 'bronze', fw: 0.06, mull, tran: [0.75], recessMat: 'bronze' }));
+  wallA(K, [LX0, PZ0], [LX1, PZ0], [0, 1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store('glassC'), align: true });
+  wallA(K, [LX1, 102.6], [LX1, PZ0], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: [{ c0: 104.6, c1: 105.4, v0: 0.5, v1: 3.0, depth: 0.15, glass: 'glassC', frame: 'bronze', fw: 0.05 }], align: true });
   wallA(K, [LX0, 102.6], [LX0, PZ0], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
   wallA(K, [LX0, PZ1], [LX1, PZ1], [0, -1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store(), align: true });
   wallA(K, [LX1, PZ1], [LX1, 141.1], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
@@ -445,7 +449,7 @@ export async function build(G = {}, zone) {
   // connector with the glass east entrance (01) and a west door (OSM footway ends at it), light entrance canopy. Walk-in: the
   // east door is a hole between two sidelights (the interior lining draws the leaves), the hall doors (z 96.5, shared with
   // the wing's edge 9) and the passage into the lobby (z 102.6) are holes too (collider bake: these faces were solid before)
-  const SL = { v0: 0, v1: 3.2, depth: 0.3, glass: 'glassD', frame: 'bronze', fw: 0.06, recessMat: 'bronze' };
+  const SL = { v0: 0, v1: 3.2, depth: 0.3, glass: 'glassC', frame: 'bronze', fw: 0.06, recessMat: 'bronze' };
   ringWallsA(K, CONN, -0.8, FAS - 0.35, 'stone', (_i, a, b) => {
     if (a[0] === -134.8 && b[0] === -134.8) return [...MI.ES.map(([c0, c1]) => ({ c0, c1, ...SL })), { c0: MI.ED[0], c1: MI.ED[1], v0: 0, v1: 3.2, depth: 0.3, glass: null, recessMat: 'bronze', noSillFace: true }];
     if (a[0] === -152.4 && b[0] === -152.4) return [{ c0: 97.8, c1: 99.8, v0: 0, v1: 2.5, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], tran: [0.85], recessMat: 'bronze' }];
@@ -529,7 +533,15 @@ export async function build(G = {}, zone) {
   const trees = buildWalkTrees({ trees: walkPts, species: {} });
   trees.name = 'trees';
   const pump = root.children.find((c) => c.name === ID + ':lod'), ob = pump.onBeforeRender;
-  pump.onBeforeRender = (rr, sc, camera) => { ob(rr, sc, camera); trees.update(camera); };
+  const IP = interiorParts();
+  // clear glass only while the loader shows the interior behind it (otherwise the void would show through): one-frame lag
+  const clearMeshes = [];
+  near.traverse((o) => { if (o.isMesh && o.material === M.glassC) clearMeshes.push(o); });
+  pump.onBeforeRender = (rr, sc, camera) => {
+    ob(rr, sc, camera); trees.update(camera);
+    const mat = IP.shown() ? M.glassC : M.glassD;
+    for (const m of clearMeshes) m.material = mat;
+  };
   const group = new Group(); group.name = ID; group.add(root, trees);
 
   // ================= solids / clear / view =================
@@ -543,7 +555,6 @@ export async function build(G = {}, zone) {
     { poly: sq(CALL[0], CALL[1], 0.2), baseY: 0, topY: 2.6, noNav: true },
   ];
   solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
-  const IP = interiorParts();
   solids.push(...IP.solids);
   const boxes = [{ min: [XW - 1.4, SOF, PZ0], max: [XE + 1.5, COP, PZ1], noNav: true }, ...IP.boxes];
   const navOpen = [...NZ.slice(1, 4).map((z) => [-158, z, -129, z, 3.2]), ...IP.navOpen];

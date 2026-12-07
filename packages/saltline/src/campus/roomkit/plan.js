@@ -23,7 +23,7 @@ import {
   rectIndex,
   WALL_DEFAULT,
 } from './dress.js';
-import { clipRing, rgrow, rpoly, rsubAll } from './geom.js';
+import { clipRing, rgrow, rhit, rpoly, rsubAll } from './geom.js';
 import { BAND } from './materials.js';
 
 const SKIN = lin(0xe6dfd2),
@@ -425,6 +425,8 @@ export function* plan(K, P, o = {}) {
     if (!dry) {
       wallBox(w, FY, CY);
       guards(w);
+      // a plan wall runs floor to ceiling, so it has no top face, except in the core shaft (no ground ceiling over it)
+      if (core && rhit(w, core.rect)) aab(W, w, FY, CY, WALL_DEFAULT, PY);
     }
     if (i % 25 === 24) yield;
   }

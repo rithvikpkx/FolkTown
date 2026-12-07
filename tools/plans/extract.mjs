@@ -31,6 +31,7 @@ const OUT = path.join(ROOT, 'packages/saltline/src/campus/roomkit/layouts');
 const DEBUG = process.env.FT_PLAN_DEBUG || '/tmp/ft-roomkit';
 const RES = 0.1; // raster cell (m)
 const SKIN = 0.3; // exterior wall band kept clear of interior walls (the runtime's inner skin sits here)
+const MIN_DOOR = 0.9; // clear width doorways are widened to (the 0.6 m capsule needs slack; real doors are ~0.9 m)
 const WALL = -1,
   OUT_ = -2,
   EXT = -3,
@@ -499,6 +500,95 @@ function connectRooms(G, rooms) {
   return { joins, doors };
 }
 
+/** what lies beyond the wall along the normal from (px, py): a room label, 'out', or null (void / wall deeper than 0.6) */
+function across(G, px, py, nx, ny) {
+  for (let o = 0; o <= 0.6; o += RES / 2) {
+    const v = G.at(px + nx * o, py + ny * o);
+    if (v === undefined) return null;
+    if (v >= 0) return v;
+    if (v === OUT_) return 'out';
+    if (v !== WALL && v !== DOOR && v !== EXT) return null;
+  }
+  return null;
+}
+
+/** widen a door edge { ax, ay, bx, by, L, nx, ny } in place to MIN_DOOR: centred, else slid toward b, else toward a.
+ * Every added point must cross the same wall between the same two spaces as the door's middle (so the opening neither
+ * runs into a T junction nor breaks into a neighbouring room); otherwise the door keeps its drawn width. */
+function widenDoor(G, d) {
+  const ux = (d.bx - d.ax) / d.L,
+    uy = (d.by - d.ay) / d.L,
+    mx = (d.ax + d.bx) / 2,
+    my = (d.ay + d.by) / 2,
+    refA = across(G, mx, my, d.nx, d.ny),
+    refB = across(G, mx, my, -d.nx, -d.ny);
+  if (refA === null || refB === null || refA === refB) return;
+  const need = MIN_DOOR - d.L;
+  const ok = (t) => {
+    const px = d.ax + ux * t,
+      py = d.ay + uy * t;
+    return across(G, px, py, d.nx, d.ny) === refA && across(G, px, py, -d.nx, -d.ny) === refB;
+  };
+  for (const [t0, t1] of [
+    [-need / 2, d.L + need / 2],
+    [0, d.L + need],
+    [-need, d.L],
+  ]) {
+    let good = true;
+    for (let t = t0; t < 0 && good; t += RES / 2) good = ok(t);
+    for (let t = t1; t > d.L && good; t -= RES / 2) good = ok(t);
+    if (!good) continue;
+    const ax = d.ax + ux * t0,
+      ay = d.ay + uy * t0;
+    d.bx = d.ax + ux * t1;
+    d.by = d.ay + uy * t1;
+    d.ax = ax;
+    d.ay = ay;
+    d.L = t1 - t0;
+    return;
+  }
+}
+
+/** doorways through diagonal walls carve as stair-stepped cell runs whose clear gap no 0.4 m flood cell (or the 0.6 m
+ * capsule, comfortably) fits: a door component that fills under 55 % of its bounding box grows by 0.2 m into wall */
+function widenDiagonalDoors(G) {
+  const comp = components(G, (i, j) => G.get(i, j) === DOOR),
+    bb = Array.from({ length: comp.n }, () => [1e9, 1e9, -1e9, -1e9, 0]);
+  for (let k = 0; k < comp.L.length; k++) {
+    const l = comp.L[k];
+    if (l < 0) continue;
+    const i = k % G.nx,
+      j = (k / G.nx) | 0,
+      b = bb[l];
+    b[0] = Math.min(b[0], i);
+    b[1] = Math.min(b[1], j);
+    b[2] = Math.max(b[2], i);
+    b[3] = Math.max(b[3], j);
+    b[4]++;
+  }
+  const diag = bb.map(
+    (b) =>
+      b[2] - b[0] >= 4 && b[3] - b[1] >= 4 && b[4] / ((b[2] - b[0] + 1) * (b[3] - b[1] + 1)) < 0.55,
+  );
+  if (!diag.some(Boolean)) return;
+  let front = [];
+  for (let k = 0; k < comp.L.length; k++) if (comp.L[k] >= 0 && diag[comp.L[k]]) front.push(k);
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [];
+    for (const k of front) {
+      const i = k % G.nx,
+        j = (k / G.nx) | 0;
+      for (let b = -1; b <= 1; b++)
+        for (let a = -1; a <= 1; a++)
+          if (G.get(i + a, j + b) === WALL) {
+            G.set(i + a, j + b, DOOR);
+            next.push((j + b) * G.nx + i + a);
+          }
+    }
+    front = next;
+  }
+}
+
 /** walk both ways along the normal from every point of a door opening through wall (<= maxO m) until a room */
 function carveDoor(G, ax, ay, bx, by, nx, ny, maxO) {
   const L = Math.hypot(bx - ax, by - ay),
@@ -573,6 +663,17 @@ function extract(B) {
   const footL = rings.map((r) => r.map(W2L)),
     exclL = excl.map((r) => r.map(W2L));
   const rooms = plan.rooms.map((r) => ({ t: roomType(r), poly: r.poly.map(P2L), area: r.area }));
+  // FMS sheets type some circulation as storage / service (a ring corridor booked to a department): a big room whose
+  // mean width (2 area / perimeter) is corridor-like is a corridor, so it gets no shelf runs across its junctions
+  for (const r of rooms) {
+    if (r.t !== 'storage' && r.t !== 'service') continue;
+    const A = Math.abs(polyArea(r.poly)),
+      per = r.poly.reduce(
+        (s, p, i, a) => s + Math.hypot(...p.map((v, k) => v - a[(i + 1) % a.length][k])),
+        0,
+      );
+    if (A >= 30 && (2 * A) / per <= 2.2) r.t = 'corridor';
+  }
   // raster
   const fb = bbox(footL.flat()),
     G = new Grid(round(fb.x0 - 1, RES), round(fb.y0 - 1, RES), fb.x1 + 1, fb.y1 + 1, RES);
@@ -691,6 +792,9 @@ function extract(B) {
       if (!best || sc > best.sc) best = { sc, ax, ay, bx, by, L, nx, ny };
     }
     if (!best || best.sc < 0.6) continue;
+    // narrow leaves (dorm rooms draw 0.7-0.8 m) widen to MIN_DOOR clear, centred, else slid toward either end, where
+    // the wall run allows: every added point must cross the same wall between the same two spaces as the middle
+    if (best.L < MIN_DOOR) widenDoor(G, best);
     // carve: from every point along the opening walk both ways along the normal through wall until a room (<= 0.9 m)
     const { ax, ay, bx, by, L, nx, ny } = best,
       { touched, carved, ext } = carveDoor(G, ax, ay, bx, by, nx, ny, 0.9);
@@ -701,7 +805,9 @@ function extract(B) {
     doors.push({ c: mid, w: L, axis, ext });
     if (ext) exits.push({ c: mid, w: L, axis });
   }
-  // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base):
+  // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base;
+  // optional approach = world [x, z (, feet y)] or a list of them: check.mjs walks from there (e.g. the foot of a porch flight along
+  // the face) through the list to the door instead of straight in from 4 m out):
   // FMS sheets often draw entrance leaves the detector misses. A list replaces the detected exits (their carving stays).
   if (B.exits) exits.length = 0;
   for (const e of B.exits || []) {
@@ -722,8 +828,17 @@ function extract(B) {
       ...(e.g != null ? { g: e.g } : {}),
       ...(e.cut != null ? { cut: e.cut } : {}),
       ...(e.stoop != null ? { stoop: e.stoop } : {}),
+      ...(e.approach
+        ? {
+            approach: (typeof e.approach[0] === 'number' ? [e.approach] : e.approach).map((q) => [
+              ...W2L(q),
+              ...q.slice(2),
+            ]),
+          }
+        : {}),
     });
   }
+  widenDiagonalDoors(G);
   const fallback = connectRooms(G, rooms);
   // classify: walls = WALL | VOID (EXT is the runtime's skin), drop specks < 0.04 m2
   const wallish = (i, j) => {
@@ -845,6 +960,7 @@ function extract(B) {
         ...(e.g != null ? { g: e.g } : {}),
         ...(e.cut != null ? { cut: e.cut } : {}),
         ...(e.stoop != null ? { stoop: e.stoop } : {}),
+        ...(e.approach ? { approach: e.approach.map((q) => [...L2(q), ...q.slice(2)]) } : {}),
       })),
     },
   };

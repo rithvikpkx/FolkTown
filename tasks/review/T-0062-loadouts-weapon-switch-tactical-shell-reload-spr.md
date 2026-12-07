@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T14:22:40Z
 heartbeat: 2026-12-07T14:22:40Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0062-weapon-loadouts-handling-optics
+sha: fb4e916307ae94d525c51e36a7d7d180e5f8bef7
 created_by: ft-planner
 created_at: 2026-12-07T14:21:08Z
 ---
@@ -80,3 +80,4 @@ Implement the shared 19-weapon loadout validator (`V-WPN-002`), holster+draw wea
 ## Notes / handoff
 - 2026-12-07T14:22:40Z ft-worker-2: claimed
 - 2026-12-07T14:36:35Z ft-worker-2: Implemented 19-weapon tuning table + weapons.json loader, 6 presets + 5-slot CustomLoadoutStore rejecting m82/rpg7 (V-WPN-002), holster+draw weapon switching cancelling reloads (V-WPN-003), tactical/empty seat-point & interruptible shell-by-shell reloading + 0.32s dry auto-reload (V-WPN-004), seeded conical spread with 18/s easing (V-WPN-005), learnable recoil pattern with 0.55x ADS / 0.85x crouch / 0.38x late-spray scaling & 6.5/s recovery after 0.09s hold (V-WPN-006), and optic FOV zoom, 4s breath hold + 2s 2x sway penalty & >40m scope glint (V-WPN-007) in packages/sim/src/saltline/weapon-handling.ts + weapon-handling.test.ts (6/6 in 126ms). Verified Biome, workspace typecheck, forbidden-imports (3/3), and cpu-check (22/22).
+- 2026-12-07T14:36:37Z ft-worker-2: ready for merge: task/T-0062-weapon-loadouts-handling-optics @ fb4e916307ae94d525c51e36a7d7d180e5f8bef7

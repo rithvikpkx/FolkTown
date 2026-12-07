@@ -271,13 +271,6 @@ export function prep(L, rec) {
   const at = rectIndex(rooms, (rm) => rm.rects).find;
   dressRooms(rooms, L.id);
   const backed = backedBy(walls);
-  for (const rm of rooms)
-    if (rm.t === 'corridor')
-      // corridors come as many rects: fit out every long one (one drinking fountain a corridor, in the biggest)
-      rm.furn = rm.rects
-        .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
-        .flatMap((r) => furnish(r, 'corridor', R, keep, { backed, fountain: r === rm.big }));
-    else if (rm.t !== 'stair' && rm.t !== 'lift') rm.furn = furnish(rm.big, rm.t, R, keep, { backed });
   const doors = dressDoors({
     doorRects,
     walls,
@@ -285,6 +278,15 @@ export function prep(L, rec) {
     avoid: [...passages, ...(core ? [rgrow(core.rect, 0.3)] : [])],
     id: L.id,
   });
+  // furniture keeps a capsule's width (0.7 m) clear around every open leaf, so a leaf never pinches a way through
+  for (const d of doors) for (const lf of d.leaves) keep.push(rgrow(lf.r, 0.7));
+  for (const rm of rooms)
+    if (rm.t === 'corridor')
+      // corridors come as many rects: fit out every long one (one drinking fountain a corridor, in the biggest)
+      rm.furn = rm.rects
+        .filter((r) => Math.max(r[2] - r[0], r[3] - r[1]) >= 3)
+        .flatMap((r) => furnish(r, 'corridor', R, keep, { backed, fountain: r === rm.big }));
+    else if (rm.t !== 'stair' && rm.t !== 'lift') rm.furn = furnish(rm.big, rm.t, R, keep, { backed });
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')

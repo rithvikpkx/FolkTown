@@ -115,10 +115,10 @@ export function rectIndex(items, rectOf = (r) => [r], cell = 2) {
       for (const [r] of bucket(x, z)) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return true;
       return false;
     },
-    any(q) {
+    any(q, except) {
       for (let i = Math.floor(q[0] / cell); i <= Math.floor(q[2] / cell); i++)
         for (let j = Math.floor(q[1] / cell); j <= Math.floor(q[3] / cell); j++)
-          for (const [r] of B.get(key(i, j)) || []) if (rhit(r, q)) return true;
+          for (const [r] of B.get(key(i, j)) || []) if (r !== except && rhit(r, q)) return true;
       return false;
     },
   };
@@ -173,7 +173,11 @@ const OAK = [0xa47448, 0x936541, 0xb08259];
  * @returns [{ ax, u0, u1, t0, t1, leaves: [{ r, sgn, free, col, lite }], plaque: { r, sgn } | null }]
  */
 export function dressDoors({ doorRects, walls, at, avoid, id }) {
-  const W = rectIndex(walls);
+  const LEAF_OFF = 0.03; // leaves hinge on the casing, 3 cm outside the clear opening
+  const CLEAR = 0.9; // a capsule's width (0.64 m) and some slack for the 0.4 m reachability grid
+  const W = rectIndex(walls),
+    D = rectIndex(doorRects),
+    placed = [];
   const out = [];
   doorRects.forEach((r, di) => {
     const ax = r[2] - r[0] >= r[3] - r[1] ? 0 : 1,
@@ -214,26 +218,38 @@ export function dressDoors({ doorRects, walls, at, avoid, id }) {
         n = w > 1.25 ? 2 : 1,
         lw = (w - 0.02) / n,
         face = sgn > 0 ? t1 : t0,
-        free = face + sgn * lw;
+        back = face + sgn * 0.02,
+        free = back + sgn * lw;
       const metal = METAL_DOOR.has(rm.t),
         col = lin(metal ? 0x6e787e : OAK[h % OAK.length]);
+      // an open leaf stands just outside the clear opening (hinged on the casing's inner edge, clear of its 18 mm
+      // face), so the doorway keeps its full width for the capsule
       const leafAt = (hinge0) => {
-        const a0 = hinge0 ? u0 + 0.005 : u1 - 0.05,
-          q = R2(a0, a0 + 0.045, Math.min(face, free), Math.max(face, free)),
+        const a0 = hinge0 ? u0 - LEAF_OFF - 0.045 : u1 + LEAF_OFF,
+          q = R2(a0, a0 + 0.045, Math.min(back, free), Math.max(back, free)),
           tip = P2(a0 + 0.02, free - sgn * 0.1);
         const shr = [q[0] + 0.02, q[1] + 0.02, q[2] - 0.02, q[3] - 0.02];
         if (W.any(shr) || blocked(q) || at(...tip) !== rm) return null;
-        return { r: q, sgn, free, col, lite: LITE.has(rm.t), h0: hinge0 };
+        // walking room: a capsule's width past the tip (else the leaf splits the room), and no other doorway nearby
+        const past = R2(a0 - 0.1, a0 + 0.145, Math.min(free, free + sgn * CLEAR), Math.max(free, free + sgn * CLEAR));
+        if (W.any(past) || D.any([q[0] - CLEAR, q[1] - CLEAR, q[2] + CLEAR, q[3] + CLEAR], r)) return null;
+        // nor within a capsule's width of another open leaf (two leaves can wall a room off between them)
+        if (placed.some((p) => rhit([p[0] - CLEAR, p[1] - CLEAR, p[2] + CLEAR, p[3] + CLEAR], q))) return null;
+        return { r: q, sgn, free, col, lite: LITE.has(rm.t), h0: hinge0, snug: W.any(R2(...(hinge0 ? [a0 - 0.45, a0] : [a0 + 0.045, a0 + 0.5]), Math.min(back, free), Math.max(back, free))) };
       };
       if (n === 2) {
         const a = leafAt(true),
           b = leafAt(false);
         if (a && b) d.leaves.push(a, b);
       } else {
+        // a leaf squeezed into a corner beside the opening pinches the way in: take the open side when there is one
         const first = h % 2 === 0,
-          a = leafAt(first) || leafAt(!first);
-        if (a) d.leaves.push(a);
+          a = leafAt(first),
+          b = leafAt(!first),
+          c = a && (!a.snug || !b || b.snug) ? a : b;
+        if (c) d.leaves.push(c);
       }
+      for (const lf of d.leaves) placed.push(lf.r);
     }
     // blank room plaque on the corridor / lobby face, latch side
     const pi = si >= 0 ? 1 - si : side.findIndex((rm) => rm && (rm.t === 'corridor' || rm.t === 'lobby'));

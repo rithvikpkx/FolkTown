@@ -7,9 +7,9 @@ vision: [V-DONE-001, V-DONE-002, V-OPS-012, V-EXP-016]
 needs_gpu: false
 touches: [tools/compliance-scan.mjs, tools/compliance-scan.test.ts, tools/denylist-names.txt, tools/allowed-hosts.txt]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T05:19:20Z
+heartbeat: 2026-12-07T05:19:20Z
 attempts: 0
 branch: 
 sha: 
@@ -53,3 +53,6 @@ If the scan reveals an existing real-person full name in player-facing game stri
 
 - Replacing building signs across all hotspot modules (that is tracked under `V-EXP-018` / `V-MAP-*` signage tasks).
 - Modifying `docs/final-vision.md`.
+
+## Notes / handoff
+- 2026-12-07T05:19:20Z ft-worker-2: claimed

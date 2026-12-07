@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**1 / 880 VERIFIED** · 25 merged · 113 in progress · 0 regressed · 741 open
+**2 / 880 VERIFIED** · 24 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -105,7 +105,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-EXP-017 | P0 | Smooth is part of the experience | OPEN |  | 2026-12-07 |  |
 | V-EXP-018 | P0 | Stand-in names, exact architecture | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-GAME-001 | P0 | Single source of gameplay rules | OPEN |  | 2026-12-07 |  |
-| V-GAME-002 | P0 | Fixed-step deterministic simulation | MERGED | T-0004 | 2026-12-07 |  |
+| V-GAME-002 | P0 | Fixed-step deterministic simulation | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): the 4-seat 18,000-tick (5 min) FFA replay from seed + input log matches the scoreboard exactly, with positions < 1 mm; per-tick state is identical at 30/60/144 fps and interpolation never mutates sim state; T-0004 done; dep V-GAME-001 OPEN, not regressed; scope packages/sim (server + online client); verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-003 | P0 | Tuning is data, server values win | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-004 | P0 | Ground speeds | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-005 | P0 | Acceleration and air control | MERGED | T-0004 | 2026-12-07 |  |

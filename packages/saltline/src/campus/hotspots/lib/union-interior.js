@@ -118,13 +118,13 @@ function carpetTex() { // 1 m repeat: deep red field, gold and navy lattice
   g.fillStyle = '#1f2a44'; g.beginPath(); g.arc(128, 128, 26, 0, 7); g.fill(); g.fillStyle = '#9c7a34'; for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256]]) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }
   return tex(c, 1, 1);
 }
-function rugTex() { // one oriental rug, uv 0..1
-  const r = rng(21), c = cv(512, 352), g = c.getContext('2d'); g.fillStyle = '#6e2420'; g.fillRect(0, 0, 512, 352);
+// rug, lancet and flags: painted into the sign atlas below (perf: 3 fewer textures for the module; same drawing)
+function paintRug(g) { // one oriental rug, 512 x 352
+  const r = rng(21); g.fillStyle = '#6e2420'; g.fillRect(0, 0, 512, 352);
   g.fillStyle = '#1e2c4a'; g.fillRect(18, 18, 476, 316); g.fillStyle = '#7b2a22'; g.fillRect(40, 40, 432, 272); g.fillStyle = '#c9a463';
   for (let i = 0; i < 60; i++) { g.fillRect(24 + (i * 8) % 466, 24, 4, 10); g.fillRect(24 + (i * 8) % 466, 318, 4, 10); }
   g.save(); g.translate(256, 176); g.fillStyle = '#d0ad6a'; g.beginPath(); g.ellipse(0, 0, 110, 70, 0, 0, 7); g.fill(); g.fillStyle = '#1e2c4a'; g.beginPath(); g.ellipse(0, 0, 80, 48, 0, 0, 7); g.fill(); g.restore();
   for (let i = 0; i < 300; i++) { g.fillStyle = r() < 0.5 ? 'rgba(220,180,110,.25)' : 'rgba(20,20,40,.25)'; g.fillRect(44 + r() * 424, 44 + r() * 264, 3, 3); }
-  const t = tex(c); t.wrapS = t.wrapT = 1001; return t; // ClampToEdge
 }
 function oakTex() { // 1.2 x 1.2 m raised oak panels
   const r = rng(13), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#4a2f1c'; g.fillRect(0, 0, 256, 256);
@@ -142,21 +142,25 @@ function beamTex() { // painted beam: blue ground, gold stencil chevrons, red ed
   g.fillStyle = '#c9a24c'; for (let y = 0; y < 256; y += 32) { g.beginPath(); g.moveTo(40, y + 6); g.lineTo(64, y + 20); g.lineTo(88, y + 6); g.lineTo(88, y + 14); g.lineTo(64, y + 28); g.lineTo(40, y + 14); g.fill(); }
   return tex(c, 1 / 0.4, 1 / 1.6);
 }
-function stainedTex() { // uv 0..1: one lancet, leaded quarries with a crest roundel
-  const r = rng(31), c = cv(128, 384), g = c.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 128, 384);
+function paintStained(g) { // one lancet, 128 x 384: leaded quarries with a crest roundel
+  const r = rng(31); g.fillStyle = '#111'; g.fillRect(0, 0, 128, 384);
   const pal = ['#c9b56a', '#8fa06a', '#6c88a8', '#b8b090', '#a0703c', '#d8cfa0'];
   for (let y = 0; y < 384; y += 24) for (let x = (y / 24) % 2 ? -12 : 0; x < 128; x += 24) { g.fillStyle = pal[(r() * pal.length) | 0]; g.beginPath(); g.moveTo(x + 12, y + 1); g.lineTo(x + 23, y + 12); g.lineTo(x + 12, y + 23); g.lineTo(x + 1, y + 12); g.fill(); }
   g.fillStyle = '#7a1c1c'; g.beginPath(); g.arc(64, 160, 34, 0, 7); g.fill(); g.fillStyle = '#d4a940'; g.beginPath(); g.arc(64, 160, 22, 0, 7); g.fill(); g.fillStyle = '#111'; g.fillRect(60, 140, 8, 40);
-  const t = tex(c); t.wrapS = t.wrapT = 1001; return t;
 }
-// vendor sign atlas, 1024 x 512: 12 sign cells of 256 x 64 (4 x 3, y 0..192: lit channel letters on the black fascia), 4 menu
-//   screens of 256 x 144 (y 192..336) and two kitchen backsplash patterns (y 336..512, halves of the width)
+// vendor sign atlas, 1024 x 912: 12 sign cells of 256 x 64 (4 x 3, y 0..192: lit channel letters on the black fascia), 4 menu
+//   screens of 256 x 144 (y 192..336), two kitchen backsplash patterns (y 336..512, halves of the width), and below an 8 px
+//   gutter the rug (0..512 x 520..872), the stained lancet (520..648 x 520..904) and the flags (656..912 x 520..840)
 export const VENDORS = [
   ['SOL TORO', '#ff3b2a', '#121212'], ['AATISH', '#ffb43a', '#121212'], ['BBQ DISTRICT', '#f4ead6', '#121212'], ["CHEF BILL KIM'S", '#ff4a4a', '#121212'],
   ['PIZZA & PARM', '#ffe9b8', '#121212'], ['SUSHI BOSS', '#ffffff', '#121212'], ['ZEN', '#9fe0a8', '#121212'], ['FRESH FARE', '#7fdc6a', '#121212'], ['STARBUCKS', '#ffffff', '#00704a'],
   ['ATLAS FAMILY MARKETPLACE', '#f0c860', '#121212'], ['SOUTH BALLROOM', '#d6c49a', '#2a1c12'], ['MENU', '#e8e4da', '#1d1d1d'],
 ];
-const AW = 1024, AH = 512, auv = (x0, y0, x1, y1) => { const u0 = x0 / AW, u1 = x1 / AW, v1 = 1 - y0 / AH, v0 = 1 - y1 / AH; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
+const AW = 1024, AH = 912, auv = (x0, y0, x1, y1) => { const u0 = x0 / AW, u1 = x1 / AW, v1 = 1 - y0 / AH, v0 = 1 - y1 / AH; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
+const CELLS = [[0, 520, 512, 352, paintRug], [520, 520, 128, 384, paintStained], [656, 520, 256, 320, paintFlag]];
+/** cell-local uvs (0..1, v up) -> atlas uvs, half a texel inside the cell */
+const cellUV = ([x, y, w, h], uvs) => uvs.map(([u, v]) => [(x + 0.5 + u * (w - 1)) / AW, 1 - (y + h - 0.5 - v * (h - 1)) / AH]);
+const [RUG, LANCET, FLAG] = CELLS;
 function signTex() {
   const r = rng(61), c = cv(AW, AH), g = c.getContext('2d'); g.fillStyle = '#121212'; g.fillRect(0, 0, AW, AH);
   VENDORS.forEach(([s, fg, bg], i) => {
@@ -177,23 +181,22 @@ function signTex() {
   for (let row = 0; row < 5; row++) for (let k = 0; k < 4; k++) { const by = 336 + row * 40 + k * 9 + 4, ph = row % 2 ? Math.PI : 0; g.beginPath(); for (let x = 0; x <= 512; x += 4) { const y = by + 9 * Math.sin((x / 64) * 2 * Math.PI + ph); if (x) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); }
   g.restore();
   for (let ty = 336, row = 0; ty < 512; ty += 22, row++) for (let tx = 512 - (row % 2) * 22; tx < 1024; tx += 44) { const v = 0.85 + r() * 0.25, gn = r() < 0.55; g.fillStyle = gn ? `rgb(${40 * v | 0},${120 * v | 0},${82 * v | 0})` : `rgb(${236 * v | 0},${236 * v | 0},${228 * v | 0})`; g.fillRect(Math.max(512, tx + 1.5), ty + 1.5, Math.min(1024, tx + 42.5) - Math.max(512, tx + 1.5), 19); }
+  for (const [x, y, w, h, f] of CELLS) { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); f(g); g.restore(); }
   const t = tex(c); t.wrapS = t.wrapT = 1001; t.anisotropy = 4; return t;
 }
 export const signUV = (i) => auv((i % 4) * 256 + 6, ((i / 4) | 0) * 64 + 6, (i % 4) * 256 + 250, ((i / 4) | 0) * 64 + 58);
 const screenUV = (j) => auv(j * 256 + 3, 195, j * 256 + 253, 333);
 const splashUV = (j) => auv(j * 512 + 4, 340, j * 512 + 508, 508);
-function flagTex() { // US (top half), Indiana (bottom half)
-  const c = cv(256, 320), g = c.getContext('2d');
+function paintFlag(g) { // 256 x 320: US (top half), Indiana (bottom half)
   for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f4f4f4' : '#b22234'; g.fillRect(0, i * 160 / 13, 256, 160 / 13 + 1); }
   g.fillStyle = '#3c3b6e'; g.fillRect(0, 0, 104, 86); g.fillStyle = '#fff'; for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) g.fillRect(6 + k * 17 + (r % 2 ? 8 : 0), 5 + r * 9, 3, 3);
   g.fillStyle = '#002f87'; g.fillRect(0, 160, 256, 160); g.fillStyle = '#d4a017'; g.fillRect(122, 220, 12, 60); g.beginPath(); g.moveTo(128, 190); g.lineTo(138, 218); g.lineTo(118, 218); g.fill();
   for (let k = 0; k < 13; k++) { const a = Math.PI * (1.05 + k * 0.9 / 12); g.fillRect(128 + Math.cos(a) * 70 - 3, 245 + Math.sin(a) * 60 - 3, 6, 6); }
-  const t = tex(c); t.wrapS = t.wrapT = 1001; return t;
 }
 function brickTex() { const r = rng(17), c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = '#9c968c'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 16; y++) for (let x = -1; x < 5; x++) { const v = 0.8 + r() * 0.3; g.fillStyle = `rgb(${140 * v | 0},${70 * v | 0},${52 * v | 0})`; g.fillRect(x * 64 + (y % 2 ? 32 : 0) + 2, y * 16 + 2, 60, 12); } return tex(c, 1 / 1.3, 1 / 1.3); }
 
 // world: each canvas painted once (the warm list below paints them one per slice while the camera approaches)
-const TEXW = [ashlarTex, quarryTex, terrazzoTex, tileTex, carpetTex, rugTex, oakTex, cofferTex, beamTex, flagTex, brickTex, stainedTex, signTex];
+const TEXW = [ashlarTex, quarryTex, terrazzoTex, tileTex, carpetTex, oakTex, cofferTex, beamTex, brickTex, signTex];
 const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 /** materials, keyed for the kit (only called in build() or its warm-up) */
 function materials() {
@@ -203,16 +206,16 @@ function materials() {
   const M = {
     ashlar: std({ map: tx(ashlarTex), roughness: 0.85, emissive: 0x1a0f05 }), quarry: std({ map: tx(quarryTex), roughness: 0.6 }), terrazzo: std({ map: tx(terrazzoTex), roughness: 0.3 }),
     tile: std({ map: tx(tileTex), roughness: 0.2 }),
-    carpet: std({ map: tx(carpetTex), roughness: 1 }), rug: std({ map: tx(rugTex), roughness: 1 }), oak: std({ map: tx(oakTex), roughness: 0.55 }),
+    carpet: std({ map: tx(carpetTex), roughness: 1 }), rug: std({ map: tx(signTex), roughness: 1 }), oak: std({ map: tx(oakTex), roughness: 0.55 }),
     plaster: std({ color: 0xecd9b6, roughness: 0.95 }), coffer: std({ map: tx(cofferTex), roughness: 0.8 }), beam: std({ map: tx(beamTex), roughness: 0.75 }),
     timber: std({ color: 0x3b2716, roughness: 0.7 }), iron: std({ color: 0x1d1b19, roughness: 0.55, metalness: 0.6 }), brass: std({ color: 0xa7843f, roughness: 0.35, metalness: 0.8 }),
     bronze: std({ color: 0x5a4128, roughness: 0.45, metalness: 0.7 }), marble: std({ color: 0xe9e6df, roughness: 0.3 }), model: std({ color: 0xffffff, roughness: 0.8, vertexColors: true }),
     black: std({ color: 0x141414, roughness: 0.9 }), duct: std({ color: 0x2c2c2d, roughness: 0.55, metalness: 0.4 }), concrete: std({ color: 0xaaa397, roughness: 0.9 }),
     fabric: std({ color: 0x6b4a32, roughness: 0.95 }), leather: std({ color: 0x4a2418, roughness: 0.6 }), wood: std({ color: 0x9a6a3c, roughness: 0.5 }), dark: std({ color: 0x2a2622, roughness: 0.7 }),
-    chair: std({ color: 0x24211e, roughness: 0.6 }), velvet: std({ color: 0x6a1220, roughness: 0.9 }), flags: std({ map: tx(flagTex), roughness: 0.9 }), brick: std({ map: tx(brickTex), roughness: 0.95 }),
+    chair: std({ color: 0x24211e, roughness: 0.6 }), velvet: std({ color: 0x6a1220, roughness: 0.9 }), flags: std({ map: tx(signTex), roughness: 0.9 }), brick: std({ map: tx(brickTex), roughness: 0.95 }),
     steel: std({ color: 0x6d5a3a, roughness: 0.35, metalness: 0.8 }), glass, books: std({ vertexColors: true, roughness: 0.85 }),
     light: glow(0xfff2dc, null, 1.5), candle: glow(0xffb45a, null, 3.2), led: glow(0xf8f6f2, null, 2.4),
-    day: glow(0xdfe9f2, null, 1), stained: glow(0xffffff, tx(stainedTex), 0.8), signs: glow(0xffffff, tx(signTex), 1.0), ember: glow(0xff6a2a, null, 0.6),
+    day: glow(0xdfe9f2, null, 1), stained: glow(0xffffff, tx(signTex), 0.8), signs: glow(0xffffff, tx(signTex), 1.0), ember: glow(0xff6a2a, null, 0.6),
   };
   M.signs.color.set(0x222222); M.signs.map = M.signs.emissiveMap; // lit channel letters and menu screens
   M.splash = std({ map: M.signs.map, roughness: 0.3, emissive: 0xffffff, emissiveMap: M.signs.map, emissiveIntensity: 0.22 }); // glazed backsplash under kitchen light
@@ -364,7 +367,7 @@ function* plan(K) { // world: a generator (yields between sections), so the mesh
     for (let i = 0; i < per; i++) for (const sv of o.sides ?? [-1, 1]) { const u = -w / 2 + (w / per) * (i + 0.5), q = at(u, sv * (d / 2 + 0.3)); chair(q[0], q[1], y, ry + (sv < 0 ? PI : 0)); }
     K.collide([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => at(u, v)), y, y + 0.76, { surface: 'wood' });
   }
-  function rug(x, z, y, w, d) { qn(B('rug'), [x - w / 2, y + 0.012, z - d / 2], [x + w / 2, y + 0.012, z - d / 2], [x + w / 2, y + 0.012, z + d / 2], [x - w / 2, y + 0.012, z + d / 2], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  function rug(x, z, y, w, d) { qn(B('rug'), [x - w / 2, y + 0.012, z - d / 2], [x + w / 2, y + 0.012, z - d / 2], [x + w / 2, y + 0.012, z + d / 2], [x - w / 2, y + 0.012, z + d / 2], [0, 1, 0], cellUV(RUG, [[0, 0], [1, 0], [1, 1], [0, 1]])); }
   function lounge(x, z, y, ry = 0) {
     const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
     rug(x, z, y, 4.2, 3.4);
@@ -405,8 +408,8 @@ function* plan(K) { // world: a generator (yields between sections), so the mesh
   // stained lancets high in the side walls (blind, lit by the time of day)
   for (const [xf, s] of [[HX0, 1], [HX1, -1]]) for (const zc of [289.4, 292.4, 295.4, 298.4]) {
     const x = xf + s * 0.02, z0 = zc - 0.5, z1 = zc + 0.5;
-    qn(B('stained'), [x, 7.8, z0], [x, 7.8, z1], [x, 9.9, z1], [x, 9.9, z0], [s, 0, 0], [[0, 0], [1, 0], [1, 0.84], [0, 0.84]]);
-    qn(B('stained'), [x, 9.9, z0], [x, 9.9, z1], [x, 10.3, zc], [x, 10.3, zc], [s, 0, 0], [[0, 0.84], [1, 0.84], [0.5, 1], [0.5, 1]]);
+    qn(B('stained'), [x, 7.8, z0], [x, 7.8, z1], [x, 9.9, z1], [x, 9.9, z0], [s, 0, 0], cellUV(LANCET, [[0, 0], [1, 0], [1, 0.84], [0, 0.84]]));
+    qn(B('stained'), [x, 9.9, z0], [x, 9.9, z1], [x, 10.3, zc], [x, 10.3, zc], [s, 0, 0], cellUV(LANCET, [[0, 0.84], [1, 0.84], [0.5, 1], [0.5, 1]]));
     const xo = xf + s * 0.09, xa = Math.min(xf, xo), xb = Math.max(xf, xo);
     bx('ashlar', xa, 7.65, z0 - 0.15, xb, 10.1, z0); bx('ashlar', xa, 7.65, z1, xb, 10.1, z1 + 0.15); bx('ashlar', xa - 0.04, 7.62, z0 - 0.2, xb + 0.04, 7.8, z1 + 0.2);
     for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6, za = z0 - 0.15 + (zc - z0 + 0.15) * t0, zb2 = z0 - 0.15 + (zc - z0 + 0.15) * t1; bx('ashlar', xa, 9.9 + 0.55 * t0 - 0.06, Math.min(za, zb2), xb, 9.9 + 0.55 * t1 + 0.06, Math.max(za, zb2) + 0.02); bx('ashlar', xa, 9.9 + 0.55 * t0 - 0.06, 2 * zc - Math.max(za, zb2) - 0.02, xb, 9.9 + 0.55 * t1 + 0.06, 2 * zc - Math.min(za, zb2)); }
@@ -446,7 +449,7 @@ function* plan(K) { // world: a generator (yields between sections), so the mesh
   for (const [x, dir, v0] of [[248.55, -1, 0.5], [253.45, 1, 0]]) {
     const z = HZ0 + 0.35;
     bx('brass', x - 0.15, F, z - 0.15, x + 0.15, F + 0.1, z + 0.15); K.beam(B('brass'), [x, F, z], [x, F + 3.5, z], 0.05); bx('brass', x - 0.05, F + 3.5, z - 0.05, x + 0.05, F + 3.6, z + 0.05);
-    const xa = x + dir * 0.05, xb = x + dir * 1.45; qn(B('flags'), [xa, F + 2.0, z + 0.05], [xb, F + 1.85, z + 0.1], [xb, F + 3.3, z + 0.1], [xa, F + 3.35, z + 0.05], [0, 0, 1], dir > 0 ? [[0, v0], [1, v0], [1, v0 + 0.5], [0, v0 + 0.5]] : [[1, v0], [0, v0], [0, v0 + 0.5], [1, v0 + 0.5]]);
+    const xa = x + dir * 0.05, xb = x + dir * 1.45; qn(B('flags'), [xa, F + 2.0, z + 0.05], [xb, F + 1.85, z + 0.1], [xb, F + 3.3, z + 0.1], [xa, F + 3.35, z + 0.05], [0, 0, 1], cellUV(FLAG, dir > 0 ? [[0, v0], [1, v0], [1, v0 + 0.5], [0, v0 + 0.5]] : [[1, v0], [0, v0], [0, v0 + 0.5], [1, v0 + 0.5]]));
   }
   yield;
   // bronze busts on marble plinths: before the arcade piers (as in the Great Hall photo), before the west piers and along the east wall; oak benches

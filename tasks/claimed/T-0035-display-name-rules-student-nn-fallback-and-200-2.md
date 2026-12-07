@@ -9,7 +9,7 @@ touches: [packages/shared/src/net/names.ts, packages/shared/test/net/names.test.
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T10:12:53Z
-heartbeat: 2026-12-07T10:12:53Z
+heartbeat: 2026-12-07T10:17:58Z
 attempts: 0
 branch: 
 sha: 

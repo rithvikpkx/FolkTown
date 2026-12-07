@@ -144,8 +144,11 @@ In each rect the new drops, raises and adds replace the old ones; adds outside t
 
 The `world`, `trees` and `massing` modules are unchanged. On the bake, capsule walks with the corrections on all pass: Lilly (vestibule → lobby → W corridor and room 1418's recess → E passage and E corridor → LILY 1105, from the stage to the top tier → out), Birck (outside → vestibule → hall → spine), Niswonger and H6, and Wang (the 7 December route).
 
-- Checks:
-  - `pnpm test`: 1,541 passed, 3 skipped. `follow-site` and the `room` cost test failed under load (load average 20) and passed when rerun alone.
+- **Font-independent airport signs.** The airport-field taxiway and holding signs used to size their panels, and so their colliders, with `measureText`. The pure-Node bake (T-0018) drew 37 of them about 0.5 m narrower and opened 26 nav cells. The panels now take their width from a fixed Arial Narrow Bold advance table that matches Chrome's metrics, so the Chrome bake is unchanged and `collision-bake-node.test.ts` passes.
+- Checks (after rebasing on `dev` `6c38afdd`):
+  - `pnpm test`: 1,592 passed, 3 skipped. The one failure is `tools/pose-budget.test.ts`, which fails the same way on `dev` `6c38afdd` on this Mac: the stewart pose has 2.073M triangles against the 1.765M baseline, all of it in the `trees` layer. It is not from this bake.
+  - Before the rebase, `follow-site` and the `room` cost test failed under load (load average 20) and passed when rerun alone.
+  - `node tools/net/collision-bake-node.mjs --check`: terrain, nav, spawns and arenas are bit-identical, and boxes agree within 2.3e-13 m. One of the 20,000 ground probes differs by libm noise: it is placed exactly on a box top, at x 1762.5, z 2387.5.
   - `pnpm -r typecheck`.
   - `cpu-check --hot=lilly,beering,elliott,hovde,wetherill`.
   - The Collision bake check: 22,500 probes exact.

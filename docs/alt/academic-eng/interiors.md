@@ -262,6 +262,10 @@ References: `reference/alt/msee/interior/` (three Purdue ECE 2019 news photos, n
 Textures: `granite-tile.jpg` (new, Poly Haven CC0). Limestone reuses `hotspots/union/limestone-buff.jpg`; wood reuses
 `maple.jpg`. The name letters and the studio band are canvas generated.
 
+Build (perf, V-INT-022/023): the studio band canvas is 1024 x 93 (was 2048 x 186). The plan is a sliced `function*`
+(9 yields) run by `runPlan(…, 4)`, with the materials made in one warm item, so no build slice or warm item exceeds
+about 4.5 ms. The layout and colliders are unchanged.
+
 Gaps
 - The atrium volume, gallery depth and stair position are inferred.
 - Rooms are shallow set dressing (advising 3 m, café 3.5 m, studio 6 m deep); gallery office doors are decorative.

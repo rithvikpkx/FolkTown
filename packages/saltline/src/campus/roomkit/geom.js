@@ -342,3 +342,57 @@ export function maxRectUnion(rs) {
   }
   return out;
 }
+
+/**
+ * Boundary of the union of `rs` as maximal axis-aligned edges, each { a: [x, z], u, n, len } with n pointing into the
+ * union (the segment frame plan.js faces use). Exact over the grid of the rects' own edges, as maxRectUnion.
+ */
+export function unionEdges(rs) {
+  const q = (v) => Math.round(v * 1000) / 1000;
+  const xs = [...new Set(rs.flatMap((r) => [q(r[0]), q(r[2])]))].sort((a, b) => a - b),
+    zs = [...new Set(rs.flatMap((r) => [q(r[1]), q(r[3])]))].sort((a, b) => a - b);
+  const nx = xs.length - 1,
+    nz = zs.length - 1;
+  if (nx < 1 || nz < 1) return [];
+  const ix = new Map(xs.map((v, i) => [v, i])),
+    iz = new Map(zs.map((v, i) => [v, i]));
+  const fill = new Uint8Array(nx * nz);
+  for (const r of rs) {
+    const i0 = ix.get(q(r[0])),
+      i1 = ix.get(q(r[2]));
+    for (let j = iz.get(q(r[1])); j < iz.get(q(r[3])); j++) fill.fill(1, j * nx + i0, j * nx + i1);
+  }
+  const on = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && fill[j * nx + i] === 1;
+  const out = [];
+  // ax 0: edges along x at z = zs[j] (cells j - 1 / j); ax 1: along z at x = xs[i]
+  for (const ax of [0, 1]) {
+    const nA = ax ? nz : nx,
+      nB = ax ? nx : nz,
+      A = ax ? zs : xs,
+      Bv = ax ? xs : zs;
+    for (let b = 0; b <= nB; b++) {
+      let run = null;
+      const flush = () => {
+        if (!run?.side) return;
+        const len = A[run.k1] - A[run.k0];
+        out.push(
+          ax
+            ? { a: [Bv[b], A[run.k0]], u: [0, 1], n: [run.side, 0], len }
+            : { a: [A[run.k0], Bv[b]], u: [1, 0], n: [0, run.side], len },
+        );
+      };
+      for (let k = 0; k < nA; k++) {
+        const lo = ax ? on(b - 1, k) : on(k, b - 1),
+          hi = ax ? on(b, k) : on(k, b),
+          side = lo === hi ? 0 : hi ? 1 : -1;
+        if (run && run.side === side) run.k1 = k + 1;
+        else {
+          flush();
+          run = { k0: k, k1: k + 1, side };
+        }
+      }
+      flush();
+    }
+  }
+  return out;
+}

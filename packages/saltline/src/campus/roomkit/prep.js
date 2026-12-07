@@ -17,7 +17,13 @@ import {
   rsubAll,
   segOutside,
   stripQuads,
+  unionEdges,
 } from './geom.js';
+
+/** room types that open up past the ground ceiling into the roof (a church nave): see the hall block in prep() */
+export const HALL = new Set(['worship']);
+/** a hall's ceiling springs from at most this far over its floor (and 2 m under the roof) */
+export const HALL_H = 8.5;
 
 /** whole-interior triangle target for the dress trim (V-INT allows 30k; the rest is margin) */
 export const DRESS_CAP = 28500;
@@ -30,16 +36,22 @@ export const shellTris = (boxes, faces, flat = 0) => SHELL_BASE + 17 * boxes + 4
 
 /**
  * Room floor finishes and the ground ceiling as plan.js draws them: raster strip runs merged into quads (stripQuads),
- * the ceiling = the plan mass clipped to the shell rings, the core shaft left open.
- * Sets rm.flat on each room; returns { ceil: rings, tris }.
+ * the ceiling = the plan mass clipped to the shell rings, the core shaft and the halls (rm.hall.rects) left open.
+ * Sets rm.flat on each room; returns { ceil: rings, tris } (tris includes each hall's bands, roof, beams, pendants).
  */
 export function flats(L, rooms, core) {
   let tris = 0;
+  const hole = [];
   for (const rm of rooms) {
     rm.flat = stripQuads(rm.rects);
     tris += 2 * (rm.flat.quads.length + rm.flat.rest.length);
+    if (rm.hall) {
+      hole.push(...rm.hall.rects);
+      tris += 8 * rm.hall.rects.length + 8 * rm.hall.edges.length + 400;
+    }
   }
-  const mass = L.mass.map((m) => m.slice(0, 4)),
+  const all = L.mass.map((m) => m.slice(0, 4)),
+    mass = hole.length ? rsubAll(all, hole, 0.005) : all,
     shaft = core ? core.rect : null,
     cut = shaft ? mass.filter((r) => rhit(r, shaft)) : [],
     M = stripQuads(mass.filter((r) => !cut.includes(r))),
@@ -430,6 +442,47 @@ export function prep(L, rec) {
     rm.fit = m && rarea(m) > rarea(rm.big) + 0.5 ? m : rm.big;
     for (const r of rsubAll(rm.rects, [rm.fit], 0.1)) mouth(rm.fit, r, rm.keep);
   }
+  // halls (HALL types, a church nave): no ground ceiling over the room's rects that stand under a roof high enough;
+  // plan.js runs the room's paint up from CY (bands on the union's edges: over an open arch they read as its wall) to a
+  // pitched timber ceiling, HY at the sides rising `rise` to a ridge down the long middle of the fit rect (v = vr along
+  // axis ax, half its width either side), with tie beams and pendants. rm.hall: { rects, edges, HY, ax, vr, half, rise }
+  const topAt = (x, z) =>
+    Math.max(
+      0,
+      ...L.mass.filter((m) => x >= m[0] && x <= m[2] && z >= m[1] && z <= m[3]).map((m) => m[4]),
+    );
+  const mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+  for (const rm of rooms) {
+    if (!HALL.has(rm.t) || !rm.fit) continue;
+    const f = rm.fit,
+      T = topAt(...mid(f)),
+      HY = Math.min(FY + HALL_H, T - 2);
+    if (HY < CY + 1) continue;
+    const rects = rm.rects.filter((r) => topAt(...mid(r)) >= HY + 1);
+    if (!rects.length) continue;
+    const ax = f[3] - f[1] >= f[2] - f[0] ? 0 : 1,
+      half = (f[ax + 2] - f[ax]) / 2;
+    rm.hall = {
+      rects,
+      edges: unionEdges(rects),
+      HY,
+      ax,
+      vr: (f[ax] + f[ax + 2]) / 2,
+      half,
+      rise: Math.max(0, Math.min(0.5 * half, T - 0.8 - HY)),
+    };
+  }
+  // pews face away from the entrance (the nearest one: furniture's ctx.back)
+  const backOf = (r) => {
+    let best = null;
+    for (const d of exits) {
+      const p = P(d.s, (d.u0 + d.u1) / 2, 0),
+        c = mid(r),
+        dd = Math.hypot(p[0] - c[0], p[1] - c[1]);
+      if (!best || dd < best[0]) best = [dd, p];
+    }
+    return best?.[1];
+  };
   // each rect only tests the keep-outs that touch it
   const near = (r, own) => [...keep, ...own].filter((k) => rhit(k, rgrow(r, 0.2)));
   for (const rm of rooms)
@@ -445,7 +498,11 @@ export function prep(L, rec) {
           }),
         );
     else if (rm.t !== 'stair' && rm.t !== 'lift')
-      rm.furn = furnish(rm.fit, rm.t, R, near(rm.fit, rm.keep), { backed, ch: F0.ceil });
+      rm.furn = furnish(rm.fit, rm.t, R, near(rm.fit, rm.keep), {
+        backed,
+        ch: F0.ceil,
+        ...((rm.t === 'worship' || rm.t === 'chancel') && { back: backOf(rm.fit) }),
+      });
   // triangle budget (V-INT 30k, the gate counting every chair instance): the shell, paint, floors, troffers and core
   // run about SHELL_BASE + 17 a wall rect + the floors and ceiling (counted); door sets and furniture get what is left
   // under DRESS_CAP, trimmed least-missed first

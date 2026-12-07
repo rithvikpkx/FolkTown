@@ -17,6 +17,7 @@ import {
   distanceTo,
   Grid,
   greedyRects,
+  inPoly,
   maxRect,
   polyArea,
   r2,
@@ -676,6 +677,14 @@ function extract(B) {
       );
     if (A >= 30 && (2 * A) / per <= 2.2) r.t = 'corridor';
   }
+  // "retype": [{ "at": [x, z], "t": type }]: the smallest room whose outline holds the world point takes the type (a
+  // church nave that FMS books as a classroom is 'worship'); one room in one building, the type map stays general
+  for (const { at, t } of B.retype || []) {
+    const [px, pz] = W2L(at),
+      hit = rooms.filter((r) => inPoly(px, pz, r.poly)).sort((a, b) => a.area - b.area)[0];
+    if (!hit) throw new Error(`${B.id}: retype ${t}: no room at ${at}`);
+    hit.t = t;
+  }
   // raster
   const fb = bbox(footL.flat()),
     G = new Grid(round(fb.x0 - 1, RES), round(fb.y0 - 1, RES), fb.x1 + 1, fb.y1 + 1, RES);
@@ -753,6 +762,12 @@ function extract(B) {
     if (!add.length) break;
     for (const [i, j, l] of add) G.set(i, j, l);
   }
+  // "fill": [world ring]: room cells inside turn to plan wall (a sliver of a room that the registration pushes through
+  // the module's wall into a neighbouring wing, where the module's own roof would show inside it)
+  for (const r of B.fill || [])
+    G.scan(r.map(W2L), (i, j) => {
+      if (G.get(i, j) >= 0) G.set(i, j, WALL);
+    });
   // doors: pick the door symbol's box edge that lies along a wall, carve through the wall from room to room
   const doors = [],
     exits = [],

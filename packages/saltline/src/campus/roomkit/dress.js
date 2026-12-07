@@ -4,7 +4,7 @@
 //   mesh time (plan.js, meshOnly pass): shaped furniture (drawPiece), door sets (drawDoor), chairs as one InstancedMesh
 //     (chairMesh), corner guards. No text anywhere: plaques and signs are blank.
 // Local metres in the layout frame, rects [x0, z0, x1, z1]; y above the module base (FY = finished ground floor).
-import { Color, InstancedMesh, Matrix4 } from 'three';
+import { Color, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { Buf } from '../hotspots/lib/common.js';
 import { hash, rhit } from './geom.js';
 
@@ -33,6 +33,8 @@ const PAINT = {
   stair: 0xe0d8c8,
   lift: 0xe0d8c8,
   dorm: 0xece6da,
+  worship: 0xeee4d0, // warm plaster
+  chancel: 0xeee4d0,
 };
 // per-building scheme (no interior photos exist for these buildings, so a seeded one): the circulation paint
 // (corridor / lobby / lounge), which accents lead, and the wood or painted door leaves
@@ -83,6 +85,10 @@ const floorOf = (t, h) => {
       return ['carpet', CARPETS[(h >> 2) % CARPETS.length]];
     case 'classroom':
       return ['vct', 0xd3cbb9];
+    case 'worship':
+      return ['wood', 0xc9a982];
+    case 'chancel':
+      return ['carpet', 0x6b2f34];
     case 'lab':
       return ['vct', 0xdfddd5];
     case 'restroom':
@@ -456,7 +462,8 @@ export function drawPiece(B, p, FY, chairs) {
   const [x0, z0, x1, z1] = p.b,
     col = p.col;
   if (!p.s) {
-    aab(B, p.b, FY + p.y0, FY + p.y1, col, p.y0 < 0.05 ? ALL & ~NY : ALL);
+    // no underside on the floor or on another piece (`on`: an altar on the chancel platform)
+    aab(B, p.b, FY + p.y0, FY + p.y1, col, p.y0 < 0.05 || p.on ? ALL & ~NY : ALL);
     return;
   }
   const f = p.f || [0, 1],
@@ -468,8 +475,8 @@ export function drawPiece(B, p, FY, chairs) {
     cz = (z0 + z1) / 2,
     hw = (fx !== 0 ? z1 - z0 : x1 - x0) / 2,
     hd = (fx !== 0 ? x1 - x0 : z1 - z0) / 2;
-  if (p.s === 'chair' || p.s === 'tablet') {
-    chairs.push({ x: cx, z: cz, y: FY, f, col, kind: p.s });
+  if (p.s === 'chair' || p.s === 'tablet' || p.s === 'pew') {
+    chairs.push({ x: cx, z: cz, y: FY, f, col, kind: p.s, len: 2 * hw });
     return;
   }
   // piece-local box: s across (-hw..hw), q front (-hd back .. hd front), y above the floor
@@ -893,9 +900,19 @@ function tabletParts(B, W = [1, 1, 1]) {
   aab(B, [0.19, 0.0, 0.22, 0.03], 0.46, 0.7, D, PX | PZ);
   aab(B, [0.02, -0.02, 0.32, 0.36], 0.7, 0.72, T, PY | NY | PZ);
 }
-function chairGeometry(mat, kind = 'chair', col) {
+/** pew (front +z, `len` long across x, 0.6 m deep): seat, back and end panels in the wood colour `W` (baked), the ends
+ *  darker. 30 tris (seat and back meet the end panels, so they have no end faces) */
+function pewParts(B, W = [1, 1, 1], len = 3) {
+  const h = len / 2,
+    D = [W[0] * 0.7, W[1] * 0.7, W[2] * 0.7];
+  aab(B, [-h + 0.05, -0.24, h - 0.05, 0.24], 0.42, 0.46, W, PY | PZ);
+  aab(B, [-h + 0.05, -0.3, h - 0.05, -0.24], 0.12, 0.95, W, PY | PZ | NZ);
+  for (const x of [-h, h - 0.05]) aab(B, [x, -0.32, x + 0.05, 0.26], 0, 0.92, D, ALL & ~NY);
+}
+function chairGeometry(mat, kind = 'chair', col, len) {
   const B = new Buf(mat, true);
   if (kind === 'tablet') tabletParts(B, col);
+  else if (kind === 'pew') pewParts(B, col, len);
   else chairParts(B);
   return B.mesh().geometry;
 }
@@ -916,10 +933,11 @@ const instTris = {};
 /** triangles one piece adds to the building (an instanced chair / tablet desk counts its template, as the budget gate
  *  counts every instance) */
 export function pieceTris(p) {
-  if (p.s === 'chair' || p.s === 'tablet') {
+  if (p.s === 'chair' || p.s === 'tablet' || p.s === 'pew') {
     if (!instTris[p.s]) {
       const C = counter();
       if (p.s === 'tablet') tabletParts(C);
+      else if (p.s === 'pew') pewParts(C);
       else chairParts(C);
       instTris[p.s] = C.n;
     }
@@ -994,28 +1012,33 @@ export function trimDress(rooms, doors, budget) {
   return { tris, dropped };
 }
 
-/** every chair (kind 'chair', tinted per instance) or tablet-arm desk (kind 'tablet', its seat colour baked into the
- *  template) of a building as one InstancedMesh (local frame, like the kit group) */
+/** every chair (kind 'chair', tinted per instance), tablet-arm desk (kind 'tablet', its seat colour baked into the
+ *  template) or pew (kind 'pew', baked; the first pew's length, others stretched to theirs) of a building as one
+ *  InstancedMesh (local frame, like the kit group) */
 export function chairMesh(mat, chairs, kind = 'chair') {
   const list = chairs.filter((ch) => (ch.kind || 'chair') === kind);
   if (!list.length) return null;
   const tint = kind === 'chair',
-    m = new InstancedMesh(chairGeometry(mat, kind, list[0].col), mat, list.length),
+    len0 = list[0].len,
+    m = new InstancedMesh(chairGeometry(mat, kind, list[0].col, len0), mat, list.length),
     M = new Matrix4(),
+    V = new Vector3(),
     c = new Color();
   list.forEach((ch, i) => {
     const a = Math.atan2(ch.f[0], ch.f[1]); // rotate +z onto f
-    M.makeRotationY(a).setPosition(ch.x, ch.y, ch.z);
+    M.makeRotationY(a);
+    if (kind === 'pew' && Math.abs(ch.len - len0) > 1e-3) M.scale(V.set(ch.len / len0, 1, 1));
+    M.setPosition(ch.x, ch.y, ch.z);
     m.setMatrixAt(i, M);
     if (tint) m.setColorAt(i, c.setRGB(ch.col[0], ch.col[1], ch.col[2]));
   });
   m.instanceMatrix.needsUpdate = true;
   if (m.instanceColor) m.instanceColor.needsUpdate = true;
   m.computeBoundingSphere();
-  m.name = tint ? 'interior_roomkit_chairs' : 'interior_roomkit_tablets';
+  m.name = tint ? 'interior_roomkit_chairs' : `interior_roomkit_${kind}s`;
   m.castShadow = m.receiveShadow = false;
   return m;
 }
-/** the instanced seating of a building: chairs and tablet-arm desks, one draw each (none when absent) */
+/** the instanced seating of a building: chairs, tablet-arm desks and pews, one draw each (none when absent) */
 export const chairMeshes = (mat, chairs) =>
-  ['chair', 'tablet'].map((k) => chairMesh(mat, chairs, k)).filter(Boolean);
+  ['chair', 'tablet', 'pew'].map((k) => chairMesh(mat, chairs, k)).filter(Boolean);

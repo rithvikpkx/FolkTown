@@ -54,3 +54,6 @@ Implement and test the rendering quality auto-detect, pixel-budget caps, dynamic
 ## Out of scope
 
 - Changing shadow-map shader math or building hotspot modules.
+
+## Notes / handoff
+- 2026-12-07T05:36:46Z ft-planner: Verifier report (2026-12-07-atharv-m5pro.md) pinpointed V-PERF-001: first-visit shooter tier comes from UM() in packages/saltline/src/game/common.js (called from boot.js:72), which currently picks High for any Apple GPU, while ?walk=1 defaults to Ultra. Update UM() in common.js too (note packages/saltline/src/game/common.js on the task; no other task touches it) so Apple M1 at 1440x900 defaults to Medium.

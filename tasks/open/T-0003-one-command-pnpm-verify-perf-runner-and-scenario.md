@@ -1,0 +1,64 @@
+---
+id: T-0003
+title: One-command pnpm verify:perf runner and scenario harness
+priority: P0
+size: M
+vision: [V-PERF-005, V-PERF-006, V-PERF-007]
+needs_gpu: true
+touches: [tools/perf, package.json, docs/perf-report.md]
+depends: []
+owner: 
+claimed_at: 
+heartbeat: 
+attempts: 0
+branch: 
+sha: 
+created_by: ft-planner
+created_at: 2026-12-07T05:15:07Z
+---
+
+# T-0003 · One-command pnpm verify:perf runner and scenario harness
+
+## What to build
+
+Implement the one-command performance runner `pnpm verify:perf` and the deterministic scenario definitions S1–S8 required by `V-PERF-005`, `V-PERF-006`, and `V-PERF-007` (and `.swarm/perf/README.md`):
+
+1. **Root script (`package.json`)**:
+   - Add `"verify:perf": "node tools/perf/verify-perf.mjs"` to `package.json`.
+2. **Deterministic scenario definitions (`tools/perf/scenarios.mjs`, `V-PERF-006`, `V-PERF-007`)**:
+   - Export all 8 scenarios (`S1`..`S8`), each ≥ 300 s (`durationSec: 300`), with an explicit deterministic `seed`, `timeOfDay`, `weather`, `mode`, `bots` / population config, and waypoint/camera route in campus coordinates (`data/campus.json` frame):
+     - `S1` Campus walk: armory → mackey → slayter → belltower → walc → union → stewart → bechtel → cary-quad at `15:00`, `clear`.
+     - `S2` Full online match: 16 humans (15 `net:bench` clients) in TDM, 15 opponents in view for 60 s, explicit seed/time/weather.
+     - `S3` 128 bots: single-player FFA with 128 bots, explicit seed/time/weather.
+     - `S4` Full Free Roam: civilians, traffic, non-combat quests, `10:50` class change, `rain`.
+     - `S5` Sandbox destruction: Sandbox, 32 spawned bots, combat quest, gunfire/grenades around Stewart Center and the Union.
+     - `S6` Interiors: walking through WALC, Union, and Armstrong Hall interiors and out again.
+     - `S7` Flight: plane at 150 m crossing whole campus at full speed + car down State Street at full speed.
+     - `S8` Night and snow: S1's route at `22:00` in `heavy_snow`.
+3. **Perf runner & report generator (`tools/perf/verify-perf.mjs`, `V-PERF-005`)**:
+   - **Never run headless Chrome on `data.cs.purdue.edu`!** By default `verify-perf.mjs` requires a visible, maximised Chrome window on macOS/desktop and **refuses to run** (exits non-zero with a clear message) if `--headless`, `CI`, or missing display / hidden window is detected.
+   - Support `--dry-run <fixture-dir>` (pure Node, no browser!) which reads recorded scenario JSON files, evaluates every `V-PERF-009`, `V-PERF-020`, `V-PERF-024`, `V-PERF-027` budget (`avgFps >= 60`, `pct1sGe45 >= 99`, `min1sFps >= 30`, `framesOver100ms === 0`, `framesOver50msPer10m <= 5`, `spawnFramesOver50ms === 0`, `maxDraws <= 800`, `maxShadowDraws <= 250`, `maxTriangles <= 3_000_000`, `peakTabMemoryMb <= 3072`, `peakHeapMb <= 1024`, `peakGpuTexMb <= 1024`), writes the markdown report (`--out` default `docs/perf-report.md`, plus optional `--swarm-out` e.g. `.swarm/perf/<YYYY-MM-DD>.md`), and exits `0` on pass or `1` on any missed budget.
+   - Machine check (`V-PERF-005`): inspect machine model / CPU (`os.cpus()[0]?.model`, macOS `sysctl -n hw.model` / WebGL renderer string). Any report produced on a machine other than the baseline MacBook Air M1 (16 GB) MUST prominently mark `countsTowardBudgets: false` ("DOES NOT COUNT TOWARD [perf] BUDGETS — non-baseline machine") and exit non-zero unless `--allow-non-baseline` is passed for verifier early-warning runs.
+   - Include passing and failing fixture JSON sets under `tools/perf/fixtures/` and commit an initial template/status `docs/perf-report.md` clearly marked as awaiting the first manual baseline M1 run.
+4. **Tests (`tools/perf/verify-perf.test.ts`)**:
+   - Lint test over `tools/perf/scenarios.mjs` verifying all 8 scenarios `S1`–`S8` exist, each ≥ 300 s, and each explicitly sets `seed`, `timeOfDay`, `weather`, and `route` (`V-PERF-006`, `V-PERF-007`).
+   - Dry-run unit tests confirming `verify-perf.mjs --dry-run` writes the full report + per-scenario summary and returns exit code `0` on passing M1 fixtures, `1` on a missed budget, `1` when headless/hidden is attempted, and marks non-M1 machines as not counting (`V-PERF-005`).
+
+## Read first
+
+- `docs/final-vision.md` §2.2–§2.6 (`V-PERF-001`, `V-PERF-005`..`009`, `V-PERF-020`, `V-PERF-024`, `V-PERF-027`, lines 288–520)
+- `.swarm/perf/README.md` and `.swarm/roles/verifier.md`
+- `tools/chrome.mjs` and `tools/alt-world-perf.mjs` (for how real-Chrome window runs connect via CDP on macOS)
+
+## Acceptance
+
+- [cpu] `pnpm verify:perf --dry-run tools/perf/fixtures/pass --out <tmp>` produces the report with histogram, avg fps, 1 s window minima, >50 ms / >100 ms counts, draw calls, triangles, JS heap, GPU texture memory and tab memory, and exits `0`; failing fixture exits `1`.
+- [cpu] Unit test confirms a report written on any machine model other than MacBook Air M1 is marked as not counting toward budgets.
+- [cpu] Lint test confirms all 8 scenarios S1–S8 in `tools/perf/` set explicit `seed`, `timeOfDay`, `weather`, and routes matching `V-PERF-007`.
+- [cpu] `pnpm test`, `pnpm -r typecheck`, and `pnpm verify:cpu` pass (with zero Chrome processes launched on `data`).
+- [perf] Weekly M1 run by Rithvik completes S1–S8 in ≤ 60 min and meets `V-PERF-009` / `V-PERF-020` / `V-PERF-027`.
+
+## Out of scope
+
+- Launching Chrome on `data.cs.purdue.edu` (strictly forbidden by `.swarm/README.md`).
+- Optimizing building meshes (separate tasks).

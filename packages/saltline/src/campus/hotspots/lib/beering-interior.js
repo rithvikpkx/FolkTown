@@ -62,17 +62,15 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const tex = (c, rx = 1, ry = 1) => { const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; t.colorSpace = SRGBColorSpace; return t; };
 function rng(s) { return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
-function tileTex() { // 2.4 m: cream polished 0.6 m tiles, faint grout, a grey / black diamond inlay at the crossings (photo)
+function tileTex() { // 2.4 m: cream polished 0.6 m tiles, faint grout, one dark / grey 2 x 2 checker inlay per 2.4 m (photo)
   const r = rng(13), c = cv(512, 512), g = c.getContext('2d'), s = 128;
   g.fillStyle = '#d8ccb4'; g.fillRect(0, 0, 512, 512);
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const v = 0.96 + r() * 0.05; g.fillStyle = `rgb(${(234 * v) | 0},${(224 * v) | 0},${(204 * v) | 0})`; g.fillRect(i * s + 1, j * s + 1, s - 2, s - 2);
     for (let k = 0; k < 140; k++) { g.fillStyle = r() < 0.5 ? 'rgba(170,150,120,.16)' : 'rgba(255,252,240,.4)'; g.fillRect(i * s + 2 + r() * (s - 6), j * s + 2 + r() * (s - 6), 1 + r() * 3, 1 + r() * 2); }
   }
-  for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) {
-    const x = i * s, y = j * s; g.fillStyle = (i + j) % 2 ? '#2a2a2c' : '#8c8780';
-    g.beginPath(); g.moveTo(x, y - 16); g.lineTo(x + 16, y); g.lineTo(x, y + 16); g.lineTo(x - 16, y); g.closePath(); g.fill();
-  }
+  const q = 40; // 0.19 m squares, centred on one tile crossing
+  for (const [a, b, col] of [[-1, -1, '#3a393b'], [0, 0, '#3a393b'], [0, -1, '#8f8a82'], [-1, 0, '#8f8a82']]) { g.fillStyle = col; g.fillRect(256 + a * q, 256 + b * q, q, q); }
   return tex(c, 1 / 2.4, 1 / 2.4);
 }
 function acousticTex() { // 1.2 m: 2 x 2 lay-in fissured acoustic tiles (0.6 m) in a white tee grid
@@ -107,7 +105,7 @@ function brickTex() { // 0.812 x 0.8 m: 4 modular bricks x 12 courses, running b
   }
   return tex(c, 1 / 0.812, 1 / 0.8);
 }
-// atlas 1024 x 512: the two college names (brass letters on transparent), the seal, the projected slide, the lobby TV, the
+// atlas 1024 x 512: the two college names (dark letters on transparent), the seal, the projected slide, the lobby TV, the
 //   elevator directory, EXIT, elevator indicator and call plate, a cork board (generic; no plan names or numbers)
 const AW = 1024, AH = 512, auv = (x0, y0, x1, y1) => { const u0 = (x0 + 1) / AW, u1 = (x1 - 1) / AW, v1 = 1 - (y0 + 1) / AH, v0 = 1 - (y1 - 1) / AH; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 const UV = {
@@ -118,18 +116,22 @@ const SEAL = { cx: 128, cy: 192, r: 124 }; // atlas px
 function atlasTex() {
   const c = cv(AW, AH), g = c.getContext('2d'), r = rng(5), SS = 'Georgia, "Times New Roman", serif', FT = 'Helvetica, Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  // college names: brass capitals on a transparent ground (the letters material alpha-tests them)
-  g.fillStyle = '#d2ad62';
-  for (const [t, cx] of [['COLLEGE OF LIBERAL ARTS', 256], ['COLLEGE OF EDUCATION', 768]]) { let f = 40; g.font = `bold ${f}px ${SS}`; while (f > 16 && g.measureText(t).width > 470) { f -= 2; g.font = `bold ${f}px ${SS}`; } g.fillText(t, cx, 34); }
-  // seal: brass rings on cherry, a gold shield in the centre
+  // college names: dark serif letters on a transparent ground (photo: dark lettering on the cherry)
+  g.fillStyle = '#24140c';
+  for (const [t, cx] of [['College of Liberal Arts', 256], ['College of Education', 768]]) { let f = 40; g.font = `bold ${f}px ${SS}`; while (f > 16 && g.measureText(t).width > 470) { f -= 2; g.font = `bold ${f}px ${SS}`; } g.fillText(t, cx, 34); }
+  // seal (photo: a large brushed-silver disc with dark line art): lettered ring, shield with a chevron, a stylised wing
   const { cx, cy, r: sr } = SEAL;
-  g.fillStyle = '#7a3a22'; g.beginPath(); g.arc(cx, cy, sr, 0, 2 * PI); g.fill();
-  g.strokeStyle = '#d2ad62'; g.lineWidth = 6; for (const k of [sr - 6, sr - 34]) { g.beginPath(); g.arc(cx, cy, k, 0, 2 * PI); g.stroke(); }
-  g.fillStyle = '#d2ad62'; g.font = `bold 20px ${SS}`;
-  const ring = (t, a0, a1) => { const n = t.length; for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n; g.save(); g.translate(cx + Math.cos(a) * (sr - 20), cy + Math.sin(a) * (sr - 20)); g.rotate(a + PI / 2); g.fillText(t[i], 0, 0); g.restore(); } };
-  ring('PURDUE UNIVERSITY', -PI * 0.92, -PI * 0.08); ring('1869', PI * 0.62, PI * 0.38);
-  g.beginPath(); g.moveTo(cx - 34, cy - 40); g.lineTo(cx + 34, cy - 40); g.lineTo(cx + 34, cy + 6); g.quadraticCurveTo(cx + 30, cy + 34, cx, cy + 50); g.quadraticCurveTo(cx - 30, cy + 34, cx - 34, cy + 6); g.closePath(); g.fill();
-  g.fillStyle = '#7a3a22'; g.font = `bold 44px ${SS}`; g.fillText('P', cx, cy + 2);
+  const sg = g.createRadialGradient(cx - 30, cy - 30, 10, cx, cy, sr); sg.addColorStop(0, '#f2f2ee'); sg.addColorStop(1, '#c9cbcb');
+  g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, sr, 0, 2 * PI); g.fill();
+  g.strokeStyle = '#2a2c2e'; g.lineWidth = 3; for (const k of [sr - 4, sr - 38]) { g.beginPath(); g.arc(cx, cy, k, 0, 2 * PI); g.stroke(); }
+  g.fillStyle = '#2a2c2e'; g.font = `bold 22px ${SS}`;
+  const ring = (t, a0, a1, up = 1) => { const n = t.length; for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n; g.save(); g.translate(cx + Math.cos(a) * (sr - 20), cy + Math.sin(a) * (sr - 20)); g.rotate(a + (up * PI) / 2); g.fillText(t[i], 0, 0); g.restore(); } };
+  ring('PURDUE UNIVERSITY', -PI * 0.92, -PI * 0.08); ring('1869', PI * 0.62, PI * 0.38, -1);
+  g.lineWidth = 4; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(cx - 30, cy - 10); g.lineTo(cx + 40, cy - 10); g.lineTo(cx + 40, cy + 22); g.quadraticCurveTo(cx + 36, cy + 50, cx + 5, cy + 64); g.quadraticCurveTo(cx - 26, cy + 50, cx - 30, cy + 22); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(cx - 24, cy + 46); g.lineTo(cx + 5, cy + 6); g.lineTo(cx + 34, cy + 46); g.stroke(); // chevron
+  for (const k of [0, 1, 2]) { g.beginPath(); g.moveTo(cx - 40 + k * 10, cy - 20 - k * 4); g.quadraticCurveTo(cx - 20 + k * 14, cy - 64 + k * 6, cx + 18 + k * 12, cy - 70 + k * 12); g.stroke(); } // wing
+  g.beginPath(); g.moveTo(cx - 52, cy - 8); g.quadraticCurveTo(cx - 60, cy - 46, cx - 30, cy - 66); g.stroke();
   // projected slide
   g.fillStyle = '#f4f4f0'; g.fillRect(256, 64, 384, 216); g.fillStyle = '#1d2f4e'; g.fillRect(256, 64, 384, 40);
   g.fillStyle = '#f4f4f0'; g.font = `bold 22px ${FT}`; g.fillText('Group Work: Round 2', 448, 85);
@@ -177,7 +179,7 @@ function materials() {
     glass, light: glow(0xfff4e0, null, 1.7), carpet: std(0xffffff, 1, 0, { map: tx('carpet') }), brick: std(0xffffff, 0.9, 0, { map: tx('brick') }),
     stone: std(0xe6dcc6, 0.6), bronze: std(0x3b3026, 0.45, 0.4), brass: std(0xc9a457, 0.35, 0.6), white: std(0xf3f2ee, 0.5),
     day: std(0xc8d4dc, 0.3, 0, { emissive: 0xdfe9f2, emissiveIntensity: 0.75 }),
-    sign: std(0xffffff, 0.5, 0, { map: at }), screens: glow(0xffffff, at, 1.0), letters: std(0xffffff, 0.55, 0, { map: at, emissive: 0xffffff, emissiveMap: at, emissiveIntensity: 0.6, transparent: true, depthWrite: false, alphaTest: 0.02 }),
+    sign: std(0xffffff, 0.5, 0, { map: at }), screens: glow(0xffffff, at, 1.0), letters: std(0xffffff, 0.6, 0, { map: at, transparent: true, depthWrite: false, alphaTest: 0.02 }),
   };
   M.screens.color.set(0x111111); M.screens.map = at;
   for (const [k, m] of Object.entries(M)) { m.name = `brng_${k}`; if (k !== 'glass' && k !== 'light' && k !== 'day') m.userData.interior = true; }
@@ -231,7 +233,7 @@ function* plan(K) {
   const doorX = (xf, sx, z0, z1, h = 2.2) => { bx('trim', xf, 0, z0 - 0.07, xf + sx * 0.03, h + 0.07, z1 + 0.07); bx('wood', xf, 0, z0, xf + sx * 0.05, h, z1); bx('steel', xf + sx * 0.05, 0.95, z1 - 0.12, xf + sx * 0.08, 1.15, z1 - 0.09); };
   const doorZ = (zf, sz, x0, x1, h = 2.2) => { bx('trim', x0 - 0.07, 0, zf, x1 + 0.07, h + 0.07, zf + sz * 0.03); bx('wood', x0, 0, zf, x1, h, zf + sz * 0.05); bx('steel', x1 - 0.12, 0.95, zf + sz * 0.05, x1 - 0.09, 1.15, zf + sz * 0.08); };
   const storefront = { mat: 'bronze', revealMat: 'bronze', frameMat: 'bronze', thick: 0.12 };
-  const glassPair = (x, za, zb, y1) => { const zm = (za + zb) / 2; K.doubleGlassDoors([x, za], [x, zm], { y1, thick: 0.12, frameMat: 'bronze' }); K.doubleGlassDoors([x, zm], [x, zb], { y1, thick: 0.12, frameMat: 'bronze' }); };
+  const glassPair = (x, za, zb, y1) => { const zm = (za + zb) / 2; K.doubleGlassDoors([x, za], [x, zm], { y1, thick: 0.12, frameMat: 'bronze' }); K.doubleGlassDoors([x, zm], [x, zb], { y1, thick: 0.12, frameMat: 'bronze' }); solid(x - 0.83, zm - 0.12, x + 0.05, zm + 0.12, 0, y1 - 0.01); }; // the seam: mullion + the two back-to-back open leaves (swung 80 deg to -x)
 
   yield; // the build's synchronous part stays empty
   // ================================================================ floors
@@ -255,6 +257,7 @@ function* plan(K) {
   // ================================================================ vestibule: porch doors, mid screen, inner storefront, linings
   {
     glassPair(VX1, 196.31, 192.79, 2.99); // the porch's centre door pairs, open (the exterior frames them)
+    for (const [z0, z1] of [[196.32, 198.94], [190.16, 192.78]]) solid(VX1 - 0.05, z0, VX1 + 0.05, z1, 0, 3.98); // the porch side bays' glass (drawn by beering.js)
     // mid screen (bronze storefront): door pairs in the centre, side lights, a transom line at 2.55 (photo)
     K.wallWithOpenings([VM, VZ1], [VM, VZ0], { ...storefront, y1: 2.55, doors: [{ u0: 2.65, u1: 6.15, y1: 2.5 }], windows: [{ u0: 0.1, u1: 2.6, y0: 0.1, y1: 2.5 }, { u0: 6.2, u1: 8.7, y0: 0.1, y1: 2.5 }] });
     K.wallWithOpenings([VM, VZ1], [VM, VZ0], { ...storefront, y0: 2.55, y1: VC, windows: [{ u0: 0.1, u1: 2.6, y0: 2.6, y1: 3.8 }, { u0: 2.65, u1: 6.15, y0: 2.6, y1: 3.8 }, { u0: 6.2, u1: 8.7, y0: 2.6, y1: 3.8 }] });
@@ -325,12 +328,13 @@ function* plan(K) {
   // ================================================================ hall: finishes (photo: cherry panel wall, seal, tile, downlights)
   {
     const E = [1, 0, 0], xw = HX0 + 0.01;
-    // cherry panel wall with brass reveals, the two college names and the seal, a cove light under a cherry-faced soffit
-    vq('wood', [xw, 189.5], [xw, 199.5], 0, 3.1, E);
-    for (const y of [1.15, 2.15]) bx('brass', xw, y - 0.015, 189.5, xw + 0.02, y + 0.015, 199.5);
-    pnl('letters', xw + 0.03, 197.05, 1, 0, 3.9, 2.32, 2.81, UV.la); pnl('letters', xw + 0.03, 192.05, 1, 0, 3.9, 2.32, 2.81, UV.ed);
+    // cherry panel wall (horizontal panels, photo) with brass reveals, the two college names and the large seal at mid-height,
+    //   a cove light under a cherry-faced soffit
+    qn(B('wood'), [xw, 0, 189.5], [xw, 0, 199.5], [xw, 3.1, 199.5], [xw, 3.1, 189.5], E, [[0, 0], [0, 10], [3.1, 10], [3.1, 0]]); // u = height: grain runs along the wall
+    for (const y of [1.3, 2.2]) bx('brass', xw, y - 0.015, 189.5, xw + 0.02, y + 0.015, 199.5);
+    pnl('letters', xw + 0.03, 197.15, 1, 0, 3.2, 1.75, 2.15, UV.la); pnl('letters', xw + 0.03, 191.95, 1, 0, 3.2, 1.75, 2.15, UV.ed);
     {
-      const SG = B('sign'), zc = 194.55, yc = 2.55, rr = 0.42, n = 24, x = xw + 0.03, U = (a) => [(SEAL.cx + SEAL.r * Math.cos(a)) / AW, 1 - (SEAL.cy - SEAL.r * Math.sin(a)) / AH];
+      const SG = B('sign'), zc = 194.55, yc = 1.75, rr = 0.75, n = 32, x = xw + 0.03, U = (a) => [(SEAL.cx + SEAL.r * Math.cos(a)) / AW, 1 - (SEAL.cy - SEAL.r * Math.sin(a)) / AH];
       const c = [SEAL.cx / AW, 1 - SEAL.cy / AH];
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * 2 * PI, a1 = ((i + 1) / n) * 2 * PI;
@@ -352,7 +356,7 @@ function* plan(K) {
     doorZ(HZ0, 1, -180.6, -179.68); doorZ(HZ0, 1, -179.68, -178.75);
     doorZ(HZ1, -1, -181.5, -180.6); for (const [x0, x1] of [[-184.0, -181.6], [-180.5, -178.25]]) bx('dark', x0, 0.1, HZ1 - 0.03, x1, 2.2, HZ1);
     pnl('screens', -181.05, HZ1 - 0.02, 0, -1, 0.4, 2.4, 2.55, UV.exit);
-    for (const [a, b] of DOORS) pnl('screens', HX1 - 0.02, (a + b) / 2, -1, 0, 0.4, 2.35, 2.5, UV.exit);
+    for (const [a, b] of DOORS) { bx('trim', HX1 - 0.03, 0, a - 0.08, HX1, 2.28, a); bx('trim', HX1 - 0.03, 0, b, HX1, 2.28, b + 0.08); bx('trim', HX1 - 0.03, 2.2, a, HX1, 2.28, b); } // doorway casings
     // TV on the drum wall (photo: lobby screens), facing the panel wall
     bx('dark', HX1 - 0.06, 1.24, 200.85, HX1, 2.16, 202.35); pnl('screens', HX1 - 0.065, 201.6, -1, 0, 1.4, 1.28, 2.12, UV.tv);
     // niches between the hall and the drum wall: a display case and a drinking fountain
@@ -366,6 +370,12 @@ function* plan(K) {
     sbx('wood', -179.5, 0, 209.6, -178.25, 0.9, 210.9); sbx('glass', -179.45, 0.9, 209.65, -178.3, 2.1, 210.85); bx('light', -179.45, 2.09, 209.65, -178.3, 2.1, 210.85);
     for (const z of [209.95, 210.5]) bx('brass', -179.0, 0.9, z - 0.12, -178.7, 1.25 + (z % 1) * 0.3, z + 0.12);
     sbx('steel', -178.75, 0.7, 213.45, -178.25, 0.95, 214.25); bx('dark', -178.3, 0.95, 213.5, -178.22, 1.35, 214.2);
+    // cherry dado (photo) with a cap rail: west wall (behind the pilasters), drum wall, inner-storefront wall
+    const dado = (x, z0, z1, s) => { vq('wood', [x, z0], [x, z1], 0, 0.95, [s, 0, 0]); bx('wood', x, 0.95, z0, x + s * 0.03, 1.0, z1); };
+    for (const [z0, z1] of [[186.3, 189.5], [199.5, 201.5], [202.4, 215.9], [216.8, 219.1]]) dado(xw, z0, z1, 1);
+    for (const [z0, z1] of [[199.95, 203.52], [205.38, 206.25], [217.5, 218.82], [220.58, 220.9]]) dado(HX1 - 0.01, z0, z1, -1);
+    dado(-177.76, 196.55, 198.95, -1);
+    for (const [x0, z0, x1, z1] of [[-185.55, 189.6, -178.6, 189.75], [-185.55, 199.25, -178.6, 199.4], [-178.75, 189.75, -178.6, 199.25]]) bx('wood', x0, HC - 0.32, z0, x1, HC, z1); // coffer edge
     // floor border band, acoustic ceiling with round downlights on a 2.4 m grid (photo)
     for (const [x0, z0, x1, z1] of [[-186.3, 185.7, -186.1, 220.45], [-180.25, 185.7, -180.05, 220.45], [-186.1, 185.7, -180.25, 185.9], [-186.1, 220.25, -180.25, 220.45]]) hq('dark', x0, z0, x1, z1, 0.004);
     hq('ceiling', HX0, HZ0, -185.6, 189.3, HC, true); hq('ceiling', HX0, 199.7, -185.6, HZ1, HC, true); hq('ceiling', -185.6, HZ0, HX1, HZ1, HC, true);

@@ -49,13 +49,18 @@ and materials made in `interior.warm`). It replaces the earlier inferred lobby /
 inferred), colliders, budget and deviations: `reference/hifi-v2/interiors/beering/layout-spec.md`; poses: `poses.json` there.
 
 - **Vestibule** behind the open porch doors (bronze storefront screens, brick linings, limestone band), into the **commons hall**
-  along the west block's east side: cherry panel wall with the two college names and the seal, pilasters, tile with diamond
-  inlays, acoustic ceiling with downlights, elevator stub, niches, a lounge behind a glass screen and a corridor stub.
+  along the west block's east side: horizontal cherry panel wall with brass reveals, the two college names in dark Title Case
+  at mid-height and a large silver seal (Ø 1.5 m, as in the lobby photos), cherry dado with cap rail, cherry-edged coffer,
+  pilasters, tile with sparse 2×2 checker inlays, acoustic ceiling with downlights, elevator stub, niches, a lounge behind a
+  glass screen and a corridor stub.
 - **Active Learning Classroom** in the drum, through two doors from the hall: 19 pod tables, projection wall, TVs on the
-  facets; the drum's exterior windows get reveals and daylight panels that follow the time of day.
+  facets; the drum's exterior windows get reveals and daylight panels that follow the time of day. The classroom doors
+  have trim casings (no EXIT signs over them).
+- Door pairs have seam colliders (mullion plus the swung leaves) and the porch side bays are closed, so the player
+  enters only through the open leaves.
 - The porch storefront glass (`mats().sglass`) is tinted while the interior is not drawn and clears when it is.
 - `solids()` keeps indices 0–9; the west block, tall wing, tower and drum are split round the rooms. **Re-bake needed.**
-- STRICT gate: 21 draws, 0 shadow, 18,870 tris, 8 lights, worst slice 3.1 ms.
+- STRICT gate: 21 draws, 0 shadow, 19,116 tris, 8 lights, worst slice 2.8 ms.
 - Shots: `docs/alt/shots/academic-core/int-brng-*.jpg`.
 
 ## Honest gaps
@@ -76,5 +81,6 @@ inferred), colliders, budget and deviations: `reference/hifi-v2/interiors/beerin
 | tile col/nrm/rgh | recoloured copy of `hifi/recitation` clay tile (see recitation report for its source) | as recitation | as recitation |
 | Reference photos w01–w42 | URLs in `reference/alt/beering/sources.txt` (bcrmco.com, alamy, cla.purdue.edu, Flickr, purdue.edu, Purdue Exponent, activerain, fineartamerica) | various | needs-clearance (reference only, not shipped) |
 | Footprint | OSM way/117147176 | OpenStreetMap contributors | ODbL |
+| Hero-interior reference photos (13 files, not shipped) | `reference/hifi-v2/interiors/beering/`; per-file rows in `docs/assets.md`, section "beering hero interior" | various | **needs-clearance** |
 | Interior reference photos i01–i02 (not shipped) | `reference/alt/beering/sources.txt`, interior section (Flickr: Steven Yang; mat231) | various | all rights reserved, **needs-clearance** |
 | Interior canvases (tile, acoustic tile, carpet, cherry, brick, sign atlas) | procedural, `lib/beering-interior.js` | FolkTown (code) | project code |

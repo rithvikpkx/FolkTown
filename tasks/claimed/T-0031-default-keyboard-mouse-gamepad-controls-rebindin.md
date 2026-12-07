@@ -9,7 +9,7 @@ touches: [packages/saltline/src/ui/controls.js, packages/saltline/src/ui/control
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T11:36:51Z
-heartbeat: 2026-12-07T11:36:51Z
+heartbeat: 2026-12-07T11:43:07Z
 attempts: 0
 branch: 
 sha: 

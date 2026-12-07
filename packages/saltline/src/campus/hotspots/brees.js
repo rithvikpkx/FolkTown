@@ -11,6 +11,8 @@ import { Buf, std } from './lib/common.js';
 import { lodPump, sumTris } from './lib/g7-extras-kit.js';
 import { boxL, brickTex, concreteTex, fillRing, frame, glassTex, hex, qn, ringArea, wall } from './lib/alt-athletics-kit.js';
 import data from './data/athletics-bldgs.json';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/brees.json';
 
 const ID = 'brees';
 const RAW = data.polys['way/128488702'];
@@ -110,11 +112,12 @@ export async function build(G = {}) {
   inner.add(near, far); group.add(inner);
   group.add(lodPump(near, far, C, 280));
   const vx = -232, vz = -822, tx = -214, tz = -780;
-  return {
+  // room-kit ground floor from the plan (auto mode): the north glass vestibule opens
+  return roomkit(null, LAYOUT, { baseY: Y0 }).finish({
     id: ID, group, terrainAware: true, solids,
     clear: [RAW], footprints: [RAW], replaces: ['way/128488702'],
     view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) },
     update() {},
     stats: { tris: sumTris(NB), trisFar: sumTris(FB), draws: near.children.length, drawsFar: far.children.length, solids: solids.length, Y0, centre: C },
-  };
+  }, { auto: true, stoops: false });
 }

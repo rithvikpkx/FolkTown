@@ -129,6 +129,37 @@ export function greedyRects(G, pred) {
   return out;
 }
 
+/**
+ * Overlapping rectangle COVER of the cells where pred(i, j): every rect starts at a cell no earlier rect covers and grows
+ * over any pred cell (covered or not), trying rows-first and columns-first and keeping the larger. Far fewer rects than
+ * the exact partition on jagged raster walls (fewer colliders and boxes); overlaps are harmless for both.
+ */
+export function coverRects(G, pred) {
+  const cov = new Uint8Array(G.nx * G.ny), out = [];
+  const grow = (i, j, rowsFirst) => {
+    let i1 = i, j1 = j;
+    if (rowsFirst) {
+      while (i1 + 1 < G.nx && pred(i1 + 1, j)) i1++;
+      for (;;) { const jn = j1 + 1; if (jn >= G.ny) break; let ok = true; for (let k = i; k <= i1; k++) if (!pred(k, jn)) { ok = false; break; } if (!ok) break; j1 = jn; }
+    } else {
+      while (j1 + 1 < G.ny && pred(i, j1 + 1)) j1++;
+      for (;;) { const im = i1 + 1; if (im >= G.nx) break; let ok = true; for (let k = j; k <= j1; k++) if (!pred(im, k)) { ok = false; break; } if (!ok) break; i1 = im; }
+    }
+    // grow back up / left too (the start cell is the first uncovered one in scan order, not a corner)
+    let i0 = i, j0 = j;
+    for (;;) { if (j0 - 1 < 0) break; let ok = true; for (let k = i0; k <= i1; k++) if (!pred(k, j0 - 1)) { ok = false; break; } if (!ok) break; j0--; }
+    for (;;) { if (i0 - 1 < 0) break; let ok = true; for (let k = j0; k <= j1; k++) if (!pred(i0 - 1, k)) { ok = false; break; } if (!ok) break; i0--; }
+    return { i0, j0, i1, j1, a: (i1 - i0 + 1) * (j1 - j0 + 1) };
+  };
+  for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) {
+    if (cov[j * G.nx + i] || !pred(i, j)) continue;
+    const a = grow(i, j, true), b = grow(i, j, false), r = b.a > a.a ? b : a;
+    for (let jj = r.j0; jj <= r.j1; jj++) for (let k = r.i0; k <= r.i1; k++) cov[jj * G.nx + k] = 1;
+    out.push({ i0: r.i0, j0: r.j0, i1: r.i1, j1: r.j1 });
+  }
+  return out;
+}
+
 /** cell rect -> metric rect { x0, z0, x1, z1 } */
 export const cellRect = (G, r) => ({ x0: G.x0 + r.i0 * G.res, z0: G.y0 + r.j0 * G.res, x1: G.x0 + (r.i1 + 1) * G.res, z1: G.y0 + (r.j1 + 1) * G.res });
 
@@ -150,5 +181,5 @@ export function components(G, pred) {
   return { L, n };
 }
 
-export const round = (v, q = 0.05) => Math.round(v / q) * q;
+export const round = (v, q = 0.05) => Math.round(Math.round(v / q) * q * 1000) / 1000;
 export const r2 = (v) => Math.round(v * 100) / 100;

@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPlan, roomType } from './lib/plan.mjs';
-import { Grid, bbox, centroid, polyArea, distanceTo, greedyRects, cellRect, components, round, r2 } from './lib/geom.mjs';
+import { Grid, bbox, centroid, polyArea, distanceTo, greedyRects, coverRects, cellRect, components, round, r2 } from './lib/geom.mjs';
 import { writePng } from './lib/png.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -284,8 +284,18 @@ function extract(B) {
   const comp = components(G, wallish), size = new Int32Array(comp.n);
   for (const l of comp.L) if (l >= 0) size[l]++;
   for (let k = 0; k < G.a.length; k++) { const l = comp.L[k]; if (l >= 0 && size[l] < 4) { const i = k % G.nx, j = (k / G.nx) | 0; let nb = -1; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = G.get(i + a, j + b); if (v >= 0) nb = v; } G.a[k] = nb >= 0 ? nb : DOOR; } }
+  // smooth the raster walls (room outlines are not quite rectilinear): fill 1-cell notches in walls, drop 1-cell spurs
+  for (let pass = 0; pass < 2; pass++) {
+    const set = [];
+    for (let j = 1; j < G.ny - 1; j++) for (let i = 1; i < G.nx - 1; i++) {
+      const v = G.get(i, j), nb = [G.get(i + 1, j), G.get(i - 1, j), G.get(i, j + 1), G.get(i, j - 1)], nw = nb.filter((x) => x === WALL || x === VOID).length;
+      if (v >= 0 && nw >= 3) set.push([i, j, WALL]);
+      else if (v === WALL && nw <= 1) { const r = nb.filter((x) => x >= 0); if (r.length >= 3 && r.every((x) => x === r[0])) set.push([i, j, r[0]]); }
+    }
+    for (const [i, j, v] of set) G.set(i, j, v);
+  }
   const R = (r) => { const m = cellRect(G, r); return [round(m.x0, 0.05), round(m.z0, 0.05), round(m.x1, 0.05), round(m.z1, 0.05)]; };
-  const walls = greedyRects(G, wallish).map(R);
+  const walls = coverRects(G, wallish).map(R);
   const doorRects = greedyRects(G, (i, j) => G.get(i, j) === DOOR).map(R);
   // mass (whole footprint) rectangles with their roof tops; skin = the outer boundary as wall segments
   const tops = [...new Set(TOP.filter((t) => t > 0))].sort((a, b) => a - b);

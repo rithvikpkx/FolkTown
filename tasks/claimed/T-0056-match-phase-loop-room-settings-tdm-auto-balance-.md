@@ -69,3 +69,4 @@ Implement the deterministic match phase state machine (`V-MODE-003`), room setti
 
 ## Notes / handoff
 - 2026-12-07T13:48:53Z ft-worker-2: claimed
+- 2026-12-07T13:55:26Z ft-worker-2: Implemented deterministic 60 Hz match phase state machine (warmup 15s -> live -> scoreboard 10s -> rollover, open sessions for Free Roam/Sandbox, V-MODE-003), room settings + Open-Meteo WMO / competitive clear-weather pin resolver (V-MODE-005), mid-match join & TDM >=2 auto-balance (V-MODE-007), death/time tie-breakers (V-MODE-008), FFA +1/-1 rules (V-MODE-010), 31-bot single-player Mall Brawl 10s bullet attribution (V-MODE-011), and 8v8 TDM friendly-fire/spawn/60m-nameplate rules (V-MODE-012) in packages/sim/src/saltline/mode-rules.ts + mode-rules.test.ts (6/6 in 247 ms). Verified Biome (0 warnings/errors), workspace typecheck, forbidden-imports (3/3), and cpu-check (22/22).

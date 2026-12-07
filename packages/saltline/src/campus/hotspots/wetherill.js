@@ -8,7 +8,7 @@
 // Frame: x east, z south, y up; y = 0 is the front plaza (the loader lifts the module onto the terrain median, which the site
 // clear box flattens). Measurements: docs/alt/academic-core/wetherill.md.
 import { packPlain } from './lib/alt-academic-core-pack.js';
-import { Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Color, Float32BufferAttribute, Shape, Path, ShapeGeometry } from 'three';
+import { FrontSide, Group, Mesh, BoxGeometry, MeshBasicMaterial, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Color, Float32BufferAttribute, Shape, Path, ShapeGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, pbr, flat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { MATS, PROTO } from '../env/furniture.js';
@@ -20,7 +20,7 @@ import { tileBandRect, capRoll, spanishTileTexture } from './lib/alt-academic-co
 
 import { trackPaving } from './lib/alt-academic-core-nograss.js';
 import { createInterior, runPlan } from './lib/interior-kit.js';
-import { wetherillPlan, wetherillInteriorMats, WTI } from './lib/alt-academic-core-wetherill-interior.js';
+import { wetherillPlan, wetherillInteriorWarm, wetherillShellSolids } from './lib/alt-academic-core-wetherill-interior.js';
 let PAVED = []; // this module's thin paving footprints (world), set in site(): loader `noGrass`
 const ID = 'wetherill', FAR = 250;
 // rectified footprint (OSM way/117146489 squared up and symmetrised about the front steps)
@@ -198,7 +198,7 @@ function walkTex() {
 }
 
 // ------------------------------------------------------------------------------------------------ far atlas bookkeeping
-const FAR_COL = { brick: '#7a5a4b', lime: '#d3ccbd', limep: '#d9d2c3', limeD: '#9c968a', glass: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#dedcd6' };
+const FAR_COL = { brick: '#7a5a4b', lime: '#d3ccbd', limep: '#d9d2c3', limeD: '#9c968a', glass: '#27303a', glassC: '#27303a', panel: '#4c4843', door: '#3a2a1f', grille: '#34312d', copper: '#587070', copperD: '#26332d', frame: '#dedcd6' };
 const FAR_PX = 2048 / 80, FAR_RH = 128, FAR_V0 = -1.2, FAR_VH = 17.1;
 let REC = [];
 function rec(F, u0, u1, v0, v1, key) {
@@ -233,6 +233,8 @@ function mats() {
     copperD: flat(0x24302b, { roughness: 0.6, metalness: 0.3 }),
     frame: flat(0xe8e6e0, { roughness: 0.6, metalness: 0.05 }),
     glass: parallaxGlass({ color: 0x3a4652, room: [3.0, 3.2, 5.0], lit: 0.22, blinds: 0.45, fresnel: 1.25, seed: 29, name: 'wthr_glass' }),
+    // the windows the interior looks out of (lib WTHR_SEE): front side only, so from inside the room shows through
+    glassC: parallaxGlass({ color: 0x3a4652, room: [3.0, 3.2, 5.0], lit: 0.22, blinds: 0.45, fresnel: 1.25, seed: 29, name: 'wthr_glassC', params: { side: FrontSide } }),
     panel: flat(0x4b4843, { roughness: 0.55, metalness: 0.35 }),
     door: flat(0x3e2a1d, { roughness: 0.5, metalness: 0.1 }),
     grille: flat(0x2b2a28, { roughness: 0.5, metalness: 0.6 }),
@@ -315,7 +317,7 @@ function rust(K, F, u0, u1, y0, y1, d, c0 = WT1, c1 = BD0) {
 
 // ------------------------------------------------------------------------------------------------ facades
 // south wing: 7 limestone window strips with names, brick piers, rusticated corner pier (corner at u=0 when pavAtEnd)
-function wing(K, F, pavAtEnd, names) {
+function wing(K, F, pavAtEnd, names, see = 0) { // see: the first `see` strips' main-floor windows open on the interior (glassC)
   const L = F.L, m0 = 0.3, p = (L - 1.9 - m0) / 7, sw = 0.565 * p;
   const span = (d0, d1) => { const a = pavAtEnd ? L - d0 : d0, b = pavAtEnd ? L - d1 : d1; return [Math.min(a, b), Math.max(a, b)]; };
   const brickCol = (u0, u1) => sec(K, F, u0, u1, Y0, COR, 'brick');
@@ -323,7 +325,7 @@ function wing(K, F, pavAtEnd, names) {
   for (let k = 0; k < 7; k++) {
     const d0 = m0 + k * p, [u0, u1] = span(d0, d0 + sw), uc = (u0 + u1) / 2;
     sec(K, F, u0, u1, Y0, WT1, 'brick', [panelOp(uc, 1.45, 3.3, Math.min(1.6, sw - 0.1))]);
-    sec(K, F, u0, u1, WT1, COR, 'lime', [win(uc, A0, A1, 1.45, { depth: 0.26 }), win(uc, B0, B1, 1.45, { depth: 0.26 }), win(uc, T0, T1, 1.45, { depth: 0.26 })], 0.06);
+    sec(K, F, u0, u1, WT1, COR, 'lime', [win(uc, A0, A1, 1.45, { depth: 0.26, ...(k < see ? { glass: 'glassC' } : {}) }), win(uc, B0, B1, 1.45, { depth: 0.26 }), win(uc, T0, T1, 1.45, { depth: 0.26 })], 0.06);
     ret(K, F, u0, WT1, COR, 0, 0.06, 'lime', -1); ret(K, F, u1, WT1, COR, 0, 0.06, 'lime', 1);
     slab(K, 'limep', F, uc - sw / 2 + 0.1, uc + sw / 2 - 0.1, 7.45, 8.65, 0.06, 0.1);
     decal(K, F, uc, 8.05, sw - 0.32, 0.3, 0.103, CELL.name(NAMES.indexOf(names[k])));
@@ -341,7 +343,7 @@ function pavilion(K, F) {
   for (const [u0, u1, name] of [[1.3, 3.2, 'PRIESTLEY'], [F.L - 3.2, F.L - 1.3, 'BERZELIUS']]) {
     const c = (u0 + u1) / 2;
     sec(K, F, u0, u1, Y0, WT1, 'lime', [panelOp(c, 1.9, 3.25, 1.45, 'limep')]);
-    sec(K, F, u0, u1, WT1, BD1, 'brick', [bwin(c, A0, A1), bwin(c, B0, B1)]);
+    sec(K, F, u0, u1, WT1, BD1, 'brick', [{ ...bwin(c, A0, A1), glass: 'glassC' }, bwin(c, B0, B1)]);
     sec(K, F, u0, u1, BD1, COR, 'lime', [win(c, T0, T1)]);
     slab(K, 'limep', F, c - 0.82, c + 0.82, 7.5, 8.6, 0, 0.06);
     decal(K, F, c, 8.05, 1.45, 0.3, 0.063, CELL.name(NAMES.indexOf(name)));
@@ -354,7 +356,7 @@ function pavilion(K, F) {
   // colonnade wall
   const ops = [];
   bays.forEach((u, i) => {
-    ops.push(win(u, A0, A1, 1.5), win(u, B0, B1, 1.5), win(u, T0, T1, 1.5));
+    ops.push(win(u, A0, A1, 1.5, { glass: 'glassC' }), win(u, B0, B1, 1.5), win(u, T0, T1, 1.5));
     // the centre door stands open into Leighty Commons (lazy interior): an open portal through the reveal
     if (i === 2) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: null, frame: null, noSillFace: true, recessMat: 'limep' });
     else if (i >= 1 && i <= 3) ops.push({ u0: u - 0.8, u1: u + 0.8, v0: LAND, v1: 4.38, depth: 0.35, glass: 'door', frame: 'black', fw: 0.07, mull: [0.5], tran: [0.84], recessMat: 'limep' });
@@ -441,7 +443,7 @@ const OPEN = [[XC - CHEEK1, ZP], [XP0, ZP], [XP0, ZS], [XW, ZS], [XW, ZN], [XNW,
 function nearKit(M) {
   const K = new Kit(M), F = faces();
   // ---- facades
-  wing(K, F.SW, true, SW_NAMES); wing(K, F.SE, false, SE_NAMES); pavilion(K, F.PV);
+  wing(K, F.SW, true, SW_NAMES, 2); wing(K, F.SE, false, SE_NAMES); pavilion(K, F.PV);
   for (const R of [F.RW, F.RE]) sec(K, R, 0, R.L, Y0, COR, 'lime');
   for (const R of [F.RR, F.RL]) sec(K, R, 0, R.L, Y0, COR, 'brick');
   const ax = (L, n, p) => Array.from({ length: n }, (_, k) => L / 2 + (k - (n - 1) / 2) * p);
@@ -664,23 +666,15 @@ function inst(proto, items) {
   return out;
 }
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-// the lazy interior (Leighty Commons + Room 200) behind the centre door: local frame origin [XC, ZP], yaw pi (local x = world
-// west, local z = world north), y from the landing. IX0..IX1 / IZ0..ZP: the world rectangle the shell solid leaves open.
-const IX0 = XC - 11.3, IX1 = XC + 11.3, IZ0 = ZP - 31.3, IZH = ZP - WTI.NZ1;
+// the lazy interior (lib/alt-academic-core-wetherill-interior.js, from the official plans) behind the centre door: local frame
+// origin [XC, ZP], yaw pi (local x = world west, local z = world north), y from the landing (LAND)
+const toL = ([X, Z]) => [XC - X, ZP - Z];
 function solids() {
-  // the shell split round the interior: west and east blocks, the north middle, the basement under the landing-level floor,
-  // the front wall's jambs and lintel at the centre door, the upper floors over the commons and the hall (projectile proxies)
-  const S = [
-    { poly: [[XW, ZN], [XNW, ZN], [XNW, ZR], [IX0, ZR], [IX0, ZP], [XP0, ZP], [XP0, ZS], [XW, ZS]], baseY: 0, topY: TOP, surface: 'concrete' },
-    { poly: [[IX1, ZR], [XNE, ZR], [XNE, ZN], [XE, ZN], [XE, ZS], [XP1, ZS], [XP1, ZP], [IX1, ZP]], baseY: 0, topY: TOP, surface: 'concrete' },
-    { poly: rect(IX0, ZR, IX1, IZ0), baseY: 0, topY: TOP, surface: 'concrete' },
-    { poly: rect(IX0, IZ0, IX1, ZP), baseY: 0, topY: LAND, surface: 'concrete' },
-    { poly: rect(IX0, ZP - 0.35, XC - WTI.DOOR_HW, ZP), baseY: LAND, topY: TOP, surface: 'concrete' },
-    { poly: rect(XC + WTI.DOOR_HW, ZP - 0.35, IX1, ZP), baseY: LAND, topY: TOP, surface: 'concrete' },
-    { poly: rect(XC - WTI.DOOR_HW, ZP - 0.35, XC + WTI.DOOR_HW, ZP), baseY: LAND + WTI.DOOR_TOP, topY: TOP, surface: 'concrete', noNav: true },
-    { poly: rect(IX0, IZH, IX1, ZP - 0.35), baseY: LAND + WTI.CC, topY: TOP, surface: 'concrete', proxyFrom: 0, noNav: true },
-    { poly: rect(IX0, IZ0, IX1, IZH), baseY: LAND + WTI.HC, topY: TOP, surface: 'concrete', proxyFrom: 0, noNav: true },
-  ];
+  // the footprint prism is replaced by the shell solids: the outline minus the interior's rooms (walls, the floor under them,
+  // the slabs between storeys and the roof mass, projectile proxies from the ground), back to world (yaw pi: the same map)
+  const S = wetherillShellSolids(FP.map(toL)).map(({ poly, baseY, topY, proxyFrom, ...o }) => ({
+    poly: poly.map(toL), baseY: baseY + LAND, topY: Math.min(topY + LAND, TOP), surface: 'concrete', ...(proxyFrom != null ? { proxyFrom: proxyFrom + LAND } : {}), ...o,
+  }));
   for (const R of [W_PLANTER, E_PLANTER]) S.push({ poly: R, baseY: 0, topY: PLANTER_TOP, surface: 'concrete' });
   for (const s of [-1, 1]) { const xa = Math.min(XC + s * CHEEK0, XC + s * CHEEK1), xb = Math.max(XC + s * CHEEK0, XC + s * CHEEK1); S.push({ poly: rect(xa, ZP, xb, STEP_Z), baseY: 0, topY: 2.45, surface: 'concrete' }); }
   for (const x of [XC - 15.2, XC + 15.2]) S.push({ poly: rect(x - 0.32, PIL_Z - 0.3, x + 0.32, PIL_Z + 0.3), baseY: 0, topY: 1.65, surface: 'concrete' });
@@ -703,30 +697,24 @@ function interiorParts() {
   const DK = createInterior({ ...frame, dry: true });
   runPlan(wetherillPlan(DK, true));
   const dk = DK.finish();
-  const IM = wetherillInteriorMats();
+  // world: the canvases and materials ahead of the build (interior.warm steps), then the build in ~3 ms slices, once
+  const RW = wetherillInteriorWarm();
   let building = null;
   const buildInterior = () => (building ??= (async () => {
-    const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
-    await runPlan(wetherillPlan(IK, false), 6);
+    const IK = createInterior({ ...frame, meshOnly: true, materials: RW.mats() });
+    await runPlan(wetherillPlan(IK, false), 3);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
     IK.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); // no sun shadow inside (the shells cast none)
     return { group: IK.group };
   })());
   const W = (x, z) => DK.toW(x, z);
-  const interior = { anchor: W(0, 15), radius: 120, show: 25, see: 60, entrances: [[...W(0, 1.0), LAND + 1.2]], warm: IM, build: buildInterior };
-  // camera containment (world-aligned: yaw pi) and haze: the commons and the hall
-  const interiorBoxes = [
-    { min: [XC - WTI.X, LAND - 0.3, ZP - WTI.NZ0], max: [XC + WTI.X, LAND + WTI.CC, ZP - WTI.FZ] },
-    { min: [XC - WTI.X, LAND - 0.3, ZP - WTI.HZ1], max: [XC + WTI.X, LAND + WTI.HC, ZP - WTI.NZ1] },
-    ...dk.interiorBoxes,
-  ];
-  const hazeBoxes = [
-    { c: [XC, LAND + WTI.CC / 2, ZP - (WTI.FZ + WTI.NZ0) / 2], h: [WTI.X, WTI.CC / 2, (WTI.NZ0 - WTI.FZ) / 2], yaw: Math.PI },
-    { c: [XC, LAND + WTI.HC / 2, ZP - (WTI.NZ1 + WTI.HZ1) / 2], h: [WTI.X, WTI.HC / 2, (WTI.HZ1 - WTI.NZ1) / 2], yaw: Math.PI },
-  ];
+  const interior = { anchor: W(0, 15), radius: 120, show: 25, see: 60, entrances: [[...W(0, 1.0), LAND + 1.2]], warm: RW.warm, build: buildInterior };
+  // haze (world-aligned: yaw pi): the lobby and commons band, the hall; camera containment: every room (dry pass)
+  const haze = (x0, x1, z0, z1, y0, y1) => ({ c: [XC - (x0 + x1) / 2, LAND + (y0 + y1) / 2, ZP - (z0 + z1) / 2], h: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], yaw: Math.PI });
+  const hazeBoxes = [haze(-13.57, 21.55, 0.59, 13.46, 0, 5.45), haze(-9.28, 9.26, 13.92, 36, -2, 9.5)];
   const navOpen = [...dk.navOpen, [XC, ZP + 1.8, XC, ZP - 2.5, 1.4]];
-  return { solids: dk.solids, boxes: dk.boxes, lights: dk.lights, interiorBoxes, hazeBoxes, navOpen, interior };
+  return { solids: dk.solids, boxes: dk.boxes, lights: dk.lights, interiorBoxes: dk.interiorBoxes, hazeBoxes, navOpen, interior };
 }
 
 export async function build(G = {}, zone) {
@@ -765,7 +753,7 @@ export async function build(G = {}, zone) {
     footprints: [FP],
     clear: [[[38, 55.5], [121.6, 55.5], [121.6, 137.0], [38, 137.0]]],
     group,
-    noGrass: PAVED,
+    noGrass: [...PAVED, FP], // paving and the (enterable) footprint: no grass tufts in Room 200 on the ground
     solids: [...solids(), ...IP.solids, ...walkTreeSolids(walkPts)], // trunk colliders appended
     boxes: [...boxes(), ...IP.boxes],
     floor,

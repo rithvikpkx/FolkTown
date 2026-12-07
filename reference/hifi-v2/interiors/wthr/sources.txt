@@ -1,0 +1,30 @@
+Wetherill Laboratory of Chemistry (WTHR) interior references
+=============================================================
+
+Photographs (already in the repo): reference/alt/wetherill/interior/ (listed in
+reference/alt/wetherill/sources.txt). Key references:
+  i01-claridge-lecture.jpg   a chemistry lecture hall: acoustic panels, demonstration bench,
+                             boards (Wikimedia Commons, CC BY 3.0)
+  i11-commons-sculpture.jpg  Leighty Commons: the caffeine-molecule sculpture, tile, marble
+  i12-commons-busts.jpg      the Nobel laureate busts on pedestals, banners, backlit strips
+  i13-commons-study.jpg      the study counter, stools, element posters
+  i14-commons-cafe.jpg       the Catalyst Cafe: teal walls, slat ceiling, counter, menu
+  i15-commons-display.jpg    the department display wall with the neon line and kiosks
+  i16-commons-hallway.jpg    the hallway outside Lecture Room 200, the bench nook
+  Licence status: i11-i16 Purdue Chemistry, needs-clearance; i01 CC BY 3.0.
+
+Exterior photographs: reference/alt/wetherill/ (listed in its sources.txt): window rhythm,
+door positions, the pavilion bays.
+
+Purdue internal floor plans, WTHR floors 1, 2 and 3
+  Where:   owner's machine only, NOT committed (internal document)
+  Gives:   room outlines and door positions: the entrance lobby and its flights, the half
+           flight down, the north corridor, Leighty Commons, the Catalyst Cafe, the side
+           corridors, the elevator, Room 200 (rows, aisles, doors, the balcony on floor 3),
+           the closed rooms' doors (222, 262, 262B, 278, 299).
+  Use:     only derived metres (room rectangles, door positions, row count) and room numbers
+           are used; no plan image or text is committed. Room numbers only, no occupant names.
+
+Interior photographs of Room 200 itself, the side corridors and the stairs
+  None freely downloadable were found (chem.purdue.edu, Wikimedia Commons, general web
+  search, 2026-12-07). Those spaces are inferred from i01 and the Commons photos' finishes.

@@ -252,12 +252,6 @@
       "reason": "baseline 2026-12-07: 1 texture(s) over 1024 px: canvas 2048x1024"
     }
   },
-  "wetherill": {
-    "tex-count": {
-      "max": 14,
-      "reason": "baseline 2026-12-07: interior-specific textures 14 > 6"
-    }
-  },
   "wiley": {
     "slice": {
       "max": 14,

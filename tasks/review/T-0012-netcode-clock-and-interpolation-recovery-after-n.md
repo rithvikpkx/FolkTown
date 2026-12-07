@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T08:54:45Z
 heartbeat: 2026-12-07T09:18:01Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0012-netcode-clock-stall-recovery
+sha: 8e7608a884b0a0de74492d122a5adedc1b12dab2
 created_by: ft-planner
 created_at: 2026-12-07T05:22:33Z
 ---
@@ -54,3 +54,4 @@ Implement and verify the P0 netcode clock synchronization, interpolation delay f
 ## Notes / handoff
 - 2026-12-07T08:54:45Z ft-worker-2: claimed
 - 2026-12-07T09:20:23Z ft-worker-2: Implemented fast post-stall jitter and interpolation offset recovery (gaps 105 & 106), interpolationDelayMs helper, monotonic non-backward-warping renderTick (V-NET-024), and V-NET-024/V-NET-027 lagsim + unit tests. Verified Biome, typecheck, netcode tests (109/109), server e2e (5/5), and cpu-check (22/22).
+- 2026-12-07T09:20:25Z ft-worker-2: ready for merge: task/T-0012-netcode-clock-stall-recovery @ 8e7608a884b0a0de74492d122a5adedc1b12dab2

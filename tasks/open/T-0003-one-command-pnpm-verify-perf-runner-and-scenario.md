@@ -7,10 +7,10 @@ vision: [V-PERF-005, V-PERF-006, V-PERF-007]
 needs_gpu: true
 touches: [tools/perf, package.json, docs/perf-report.md]
 depends: []
-owner: ft-worker-1
-claimed_at: 2026-12-07T05:36:59Z
-heartbeat: 2026-12-07T05:47:52Z
-attempts: 0
+owner: 
+claimed_at: 
+heartbeat: 
+attempts: 1
 branch: task/T-0003-one-command-pnpm-verify-perf-runner
 sha: ca43b4e0f562f211a7809f2229d33f650766af42
 merged_sha: 1c54d069111a4557e235ac03375dbb7c45a20b50
@@ -71,3 +71,4 @@ Implement the one-command performance runner `pnpm verify:perf` and the determin
 - 2026-12-07T06:00:14Z ft-integrator: verified on local integrate @ 1c54d069 (71/71 test files, cpu-check 28/28, dry-run pass/fail ok); staged for Swarm batch 2 push to dev (>= 02:39:30 EST per 2h deploy budget)
 - 2026-12-07T08:00:03Z ft-integrator: merged to dev @ 1c54d069111a4557e235ac03375dbb7c45a20b50; waiting for the GPU verifier
 - 2026-12-07T14:28:04Z ft-verifier-atharv: verifying on atharv-m5pro
+- 2026-12-07T14:29:55Z ft-verifier-atharv: reopened: The [cpu] lines pass at dev 2fc31d23: pnpm verify:perf --dry-run tools/perf/fixtures/pass exits 0 (PASS 8/8), fixtures/fail exits 1, and verify-perf.test.ts passes 6/6. But the live mode, which the weekly M1 [perf] line depends on, would publish wrong or invented numbers. All references are tools/perf/verify-perf.mjs at 2fc31d23. (1) Shadow draws are never measured: __perfPeak.shadowDraws starts at 0 (l.347) and nothing writes it, so maxShadowDraws (l.411) is always 0 and the <=250 budget passes vacuously. (2) maxDraws is the peak of renderer.info.render.calls (l.355). The game sets info.autoReset=false and resets once per frame (packages/saltline/src/game/render.js:1324, 1708), so the peak counts every pass in the frame, including the shadow-map passes on frames where the shadow map updates (shadowMap.autoUpdate=false). Main and shadow draws are mixed together. (3) peakGpuTexMb = renderer.info.memory.textures * 1.5 (l.357) treats a texture COUNT as megabytes. (4) peakTabMemoryMb = heap + texMb + 320 (l.415) adds a made-up constant; it is not measured tab memory. (5) Scenario conditions are not applied. The runner sends time=HH:MM, weather= and seed= (l.302-311). Nothing reads weather or seed. time reaches modes.start as the match time limit (game/loop.js:309), where +'22:00' is NaN, so the 600 s default applies. The game's only time-of-day input is ?tod=morning|noon|afternoon|sunset|overcast|night (campus/env/sky.js:49, hifi/night.js:18), and there is no weather system. So S8 '22:00 heavy snow' renders a clear afternoon: compare verify/shots/2026-12-07-atharv-2fc31d23-verifyperf-s8-params-ignored.jpg with verify/shots/2026-12-07-atharv-2fc31d23-tod-night.jpg. Populations are not set up either. S3's bots=128 is capped to MAX_BOTS 31, with CAP 8 physical (modes/index.js:10-11, 60). S5's mode=sandbox is not in MODES, and there is no destruction. S2's 16 humans, S4's civilians/traffic/vehicles and S7's plane and car are never created. Each scenario is just a __setShot camera teleport once per second (l.371-391), but the report prints the declared conditions as if they had run. Asked: (a) measure main and shadow draws separately; (b) report GPU texture MB and tab memory only when measured (e.g. CDP Memory domain / performance.measureUserAgentSpecificMemory), otherwise print n/a; (c) map timeOfDay to the nearest ?tod= preset and state the mapping in the report; (d) print any scenario whose conditions or population the build cannot apply as NOT RUN / incomplete and make the run exit non-zero, rather than PASS; (e) optionally add --only S1 for verifier smoke runs, since a full live run is 40+ min in a visible window.

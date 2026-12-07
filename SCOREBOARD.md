@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 48 in progress · 0 regressed · 806 open
+**0 / 880 VERIFIED** · 26 merged · 52 in progress · 0 regressed · 802 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -768,10 +768,10 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-VEH-008 | P1 | Aircraft at Folk University Airport (KLAF) | OPEN |  | 2026-12-07 |  |
 | V-VEH-009 | P2 | The Folk Express | OPEN |  | 2026-12-07 |  |
 | V-VEH-010 | P1 | Models with interiors | OPEN |  | 2026-12-07 |  |
-| V-VEH-011 | P0 | Getting in and out | OPEN |  | 2026-12-07 |  |
+| V-VEH-011 | P0 | Getting in and out | IN_PROGRESS | T-0040 | 2026-12-07 |  |
 | V-VEH-012 | P1 | Seats and shooting from vehicles | OPEN |  | 2026-12-07 |  |
 | V-VEH-013 | P1 | Cameras | OPEN |  | 2026-12-07 |  |
-| V-VEH-014 | P0 | Handling by vehicle class | OPEN |  | 2026-12-07 |  |
+| V-VEH-014 | P0 | Handling by vehicle class | IN_PROGRESS | T-0040 | 2026-12-07 |  |
 | V-VEH-015 | P1 | Surfaces and weather | OPEN |  | 2026-12-07 |  |
 | V-VEH-016 | P1 | Hitting the world | OPEN |  | 2026-12-07 |  |
 | V-VEH-017 | P1 | Garages, bridges and terrain | OPEN |  | 2026-12-07 |  |
@@ -790,7 +790,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-VEH-030 | P1 | Traffic at scale | OPEN |  | 2026-12-07 |  |
 | V-VEH-031 | P1 | Stealing vehicles | OPEN |  | 2026-12-07 |  |
 | V-VEH-032 | P1 | Vehicles that cannot be taken | OPEN |  | 2026-12-07 |  |
-| V-VEH-033 | P0 | Run-over damage | OPEN |  | 2026-12-07 |  |
+| V-VEH-033 | P0 | Run-over damage | IN_PROGRESS | T-0040 | 2026-12-07 |  |
 | V-VEH-034 | P1 | Civilians, quest givers and Campus Defence on the road | OPEN |  | 2026-12-07 |  |
 | V-VEH-035 | P1 | Vehicle damage model | OPEN |  | 2026-12-07 |  |
 | V-VEH-036 | P1 | Occupants under fire | OPEN |  | 2026-12-07 |  |
@@ -804,7 +804,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-VEH-044 | P2 | Air traffic at KLAF | OPEN |  | 2026-12-07 |  |
 | V-VEH-045 | P2 | Bailing out | OPEN |  | 2026-12-07 |  |
 | V-VEH-046 | P1 | The campus from the air | OPEN |  | 2026-12-07 |  |
-| V-VEH-047 | P0 | Server-authoritative vehicles on shared rules | OPEN |  | 2026-12-07 |  |
+| V-VEH-047 | P0 | Server-authoritative vehicles on shared rules | IN_PROGRESS | T-0040 | 2026-12-07 |  |
 | V-VEH-048 | P0 | Entering, leaving and seats online | OPEN |  | 2026-12-07 |  |
 | V-VEH-049 | P1 | Shooting at vehicles online | OPEN |  | 2026-12-07 |  |
 | V-VEH-050 | P1 | Vehicles in Snapshots | OPEN |  | 2026-12-07 |  |

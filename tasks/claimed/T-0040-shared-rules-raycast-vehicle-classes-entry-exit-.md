@@ -7,9 +7,9 @@ vision: [V-VEH-011, V-VEH-014, V-VEH-033, V-VEH-047]
 needs_gpu: false
 touches: [packages/sim/src/saltline/vehicles.ts, packages/sim/test/saltline/vehicles.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T11:45:32Z
+heartbeat: 2026-12-07T11:45:32Z
 attempts: 0
 branch: 
 sha: 
@@ -78,3 +78,6 @@ Follow the strict `packages/sim/src/saltline/` portability & determinism invaria
 
 - Editing `packages/sim/src/saltline/index.ts` or server WebSocket room wiring (`V-VEH-048` will wire simultaneous seat-command arbitration in `packages/server` after `T-0040` merges).
 - GPU 3D vehicle models, liveries, or audio (`V-VEH-001..005`, `V-AUD-018`).
+
+## Notes / handoff
+- 2026-12-07T11:45:32Z ft-worker-2: claimed

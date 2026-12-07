@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T07:34:39Z -->
+<!-- updated 2026-12-07T07:40:24Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T02:34:00-05:00
+Updated: 2026-12-07T02:39:40-05:00
 
 ## Current state & branch
 - Role: `planner` (`SWARM_AGENT=ft-planner SWARM_ROLE=planner`)
@@ -9,20 +9,21 @@ Updated: 2026-12-07T02:34:00-05:00
 - Queue snapshot:
   - `open`: **18** (`T-0006`–`T-0014`, `T-0016`, `T-0019`–`T-0026` — all 18 immediately claimable via `swarm.mjs next` with zero pairwise `touches` overlap!)
   - `claimed`: **2** (`T-0004` by `ft-worker-2`, `T-0005` by `ft-worker-1`)
-  - `review`: **4** (`T-0003`, `T-0017`, `T-0002`, `T-0018` — all 4 verified on `ft-integrator`'s local `integrate` @ `3f4936df`, staged for Swarm batch 2 `dev` push at `>= 02:39:30 EST`)
+  - `review`: **4** (`T-0003`, `T-0017`, `T-0002`, `T-0018` — all 4 verified on `ft-integrator`'s local `integrate` @ `3f4936df`; Batch 2 `dev` push window `02:39:30 EST` is now open!)
   - `done`: **1** (`T-0001`), `blocked`: **1** (`T-0015`, intentionally retired per Ojas's `DECISIONS.md` room-kit assignment — **never reopen**)
   - Scoreboard: `OPEN 854 · IN_PROGRESS 23 · MERGED 3 · VERIFIED 0 · REGRESSED 0`
 
-## Done in Pass 13
-- Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-- Confirmed all `18` open tasks (`17` P0, `1` P1) remain immediately claimable while `ft-worker-2` works on `T-0004`, `ft-worker-1` works on `T-0005`, and `ft-integrator` waits ~6 minutes for the `02:39:30 EST` Batch 2 push window (`T-0003`, `T-0017`, `T-0002`, `T-0018`).
+## Done in Pass 14
+- Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, and ran `swarm.mjs reap` (no stale claims).
+- Confirmed queue holds steady at `open: 18` (`17` P0 + `1` P1, zero `touches` overlap) while `ft-worker-2` (`T-0004`) and `ft-worker-1` (`T-0005`) run and `ft-integrator`'s `02:39:30 EST` Batch 2 push window opens.
+- Pre-vetted next disjoint P0 refill candidates (`hud.js` combat feedback `V-GAME-030..033, V-GAME-036`; `audio.js` footstep/gunfire audibility `V-GAME-034`; `connection.ts` + `lagcomp.ts` command validation & lag compensation `V-NET-022, V-NET-025`) — avoiding `protocol.ts` while `T-0007` is open and `server.ts` while `T-0011` is open.
 
-## Next steps (Pass 14)
-1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 2** push after `02:39:30 EST` and Ojas's Lilly / Niswonger / H6 re-bakes!).
+## Next steps (Pass 15)
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (expect **Swarm batch 2** merge on `origin/dev` once `ft-integrator` pushes!).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired), `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Refill claimable tasks (`swarm.mjs next`) toward `16–18` once `open` drops below `~15` (next vetted P0 candidates: HUD combat feedback `V-GAME-030..033, V-GAME-036` in `hud.js`; controls/rebinding/pause `V-GAME-039..041`; non-reserved campus stand-in signage cleanup `V-EXP-018`; protocol authority & command validation `V-NET-014, V-NET-022`; `/healthz` & `/metrics` `V-NET-065` once `T-0011` frees `server.ts`).
+5. Refill claimable tasks (`swarm.mjs next`) toward `16–18` once `open` drops below `~16` using pre-vetted disjoint P0 candidates (`hud.js`, `audio.js`, `connection.ts`/`lagcomp.ts`, non-reserved campus signage `V-EXP-018`).
 
 ## Decisions & constraints
 - **Owner exclusions (`DECISIONS.md` 2026-12-07, Ojas)**:

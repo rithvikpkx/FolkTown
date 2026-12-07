@@ -507,6 +507,9 @@ Numbers
   no breaches.
 - Near module: 33 draws, 32.2k tris; far: 9 draws, 239 tris. 78 solids, 58 interiorBoxes, 10 navOpen.
 - Inside (whole scene): 540 to 1120 calls, 60 fps in the shot runs.
+- `interior-perf.mjs me`: inside 73.3 fps (p95 15.4 ms); approach 1820 frames, 71.4 fps, p95 15.9 ms, worst 35.3 ms,
+  0 frames over 50 ms, 0 new programs. Static samples at 400 / 200 / 100 / 50 / 20 m match the no-interior runs.
+- `saltline-check` on `?at=me&interiors=eager` (day and `&tod=night`): 0 console errors.
 
 References: `reference/alt/me/interior/` (five Purdue ME tour photos, needs-clearance; the A Hazy toys photo, CC BY-SA
 4.0; list in `sources.txt`).

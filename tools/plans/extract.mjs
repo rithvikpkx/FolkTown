@@ -549,6 +549,46 @@ function widenDoor(G, d) {
   }
 }
 
+/** doorways through diagonal walls carve as stair-stepped cell runs whose clear gap no 0.4 m flood cell (or the 0.6 m
+ * capsule, comfortably) fits: a door component that fills under 55 % of its bounding box grows by 0.2 m into wall */
+function widenDiagonalDoors(G) {
+  const comp = components(G, (i, j) => G.get(i, j) === DOOR),
+    bb = Array.from({ length: comp.n }, () => [1e9, 1e9, -1e9, -1e9, 0]);
+  for (let k = 0; k < comp.L.length; k++) {
+    const l = comp.L[k];
+    if (l < 0) continue;
+    const i = k % G.nx,
+      j = (k / G.nx) | 0,
+      b = bb[l];
+    b[0] = Math.min(b[0], i);
+    b[1] = Math.min(b[1], j);
+    b[2] = Math.max(b[2], i);
+    b[3] = Math.max(b[3], j);
+    b[4]++;
+  }
+  const diag = bb.map(
+    (b) =>
+      b[2] - b[0] >= 4 && b[3] - b[1] >= 4 && b[4] / ((b[2] - b[0] + 1) * (b[3] - b[1] + 1)) < 0.55,
+  );
+  if (!diag.some(Boolean)) return;
+  let front = [];
+  for (let k = 0; k < comp.L.length; k++) if (comp.L[k] >= 0 && diag[comp.L[k]]) front.push(k);
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [];
+    for (const k of front) {
+      const i = k % G.nx,
+        j = (k / G.nx) | 0;
+      for (let b = -1; b <= 1; b++)
+        for (let a = -1; a <= 1; a++)
+          if (G.get(i + a, j + b) === WALL) {
+            G.set(i + a, j + b, DOOR);
+            next.push((j + b) * G.nx + i + a);
+          }
+    }
+    front = next;
+  }
+}
+
 /** walk both ways along the normal from every point of a door opening through wall (<= maxO m) until a room */
 function carveDoor(G, ax, ay, bx, by, nx, ny, maxO) {
   const L = Math.hypot(bx - ax, by - ay),
@@ -623,6 +663,17 @@ function extract(B) {
   const footL = rings.map((r) => r.map(W2L)),
     exclL = excl.map((r) => r.map(W2L));
   const rooms = plan.rooms.map((r) => ({ t: roomType(r), poly: r.poly.map(P2L), area: r.area }));
+  // FMS sheets type some circulation as storage / service (a ring corridor booked to a department): a big room whose
+  // mean width (2 area / perimeter) is corridor-like is a corridor, so it gets no shelf runs across its junctions
+  for (const r of rooms) {
+    if (r.t !== 'storage' && r.t !== 'service') continue;
+    const A = Math.abs(polyArea(r.poly)),
+      per = r.poly.reduce(
+        (s, p, i, a) => s + Math.hypot(...p.map((v, k) => v - a[(i + 1) % a.length][k])),
+        0,
+      );
+    if (A >= 30 && (2 * A) / per <= 2.2) r.t = 'corridor';
+  }
   // raster
   const fb = bbox(footL.flat()),
     G = new Grid(round(fb.x0 - 1, RES), round(fb.y0 - 1, RES), fb.x1 + 1, fb.y1 + 1, RES);
@@ -787,6 +838,7 @@ function extract(B) {
         : {}),
     });
   }
+  widenDiagonalDoors(G);
   const fallback = connectRooms(G, rooms);
   // classify: walls = WALL | VOID (EXT is the runtime's skin), drop specks < 0.04 m2
   const wallish = (i, j) => {

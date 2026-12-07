@@ -69,6 +69,41 @@ export function rmerge(rs, eps = 0.02) {
   return cur.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || p[3] - q[3]);
 }
 
+/** parameter intervals [t0, t1] (0..1) of segment a -> b outside every rect (Liang-Barsky per rect, then subtract) */
+export function segOutside(a, b, rs) {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  let keep = [[0, 1]];
+  for (const r of rs) {
+    let t0 = 0,
+      t1 = 1,
+      hit = true;
+    for (const [p, q] of [
+      [-dx, a[0] - r[0]],
+      [dx, r[2] - a[0]],
+      [-dz, a[1] - r[1]],
+      [dz, r[3] - a[1]],
+    ]) {
+      if (Math.abs(p) < 1e-12) {
+        if (q <= 0) hit = false;
+      } else {
+        const t = q / p;
+        if (p < 0) t0 = Math.max(t0, t);
+        else t1 = Math.min(t1, t);
+      }
+    }
+    if (!hit || t1 - t0 <= 1e-9) continue;
+    keep = keep.flatMap(([u0, u1]) =>
+      [
+        [u0, Math.min(u1, t0)],
+        [Math.max(u0, t1), u1],
+      ].filter(([v0, v1]) => v1 - v0 > 1e-9),
+    );
+    if (!keep.length) break;
+  }
+  return keep;
+}
+
 /** clip a ring (any shape) to an axis-aligned rect (Sutherland-Hodgman, the rect is the convex clip window) */
 export function clipRing(ring, r) {
   let pts = ring;

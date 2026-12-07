@@ -3,10 +3,58 @@
 // module build time, so keep it cheap (a few ms for a large building).
 import { backedBy, dressDoors, dressRooms, rectIndex, trimDress } from './dress.js';
 import { furnish } from './furniture.js';
-import { hash, rarea, rgrow, rhit, rinside, rmerge, rng, rsubAll } from './geom.js';
+import { hash, rarea, rgrow, rhit, rinside, rmerge, rng, rsubAll, segOutside } from './geom.js';
 
 /** whole-interior triangle target for the dress trim (V-INT allows 30k; the rest is margin) */
 export const DRESS_CAP = 28500;
+
+/** the shell, paint, floors, troffers and core: about 1.5k + 17 a wall rect drawn as a box + 4 a face of the outline
+ * (measured over the committed layouts); door sets and furniture get what is left under DRESS_CAP */
+export const shellTris = (boxes, faces) => 1500 + 17 * boxes + 4 * faces;
+
+/**
+ * How the plan walls are drawn. Layouts with ground.outline (the extractor's simplified wall/space boundary, wall on
+ * the left of travel) draw those polylines as single faces - a 45-degree wall is one face, not a staircase of raster
+ * boxes. Walls prep cut (entrance passages, recesses, the core) keep their boxes, which carry the new end faces, and
+ * the outline is clipped clear of them (and of the cuts: passages, recesses, the shaft and its dropped walls).
+ * Colliders always come from the rects.
+ * @returns {{ boxWalls: number[][], wallFaces: { a: number[], u: number[], n: number[], len: number }[] }}
+ */
+export function wallDraw(L, walls, cuts) {
+  const ol = L.ground.outline;
+  if (!ol) return { boxWalls: walls, wallFaces: [] };
+  const boxWalls = walls.filter((w) => cuts.some((c) => rhit(rgrow(c, 0.05), w)));
+  const clip = [...cuts, ...boxWalls].map((r) => rgrow(r, 0.03));
+  const wallFaces = [];
+  for (const line of ol)
+    for (let k = 0; k + 1 < line.length; k++) {
+      const a = line[k],
+        b = line[k + 1],
+        dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        len = Math.hypot(dx, dz);
+      if (len < 0.02) continue;
+      const u = [dx / len, dz / len],
+        n = [u[1], -u[0]]; // the wall is on the left: the face looks right, into the room
+      const bb = [
+        Math.min(a[0], b[0]) - 1e-6,
+        Math.min(a[1], b[1]) - 1e-6,
+        Math.max(a[0], b[0]) + 1e-6,
+        Math.max(a[1], b[1]) + 1e-6,
+      ];
+      const near = clip.filter((r) => rhit(r, bb));
+      // the clip rects are grown 3 cm (to catch faces lying on a box's side); clipped ends give the 3 cm back, so a face
+      // meets the box's end exactly instead of leaving a slit
+      const g = 0.03 / len;
+      for (let [t0, t1] of segOutside(a, b, near)) {
+        if (t0 > 0) t0 = Math.max(0, t0 - g);
+        if (t1 < 1) t1 = Math.min(1, t1 + g);
+        if ((t1 - t0) * len >= 0.02)
+          wallFaces.push({ a: [a[0] + dx * t0, a[1] + dz * t0], u, n, len: (t1 - t0) * len });
+      }
+    }
+  return { boxWalls, wallFaces };
+}
 
 const D_MIN = 0.35,
   D_MAX = 0.6;
@@ -240,20 +288,19 @@ export function prep(L, rec) {
   const coreIn = core
     ? [core.rect[0] + 0.15, core.rect[1] + 0.15, core.rect[2] - 0.15, core.rect[3] - 0.15]
     : null;
+  const inShaft = (w) =>
+    !!coreIn &&
+    w[0] >= coreIn[0] - 0.2 &&
+    w[2] <= coreIn[2] + 0.2 &&
+    w[1] >= coreIn[1] - 0.2 &&
+    w[3] <= coreIn[3] + 0.2;
+  const cuts = [...passages, ...outside, ...(coreIn ? [coreIn] : [])];
   let walls = rsubAll(
-    walls0.filter(
-      (w) =>
-        !coreIn ||
-        !(
-          w[0] >= coreIn[0] - 0.2 &&
-          w[2] <= coreIn[2] + 0.2 &&
-          w[1] >= coreIn[1] - 0.2 &&
-          w[3] <= coreIn[3] + 0.2
-        ),
-    ),
-    [...passages, ...outside, ...(coreIn ? [coreIn] : [])],
+    walls0.filter((w) => !inShaft(w)),
+    cuts,
   );
   walls = rmerge(walls).filter((w) => w[2] - w[0] > 0.05 && w[3] - w[1] > 0.05);
+  const { boxWalls, wallFaces } = wallDraw(L, walls, [...cuts, ...walls0.filter(inShaft)]);
   const doorRects = L.ground.doors.filter((r) => !outside.some((o) => rhit(r, o)));
 
   // ---------------------------------------------------------------- rooms: floors, lights, furniture
@@ -329,7 +376,7 @@ export function prep(L, rec) {
   // triangle budget (V-INT 30k, the gate counting every chair instance): the shell, paint, floors, troffers and core
   // run about 1.5k + 17 a wall rect (measured over the committed layouts); door sets and furniture get what is left
   // under DRESS_CAP, trimmed least-missed first
-  const trim = trimDress(rooms, doors, DRESS_CAP - (1500 + 17 * walls.length));
+  const trim = trimDress(rooms, doors, DRESS_CAP - shellTris(boxWalls.length, wallFaces.length));
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')
@@ -348,6 +395,8 @@ export function prep(L, rec) {
     segs,
     exits,
     walls,
+    boxWalls,
+    wallFaces,
     doorRects,
     rooms,
     lights,

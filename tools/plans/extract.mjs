@@ -21,6 +21,7 @@ import {
   polyArea,
   r2,
   round,
+  wallOutlines,
 } from './lib/geom.mjs';
 import { readPlan, roomType } from './lib/plan.mjs';
 import { writePng } from './lib/png.mjs';
@@ -887,6 +888,11 @@ function extract(B) {
     return [round(m.x0, 0.05), round(m.z0, 0.05), round(m.x1, 0.05), round(m.z1, 0.05)];
   };
   const walls = coverRects(G, wallish).map(R);
+  // what the runtime draws of them: the wall/space boundary as simplified polylines (diagonal stair-steps -> one face)
+  const outline = wallOutlines(G, wallish, (i, j) => {
+    const v = G.get(i, j);
+    return v >= 0 || v === DOOR;
+  }).lines;
   const doorRects = greedyRects(G, (i, j) => G.get(i, j) === DOOR).map(R);
   // mass (whole footprint) rectangles with their roof tops; skin = the outer boundary as wall segments
   const tops = [...new Set(TOP.filter((t) => t > 0))].sort((a, b) => a - b);
@@ -951,6 +957,7 @@ function extract(B) {
     floors: B.floors,
     ground: {
       walls,
+      outline,
       doors: doorRects,
       rooms: roomOut,
       exits: exits.map((e) => ({
@@ -975,6 +982,7 @@ function extract(B) {
     upper: upper.length,
     core,
     walls: walls.length,
+    outline: outline.reduce((a, l) => a + l.length - 1, 0),
     doors: doors.length,
     fallback,
     doorRects: doorRects.length,

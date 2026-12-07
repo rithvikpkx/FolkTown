@@ -4,7 +4,7 @@ import { MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Buf } from '../hotspots/lib/common.js';
 import { chairMesh, doorTris, drawDoor, drawPiece, pieceTris, rectIndex } from './dress.js';
-import { DRESS_CAP, prep } from './prep.js';
+import { DRESS_CAP, prep, shellTris } from './prep.js';
 
 // the dress pass (dress.js, furniture.js, prep.js rooms): door sets, paint / floors and furniture stay geometry-only,
 // never block a way through, and come out the same on every build
@@ -157,7 +157,26 @@ describe('room-kit dress pass', () => {
         }
         expect(P.dress.tris).toBe(est);
         if (P.dress.trimmed)
-          expect(est).toBeLessThanOrEqual(DRESS_CAP - (1500 + 17 * P.walls.length));
+          expect(est).toBeLessThanOrEqual(
+            DRESS_CAP - shellTris(P.boxWalls.length, P.wallFaces.length),
+          );
+      });
+
+      it('draws the plan walls from the outline: faces look into the rooms, never into a wall', () => {
+        if (!L.ground.outline) return;
+        expect(P.wallFaces.length).toBeGreaterThan(0);
+        const W = rectIndex(P.walls);
+        let bad = 0;
+        for (const s of P.wallFaces) {
+          expect(Math.hypot(s.u[0], s.u[1])).toBeCloseTo(1, 6);
+          expect(s.u[0] * s.n[0] + s.u[1] * s.n[1]).toBeCloseTo(0, 6);
+          const m = s.len / 2,
+            x = s.a[0] + s.u[0] * m + s.n[0] * 0.15,
+            z = s.a[1] + s.u[1] * m + s.n[1] * 0.15;
+          if (W.has(x, z)) bad++;
+        }
+        // a handful of slivers between walls 0.1 m apart
+        expect(bad).toBeLessThanOrEqual(Math.ceil(P.wallFaces.length * 0.01));
       });
 
       it('is deterministic', () => {

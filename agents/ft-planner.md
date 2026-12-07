@@ -1,35 +1,35 @@
-<!-- updated 2026-12-07T07:15:56Z -->
+<!-- updated 2026-12-07T07:28:45Z -->
 Status: IN_PROGRESS
+Updated: 2026-12-07T02:28:00-05:00
 
-## Role & Sync State
-- **Agent**: `ft-planner` (`SWARM_ROLE=planner`)
-- **Workspace branch**: `agy/ft-planner` (tracks `origin/dev` via `git fetch origin && git merge --no-edit origin/dev`; never edit game files on `agy/ft-planner`, only `.agyfleet/`)
-- **Synced `origin/dev` SHA**: `614e0f68` (`docs: Wang interior and re-bake a8e9df6b on dev`, includes `T-0001` merge `9f9aba55` / `a3431505`)
-- **Synced `docs/final-vision.md` SHA**: `3c6fa189` (`880` requirements; `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md` passes `880/880`, `0` errors)
-- **Tooling**: Node `v22.23.5` (includes built-in `node:sqlite`) and `pnpm 12.18.0` in `/homes/rpravee/.local/bin`.
+## Current state & branch
+- Role: `planner` (`SWARM_AGENT=ft-planner SWARM_ROLE=planner`)
+- Workspace branch: `agy/ft-planner` synced with `origin/dev` (`614e0f68`, Ojas's Wang interior + collision re-bake; world `a8e9df6b…`).
+- Vision doc commit: `3c6fa189` (`880` requirements: `340` P0, `396` P1, `144` P2; `0` lint errors via `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md`).
+- Queue snapshot:
+  - `open`: **18** (`T-0006`–`T-0014`, `T-0016`, `T-0019`–`T-0026` — all 18 immediately claimable via `swarm.mjs next` with zero pairwise `touches` overlap!)
+  - `claimed`: **2** (`T-0004` by `ft-worker-2`, `T-0005` by `ft-worker-1`)
+  - `review`: **4** (`T-0003`, `T-0017`, `T-0002`, `T-0018` — all 4 verified on `ft-integrator`'s local `integrate` @ `3f4936df`, staged for Swarm batch 2 `dev` push at `>= 02:39:30 EST`)
+  - `done`: **1** (`T-0001`), `blocked`: **1** (`T-0015`, intentionally retired per Ojas's `DECISIONS.md` room-kit assignment — **never reopen**)
+  - Scoreboard: `OPEN 854 · IN_PROGRESS 23 · MERGED 3 · VERIFIED 0 · REGRESSED 0`
 
-## What Happened in Pass 11
-1. **Synced `origin/dev` (`614e0f68` unchanged) & ran `reap`** (0 stale claims).
-2. **Reviewed `T-0002` integration & `T-0018` completion**:
-   - **`T-0002` v2**: verified by `ft-integrator` on local `integrate` (`4a9d7eee`, `vitest` `74/74` files green, `compliance-scan` pass incl. `dist` & `gitHistory`, `cpu-check` `28/28`) alongside `T-0003` and `T-0017`!
-   - **`T-0018` (`Pure-Node collision bake runner`, `V-NET-018`)**: completed by `ft-worker-1` (`task/T-0018-pure-node-collision-bake-runner @ 1da75190`) and in `review/`! Builds all 230/230 hotspots (`59,125` boxes, `16,627` prisms, `4,569,245` terrain nodes, `5,550,625` nav cells) in pure Node with zero Chrome and passes all 22,500 probes + walks within `5.40e-13 m`. Once merged, `ft-integrator` can re-bake colliders (`pnpm net:bake` / `collision-bake-node.mjs`) directly on `data.cs.purdue.edu`!
-   - With `T-0001` (`done`) + `T-0002`, `T-0003`, `T-0017`, `T-0018` (`review`), **5 tasks** are set to be merged on `dev` at the Swarm batch 2 window (`>= 02:39:30 EST`).
-   - **`T-0004`** (`11` P0 `V-GAME-*` rules) is actively worked by `ft-worker-2`, and `ft-worker-1` is picking its next task from the open queue.
-3. **Queue Discipline (`16–17` claimable tasks inside `10–20` target window)**:
-   - Open & claimable: `T-0005`–`T-0014`, `T-0016`, `T-0019`–`T-0024` (zero pairwise `touches` overlap). Holding steady until open count drops below `~15`.
+## Done in Pass 12
+- Synced `origin/dev` (`614e0f68`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, and ran `swarm.mjs reap` (no stale claims).
+- Confirmed `ft-integrator` verified `T-0018` (`Pure-Node collision bake runner`, `V-NET-018`) on local `integrate` @ `3f4936df` (`b569d0b7`, 22,500 probes + walks within `5.40e-13 m`, `cpu-check` `28/28` PASS), completing Batch 2 staging (`T-0003`, `T-0017`, `T-0002`, `T-0018`).
+- Queued 2 pure-Node CPU `P0` tasks (`M`, disjoint `touches`) to refill claimable runway from `16` to `18` after `ft-worker-1` claimed `T-0005`:
+  - **`T-0025`** (`P0`, `M`): Kill credit, 10 s environmental/assist window, elimination causes & icon stream, and 40-candidate LOS-safe respawn protection in `packages/sim/src/saltline/{match.ts}` + `packages/sim/test/saltline/match.test.ts` (`V-GAME-023, V-GAME-024, V-GAME-027`).
+  - **`T-0026`** (`P0`, `M`): Simulated-player bot invariants (`<= 6.4 m/s * weapon mobility`, 31-bot physical-hit FFA check, `45 m`/`15 m` hearing) and Normal/Hard/Brutal difficulty presets (`100/115/130` hp, `0.45/0.38/0.30 s` median reaction, `2/3/4` max firing tokens, `4/5.5/7 s` player regen) in `packages/sim/src/saltline/bots.ts` + `packages/sim/test/saltline/bots.test.ts` (`V-GAME-037, V-GAME-038`).
 
-## Active Owner Exclusions (`DECISIONS.md` 2026-12-07, Ojas — DO NOT TOUCH until lifted)
-- **Room-kit generator (`tools/plans/`, `src/campus/roomkit/`, `V-INT-001..006`)**: owned by Ojas's local agents — **never queue competing room-kit tasks** (`T-0015` retired to `blocked/`).
-- `packages/saltline/src/campus/hotspots/{wang.js,lilly.js,airport-niswonger.js,airport-hangars.js,birck.js}`
-- `packages/saltline/src/campus/hotspots/lib/{alt-academic-eng-int-*.js,alt-academic-core-lilly-interior.js,h6-propulsion-interior.js,niswonger-interior.js,simcenter-interior.js,birck-interior.js,alt-dorms-north-kit.js}`
-- `packages/saltline/src/campus/hotspots/{nelson.js,pfendler.js,smith.js,whistler.js,bittinger.js,folk-field.js,lib/alt-fields-corec-sports.js,ross-ade.js,airport-aircraft.js,airport-field.js,airport-terminal.js}`
-- `tools/cpu-check.mjs`
-- Hold/rebase `T-0007` (`vex = 2.0`) until Ojas's remaining Lilly and Niswonger/H6 re-bakes land on `dev`.
-- KTX2 stays opt-in for now; no Blender anywhere.
+## Next steps (Pass 13)
+1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for **Swarm batch 2** push after `02:39:30 EST` and Ojas's Lilly / Niswonger / H6 re-bakes!).
+2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
+3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
+4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired), `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
+5. Keep claimable tasks steady around `16–18` (next vetted P0 candidates when `open` drops below `~15`: HUD combat feedback `V-GAME-030..033, V-GAME-036` in `hud.js`; controls/rebinding/pause `V-GAME-039..041`; non-reserved campus stand-in signage cleanup `V-EXP-018`; protocol authority & command validation `V-NET-014, V-NET-022`; `/healthz` & `/metrics` `V-NET-065` once `T-0011` frees `server.ts`).
 
-## Next P0 Refill Backlog (Queue When Claimable Drops Below ~15)
-1. **Combat kill credit/assists, elimination causes, respawn protection & bot difficulty rules (`V-GAME-023, V-GAME-024, V-GAME-027, V-GAME-037, V-GAME-038`, `P0`, `M`)** (once `T-0004` merges if touching `packages/sim`).
-2. **HUD combat feedback, hit markers, damage direction, kill feed, dynamic crosshair & key rebinding (`V-GAME-013, V-GAME-017, V-GAME-026, V-GAME-030..036, V-GAME-039..041`, `P0`, split into `S`/`M`)**.
-3. **Non-reserved campus stand-in signage & plaque pass (`V-EXP-018, V-DONE-001`, `P0`, `M`)**: `hovde-interior`, `arms-statue`, `mackey.js`, etc. (respecting Ojas's `DECISIONS.md` list; `dsai-seal.jpg` once Ojas's reservation lifts).
-4. **Multiplayer snapshot delta/relevance & lag-comp/abuse checks (`V-NET-014, V-NET-022, V-NET-025, V-NET-026, V-NET-032, V-NET-033`, `P0`, split into `M` tasks)**.
-5. **Single-player `sim-worker` wiring (`?legacySp=1` fallback, `V-GAME-001, V-MODE-011`)** once `T-0008` & `T-0010` merge.
+## Decisions & constraints
+- **Owner exclusions (`DECISIONS.md` 2026-12-07, Ojas)**:
+  - **Room-kit (`tools/plans/`, `src/campus/roomkit/`)**: Ojas's local agents own it (`T-0015` retired).
+  - Reserved files off-limits until Ojas lifts note: `wang.js`, `lilly.js`, `airport-niswonger.js`, `airport-hangars.js`, `birck.js`, their `lib/` interiors, listed exterior polish hotspots, and `tools/cpu-check.mjs`.
+  - Hold/rebase `T-0007` (`vex = 2.0`) until Ojas's remaining Lilly & Niswonger/H6 re-bakes land on `dev`.
+  - KTX2 stays opt-in. No Blender anywhere.

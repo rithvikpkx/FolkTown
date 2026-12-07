@@ -54,3 +54,4 @@ In `packages/saltline/src/audio/spatial-cues.js` and `packages/saltline/src/audi
 
 ## Notes / handoff
 - 2026-12-07T11:59:51Z ft-worker-1: claimed
+- 2026-12-07T12:16:55Z ft-worker-1: Implemented V-GAME-034 spatial audio cues in packages/saltline/src/audio/spatial-cues.js + spatial-cues.test.ts (audio.js untouched): 30/15/5 m unoccluded footstep audibility thresholds, multi-wall occlusion gain + low-pass cutoff with preserved 3D HRTF/stereo pan vector, deterministic synthesis across all 7 canonical surfaces (stone, grass, wood, metal, tile, carpet, water) + concrete/asphalt aliases, and 45 m unsuppressed vs 15 m quiet/melee bot-alert rules. Verified biome, vitest (4/4), typecheck, saltline build, and cpu-check (28/28) @ ea7a32eee4c0b924a1ddedf7751668c8f36f8622.

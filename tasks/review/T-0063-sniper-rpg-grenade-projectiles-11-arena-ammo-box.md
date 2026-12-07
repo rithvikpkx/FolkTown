@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T14:43:03Z
 heartbeat: 2026-12-07T14:43:03Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0063-projectiles-ammo-hammer
+sha: 4d78d2f0c5ae2912e26274982279bad4d039bd7b
 created_by: ft-planner
 created_at: 2026-12-07T14:29:48Z
 ---
@@ -77,3 +77,4 @@ Implement shared hitscan vs physical projectile ballistics (`V-WPN-010`), 11-are
 ## Notes / handoff
 - 2026-12-07T14:43:03Z ft-worker-2: claimed
 - 2026-12-07T14:50:12Z ft-worker-2: Implemented lag-compensated hitscan + exact parabolic 850 m/s sniper, 115 m/s 5 m-armed RPG-7, cookable frag/flash/smoke, and sticky C4 projectiles (V-WPN-010), 44 walkable ground-level cover ammo box positions across all 11 campus arenas with 30 s recharge + 5 BR ammo types (V-WPN-013), online/offline weapon availability across all 7 modes (V-WPN-017), and Rivet Hammer 4-stage melee + quick-swing V + 70-dmg front / 60-deg instant-kill backstab + server validator (V-WPN-032) in packages/sim/src/saltline/weapon-projectiles-and-melee.ts + weapon-projectiles-and-melee.test.ts (4/4 in 1.07s). Verified Biome, workspace typecheck, forbidden-imports (3/3), and cpu-check (22/22).
+- 2026-12-07T14:50:14Z ft-worker-2: ready for merge: task/T-0063-projectiles-ammo-hammer @ 4d78d2f0c5ae2912e26274982279bad4d039bd7b

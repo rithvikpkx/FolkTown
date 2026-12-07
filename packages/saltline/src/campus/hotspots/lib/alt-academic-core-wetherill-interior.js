@@ -51,7 +51,7 @@ export const WTHR_ROOMS = [
   R('d200E', -5.01, -3.49, 13.46, 13.92, F2, 4.3, { door: 1 }),
   R('h200s', -9.28, 9.26, 13.92, 18.87, HALL, BS, { tiers: 1 }),
   R('b300', -9.28, 9.26, 13.92, 18.87, BAL, HC, { fl: 'carpet', vis: 1 }),
-  R('h200', -9.28, 9.26, 18.87, 36, HALL, HC, { tiers: 1 }),
+  R('h200', -9.28, 9.26, 18.87, 36, HALL, HC, { tiers: 1, ceil: 'ceilH' }),
 ];
 
 /**
@@ -270,19 +270,20 @@ function drawA2(g) {
     const r = rng(61); for (let k = 0; k < 9; k++) { g.fillStyle = ['#2fb6c0', '#9cc83c', '#f2f2f2'][k % 3]; g.beginPath(); g.arc(x + 20 + r() * 150, y + 90 + r() * 28, 3 + r() * 5, 0, 7); g.fill(); } }
   put(g, CA.screen, 512, 288, drawScreen);
 }
-function drawAcoustic(g) { // four Mondrian-pattern compositions, one per quadrant (256 x 256 frame)
+function drawAcoustic(g) { // four block compositions in the photo's palette (i01: greys, navy, mid-blue, white), 256 x 256 frame
+  const G = '#a9adb1', P = '#c6c9cc', W = '#ecedec', N = '#232a3c', Bl = '#4d7fd8';
   const comp = [
-    [[0, 0, 70, 80, '#c8302a'], [70, 0, 58, 40, '#f2efe6'], [70, 40, 58, 88, '#f2efe6'], [0, 80, 40, 48, '#24489a'], [40, 80, 30, 48, '#f2efe6'], [100, 96, 28, 32, '#f0c43a']],
-    [[0, 0, 40, 50, '#f2efe6'], [40, 0, 88, 50, '#24489a'], [0, 50, 90, 78, '#f2efe6'], [90, 50, 38, 40, '#f0c43a'], [90, 90, 38, 38, '#f2efe6'], [0, 100, 30, 28, '#c8302a']],
-    [[0, 0, 128, 30, '#f2efe6'], [0, 30, 50, 98, '#f0c43a'], [50, 30, 78, 60, '#f2efe6'], [50, 90, 40, 38, '#c8302a'], [90, 90, 38, 38, '#f2efe6'], [100, 0, 28, 30, '#24489a']],
-    [[0, 0, 60, 60, '#f2efe6'], [60, 0, 68, 60, '#c8302a'], [0, 60, 30, 68, '#24489a'], [30, 60, 98, 68, '#f2efe6'], [96, 98, 32, 30, '#f0c43a'], [0, 0, 20, 20, '#f2efe6']],
+    [[0, 0, 128, 128, G], [40, 0, 30, 24, N], [94, 0, 34, 34, Bl], [52, 44, 16, 14, Bl], [0, 44, 30, 40, P], [56, 80, 44, 48, N], [0, 106, 22, 22, N]],
+    [[0, 0, 128, 128, W], [0, 0, 48, 26, N], [0, 26, 44, 8, Bl], [62, 0, 40, 42, N], [102, 0, 8, 128, Bl], [0, 34, 44, 46, G], [0, 80, 44, 48, N], [44, 26, 8, 102, Bl], [112, 82, 16, 46, N]],
+    [[0, 0, 128, 128, P], [0, 0, 36, 36, N], [36, 0, 10, 70, Bl], [70, 18, 58, 50, W], [86, 30, 26, 26, N], [0, 70, 70, 58, G], [18, 88, 30, 30, N], [100, 92, 28, 36, Bl]],
+    [[0, 0, 128, 128, G], [0, 0, 60, 60, W], [14, 14, 32, 32, N], [60, 0, 68, 14, Bl], [84, 40, 44, 44, N], [0, 84, 128, 10, Bl], [30, 94, 50, 34, P], [108, 94, 20, 34, N]],
   ];
   comp.forEach((rs, q) => {
     const ox = (q % 2) * 128, oy = Math.floor(q / 2) * 128;
     for (const [x, y, w, h, col] of rs) { g.fillStyle = col; g.fillRect(ox + x, oy + y, w, h); }
-    g.fillStyle = '#18181a';
-    for (const [x, y, w, h] of rs) { g.fillRect(ox + x, oy + y, w, 4); g.fillRect(ox + x, oy + y, 4, h); }
-    g.fillRect(ox, oy + 124, 128, 4); g.fillRect(ox + 124, oy, 4, 128);
+    g.fillStyle = 'rgba(60,64,70,0.35)'; // fine reveals between the fabric blocks, a light edge round the panel
+    for (const [x, y, w, h] of rs.slice(1)) { g.fillRect(ox + x, oy + y, w, 1.2); g.fillRect(ox + x, oy + y, 1.2, h); }
+    g.fillStyle = '#dfe1e2'; g.fillRect(ox, oy + 126, 128, 2); g.fillRect(ox + 126, oy, 2, 128); g.fillRect(ox, oy, 128, 2); g.fillRect(ox, oy, 2, 128);
   });
 }
 function drawMosaic(g) { // glass mosaic: 16 x 16 tiles per 0.8 m in teal, green and white (128 x 128 frame)
@@ -296,18 +297,33 @@ function drawExit(g) { // 128 x 54 frame
   g.fillStyle = '#ff2a1e'; g.font = 'bold 34px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('EXIT', 64, 29);
 }
-function drawDisplay(g) { // department display: a dot network on navy, the department name (1024 x 432 frame)
+function drawDisplay(g) { // department display (photo i15): a field of blue and white dots, photo panels with yellow labels (1024 x 432 frame)
   const r = rng(53);
-  const gr = g.createLinearGradient(0, 0, 1024, 432); gr.addColorStop(0, '#102038'); gr.addColorStop(1, '#16304e'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 432);
-  const N = [], P = ['#2fb6c0', '#9cc83c', '#cfb991', '#f2f2f2', '#3a8fd8'];
-  for (let i = 0; i < 70; i++) N.push([380 + r() * 630, 20 + r() * 392, 4 + r() * 18, P[Math.floor(r() * P.length)]]);
-  g.lineWidth = 2;
-  for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) { const d = Math.hypot(N[i][0] - N[j][0], N[i][1] - N[j][1]); if (d < 95) { g.strokeStyle = `rgba(160,200,230,${(0.35 * (1 - d / 95)).toFixed(3)})`; g.beginPath(); g.moveTo(N[i][0], N[i][1]); g.lineTo(N[j][0], N[j][1]); g.stroke(); } }
-  for (const [x, y, rr, col] of N) { g.fillStyle = col; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x - rr * 0.3, y - rr * 0.3, rr * 0.35, 0, 7); g.fill(); }
-  g.fillStyle = '#cfb991'; g.fillRect(40, 120, 8, 190);
-  g.fillStyle = '#ffffff'; g.font = 'bold 54px Arial, Helvetica, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  g.fillText('DEPARTMENT', 66, 175); g.fillText('OF CHEMISTRY', 66, 235);
-  g.fillStyle = '#cfb991'; g.font = 'bold 30px Arial, Helvetica, sans-serif'; g.fillText('PURDUE UNIVERSITY', 66, 290);
+  const gr = g.createLinearGradient(0, 0, 0, 432); gr.addColorStop(0, '#1d44a8'); gr.addColorStop(1, '#16348a'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 432);
+  const P = ['#f2f5fb', '#d6e2f6', '#9fbcec', '#5d8ee0', '#3266cc', '#2350b4'];
+  for (let j = 0; j < 15; j++) for (let i = 0; i < 35; i++) { // dots on a 30 px grid, whiter towards the middle and the top
+    const x = 15 + i * 29.4, y = 15 + j * 29, w = Math.max(0, 1 - Math.abs(x - 560) / 620) * 0.6 + (1 - y / 432) * 0.3;
+    const k = Math.max(0, Math.min(5, Math.floor((1 - w) * 5 + (r() - 0.5) * 3)));
+    g.fillStyle = P[k]; g.beginPath(); g.arc(x, y, 11.5 + r() * 2, 0, 7); g.fill();
+  }
+  const panel = (x, y, w, h, c0, c1, fn) => { // a photo panel: gradient ground, a motif, a yellow caption plate below
+    g.fillStyle = '#0e1626'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+    const pg = g.createLinearGradient(x, y, x + w, y + h); pg.addColorStop(0, c0); pg.addColorStop(1, c1); g.fillStyle = pg; g.fillRect(x, y, w, h);
+    if (fn) fn(x, y, w, h);
+    g.fillStyle = '#e8c63a'; g.fillRect(x + w * 0.25, y + h + 8, Math.max(34, w * 0.4), 18); g.fillStyle = '#3a3220'; g.fillRect(x + w * 0.25 + 4, y + h + 14, Math.max(26, w * 0.4 - 8), 2);
+  };
+  panel(110, 150, 120, 80, '#8fbf5a', '#3e7a34', (x, y, _w, h) => { g.fillStyle = '#c8e6a0'; for (let k = 0; k < 14; k++) g.fillRect(x + 6 + k * 8, y + 20 + (k % 3) * 6, 3, h - 26); }); // plants
+  panel(190, 40, 70, 60, '#e8c0a0', '#a04a3a');
+  panel(280, 40, 80, 70, '#f0a080', '#7a3a5a', (x, y) => { g.fillStyle = '#f6e0c8'; g.beginPath(); g.arc(x + 30, y + 34, 14, 0, 7); g.fill(); });
+  panel(400, 90, 150, 100, '#1a2a44', '#0a1220', (x, y, w, h) => { g.fillStyle = '#4ad0f0'; g.fillRect(x + 10, y + 10, w - 20, h - 20); g.fillStyle = '#0a2a5a'; g.fillRect(x + 40, y + 30, 30, 50); g.fillStyle = '#e8f8ff'; g.fillRect(x + 90, y + 24, 30, 6); g.fillRect(x + 90, y + 40, 24, 6); }); // the screen
+  panel(580, 20, 90, 100, '#5ac0e0', '#3a2a6a', (x, y) => { g.strokeStyle = '#e04a8a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 10, y + 70); g.bezierCurveTo(x + 30, y + 10, x + 60, y + 90, x + 80, y + 30); g.stroke(); });
+  panel(700, 20, 80, 70, '#f0e8d0', '#c08a40');
+  panel(560, 150, 80, 70, '#7a2a8a', '#2a6a3a');
+  panel(680, 110, 90, 90, '#e8b060', '#6a4a20', (x, y) => { g.fillStyle = '#4a3010'; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(x + 20 + (k % 3) * 25, y + 22 + Math.floor(k / 3) * 22, 7, 0, 7); g.fill(); } }); // cookies
+  panel(590, 260, 170, 110, '#e8f4fb', '#6aa8d8', (x, y, w, h) => { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + 50, y + 50); g.lineTo(x + 90, y + 80); g.lineTo(x + 130, y + 40); g.lineTo(x + w, y + h); g.fill(); }); // ice
+  g.fillStyle = '#ffffff'; g.font = 'bold 28px Arial, Helvetica, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillText('Making', 430, 40); g.fillText('Molecules', 430, 72); g.fillText('Climate', 640, 410);
+  g.fillStyle = '#f2f5fb'; g.font = 'bold 22px Arial, Helvetica, sans-serif'; ['H', 'B', 'C'].forEach((s, i) => { g.fillText(s, 30 + i * 30, 70); });
 }
 // atlas B, part 1 (starts clear): acoustic panels, mosaic (4 identical tiles: 3.2 m x 0.8 m), fluted glass (8 flutes, 0.6 m),
 // atom colours (C dark hub, N green, O pink, H cyan), EXIT
@@ -322,8 +338,8 @@ function drawB1(g) {
 // atlas B, part 2: the neon line (clear ground), door plaques, the department display
 function drawB2(g) {
   put(g, CB.neon, 1024, 64, (q) => {
-    q.font = 'italic 600 40px "Trebuchet MS", "Segoe Script", Georgia, serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
-    q.shadowColor = 'rgba(90,224,255,0.95)'; q.shadowBlur = 12; q.fillStyle = '#e8fbff';
+    q.font = '600 40px "Trebuchet MS", Arial, Helvetica, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; // teal neon (i15)
+    q.shadowColor = 'rgba(40,236,196,0.95)'; q.shadowBlur = 12; q.fillStyle = '#9ff8e4';
     q.fillText('Shaping the Future Through Chemistry', 512, 34); q.shadowBlur = 4; q.fillText('Shaping the Future Through Chemistry', 512, 34);
   });
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -380,12 +396,14 @@ export function wetherillInteriorMats(tx = {}) {
     wall: m(0xebe5da, 0.9, { emissive: 0xfff2e2, emissiveIntensity: 0.09, envMapIntensity: 0.06 }),
     teal: m(0x2f8f9a, 0.8, { envMapIntensity: 0.4 }),
     ceil: m(0xf2eee6, 0.92, { emissive: 0xfff2e2, emissiveIntensity: 0.16, envMapIntensity: 0.05 }),
+    // Room 200: white ceiling (i01); the high downward face mostly sees the green ground fill, so a touch of red and more self-light
+    ceilH: m(0xfaeef0, 0.92, { emissive: 0xfff8f2, emissiveIntensity: 0.34, envMapIntensity: 0 }),
     slat: mapped(m(hasDOM ? 0xffffff : 0xbf9060, 0.7), get('slat', slatTexture), 1 / 1.6, 1),
     marbleR: mapped(m(0x6e3a36, 0.3), T('hifi/univ/marble.jpg'), 1 / 1.8),
     steel: m(0xb8bcc0, 0.35, { metalness: 0.7 }),
-    dark: m(0x1e2226, 0.6), bronze: m(0x6a4a2a, 0.4, { metalness: 0.65 }), grey: m(0x9a9c9e, 0.75),
+    dark: m(0x1e2226, 0.6), bronze: m(0x8a6438, 0.38, { metalness: 0.55 }), grey: m(0x9a9c9e, 0.75),
     counterTop: m(0xeceae4, 0.35), counter: m(0x2c3a40, 0.55), upholster: m(0x2a8290, 0.9), chair: m(0x9cc83c, 0.6),
-    oak: mapped(m(0xc89a5c, 0.5), T('hifi/univ/oak.jpg'), 1 / 1.2),
+    oak: mapped(m(0xf0c88e, 0.5), T('hifi/univ/oak.jpg'), 1 / 1.2), // light oak (the doors in i15 / i16)
     trim: m(0x3a4250, 0.6), carpet: m(0x4a5260, 0.95), seat: m(0x2e3440, 0.85),
     lightS, light: lightS, shade: emi(0xffe6c4, 1.3), day: emi(0xdfe6ea, 0.72),
     atlas: canvasMat(A, 0x2a2e34, 0.6, 0.14), atlasE: canvasMat(A, 0x2a2e34, 0.6, 0.9),
@@ -722,8 +740,12 @@ export function* wetherillPlan(K, dry = false) { // world: a generator (yields b
     }
     for (const z of [5.4, 7.4]) { // bronze busts on grey pedestals
       bx(GR, 20.7, F2, z - 0.3, 21.4, F2 + 1.0, z + 0.3); bx(DK, 20.67, F2 + 1.0, z - 0.33, 21.43, F2 + 1.06, z + 0.33);
-      const BZ = B('bronze');
-      orb(BZ, 21.05, F2 + 1.22, z, 0.13, 0.15, 0.22); prism(BZ, 21.05, z, 0.06, 8, F2 + 1.3, F2 + 1.44, { top: false, bot: false }); orb(BZ, 21.05, F2 + 1.54, z, 0.11, 0.14, 0.1);
+      const BZ = B('bronze'); // a bust: socle, chest cut square below the shoulders, neck, head with a jaw and a nose
+      bx(DK, 20.93, F2 + 1.06, z - 0.09, 21.17, F2 + 1.14, z + 0.09);
+      bx(BZ, 20.95, F2 + 1.14, z - 0.2, 21.15, F2 + 1.32, z + 0.2); orb(BZ, 21.05, F2 + 1.32, z, 0.1, 0.07, 0.2);
+      prism(BZ, 21.05, z, 0.055, 8, F2 + 1.33, F2 + 1.45, { top: false, bot: false });
+      orb(BZ, 21.04, F2 + 1.56, z, 0.1, 0.125, 0.085); orb(BZ, 20.99, F2 + 1.49, z, 0.06, 0.05, 0.06);
+      bx(BZ, 20.92, F2 + 1.53, z - 0.012, 20.95, F2 + 1.58, z + 0.012);
       K.collide(rect(20.67, z - 0.33, 21.43, z + 0.33), F2, F2 + 1.7, { surface: 'stone' });
     }
     // study counter against the south wall of the west room, lime stools, element posters
@@ -830,12 +852,12 @@ export function* wetherillPlan(K, dry = false) { // world: a generator (yields b
     K.collide(rect(-3.66, 32.77, 3.66, 33.79), HALL, Hy(0.94), { surface: 'wood' });
     bx(OK, -4.7, HALL, 33.03, -4.1, Hy(1.06), 33.53); bx(OK, -4.74, Hy(1.06), 32.99, -4.06, Hy(1.12), 33.57);
     K.collide(rect(-4.74, 32.99, -4.06, 33.57), HALL, Hy(1.12), { surface: 'wood' });
-    // side walls: grey band, Mondrian acoustic panels (the four quadrants of the atlas cell)
+    // side walls: grey band, fabric acoustic panels in grey, navy and blue blocks (i01; the four quadrants of the atlas cell)
     for (const [xw, nx] of [[-9.28, 1], [9.26, -1]]) {
       bx(GR, Math.min(xw, xw + nx * 0.03), 4.0, 18.87, Math.max(xw, xw + nx * 0.03), 4.4, zf);
       for (let k = 0; k < 6; k++) {
         const z = 20.5 + k * 2.7, q = k % 4;
-        bx(DK, Math.min(xw, xw + nx * 0.04), 4.6, z - 1.22, Math.max(xw, xw + nx * 0.04), 7.04, z + 1.22);
+        bx(GR, Math.min(xw, xw + nx * 0.04), 4.6, z - 1.22, Math.max(xw, xw + nx * 0.04), 7.04, z + 1.22);
         plate(DC, xw + nx * 0.042, 5.82, z, nx, 0, 2.4, 2.4, cellUV([CB.acoustic[0] + (q % 2) * 256, CB.acoustic[1] + Math.floor(q / 2) * 256, 256, 256]));
       }
     }

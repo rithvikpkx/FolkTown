@@ -1062,6 +1062,8 @@ export function* brownPlan(K, dry) {
         // the stair gaps' side faces (facing out of the piece, into the gap)
         if (x0 > rx0) vq('rubber', [x0, z0], [x0, z1], FY, top, [-1, 0]);
         if (x1 < rx1) vq('rubber', [x1, z0], [x1, z1], FY, top, [1, 0]);
+        // the middle piece's back face (its 5 cm ends show past the closet's corners)
+        if (z1 !== zb) vq('rubber', [x0, z1], [x1, z1], FY, top, [0, 1]);
       }
     }
     const sz = z0 + 0.45;

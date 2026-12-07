@@ -102,6 +102,27 @@ Final shots (`docs/alt/shots/academic-core/`):
 - `brown-roof-vs-ortho.jpg`
 - `brown-far400m.jpg`
 
+## Walk-in interior (ground floor)
+
+Lib: `packages/saltline/src/campus/hotspots/lib/alt-academic-core-brown-interior.js` (`BI` dimensions, `BROWN_ROOMS`,
+`BROWN_HOLES`, the `brownPlan` generator, `brownWarm`). Layout, sources and tags (plan / photo / inferred):
+`reference/hifi-v2/interiors/brown/layout-spec.md`.
+
+- **Route:** the main south doors under the centre tower (two glass pairs) → corridor 1H02 → cross corridor 1H01 →
+  BRWN 1154 through either back door (landing, aisle stair up into row H, down the tiers to the bench) → out the
+  north-west door beside the chalkboard into corridor 1H03 → back to 1H01.
+- **BRWN 1154** follows the architect's renovation photos (bench, board, black deck and cloud, panels, seats) and the
+  Registrar's seating chart (76 seats, 13 left-handed). The room outlines and doors come from the campus floor plan (not
+  committed). The corridor finishes are inferred.
+- **Meshes** are built lazily through `interior.build` (time-sliced) within 120 m and shown within 25 m or when the
+  entrance is in view. **Colliders, lights and nav** come from the plan's dry pass, eagerly, in `build()`.
+- **Collider cut** (`cutZone`/`interiorParts` in brown.js): the footprint solid is clipped at x 172 / 201; inside, solid
+  cells outside the rooms, a floor plus a proxy over each door hole. The centre tower over the doors is split into two piers
+  and a lintel. Needs the lander's re-bake.
+- **Budgets:** see the layout spec (STRICT gate ok).
+- **Shots:** `docs/alt/shots/academic-core/brown-int-*.jpg` (day), `brown-int-night-*.jpg`, and
+  `brown-int-sbs-1154.jpg` (the architect's photo beside the matched pose).
+
 ## Honest gaps
 
 - Only three usable photos were found, all BoilerMap Flickr shots of the south entrance and the link. No north photos turned up, and no east or west elevations. These faces and the non-entrance arcade bays are built from the ortho and the south pattern.
@@ -110,7 +131,7 @@ Final shots (`docs/alt/shots/academic-core/`):
 - Sky shows through the link passage. The real passage looks into Wetherill's courtyard and the paths beyond, which are simplified here.
 - Window strips are flat parallax panes. There is no real reveal depth beyond the strip inset.
 - Roof equipment is simplified: the ortho shows more small fans and duct runs than the eight units modelled.
-- Interiors and the low north block's details are approximate.
+- The interior covers the ground-floor route and BRWN 1154 only (see the layout spec's deviations); the low north block's details are approximate.
 
 ## Assets
 
@@ -123,5 +144,7 @@ Final shots (`docs/alt/shots/academic-core/`):
 | reference photos (not shipped) | `reference/alt/brown/sources.txt`: Flickr 64939800, 64939399, 64938757 | BoilerMap | all rights reserved, **needs-clearance** |
 | roof plan reference | Esri World Imagery (via `data/raw/alt-academic-core/aerial.py`) | Esri, Maxar, Earthstar Geographics | reference only, **needs-clearance** |
 | footprint | https://www.openstreetmap.org/way/117146480 | OpenStreetMap contributors | ODbL |
+| interior references (not shipped) | `reference/hifi-v2/interiors/brown/sources.txt`: BRWN 1154 renovation photos (jwmcq.com), BRWN 1154 seating chart (Purdue Registrar) | J.W. McQuiston Architecture; Purdue Registrar | unknown, **needs-clearance** |
+| interior canvases (VCT, rubber, tile, block, board/sign atlas) | procedural, `lib/alt-academic-core-brown-interior.js` | code | project code |
 
 Raw Poly Haven sets are in `data/raw/alt-academic-core/ph/` and `polyhaven/`. Unused raw photo search results are in `data/raw/alt-academic-core/brown/` (not shipped).

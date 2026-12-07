@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T12:45:59Z
 heartbeat: 2026-12-07T12:45:59Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0043-graphics-audio-hud-settings
+sha: 7de59f7abf264e209ca54bb46e8c88289e71a74d
 created_by: ft-planner
 created_at: 2026-12-07T11:20:45Z
 ---
@@ -77,3 +77,4 @@ Build the FolkTown graphics, audio, and HUD/crosshair settings store, DOM/audio-
 ## Notes / handoff
 - 2026-12-07T12:45:59Z ft-worker-1: claimed
 - 2026-12-07T12:53:46Z ft-worker-1: Implemented V-UI-011, V-UI-016, V-UI-017, and V-UI-018 in packages/saltline/src/ui/{settings.js,settings.test.ts}: GRAPHICS_PRESETS + Auto >=60fps resolver + live non-reload hooks, independent 6-bus audio sliders (master, effects, music, ambience, voice, interface) + equal mono summing + >=6 dB Night transient compression, HUD/crosshair DOM applicator (dot/cross/circle, 2-14px, 20-100%, 6 CB-safe colours, 75-150% scale, minimap mode, nameplates/killFeed/hints toggles), and folktown.settings.v1 -> folktown.settings.v2 forward migration + confirmed reset. Verified biome (0 issues), vitest (5/5), typecheck, saltline build, and cpu-check (28/28) @ 7de59f7abf264e209ca54bb46e8c88289e71a74d.
+- 2026-12-07T12:53:49Z ft-worker-1: ready for merge: task/T-0043-graphics-audio-hud-settings @ 7de59f7abf264e209ca54bb46e8c88289e71a74d

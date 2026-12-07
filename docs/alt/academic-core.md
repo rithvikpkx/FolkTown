@@ -10,7 +10,7 @@ Shared tooling: `packages/saltline/demo-alt-core.html` (`?h=a,b,c` subject + nei
 |---|---|---|---|---|---|
 | Hovde Hall | `hovde` | (−31.8, −105.3) | 49,270 / 24 | 439 / 8 | at bar (4 rounds + 3 roof + 4 approach rounds); lazy interior (lobby + stair hall) 14.6k / 20 |
 | University Hall | `university-hall` | (−95.3, 224.3) | 25,760 / 18 | 264 / 9 | at bar (4 rounds) |
-| Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds), see `academic-core/beering.md` |
+| Beering Hall | `beering` | (−170, 190) | 33,720 / 28 | 252 / 7 | at bar (H1, 3 rounds); plan-based hero interior (vestibule, commons hall, drum classroom) 19.1k / 21, see `academic-core/beering.md` |
 | Heavilon site | `heavilon-site` | (185, 118) | 4,496 / 7 | 40 / 2 | at bar (H1, webcam rounds), see `academic-core/heavilon-site.md` |
 | Stanley Coulter | `stanley-coulter` | (−26, 84) | 28,066 / 22 | 94 / 5 | at bar (3 rounds + H1's first pass) |
 | Wetherill | `wetherill` | (82, 90) | 57,158 / 33 | 282 / 7 | at bar (H2, 4 rounds + polish + round 2: warm buff limestone, taller doors with hoods, wall lanterns, clipped hedges), see `academic-core/wetherill.md` |

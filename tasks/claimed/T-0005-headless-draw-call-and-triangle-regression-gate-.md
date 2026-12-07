@@ -7,9 +7,9 @@ vision: [V-PERF-008, V-PERF-024]
 needs_gpu: true
 touches: [tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-budget.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T07:17:39Z
+heartbeat: 2026-12-07T07:17:39Z
 attempts: 0
 branch: 
 sha: 
@@ -48,3 +48,6 @@ Build the headless draw-call and triangle regression gate at 12 fixed hotspot po
 
 - Launching Chrome on `data.cs.purdue.edu`.
 - Editing individual building modules under `packages/saltline/src/campus/hotspots/`.
+
+## Notes / handoff
+- 2026-12-07T07:17:39Z ft-worker-1: claimed

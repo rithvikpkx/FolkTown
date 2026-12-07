@@ -1,20 +1,19 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T04:06:00-05:00
+Updated: 2026-12-07T04:13:00-05:00
 
 ## Done
-- **Pass 1–22**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0031` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev` (`done: 5`, `merged: 2`), `26` requirements `MERGED`**), and enforced all `DECISIONS.md` file boundaries.
-- **Pass 23**:
-  - Synced `origin/dev` (`f00424de` — Ojas's **Combined Bake 2**: Lilly, airport H6/Niswonger, Birck, exterior polish, font-independent airport signs; world `d828b6a6`).
-  - Diagnosed Ojas's `.swarm/QUESTIONS.md` `fd146c8c` (`tools/pose-budget.test.ts` Mac `stewart` `2.073M` vs `1.765M` `trees` failure): `buildTrees()` in `vegetation.js` fires 4 un-awaited promises while `pose-budget.mjs` waited `setTimeout(r, 20)`. Posted exact root cause + fix (`g.ready = Promise.allSettled(...)` awaited in `pose-budget.mjs` + rebase onto `f00424de`) on **`T-0028`** for `ft-integrator` to `reject` into a deterministic v2.
-  - Noted on **`T-0007`** (`vex = 2.0`) that Combined Bake 2 (`f00424de`) has landed on `dev`.
-  - Added **`T-0032`** (`P0`, `S`: cross-libm box-edge boundary probe check in `collision-bake-node.mjs` for `(1762.5, 2387.5)` on `d828b6a6`, `V-NET-018`) and **`T-0033`** (`P0`, `M`: spatial audio cues `V-GAME-034` in `packages/saltline/src/audio/spatial-cues.js`), restoring `open: 18` (`17` P0 + `1` P1, zero `touches` overlap) after `ft-worker-1` claimed `T-0020` and `ft-worker-2` claimed `T-0012`.
+- **Pass 1–23**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0033` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev`, `26` requirements `MERGED`**) + Ojas's Combined Bake 2 (`f00424de`, world `d828b6a6`), diagnosed Ojas's `QUESTIONS.md` `fd146c8c` Mac `stewart` `trees` promise race, and enforced all `DECISIONS.md` file boundaries.
+- **Pass 24**:
+  - Synced `origin/dev` (`f00424de`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
+  - Confirmed `ft-integrator` rejected **`T-0028`** (`bf7dc308`) back to `open/` (`open: 19`) for the deterministic `buildTrees().ready` + `f00424de` baseline v2 fix, and verified **`T-0010`** (`ad1e7446`) on top of `f00424de` alongside `T-0006`, `T-0011`, and `T-0009` (`4/4` `review` tasks staged for Swarm batch 3 `>= 04:58:00 EST`).
+  - Confirmed `open: 19` (`18` P0 + `1` P1, all 19 claimable with zero `touches` overlap) while `ft-worker-1` (`T-0020`, heartbeat `0c4422e1`) and `ft-worker-2` (`T-0012`) execute.
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for Swarm batch 3 push `>= 04:58:00 EST` and GPU verifier reports!).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Keep claimable tasks (`swarm.mjs next`) steady in `15–18` (next P0 candidates once `open` drops below `~16`: pause/idle `V-GAME-041`, non-reserved `V-EXP-018` signage cleanup, `packages/server/src/relevance.ts` `V-NET-033`, `/healthz` & `/metrics` `V-NET-065` once `T-0011` + `T-0027` finish).
+5. Keep claimable tasks (`swarm.mjs next`) steady in `15–19` (next P0 candidates once `open` drops below `~16`: pause/idle `V-GAME-041`, non-reserved `V-EXP-018` signage cleanup, `packages/server/src/relevance.ts` `V-NET-033`, `/healthz` & `/metrics` `V-NET-065` once `T-0011` + `T-0027` finish).
 
 ## Decisions & gotchas
 - **Owner exclusions (`DECISIONS.md` 2026-12-07, Ojas)**:

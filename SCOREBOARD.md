@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 107 in progress · 0 regressed · 747 open
+**0 / 880 VERIFIED** · 26 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -815,12 +815,12 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-VEH-055 | P1 | Memory and loading | OPEN |  | 2026-12-07 |  |
 | V-VEH-056 | P1 | Free Roam vehicles: unarmed and unharmed | OPEN |  | 2026-12-07 |  |
 | V-WPN-001 | P0 | Weapon roster | IN_PROGRESS | T-0009 | 2026-12-07 |  |
-| V-WPN-002 | P0 | Loadouts | OPEN |  | 2026-12-07 |  |
-| V-WPN-003 | P0 | Switching weapons | OPEN |  | 2026-12-07 |  |
-| V-WPN-004 | P0 | Reloading | OPEN |  | 2026-12-07 |  |
-| V-WPN-005 | P0 | Spread | OPEN |  | 2026-12-07 |  |
-| V-WPN-006 | P0 | Recoil | OPEN |  | 2026-12-07 |  |
-| V-WPN-007 | P0 | Aiming and optics | OPEN |  | 2026-12-07 |  |
+| V-WPN-002 | P0 | Loadouts | IN_PROGRESS | T-0062 | 2026-12-07 |  |
+| V-WPN-003 | P0 | Switching weapons | IN_PROGRESS | T-0062 | 2026-12-07 |  |
+| V-WPN-004 | P0 | Reloading | IN_PROGRESS | T-0062 | 2026-12-07 |  |
+| V-WPN-005 | P0 | Spread | IN_PROGRESS | T-0062 | 2026-12-07 |  |
+| V-WPN-006 | P0 | Recoil | IN_PROGRESS | T-0062 | 2026-12-07 |  |
+| V-WPN-007 | P0 | Aiming and optics | IN_PROGRESS | T-0062 | 2026-12-07 |  |
 | V-WPN-008 | P0 | Damage falloff and range | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-009 | P0 | Time-to-kill bands | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-010 | P0 | Hitscan and projectiles | OPEN |  | 2026-12-07 |  |

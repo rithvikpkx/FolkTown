@@ -7,9 +7,9 @@ vision: [V-WPN-002, V-WPN-003, V-WPN-004, V-WPN-005, V-WPN-006, V-WPN-007]
 needs_gpu: false
 touches: [packages/sim/src/saltline/weapon-handling.ts, packages/sim/test/saltline/weapon-handling.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T14:22:40Z
+heartbeat: 2026-12-07T14:22:40Z
 attempts: 0
 branch: 
 sha: 
@@ -76,3 +76,6 @@ Implement the shared 19-weapon loadout validator (`V-WPN-002`), holster+draw wea
 ## Out of scope
 
 - Editing `packages/saltline/src/weapons/weapons.json` (`T-0009` in review), projectile ballistics / ammo boxes / rivet hammer (`T-0063`), and 3D weapon viewmodel screenshots (`V-WPN-015` `[gpu]`).
+
+## Notes / handoff
+- 2026-12-07T14:22:40Z ft-worker-2: claimed

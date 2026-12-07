@@ -7,9 +7,9 @@ vision: [V-DONE-007, V-NET-017]
 needs_gpu: false
 touches: [tools/net/follow-site.mjs, tools/net/follow-site.test.ts, packages/server/src/runtime.ts, packages/server/test/runtime.test.ts, packages/sim/test/saltline/determinism.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T06:04:48Z
+heartbeat: 2026-12-07T06:04:48Z
 attempts: 0
 branch: 
 sha: 
@@ -53,3 +53,6 @@ Eliminate the three pre-existing test flakes / Linux `x86_64` test failures on `
 
 - Re-recording golden trace fixtures (never commit golden traces on a task branch).
 - Editing `tools/cpu-check.mjs` (reserved by Ojas in `DECISIONS.md`).
+
+## Notes / handoff
+- 2026-12-07T06:04:48Z ft-worker-1: claimed

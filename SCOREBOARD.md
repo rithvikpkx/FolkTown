@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 3 merged · 7 in progress · 0 regressed · 870 open
+**0 / 880 VERIFIED** · 3 merged · 9 in progress · 0 regressed · 868 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -73,7 +73,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DONE-004 | P1 | Unsupported devices are told | OPEN |  | 2026-12-07 |  |
 | V-DONE-005 | P0 | Every requirement VERIFIED at one commit | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-006 | P0 | The vision document is well-formed | MERGED | T-0001 | 2026-12-07 |  |
-| V-DONE-007 | P0 | All suites green on the right machines | OPEN |  | 2026-12-07 |  |
+| V-DONE-007 | P0 | All suites green on the right machines | IN_PROGRESS | T-0017 | 2026-12-07 |  |
 | V-DONE-008 | P0 | Decisions written in as fact | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-009 | P0 | No open gaps | OPEN |  | 2026-12-07 |  |
 | V-DONE-010 | P0 | Released | OPEN |  | 2026-12-07 |  |
@@ -485,7 +485,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-014 | P0 | Server authority | OPEN |  | 2026-12-07 |  |
 | V-NET-015 | P0 | Tick and snapshot rates | OPEN |  | 2026-12-07 |  |
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
-| V-NET-017 | P0 | Determinism and golden traces | OPEN |  | 2026-12-07 |  |
+| V-NET-017 | P0 | Determinism and golden traces | IN_PROGRESS | T-0017 | 2026-12-07 |  |
 | V-NET-018 | P0 | World identity and collision bake | OPEN |  | 2026-12-07 |  |
 | V-NET-019 | P0 | Protocol versioning | OPEN |  | 2026-12-07 |  |
 | V-NET-020 | P0 | Server tick budget | OPEN |  | 2026-12-07 |  |

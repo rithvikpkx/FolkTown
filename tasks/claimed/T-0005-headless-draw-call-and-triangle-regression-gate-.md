@@ -9,7 +9,7 @@ touches: [tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-bud
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T07:17:39Z
-heartbeat: 2026-12-07T07:17:39Z
+heartbeat: 2026-12-07T07:19:28Z
 attempts: 0
 branch: 
 sha: 

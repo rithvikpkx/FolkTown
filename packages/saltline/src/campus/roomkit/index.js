@@ -206,8 +206,11 @@ export function roomkit(K, L, o = {}) {
         T = a.terrain;
         groundW = (a.baseY || 0) + baseY;
         queueMicrotask(() => {
-          if (T?.flattenPoly && terrainOver(T, rings).max > groundW + FY - 0.06)
-            for (const r of rings) T.flattenPoly(r, groundW, 1.5);
+          if (!T?.flattenPoly || terrainOver(T, rings).max <= groundW + FY - 0.06) return;
+          // out by one grid cell: heightAt (and the ground mesh) interpolate across the ring from the first point outside
+          const g = T.levels?.[0],
+            d = Math.min(6, (g ? Math.max(g.dx, g.dz) : 2) + 0.3);
+          for (const r of rings) T.flattenPoly(inflate(r, d), groundW, 1.5);
         });
       };
       const build0 = interior.build;
@@ -220,6 +223,7 @@ export function roomkit(K, L, o = {}) {
               const o = terrainOver(T, rings),
                 poke = o.max - (groundW + FY);
               built.userData.roomkit.terrainPoke = Math.round(poke * 100) / 100;
+            built.userData.roomkit.terrainPokeAt = o.at.map((v) => Math.round(v * 10) / 10);
               if (poke > -0.02)
                 console.warn(
                   `[roomkit] ${L.id}: terrain ${poke.toFixed(2)} m above the ground floor at ${o.at.map((v) => v.toFixed(1))}`,
@@ -254,6 +258,30 @@ export function roomkit(K, L, o = {}) {
     },
   };
   return RK;
+}
+
+/** a simple ring ([[x, z]...], either winding) pushed out by d (mitred, mitres capped at 3 d) */
+export function inflate(r, d) {
+  const n = r.length;
+  let a2 = 0;
+  for (let i = 0; i < n; i++) {
+    const p = r[i],
+      q = r[(i + 1) % n];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const s = a2 > 0 ? 1 : -1; // outward normal of edge (dx, dz) is s * (dz, -dx) / len
+  const nrm = (p, q) => {
+    const dx = q[0] - p[0],
+      dz = q[1] - p[1],
+      l = Math.hypot(dx, dz) || 1;
+    return [(s * dz) / l, (-s * dx) / l];
+  };
+  return r.map((p, i) => {
+    const a = nrm(r[(i + n - 1) % n], p),
+      b = nrm(p, r[(i + 1) % n]),
+      k = Math.min(3, 1 / Math.max(1e-3, (1 + a[0] * b[0] + a[1] * b[1]) / 2));
+    return [p[0] + ((a[0] + b[0]) / 2) * d * k, p[1] + ((a[1] + b[1]) / 2) * d * k];
+  });
 }
 
 /** highest terrain over the union of world rings ([[x, z]...]), on a 1.5 m grid (cell centres) plus every vertex */

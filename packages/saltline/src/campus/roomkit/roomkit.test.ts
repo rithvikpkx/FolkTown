@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rmerge, rsub } from './geom.js';
-import { terrainOver } from './index.js';
+import { inflate, terrainOver } from './index.js';
 import { frameOf, prep } from './prep.js';
 
 const DIR = join(__dirname, 'layouts');
@@ -96,5 +96,22 @@ describe('room-kit terrain guard', () => {
     ]);
     expect(o.max).toBeCloseTo(0.3, 9);
     expect(Math.hypot(o.at[0] - 2, o.at[1] - 2)).toBeLessThan(1);
+  });
+  it('inflates a ring outward whatever its winding', () => {
+    const sq = [
+      [0, 0],
+      [4, 0],
+      [4, 4],
+      [0, 4],
+    ];
+    for (const r of [sq, [...sq].reverse()]) {
+      const o = inflate(r, 1);
+      const xs = o.map((p) => p[0]),
+        zs = o.map((p) => p[1]);
+      expect(Math.min(...xs)).toBeCloseTo(-1, 9);
+      expect(Math.max(...xs)).toBeCloseTo(5, 9);
+      expect(Math.min(...zs)).toBeCloseTo(-1, 9);
+      expect(Math.max(...zs)).toBeCloseTo(5, 9);
+    }
   });
 });

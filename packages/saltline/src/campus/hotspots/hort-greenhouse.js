@@ -15,13 +15,14 @@
 //    clay-tile roof and king-post trusses, the weathered timber pergola gate on Marsteller Street, benches, trees from the LiDAR.
 // build(G, zone) -> contract object. Helpers: lib/alt-dorms-w-ag-south.js, lib/alt-dorms-w-fh.js.
 import { kit, farTex } from './lib/g5-farwest-kit.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hort-greenhouse.json';
 import { std, inPoly } from './lib/common.js';
 import { clayTile, hipRoof, sconce, leafMat, leafyShrubs, fernMat, ferns } from './lib/alt-dorms-w-fh.js';
 import { ventTex, setTex, hipCaps, gutters, bandBrickTex, NB_SU as SU, NB_SV as SV, flowerMats, flowerBeds, FLOWERS, foliageMat, domeShrubs } from './lib/alt-dorms-w-ag-south.js';
 
 const NOTREES = typeof location !== 'undefined' && /[?&]notrees=1/.test(location.search);
 
-const OSM = [[-44.77, 665.04], [-44.88, 678.94], [-28.94, 679.08], [-28.95, 681.5], [-46.87, 681.34], [-46.7, 660.46], [-58.11, 660.36], [-72.55, 660.24], [-72.86, 697.7], [-59.73, 697.81], [-59.76, 700.66], [-72.91, 700.55], [-73.42, 757.75], [-43.32, 758.01], [-42.81, 701.07], [-56.24, 700.95], [-56.21, 697.58], [-32.88, 697.79], [-25.07, 690.38], [-25.03, 684.65], [-21.64, 684.68], [-22.03, 741.58], [-8.83, 741.67], [-8.86, 745.45], [-19.82, 745.37], [-19.91, 758.95], [5.81, 759.12], [5.9, 745.75], [-5.49, 745.67], [-5.46, 741.48], [7.89, 741.58], [8.28, 684.79], [-5.19, 684.7], [-5.17, 682.23], [-25.1, 682.1], [-25.09, 678.92], [-8.85, 679.03], [-8.76, 665.44], [-26.65, 665.32], [-32.75, 665.29], [-32.75, 664.63], [-30.52, 664.65], [-30.44, 652.99], [-40.57, 652.93], [-40.62, 660.49], [-40.64, 664.58], [-38.42, 664.59], [-38.43, 665.1]];
 const GAZ = [[-4.34, 666.12], [1.64, 666.22], [1.76, 658.49], [-1.21, 658.45], [-4.22, 658.4]];
 const HH = [[-44.8, 665.0], [-8.8, 665.4], [-8.85, 679.0], [-44.9, 678.9]];
 const BLOCK = [[-72.55, 660.24], [-46.7, 660.46], [-46.8, 679.0], [-25.08, 679.0], [-25.05, 690.38], [-32.88, 697.79], [-72.86, 697.7]];
@@ -314,8 +315,12 @@ export async function build() {
   });
   const trees = NOTREES ? [] : [[-18.0, 652.0, 'oak', 1.25], [-24.5, 650.5, 'maple', 0.95], [-9.5, 660.5, 'linden', 0.9], [-52.0, 653.5, 'oak', 1.0], [12.6, 662.0, 'maple', 1.0], [13.0, 676.0, 'pear', 0.8], [-36.0, 648.6, 'pear', 0.8]];
 
-  const h = K.finish({ solids: [OSM], centre: [-32, 705], trees, stats: {} });
+  // colliders per part (they cover the OSM ring): the brick head house, service block, link and neck get the room-kit interior
+  // (their solids drop under its shell); the glass ranges keep theirs (benches and plants inside, no interior)
+  const GLASS = [box(-72.9, 700.6, -43.0, 757.9), box(-21.64, 684.7, 8.28, 741.6), box(-19.85, 745.45, 5.85, 759.0), box(-8.85, 741.6, -5.47, 745.45), box(-40.6, 653.0, -30.5, 665.0)];
+  const h = K.finish({ solids: [HH, BLOCK, LINK, NECK, ...GLASS], centre: [-32, 705], trees, stats: {} });
   h.group.traverse((m) => { if (m.isMesh && m.material === B.gl.mat) { m.castShadow = false; m.renderOrder = 2; } });
   const vx = -11.5, vz = 646.5, tx = -2, tz = 672;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/117396624', 'way/942297382'], clear: [GARDEN, box(-73.5, 697.5, -42.3, 701.2)] };
+  // room-kit ground floor from the FMS plan (auto mode): the head house's double doors and French door, and the service door on Hort Drive
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, replaces: ['way/117396624', 'way/942297382'], clear: [GARDEN, box(-73.5, 697.5, -42.3, 701.2)] }, { auto: true, stoops: false });
 }

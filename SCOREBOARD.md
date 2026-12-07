@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 30 in progress · 0 regressed · 824 open
+**0 / 880 VERIFIED** · 26 merged · 31 in progress · 0 regressed · 823 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -69,7 +69,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DES-038 | P1 | Destruction by mode | OPEN |  | 2026-12-07 |  |
 | V-DONE-001 | P0 | No real people | MERGED | T-0002 | 2026-12-07 |  |
 | V-DONE-002 | P0 | No Purdue marks | MERGED | T-0002 | 2026-12-07 |  |
-| V-DONE-003 | P0 | Only allowed outside services | OPEN |  | 2026-12-07 |  |
+| V-DONE-003 | P0 | Only allowed outside services | IN_PROGRESS | T-0022 | 2026-12-07 |  |
 | V-DONE-004 | P1 | Unsupported devices are told | OPEN |  | 2026-12-07 |  |
 | V-DONE-005 | P0 | Every requirement VERIFIED at one commit | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-006 | P0 | The vision document is well-formed | MERGED | T-0001 | 2026-12-07 |  |

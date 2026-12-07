@@ -7,9 +7,9 @@ vision: [V-DONE-003, V-EXP-016]
 needs_gpu: false
 touches: [packages/saltline/index.html, packages/saltline/public/fonts, tools/allowed-hosts-check.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T09:58:36Z
+heartbeat: 2026-12-07T09:58:36Z
 attempts: 0
 branch: 
 sha: 
@@ -48,3 +48,6 @@ Self-host the UI fonts currently fetched from Google Fonts in `packages/saltline
 
 - Editing `tools/allowed-hosts.txt` (in `T-0002`'s `touches`).
 - Editing `#net-home` lobby markup in `packages/saltline/index.html` (lines 470–525).
+
+## Notes / handoff
+- 2026-12-07T09:58:36Z ft-worker-1: claimed

@@ -103,7 +103,7 @@ The targets are ≤40 draws, ≤150k tris, ≤8 lights, ≤6 own textures of ≤
 
 | Measure | Result |
 |---|---|
-| Draws / tris | BUDGET_DRAWS |
+| Draws / tris | 29 draws / 47,295 tris (lazy, built in ~3 ms slices) |
 | Lights | 8 interior lamps (GH01 ×2, stair halls ×2, vestibule/bridge bay ×1, house ×1 cool, stage ×1 warm, forestage blue wash ×1), 0 shadow draws |
 | Own textures | 3 canvases (acoustic tile, sign/poster atlas 512×256, beam gradient) + 3 shared images (marble, terrazzo, planks) |
 | Gate (`interior-budget.mjs elliott`, STRICT) | BUDGET_GATE |
@@ -112,4 +112,11 @@ The targets are ≤40 draws, ≤150k tris, ≤8 lights, ≤6 own textures of ≤
 ## Matched pose
 
 `docs/alt/shots/academic-core/elliott-int-sbs-*.jpg` put the photographs (left) beside in-game views from the matching
-position (right): MATCHED_POSES
+position (right):
+
+| File | Photo | In-game pose |
+|---|---|---|
+| `elliott-int-sbs-gh01.jpg` | `photo-gh01-lobby-marble` (GH01, marble walls, terrazzo bands) | `gh01-w` (GH01 looking NW along the lobby) |
+| `elliott-int-sbs-stair.jpg` | `photo-gh01-vestibule-stair` (imperial stair from the lobby) | `stair-w` (W stair hall) |
+| `elliott-int-sbs-house.jpg` | `photo-house-under-balcony` (house from under the balcony) | `house-front` |
+| `elliott-int-sbs-stage.jpg` | `photo-stage-beams` (stage, ceiling beams, blue lenses) | `house-mid` (mid-house toward the stage) |

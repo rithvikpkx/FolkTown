@@ -909,6 +909,7 @@ export function* elliottPlan(K, dry = false) {
       for (const z of [14, 20, 26, 32, 38, 44, 50]) bx('beam', xL(z) + 0.1, HC - 0.6, z - 0.3, xR(z) - 0.1, HC, z + 0.3);
       for (const z of [17, 23, 29, 35, 41, 47]) for (let x = xL(z) + 3; x < xR(z) - 2; x += 5.2) disc('blueLT', x, z, HC - 0.02, 0.3, 8);
     }
+    yield;
     // proscenium face above the opening, the black frame
     Vq('wallD', [13.5, ZP], [45.1, ZP], 15.0, HC, [0, -1]);
     bx('prosc', 13.3, SY, ZP - 0.3, 14.2, 15.0, ZP + 0.2);
@@ -918,6 +919,7 @@ export function* elliottPlan(K, dry = false) {
     col(44.4, ZP, 58.1, ZP + 0.6, 0, HC);
     col(14.2, ZP, 44.4, ZP + 0.6, 14.4, HC, { noNav: true });
     if (!dry) {
+      yield;
       for (const z of [13.0, 16.5, 20.0]) for (let x = 7; x < 52; x += 6) K.lightPool(x, z, 3.0, { y: yR(z) + 0.02, color: 0xffd8a8, intensity: 0.16 });
     }
   }
@@ -965,7 +967,11 @@ export function* elliottPlan(K, dry = false) {
   };
   const ROWS = [];
   for (let r = 24.6; CZ - r >= 12.4; r += 0.95) ROWS.push(r);
-  const runsOf = ROWS.map(rowRuns);
+  const runsOf = [];
+  for (let i = 0; i < ROWS.length; i++) {
+    runsOf.push(rowRuns(ROWS[i]));
+    if (i % 4 === 3) yield;
+  }
   if (!dry) {
     for (let i = 0; i < ROWS.length; i++) {
       const r = ROWS[i];
@@ -985,13 +991,14 @@ export function* elliottPlan(K, dry = false) {
           rb('cove', x, yR(z) + 0.12, z, 0.1, 0.05, 0.1);
         }
       }
-      if (i % 3 === 2) yield;
+      if (i % 2 === 1) yield;
     }
   }
   // row colliders: per section, bands of four rows (the walk uses the aisles)
   {
     const SEC = 5;
     for (let i0 = 0; i0 < ROWS.length; i0 += 4) {
+      if (i0) yield;
       for (let s = 0; s < SEC; s++) {
         const rs = [];
         for (let i = i0; i < Math.min(ROWS.length, i0 + 4); i++) {
@@ -1028,6 +1035,7 @@ export function* elliottPlan(K, dry = false) {
       }
     }
   }
+  yield;
   // mix position: a rail round the front and sides, a console
   {
     const [m0, m1, m2, m3] = EI.MIX,
@@ -1087,6 +1095,7 @@ export function* elliottPlan(K, dry = false) {
       Hq('prosc', p, q, qb, pb, BS, -1);
       Vq('cove', [p[0] + nm[0] * 0.01, p[1] + nm[1] * 0.01], [q[0] + nm[0] * 0.01, q[1] + nm[1] * 0.01], BS + 0.04, BS + 0.16, nm);
     }
+    yield;
     // soffit (tan) in strips from the back wall to the fascia; concentric light coves (photo: under-balcony ceiling)
     for (let z = zh; z < zIn(RF, tf) - 1e-3; z += 0.5) {
       const z1 = Math.min(z + 0.5, zIn(RF, tf));
@@ -1174,6 +1183,7 @@ export function* elliottPlan(K, dry = false) {
     col(13.4, ZP + 0.6, 13.7, ZS + 0.3, SY, 7.0);
     col(44.9, ZP + 0.6, 45.2, ZS + 0.3, SY, 7.0);
     col(13.7, ZS, 44.9, ZS + 0.3, SY, 7.0);
+    yield;
     // legs (black velour, pleated), a border, two lighting trusses with lamps
     if (!dry) {
       const pleat = (x0, x1, z, y0, y1) => {
@@ -1210,7 +1220,8 @@ export function* elliottPlan(K, dry = false) {
         [3.5, 9],
         [4.6, 12],
         [5.7, 15],
-      ])
+      ]) {
+        yield;
         for (let i = 0; i < n; i++) {
           const th = (-70 + (140 * i) / (n - 1)) * D2R,
             x = cxB + r * Math.sin(th),
@@ -1232,6 +1243,8 @@ export function* elliottPlan(K, dry = false) {
           K.beam(B(FRM), [sx, SY, sz], [sx, SY + 1.05, sz], 0.025);
           rb(FRM, sx, SY + 1.12, sz, 0.48, 0.34, 0.02, yaw);
         }
+      }
+      yield;
       bx('wood', cxB - 0.5, SY, czB - 1.2, cxB + 0.5, SY + 0.2, czB - 0.2);
       rb(FRM, cxB, SY + 1.25, czB - 0.45, 0.5, 0.3, 0.03, 0);
       K.lightPool(cxB, 58.0, 7.0, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.32, sx: 1.6, sz: 0.7 });

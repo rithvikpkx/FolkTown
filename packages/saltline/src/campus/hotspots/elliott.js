@@ -840,12 +840,12 @@ export async function build(G, zone) {
   runPlan(elliottPlan(DK, true)); // world: unsliced (colliders now)
   const dk = DK.finish();
   // world: the canvas atlas in staged steps and the materials (lazy getters) made ahead while approaching (interior.warm);
-  // the build in ~6 ms slices, once (re-entry: same promise)
+  // the build in ~3 ms slices, once (re-entry: same promise)
   const IM = elliottInteriorMats();
   let building = null;
   const ibuild = () => (building ??= (async () => {
     const IK = createInterior({ baseY: 0, origin: O, yaw: TH, meshOnly: true, materials: IM, name: ID + '-interior' });
-    await runPlan(elliottPlan(IK, false), 6);
+    await runPlan(elliottPlan(IK, false), 3);
     IK.finish();
     for (const o of [...IK.group.children]) if (o.isMesh && o.material?.visible === false) { IK.group.remove(o); o.geometry.dispose(); }
     let tris = 0;

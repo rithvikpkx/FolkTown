@@ -1,9 +1,25 @@
+import { createWireCommand, quantizeCommand, SNAPSHOT_INTERVAL_TICKS } from '@folktown/shared/net';
 import {
+  Btn,
+  createCommand,
+  createHitscanResult,
+  createMatchRules,
+  createPlayerState,
+  createStepEvents,
   createVolumeHit,
+  createWorld,
   DEFAULT_TUNING,
+  HEAD_RADIUS,
   type HitPose,
+  HitscanKind,
   HitZone,
+  headCenter,
+  Rng,
   rayPose,
+  resetPlayer,
+  resolveAttack,
+  stepPlayer,
+  stepWeapon,
   TICK_RATE,
 } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
@@ -11,9 +27,15 @@ import {
   createPoseBuffer,
   LAG_RING_TICKS,
   LagComp,
+  MAX_REWIND_MS,
   MAX_REWIND_TICKS,
   type PoseSource,
 } from '../src/lagcomp.ts';
+import { silentLogger } from '../src/log.ts';
+import { Room } from '../src/room.ts';
+import { buildCollisionWorld } from '../src/world.ts';
+import { FakeLink } from './helpers/fake-link.ts';
+import { makeSyntheticBake } from './helpers/synthetic-bake.ts';
 
 interface FakeSeat extends PoseSource {
   used: boolean;
@@ -374,5 +396,368 @@ describe('LagComp', () => {
     for (let i = 3; i < 16; i++) seat(seats, i).used = false;
     expect(lc.rewind(8, 11, 0, -1, seats, out)).toBe(2);
     expect(out.slice(2).every((p) => !p.alive)).toBe(true);
+  });
+
+  it('V-NET-025: hits >=99% of 1,000 shots at 150 ms RTT against a strafing target (with 2.2x rifle headshots) and caps 500 ms RTT at 21 ticks', () => {
+    expect(MAX_REWIND_MS).toBe(350);
+    expect(MAX_REWIND_TICKS).toBe(21);
+    expect(HEAD_RADIUS).toBe(0.135);
+    expect(DEFAULT_TUNING.weapons.headMultiplier).toBe(2.2);
+
+    const world = createWorld({
+      bounds: { min: { x: -100, y: -10, z: -100 }, max: { x: 100, y: 50, z: 100 } },
+      quayX: 1e4,
+    });
+    const lc = new LagComp();
+    const outPoses = createPoseBuffer();
+    const unrewoundPoses = createPoseBuffer();
+    const hit = createHitscanResult();
+    const weaponRng = new Rng();
+
+    const shooter = createPlayerState(DEFAULT_TUNING);
+    const target = createPlayerState(DEFAULT_TUNING);
+    resetPlayer(shooter, 0, 0, 0, 0, DEFAULT_TUNING);
+    resetPlayer(target, 0, 0, -12, Math.PI, DEFAULT_TUNING);
+
+    const shooterCmd = createCommand();
+    const targetCmd = createCommand();
+    const shooterEv = createStepEvents();
+    const targetEv = createStepEvents();
+
+    const seats: PoseSource[] = Array.from({ length: 16 }, (_, slot) => ({
+      used: slot === 0 || slot === 1,
+      team: null,
+      player: slot === 0 ? shooter : target,
+    }));
+
+    // Client snapshot cache keyed by even server tick (quantised to 1/256 m as on the wire)
+    const snapHistory = new Map<
+      number,
+      { x: number; y: number; z: number; eye: number; yaw: number }
+    >();
+    const headPt = { x: 0, y: 0, z: 0 };
+    const interpPose = createPoseBuffer()[0] as HitPose;
+
+    function clientRenderedTarget(renderTick: number): {
+      x: number;
+      y: number;
+      z: number;
+      eye: number;
+      yaw: number;
+    } {
+      const a = Math.floor(renderTick / SNAPSHOT_INTERVAL_TICKS) * SNAPSHOT_INTERVAL_TICKS;
+      const b = a + SNAPSHOT_INTERVAL_TICKS;
+      const alpha = (renderTick - a) / SNAPSHOT_INTERVAL_TICKS;
+      const sa = snapHistory.get(a);
+      const sb = snapHistory.get(b);
+      if (!sa || !sb) throw new Error(`Missing snapshot ${a} or ${b}`);
+      return {
+        x: sa.x + (sb.x - sa.x) * alpha,
+        y: sa.y + (sb.y - sa.y) * alpha,
+        z: sa.z + (sb.z - sa.z) * alpha,
+        eye: sa.eye + (sb.eye - sa.eye) * alpha,
+        yaw: sa.yaw + (sb.yaw - sa.yaw) * alpha,
+      };
+    }
+
+    // 150 ms RTT + 67 ms client interpolation delay (V-NET-024/025) = 217 ms = 13.02 ticks
+    const rtt150ViewLagTicks = ((150 + 67) * TICK_RATE) / 1000;
+    // 500 ms RTT + 67 ms client interpolation delay = 567 ms = 34.02 ticks (> 21-tick cap)
+    const rtt500ViewLagTicks = ((500 + 67) * TICK_RATE) / 1000;
+
+    const totalShots = 1000;
+    let rewoundHits = 0;
+    let unrewoundHits = 0;
+    let headshots = 0;
+    let bodyshots = 0;
+    let headshotDamageMismatch = 0;
+    let clamp500Violations = 0;
+    let shotsFired = 0;
+
+    // Warm up 60 ticks so snapshot history and shooter ADS blend (0.18 s) settle completely
+    let strafeDir = 1;
+    for (let tick = 1; shotsFired < totalShots && tick <= 20_000; tick++) {
+      // Reverse target strafe before reaching +-6 m so target weaves continuously across crosshair
+      if (target.pos.x > 5.5) strafeDir = -1;
+      else if (target.pos.x < -5.5) strafeDir = 1;
+
+      targetCmd.seq = tick;
+      targetCmd.moveX = strafeDir;
+      targetCmd.moveZ = 0;
+      targetCmd.yaw = 0;
+      targetCmd.pitch = 0;
+      targetCmd.buttons = tick % 240 >= 180 ? Btn.CROUCH : Btn.SPRINT;
+      stepPlayer(world, target, targetCmd, DEFAULT_TUNING, targetEv);
+
+      // Fire one rested ADS rifle shot every 14 ticks (~0.23 s) once history is warm
+      const shouldFire = tick >= 60 && tick % 14 === 0;
+      const aimHead = shotsFired % 2 === 0;
+
+      shooterCmd.seq = tick;
+      shooterCmd.moveX = 0;
+      shooterCmd.moveZ = 0;
+      shooterCmd.buttons = Btn.ADS;
+
+      if (shouldFire) {
+        const clientViewTick = tick - rtt150ViewLagTicks;
+        const wireView = quantizeCommand({
+          ...createWireCommand(),
+          seq: tick,
+          viewTick: clientViewTick,
+        });
+        const drawn = clientRenderedTarget(wireView.viewTick);
+
+        let aimX = drawn.x;
+        let aimY = drawn.y + 1.05;
+        let aimZ = drawn.z;
+        if (aimHead) {
+          interpPose.x = drawn.x;
+          interpPose.y = drawn.y;
+          interpPose.z = drawn.z;
+          interpPose.eye = drawn.eye;
+          interpPose.yaw = drawn.yaw;
+          headCenter(interpPose, headPt);
+          aimX = headPt.x;
+          aimY = headPt.y;
+          aimZ = headPt.z;
+        } else if (drawn.eye < 1.3) {
+          aimY = drawn.y + 0.52;
+        }
+
+        const dx = aimX - shooter.pos.x;
+        const dy = aimY - (shooter.pos.y + shooter.eye);
+        const dz = aimZ - shooter.pos.z;
+        const rawYaw = Math.atan2(-dx, -dz);
+        const rawPitch = Math.atan2(dy, Math.hypot(dx, dz));
+
+        const qCmd = quantizeCommand({
+          seq: tick,
+          moveX: 0,
+          moveZ: 0,
+          yaw: rawYaw,
+          pitch: rawPitch,
+          buttons: Btn.ADS | Btn.ATTACK,
+          viewTick: clientViewTick,
+        });
+        shooterCmd.yaw = qCmd.yaw;
+        shooterCmd.pitch = qCmd.pitch;
+        shooterCmd.buttons = qCmd.buttons;
+        shooterCmd.viewTick = qCmd.viewTick;
+      }
+
+      shooter.weapon.primaryAmmo = DEFAULT_TUNING.weapons.primary.magSize;
+      shooter.weapon.springPitch = 0;
+      shooter.weapon.springYaw = 0;
+      shooter.weapon.viewPitch = 0;
+      shooter.weapon.viewYaw = 0;
+      shooter.weapon.bloom = 0;
+
+      stepPlayer(world, shooter, shooterCmd, DEFAULT_TUNING, shooterEv);
+      weaponRng.seed(42, 0, tick);
+      stepWeapon(shooter, shooterCmd, DEFAULT_TUNING, weaponRng, shooterEv);
+
+      if (shouldFire && shooterEv.attackCount > 0) {
+        const attack = shooterEv.attacks[0];
+        if (!attack) continue;
+        shotsFired++;
+        const nRewound = lc.rewind(shooterCmd.viewTick, tick, 0, -1, seats, outPoses);
+        if (nRewound > 0) {
+          const kind = resolveAttack(world, attack, DEFAULT_TUNING.weapons, outPoses, 0, -1, hit);
+          if (kind === HitscanKind.PLAYER && hit.target === 1) {
+            rewoundHits++;
+            if (hit.zone === HitZone.HEAD) {
+              headshots++;
+              const expectedHeadDmg =
+                DEFAULT_TUNING.weapons.primary.damage * DEFAULT_TUNING.weapons.headMultiplier;
+              if (Math.abs(hit.damage - expectedHeadDmg) > 1e-9) headshotDamageMismatch++;
+            } else {
+              bodyshots++;
+            }
+          }
+        }
+
+        // Compare against un-rewound current server position (shows why lag comp is essential)
+        const unPose = unrewoundPoses[0] as HitPose;
+        unPose.id = 1;
+        unPose.team = -1;
+        unPose.alive = true;
+        unPose.x = target.pos.x;
+        unPose.y = target.pos.y;
+        unPose.z = target.pos.z;
+        unPose.eye = target.eye;
+        unPose.yaw = target.yaw;
+        for (let k = 1; k < unrewoundPoses.length; k++) {
+          (unrewoundPoses[k] as HitPose).alive = false;
+        }
+        if (
+          resolveAttack(world, attack, DEFAULT_TUNING.weapons, unrewoundPoses, 0, -1, hit) ===
+          HitscanKind.PLAYER
+        ) {
+          unrewoundHits++;
+        }
+
+        // Verify 500 ms RTT shooter is strictly clamped to 21-tick (350 ms) rewind on every shot
+        const clamped500 = lc.clampView(tick - rtt500ViewLagTicks, tick);
+        if (clamped500 !== tick - MAX_REWIND_TICKS) {
+          clamp500Violations++;
+        }
+      }
+
+      lc.record(tick, seats);
+      if (tick % SNAPSHOT_INTERVAL_TICKS === 0) {
+        snapHistory.set(tick, {
+          x: Math.round(target.pos.x * 256) / 256,
+          y: Math.round(target.pos.y * 256) / 256,
+          z: Math.round(target.pos.z * 256) / 256,
+          eye: target.eye,
+          yaw: target.yaw,
+        });
+        const pruneBefore = tick - 64;
+        snapHistory.delete(pruneBefore);
+      }
+    }
+
+    expect(shotsFired).toBe(1000);
+    expect(rewoundHits).toBeGreaterThanOrEqual(990); // >= 99% of 1,000 shots
+    expect(unrewoundHits).toBeLessThan(250); // without rewind, fast strafing misses most shots
+    expect(headshots).toBeGreaterThan(450);
+    expect(bodyshots).toBeGreaterThan(450);
+    expect(headshotDamageMismatch).toBe(0);
+    expect(clamp500Violations).toBe(0);
+  });
+
+  it('V-NET-025: allows two players firing lethal shots in the same tick to eliminate each other (mutual trade)', () => {
+    const bake = makeSyntheticBake();
+    const collisionWorld = buildCollisionWorld(bake.gz, bake.metaText);
+    const rules = {
+      ...createMatchRules(),
+      warmup: 0,
+      protection: 0,
+      respawnDelay: 5,
+      ffaScoreLimit: 10,
+    };
+    const room = new Room(
+      {
+        code: 'TRADE2',
+        isPrivate: true,
+        botFill: 0,
+        seed: 77,
+        now: () => 0,
+        log: silentLogger,
+        mode: 'ffa',
+      },
+      { world: collisionWorld, rules },
+    );
+
+    const slotA = room.join(new FakeLink(), { name: 'Alpha', token: 'resume-token-alpha-0001' });
+    const slotB = room.join(new FakeLink(), { name: 'Bravo', token: 'resume-token-bravo-0002' });
+
+    // Step once to spawn both players into live play, then place face-to-face at 50 HP
+    room.step();
+    const pA = room.player(slotA) as ReturnType<typeof createPlayerState> | null;
+    const pB = room.player(slotB) as ReturnType<typeof createPlayerState> | null;
+    expect(pA).not.toBeNull();
+    expect(pB).not.toBeNull();
+    if (!pA || !pB) throw new Error('Expected two spawned players');
+
+    pA.pos.x = 0;
+    pA.pos.y = 0;
+    pA.pos.z = 0;
+    pA.yaw = 0; // facing -z (toward Bravo)
+    pA.health = 50;
+
+    pB.pos.x = 0;
+    pB.pos.y = 0;
+    pB.pos.z = -8;
+    pB.yaw = Math.PI; // facing +z (toward Alpha)
+    pB.health = 50;
+
+    // Record several ticks of stationary poses into room's LagComp and settle ADS
+    for (let s = 1; s <= 12; s++) {
+      const aCmd = quantizeCommand({
+        seq: s,
+        moveX: 0,
+        moveZ: 0,
+        yaw: 0,
+        pitch: 0,
+        buttons: Btn.ADS,
+        viewTick: room.tick,
+      });
+      const bCmd = quantizeCommand({
+        seq: s,
+        moveX: 0,
+        moveZ: 0,
+        yaw: Math.PI,
+        pitch: 0,
+        buttons: Btn.ADS,
+        viewTick: room.tick,
+      });
+      room.commands(slotA, [aCmd], 1);
+      room.commands(slotB, [bCmd], 1);
+      room.step();
+    }
+
+    expect(pA.alive).toBe(true);
+    expect(pB.alive).toBe(true);
+
+    // Compute exact headshot pitch (26 * 2.2 = 57.2 >= 50 HP -> instant lethal one-shot!)
+    const poseA = createPoseBuffer()[0] as HitPose;
+    const poseB = createPoseBuffer()[1] as HitPose;
+    poseA.x = pA.pos.x;
+    poseA.y = pA.pos.y;
+    poseA.z = pA.pos.z;
+    poseA.eye = pA.eye;
+    poseA.yaw = pA.yaw;
+    poseB.x = pB.pos.x;
+    poseB.y = pB.pos.y;
+    poseB.z = pB.pos.z;
+    poseB.eye = pB.eye;
+    poseB.yaw = pB.yaw;
+
+    const headA = { x: 0, y: 0, z: 0 };
+    const headB = { x: 0, y: 0, z: 0 };
+    headCenter(poseA, headA);
+    headCenter(poseB, headB);
+
+    const pitchA = Math.atan2(
+      headB.y - (pA.pos.y + pA.eye),
+      Math.hypot(headB.x - pA.pos.x, headB.z - pA.pos.z),
+    );
+    const pitchB = Math.atan2(
+      headA.y - (pB.pos.y + pB.eye),
+      Math.hypot(headA.x - pB.pos.x, headA.z - pB.pos.z),
+    );
+
+    const shotSeq = 13;
+    const shotA = quantizeCommand({
+      seq: shotSeq,
+      moveX: 0,
+      moveZ: 0,
+      yaw: 0,
+      pitch: pitchA,
+      buttons: Btn.ADS | Btn.ATTACK,
+      viewTick: room.tick,
+    });
+    const shotB = quantizeCommand({
+      seq: shotSeq,
+      moveX: 0,
+      moveZ: 0,
+      yaw: Math.PI,
+      pitch: pitchB,
+      buttons: Btn.ADS | Btn.ATTACK,
+      viewTick: room.tick,
+    });
+
+    room.commands(slotA, [shotA], 1);
+    room.commands(slotB, [shotB], 1);
+    room.step();
+
+    // Both lethal shots resolved in the exact same tick -> mutual elimination!
+    expect(pA.alive).toBe(false);
+    expect(pB.alive).toBe(false);
+    expect(room.match.seats[slotA]?.eliminations).toBe(1);
+    expect(room.match.seats[slotB]?.eliminations).toBe(1);
+    expect(room.match.seats[slotA]?.timesEliminated).toBe(1);
+    expect(room.match.seats[slotB]?.timesEliminated).toBe(1);
   });
 });

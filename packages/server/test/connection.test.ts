@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CloseCode,
   COMMAND_BURST,
+  COMMAND_HEADER_BYTES,
   createPong,
   createSnapshot,
   createWireCommand,
@@ -8,14 +12,19 @@ import {
   decodeSnapshot,
   encodeCommands,
   encodePing,
+  encodePong,
+  encodeSnapshot,
   type HelloMessage,
   MsgType,
+  PITCH_LIMIT,
   PROTOCOL_VERSION,
+  parseClientMessage,
   parseServerMessage,
   type WelcomeMessage,
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';
+import { Btn } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
 import {
   CLOSE_GRACE_MS,
@@ -23,6 +32,8 @@ import {
   type ConnectionOptions,
   DROP_GAP_MS,
   FRAME_BURST,
+  KNOWN_BUTTONS_MASK,
+  sanitizeCommand,
   type WireSocket,
   worldMatches,
 } from '../src/connection.ts';
@@ -647,5 +658,218 @@ describe('with rooms and the stub room', () => {
     const b = setup(rooms, { metrics }, clock);
     text(b.conn, hello({ resume: welcome.resume }));
     expect(rooms.describe()[0]).toMatchObject({ held: 0, connected: 1 });
+  });
+});
+
+const THIS_DIR = dirname(fileURLToPath(import.meta.url));
+const SHARED_NET_DIR = resolve(THIS_DIR, '../../shared/src/net');
+
+function extractInterfaceProperties(source: string, interfaceName: string): string[] {
+  const re = new RegExp(`export interface ${interfaceName}\\s*\\{([\\s\\S]*?)\\n\\}`, 'm');
+  const m = re.exec(source);
+  if (!m) throw new Error(`Interface ${interfaceName} not found`);
+  const body = m[1] ?? '';
+  const props: string[] = [];
+  for (const line of body.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) continue;
+    const propMatch = /^(?:readonly\s+)?([A-Za-z0-9_]+)\??\s*:/.exec(trimmed);
+    if (propMatch?.[1]) props.push(propMatch[1]);
+  }
+  return props;
+}
+
+describe('V-NET-014 & V-NET-022: server authority audit and command validation', () => {
+  it('V-NET-014: protocol audit confirms no client-to-server message or command carries position, health, hit or damage fields', () => {
+    const protocolSrc = readFileSync(resolve(SHARED_NET_DIR, 'protocol.ts'), 'utf8');
+    const codecSrc = readFileSync(resolve(SHARED_NET_DIR, 'codec.ts'), 'utf8');
+
+    // Verify ClientMessage union contains only HelloMessage | AwayMessage | BackMessage | LeaveMessage
+    const unionMatch = /export type ClientMessage\s*=\s*([^;]+);/.exec(protocolSrc);
+    expect(unionMatch).not.toBeNull();
+    const clientTypes = (unionMatch?.[1] ?? '')
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    expect(clientTypes).toEqual(['HelloMessage', 'AwayMessage', 'BackMessage', 'LeaveMessage']);
+
+    // Verify MsgType client-to-server ids (< 16) are strictly CMD and PING
+    const clientMsgIds = Object.entries(MsgType).filter(([, code]) => code < 16);
+    expect(clientMsgIds).toEqual([
+      ['CMD', 1],
+      ['PING', 2],
+    ]);
+
+    const forbiddenFields = new Set([
+      'pos',
+      'position',
+      'x',
+      'y',
+      'z',
+      'vel',
+      'velocity',
+      'health',
+      'hp',
+      'maxHealth',
+      'hit',
+      'hits',
+      'damage',
+      'kills',
+      'eliminations',
+      'score',
+      'teamScores',
+      'ammo',
+    ]);
+
+    for (const iface of clientTypes) {
+      const fields = extractInterfaceProperties(protocolSrc, iface);
+      expect(fields.length).toBeGreaterThan(0);
+      for (const field of fields) {
+        expect(forbiddenFields.has(field)).toBe(false);
+      }
+    }
+
+    const wireCmdFields = extractInterfaceProperties(codecSrc, 'WireCommand');
+    expect(wireCmdFields).toEqual(['seq', 'moveX', 'moveZ', 'yaw', 'pitch', 'buttons', 'viewTick']);
+    for (const field of wireCmdFields) {
+      expect(forbiddenFields.has(field)).toBe(false);
+    }
+
+    // Extra forged authority fields injected into hello are stripped by parseClientMessage
+    const parsedHello = parseClientMessage(
+      JSON.stringify({
+        t: 'hello',
+        protocol: PROTOCOL_VERSION,
+        build: 'dev',
+        world: WORLD,
+        name: 'Honest',
+        join: { kind: 'quick' },
+        resume: null,
+        pos: [100, 0, -50],
+        health: 999,
+        damage: 500,
+        hit: { target: 1 },
+      }),
+    );
+    expect(Object.keys(parsedHello).sort()).toEqual([
+      'build',
+      'join',
+      'name',
+      'protocol',
+      'resume',
+      't',
+      'world',
+    ]);
+  });
+
+  it('V-NET-014: rejects forged client position, hit, damage and server-snapshot frames with 1002 without mutating room state', () => {
+    const forgedTextFrames = [
+      JSON.stringify({ t: 'pos', x: 500, y: 20, z: -300 }),
+      JSON.stringify({ t: 'position', pos: [500, 20, -300], health: 250 }),
+      JSON.stringify({ t: 'hit', target: 0, damage: 100, head: true }),
+      JSON.stringify({ t: 'damage', target: 0, amount: 999 }),
+    ];
+
+    for (const forged of forgedTextFrames) {
+      const { conn, socket, session } = joined();
+      text(conn, forged);
+      expect(socket.closed).toEqual({ code: CloseCode.PROTOCOL_ERROR, reason: 'bad message' });
+      expect(session.seqs).toEqual([]);
+      expect(session.calls).toEqual(['dropped']);
+    }
+
+    const forgedSnap = encodeSnapshot(writer, createSnapshot()).slice();
+    const forgedPong = encodePong(writer, 1234, 10, 0).slice();
+    for (const forgedBin of [forgedSnap, forgedPong]) {
+      const { conn, socket, session } = joined();
+      binary(conn, forgedBin);
+      expect(socket.closed).toEqual({ code: CloseCode.PROTOCOL_ERROR, reason: 'bad frame' });
+      expect(session.seqs).toEqual([]);
+      expect(session.calls).toEqual(['dropped']);
+    }
+  });
+
+  it('V-NET-022: sanitizeCommand clamps oversized move axes, NaN/out-of-range angles and unknown buttons, and Connection counts invalid commands', () => {
+    // 1. Valid command passes untouched
+    const clean: WireCommand = {
+      seq: 7,
+      moveX: -0.5,
+      moveZ: 1,
+      yaw: 1.25,
+      pitch: -0.75,
+      buttons: Btn.SPRINT | Btn.ATTACK,
+      viewTick: 120.5,
+    };
+    expect(sanitizeCommand(clean)).toBe(true);
+    expect(clean.buttons & ~KNOWN_BUTTONS_MASK).toBe(0);
+
+    // 2. Oversized move axes, out-of-range yaw & pitch, and unknown button bits are clamped
+    const over: WireCommand = {
+      seq: 8,
+      moveX: 42,
+      moveZ: -99,
+      yaw: Math.PI * 5,
+      pitch: 3.1,
+      buttons: 0xff00 | Btn.SPRINT | Btn.JUMP,
+      viewTick: 100,
+    };
+    expect(sanitizeCommand(over)).toBe(false);
+    expect(over.moveX).toBe(1);
+    expect(over.moveZ).toBe(-1);
+    expect(over.yaw).toBeGreaterThanOrEqual(-Math.PI);
+    expect(over.yaw).toBeLessThan(Math.PI);
+    expect(over.pitch).toBe(PITCH_LIMIT);
+    expect(over.buttons).toBe(Btn.SPRINT | Btn.JUMP);
+
+    // 3. NaN / non-finite move axes, angles, buttons and viewTick sanitize to safe zeros
+    const nanCmd: WireCommand = {
+      seq: Number.NaN,
+      moveX: Number.NaN,
+      moveZ: Number.POSITIVE_INFINITY,
+      yaw: Number.NaN,
+      pitch: Number.NEGATIVE_INFINITY,
+      buttons: Number.NaN,
+      viewTick: Number.NaN,
+    };
+    expect(sanitizeCommand(nanCmd)).toBe(false);
+    expect(nanCmd).toEqual({
+      seq: 0,
+      moveX: 0,
+      moveZ: 0,
+      yaw: 0,
+      pitch: 0,
+      buttons: 0,
+      viewTick: 0,
+    });
+
+    // 4. Out-of-range binary & JSON command frames increment metrics.invalidCommands
+    const badMove = Buffer.from(cmdFrame(1, 1));
+    badMove[COMMAND_HEADER_BYTES] = 0x80; // moveX = -128 (out of range)
+    const s1 = joined();
+    binary(s1.conn, badMove);
+    expect(s1.socket.closed?.code).toBe(CloseCode.PROTOCOL_ERROR);
+    expect(s1.metrics.invalidCommands).toBe(1);
+    expect(s1.metrics.snapshot().invalidCommands).toBe(1);
+
+    const badPitch = Buffer.from(cmdFrame(1, 1));
+    badPitch.writeInt16LE(25_000, COMMAND_HEADER_BYTES + 4); // |pitch| > 1.5 rad
+    const s2 = joined();
+    binary(s2.conn, badPitch);
+    expect(s2.socket.closed?.code).toBe(CloseCode.PROTOCOL_ERROR);
+    expect(s2.metrics.invalidCommands).toBe(1);
+
+    const badJsonCmd = JSON.stringify({
+      t: 'cmd',
+      seq: 1,
+      moveX: 50,
+      moveZ: -50,
+      yaw: null,
+      pitch: 99,
+      buttons: 0xffff,
+    });
+    const s3 = joined();
+    text(s3.conn, badJsonCmd);
+    expect(s3.socket.closed?.code).toBe(CloseCode.PROTOCOL_ERROR);
+    expect(s3.metrics.invalidCommands).toBe(1);
   });
 });

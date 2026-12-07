@@ -16,6 +16,8 @@
 import { MAX_PLAYERS, MAX_REWIND_MS, SNAPSHOT_INTERVAL_TICKS } from '@folktown/shared/net';
 import { createHitPose, type HitPose, TICK_RATE, type Vec3 } from '@folktown/sim/saltline';
 
+export { MAX_REWIND_MS };
+
 /**
  * Ticks of history kept (about 0.53 s): the longest rewind plus the snapshot tick before it, with
  * room to spare.

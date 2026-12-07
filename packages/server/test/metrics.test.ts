@@ -64,6 +64,7 @@ describe('Metrics', () => {
       connections: { accepted: 0, rejected: {}, closed: {} },
       roomErrors: 0,
       roomsReclaimed: 0,
+      invalidCommands: 0,
       runtime: null,
     });
   });
@@ -190,6 +191,8 @@ describe('Metrics', () => {
     m.roomError();
     m.roomReclaimed();
     m.roomReclaimed();
+    m.invalidCommand();
+    m.invalidCommand(3);
     m.accepted = 5;
     t = 61_000;
     expect(m.uptimeS()).toBe(61);
@@ -225,6 +228,7 @@ describe('Metrics', () => {
       },
       roomErrors: 1,
       roomsReclaimed: 2,
+      invalidCommands: 4,
       runtime: null,
     });
   });

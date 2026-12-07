@@ -117,6 +117,8 @@ export interface MetricsSnapshot {
   roomErrors: number;
   /** Lonely private rooms closed to make space for a public room. */
   roomsReclaimed: number;
+  /** Client commands clamped or rejected for out-of-range values (`V-NET-022`). */
+  invalidCommands: number;
   /**
    * Event-loop, GC and CPU-wait figures over the last whole log interval; null without a
    * sampler.
@@ -217,6 +219,7 @@ export class Metrics {
   accepted = 0;
   roomErrors = 0;
   roomsReclaimed = 0;
+  invalidCommands = 0;
   readonly rejected = new Map<string, number>();
   readonly closed = new Map<string, number>();
 
@@ -343,6 +346,11 @@ export class Metrics {
     this.roomsReclaimed++;
   }
 
+  /** Counts out-of-range or malformed client commands clamped or rejected (`V-NET-022`). */
+  invalidCommand(count = 1): void {
+    this.invalidCommands += count;
+  }
+
   /** Whole seconds since construction, on the injected clock. */
   uptimeS(): number {
     return Math.round((this.now() - this.startedAt) / 1000);
@@ -416,6 +424,7 @@ export class Metrics {
       },
       roomErrors: this.roomErrors,
       roomsReclaimed: this.roomsReclaimed,
+      invalidCommands: this.invalidCommands,
       runtime: this.runtime?.stats() ?? null,
     };
   }

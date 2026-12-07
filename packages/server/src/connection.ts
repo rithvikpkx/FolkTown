@@ -40,13 +40,14 @@ import {
   MsgType,
   PING_BURST,
   PINGS_PER_SECOND,
+  PITCH_LIMIT,
   parseClientMessage,
   type ServerMessage,
   seqAfter,
   type WireCommand,
   Writer,
 } from '@folktown/shared/net';
-import { TICK_RATE } from '@folktown/sim/saltline';
+import { Btn, TICK_RATE } from '@folktown/sim/saltline';
 import { type ClientLink, LINK_MAX_BUFFERED_BYTES } from './contracts.ts';
 import type { Logger } from './log.ts';
 import type { DropKind, Metrics } from './metrics.ts';
@@ -73,6 +74,99 @@ export const MAX_MISSED_PONGS = 2;
 
 const WINDOW_MS = 1000;
 const OPEN = 1;
+const TWO_PI = Math.PI * 2;
+const MAX_U32 = 0xffff_ffff;
+const MAX_VIEW_TICK_EXCLUSIVE = 0x1_0000_0000;
+
+/** Defined `Btn` bitmask accepted in `WireCommand.buttons` (`V-NET-022`). */
+export const KNOWN_BUTTONS_MASK: number =
+  Btn.JUMP | Btn.CROUCH | Btn.SPRINT | Btn.ADS | Btn.ATTACK | Btn.RELOAD | Btn.SLOT1 | Btn.SLOT2;
+
+/**
+ * Validates and clamps `cmd` in place (`V-NET-022`):
+ * - `moveX`, `moveZ`: finite within `[-1, 1]` (non-finite -> `0`, oversized -> clamped);
+ * - `yaw`: finite within `[-π, π]` (non-finite -> `0`, outside -> wrapped to `[-π, π)`);
+ * - `pitch`: finite within `[-PITCH_LIMIT, PITCH_LIMIT]` (`±1.5 rad`; non-finite -> `0`);
+ * - `buttons`: integer within `KNOWN_BUTTONS_MASK` (unknown bits stripped);
+ * - `seq`, `viewTick`: finite unsigned 32-bit tick ranges.
+ * Returns `true` when `cmd` was already valid, or `false` when any field was out of range.
+ */
+export function sanitizeCommand(cmd: WireCommand): boolean {
+  let valid = true;
+
+  if (!Number.isInteger(cmd.seq) || cmd.seq < 0 || cmd.seq > MAX_U32) {
+    cmd.seq = Number.isFinite(cmd.seq) ? cmd.seq >>> 0 : 0;
+    valid = false;
+  }
+
+  if (!Number.isFinite(cmd.moveX)) {
+    cmd.moveX = 0;
+    valid = false;
+  } else if (cmd.moveX < -1 || cmd.moveX > 1) {
+    cmd.moveX = Math.min(1, Math.max(-1, cmd.moveX));
+    valid = false;
+  }
+
+  if (!Number.isFinite(cmd.moveZ)) {
+    cmd.moveZ = 0;
+    valid = false;
+  } else if (cmd.moveZ < -1 || cmd.moveZ > 1) {
+    cmd.moveZ = Math.min(1, Math.max(-1, cmd.moveZ));
+    valid = false;
+  }
+
+  if (!Number.isFinite(cmd.yaw)) {
+    cmd.yaw = 0;
+    valid = false;
+  } else if (cmd.yaw < -Math.PI || cmd.yaw > Math.PI) {
+    cmd.yaw = cmd.yaw - TWO_PI * Math.floor((cmd.yaw + Math.PI) / TWO_PI);
+    valid = false;
+  }
+
+  if (!Number.isFinite(cmd.pitch)) {
+    cmd.pitch = 0;
+    valid = false;
+  } else if (cmd.pitch < -PITCH_LIMIT || cmd.pitch > PITCH_LIMIT) {
+    cmd.pitch = Math.min(PITCH_LIMIT, Math.max(-PITCH_LIMIT, cmd.pitch));
+    valid = false;
+  }
+
+  if (!Number.isInteger(cmd.buttons) || (cmd.buttons & ~KNOWN_BUTTONS_MASK) !== 0) {
+    cmd.buttons = Number.isFinite(cmd.buttons) ? (cmd.buttons | 0) & KNOWN_BUTTONS_MASK : 0;
+    valid = false;
+  }
+
+  if (
+    !Number.isFinite(cmd.viewTick) ||
+    cmd.viewTick < 0 ||
+    cmd.viewTick >= MAX_VIEW_TICK_EXCLUSIVE
+  ) {
+    cmd.viewTick = Number.isFinite(cmd.viewTick) ? Math.min(MAX_U32, Math.max(0, cmd.viewTick)) : 0;
+    valid = false;
+  }
+
+  return valid;
+}
+
+function looksLikeForgedCommandJson(raw: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+    const o = parsed as Record<string, unknown>;
+    return (
+      o.t === 'cmd' ||
+      o.t === 'command' ||
+      o.t === 'commands' ||
+      Object.hasOwn(o, 'moveX') ||
+      Object.hasOwn(o, 'moveZ') ||
+      Object.hasOwn(o, 'buttons') ||
+      Object.hasOwn(o, 'yaw') ||
+      Object.hasOwn(o, 'pitch')
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** What `ws` delivers for a message (`Buffer[]` only with `binaryType = 'fragments'`). */
 export type RawFrame = Buffer | ArrayBuffer | Buffer[];
@@ -429,6 +523,9 @@ export class Connection implements ClientLink {
       type = decodeClientFrame(data, this.frame);
     } catch (err) {
       if (!(err instanceof CodecError)) throw err;
+      if (data.byteLength > 0 && data[0] === MsgType.CMD) {
+        this.metrics.invalidCommand();
+      }
       if (err.code === 'length') this.close(CloseCode.MESSAGE_TOO_BIG, 'frame too big');
       else this.close(CloseCode.PROTOCOL_ERROR, 'bad frame');
       return;
@@ -453,24 +550,30 @@ export class Connection implements ClientLink {
     const granted = this.commandTokens.take(fresh, now);
     if (granted < fresh) this.drop(fresh - granted, 'commands', now);
     if (granted <= 0) return;
-    // Keep the newest commands.
+    // Keep the newest commands and clamp any out-of-range fields (`V-NET-022`).
     const start = count - granted;
-    if (start === 0) {
-      session.commands(cmds, granted);
-      return;
+    let invalid = 0;
+    for (let i = 0; i < granted; i++) {
+      const cmd = cmds[start + i] as WireCommand;
+      if (!sanitizeCommand(cmd)) invalid++;
+      if (start !== 0) this.batch[i] = cmd;
     }
-    for (let i = 0; i < granted; i++) this.batch[i] = cmds[start + i] as WireCommand;
-    session.commands(this.batch, granted);
+    if (invalid > 0) this.metrics.invalidCommand(invalid);
+    session.commands(start === 0 ? cmds : this.batch, granted);
   }
 
   private onText(data: Buffer, now: number): void {
     const session = this.session;
     if (session === null) return;
+    const raw = data.toString('utf8');
     let t: string;
     try {
-      t = parseClientMessage(data.toString('utf8')).t;
+      t = parseClientMessage(raw).t;
     } catch (err) {
       if (!(err instanceof CodecError)) throw err;
+      if (looksLikeForgedCommandJson(raw)) {
+        this.metrics.invalidCommand();
+      }
       this.close(CloseCode.PROTOCOL_ERROR, 'bad message');
       return;
     }

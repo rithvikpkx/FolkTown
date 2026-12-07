@@ -55,6 +55,8 @@ import {
   decodeSnapshot,
   encodeCommands,
   encodePing,
+  encodePong,
+  encodeSnapshot,
   isMatchMode,
   MAX_PLAYERS,
   MsgType,
@@ -1766,6 +1768,208 @@ async function caseViewTick(x) {
   return `view ticks 0 and 2^32-1, seq jumps and a wrap: still seated, ${more} snapshots after`;
 }
 
+async function caseForgedState(x) {
+  const t = x.main;
+  const victim = await seat(
+    x,
+    t,
+    { name: 'HonestVictim', join: ownRoom(t, 'ffa') },
+    { keep: true, label: 'honest victim' },
+  );
+  must(await victim.waitFor(() => victim.hasOwn && victim.own.alive, 3000), 'victim: not in play');
+  const code = victim.welcome.room;
+  const victimSlot = victim.welcome.id;
+  const x0 = victim.own.pos.x;
+  const y0 = victim.own.pos.y;
+  const z0 = victim.own.pos.z;
+  const hp0 = victim.own.health;
+
+  const forgedWriter = new Writer(256);
+  const forgedSnap = Buffer.from(encodeSnapshot(forgedWriter, createSnapshot()));
+  const forgedPong = Buffer.from(encodePong(forgedWriter, 1000, 10, 0));
+  const forgedBinaryHit = Buffer.from([0x24, victimSlot, 250, 1]);
+
+  const attempts = [
+    [
+      'forged JSON pos',
+      (p) => p.sendText({ t: 'pos', x: 9999, y: 500, z: -9999 }),
+      1002,
+      'bad message',
+    ],
+    [
+      'forged JSON position/health',
+      (p) => p.sendText({ t: 'position', pos: [400, 80, 400], health: 999 }),
+      1002,
+      'bad message',
+    ],
+    [
+      'forged JSON hit',
+      (p) => p.sendText({ t: 'hit', target: victimSlot, damage: 100, head: true }),
+      1002,
+      'bad message',
+    ],
+    [
+      'forged JSON damage',
+      (p) => p.sendText({ t: 'damage', target: victimSlot, amount: 250 }),
+      1002,
+      'bad message',
+    ],
+    ['forged binary SNAP', (p) => p.sendRaw(forgedSnap), 1002, 'bad frame'],
+    ['forged binary PONG', (p) => p.sendRaw(forgedPong), 1002, 'bad frame'],
+    ['forged binary hit opcode', (p) => p.sendRaw(forgedBinaryHit), 1002, 'bad frame'],
+  ];
+
+  x.closed(t, 1002, attempts.length);
+  x.closed(t, 1000, 1);
+
+  try {
+    await allChecks(
+      attempts.map(async ([label, send, codeNum, reason]) => {
+        const cheater = await seat(
+          x,
+          t,
+          { name: 'Forger', join: { kind: 'room', code } },
+          { keep: false, label },
+        );
+        send(cheater);
+        await cheater.waitClose(3000);
+        expectClose(cheater, codeNum, reason);
+      }),
+    );
+
+    const snapsBefore = victim.snapshots;
+    await sleep(250);
+    must(victim.closeInfo === null, `victim socket closed: ${victim.describe()}`);
+    must(victim.snapshots > snapsBefore, 'victim stopped receiving snapshots');
+    must(
+      victim.own.alive && victim.own.health === hp0,
+      `victim health changed to ${victim.own.health}`,
+    );
+    const drift = Math.hypot(victim.own.pos.x - x0, victim.own.pos.y - y0, victim.own.pos.z - z0);
+    must(drift < 0.05, `victim position moved by ${drift.toFixed(3)} m after forged frames`);
+  } finally {
+    await leaveAndWait(victim);
+  }
+
+  return `${attempts.length} forged pos/hit/damage/snap frames got 1002; victim state unchanged`;
+}
+
+async function caseInvalidCommands(x) {
+  const t = x.main;
+  const m0 = await metrics(t);
+
+  // 1. Live runner sending oversized move axes, NaN/out-of-range angles and unknown button bits:
+  //    clamped/quantised by construction so player never exceeds normal sprint speed or pitch cap.
+  const runner = await seat(
+    x,
+    t,
+    { name: 'ClampRun', join: ownRoom(t, 'ffa') },
+    { keep: false, label: 'clamped command runner' },
+  );
+  must(await runner.waitFor(() => runner.hasOwn && runner.own.alive, 3000), 'runner: not in play');
+  const sprint = runner.welcome.tuning?.move?.sprintSpeed ?? DEFAULT_TUNING.move.sprintSpeed;
+  const pitchCap = runner.welcome.tuning?.move?.pitchLimit ?? DEFAULT_TUNING.move.pitchLimit;
+
+  const samples = [];
+  let seg = 0;
+  let pitchViolation = false;
+  runner.onSnapshot = (q) => {
+    if (q.snap.teleport) seg++;
+    if (!q.hasOwn) return;
+    if (!Number.isFinite(q.own.pitch) || Math.abs(q.own.pitch) > pitchCap + 1e-6) {
+      pitchViolation = true;
+    }
+    samples.push({ tick: q.tick, x: q.own.pos.x, z: q.own.pos.z, ground: q.own.onGround, seg });
+  };
+
+  let stepIdx = 0;
+  const start = performance.now();
+  let sent = 0;
+  const driveExtreme = () => {
+    const due = SPEED_LEAD + Math.floor(((performance.now() - start) * TICK_HZ) / 1000) - sent;
+    const n = Math.min(due, 8);
+    if (n <= 0) return;
+    runner.sendCommands(n, (c) => {
+      stepIdx++;
+      c.moveX = stepIdx % 2 === 0 ? 50 : -50;
+      c.moveZ = 100;
+      c.yaw = stepIdx % 3 === 0 ? Number.NaN : Math.PI * 6;
+      c.pitch = stepIdx % 2 === 0 ? Number.NaN : 25;
+      c.buttons = 0xff00 | Btn.SPRINT;
+    });
+    sent += n;
+  };
+  driveExtreme();
+  const stopRunner = runner.every(4, driveExtreme);
+  await sleep(SPEED_LEG_MS);
+  stopRunner();
+  runner.onSnapshot = null;
+
+  const speeds = runSpeeds(samples, sprint);
+
+  // 2. Raw wire-level invalid command frames (oversized move axis -128, out-of-range pitch, and
+  //    JSON command with oversized axes, null/NaN angle and unknown button bits) increment
+  //    /metrics invalidCommands while rejecting the bad frames.
+  const badMoveX = cmdFrame(1);
+  badMoveX[COMMAND_HEADER_BYTES] = 0x80; // moveX = -128
+  const badMoveZ = cmdFrame(1);
+  badMoveZ[COMMAND_HEADER_BYTES + 1] = 0x80; // moveZ = -128
+  const badPitch = cmdFrame(1);
+  badPitch.writeInt16LE(25_000, COMMAND_HEADER_BYTES + 4); // pitch > 1.5 rad
+  const badJsonCmd = {
+    t: 'cmd',
+    seq: 1,
+    moveX: 50,
+    moveZ: -50,
+    yaw: null,
+    pitch: 99,
+    buttons: 0xff00,
+  };
+
+  const invalidProbes = [
+    ['wire moveX -128', (p) => p.sendRaw(badMoveX), 1002, 'bad frame'],
+    ['wire moveZ -128', (p) => p.sendRaw(badMoveZ), 1002, 'bad frame'],
+    ['wire pitch 25000', (p) => p.sendRaw(badPitch), 1002, 'bad frame'],
+    ['json cmd out-of-range/buttons', (p) => p.sendText(badJsonCmd), 1002, 'bad message'],
+  ];
+
+  x.closed(t, 1002, invalidProbes.length);
+  x.closed(t, 1000, 1);
+
+  try {
+    must(!pitchViolation, 'runner pitch escaped +-pitchLimit');
+    must(speeds.over === null, `clamped runner beat sprint speed ${sprint} m/s: ${speeds.over}`);
+
+    await allChecks(
+      invalidProbes.map(async ([label, send, codeNum, reason]) => {
+        const p = await seat(x, t, { name: 'BadCmd' }, { keep: false, label });
+        send(p);
+        await p.waitClose(3000);
+        expectClose(p, codeNum, reason);
+      }),
+    );
+
+    const m1 = await metrics(t);
+    if (m0 !== null && m1 !== null) {
+      const delta = (m1.invalidCommands ?? 0) - (m0.invalidCommands ?? 0);
+      must(
+        delta >= invalidProbes.length,
+        `/metrics invalidCommands rose by ${delta}, expected at least ${invalidProbes.length}`,
+      );
+    }
+  } finally {
+    await leaveAndWait(runner);
+  }
+
+  const mAfter = await metrics(t);
+  const deltaShown =
+    m0 !== null && mAfter !== null ? `+${mAfter.invalidCommands - m0.invalidCommands}` : '?';
+  return (
+    `oversized move, NaN/99 pitch & unknown buttons stayed <= ${sprint.toFixed(1)} m/s ` +
+    `(top ${mps(speeds.top)}); invalidCommands ${deltaShown}`
+  );
+}
+
 async function caseAway(x) {
   const t = x.main;
   const A = t.awayMs;
@@ -2030,6 +2234,19 @@ const CASES = [
     id: 'view-tick',
     about: 'extreme view ticks, seq jumps and a seq wrap',
     run: caseViewTick,
+    rooms: onMain(1),
+  },
+  {
+    id: 'forged-state',
+    about: 'forged client position, health, hit, damage and snapshot frames: 1002, state unchanged',
+    run: caseForgedState,
+    rooms: onMain(1),
+  },
+  {
+    id: 'invalid-commands',
+    about:
+      'oversized move axes, NaN/out-of-range angles and unknown buttons stay within speed limits and count invalidCommands',
+    run: caseInvalidCommands,
     rooms: onMain(1),
   },
   {

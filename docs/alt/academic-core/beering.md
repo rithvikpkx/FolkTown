@@ -62,6 +62,8 @@ inferred), colliders, budget and deviations: `reference/hifi-v2/interiors/beerin
 - `solids()` keeps indices 0–9; the west block, tall wing, tower and drum are split round the rooms. **Re-bake needed.**
 - STRICT gate: 21 draws, 0 shadow, 19,116 tris, 8 lights, worst slice 2.8 ms.
 - Shots: `docs/alt/shots/academic-core/int-brng-*.jpg`.
+- Bake-6 review nit (render only): the cherry dado and cap rail now also run along the niche wall between the drum doors,
+  on its three faces and both returns, so the drum-side wall of the hall is no longer plain cream.
 
 ## Honest gaps
 

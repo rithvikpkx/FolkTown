@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 46 in progress · 0 regressed · 808 open
+**0 / 880 VERIFIED** · 26 merged · 48 in progress · 0 regressed · 806 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -142,8 +142,8 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-036 | P0 | Ammo and reload prompts | OPEN |  | 2026-12-07 |  |
 | V-GAME-037 | P0 | Bots obey player rules | IN_PROGRESS | T-0026 | 2026-12-07 |  |
 | V-GAME-038 | P0 | Difficulty presets | IN_PROGRESS | T-0026 | 2026-12-07 |  |
-| V-GAME-039 | P0 | Default controls | OPEN |  | 2026-12-07 |  |
-| V-GAME-040 | P0 | Options and rebinding | OPEN |  | 2026-12-07 |  |
+| V-GAME-039 | P0 | Default controls | IN_PROGRESS | T-0031 | 2026-12-07 |  |
+| V-GAME-040 | P0 | Options and rebinding | IN_PROGRESS | T-0031 | 2026-12-07 |  |
 | V-GAME-041 | P0 | Pausing | OPEN |  | 2026-12-07 |  |
 | V-ID-001 | P0 | Device token | OPEN |  | 2026-12-07 |  |
 | V-ID-002 | P0 | Player names | OPEN |  | 2026-12-07 |  |

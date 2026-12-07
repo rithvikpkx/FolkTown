@@ -7,9 +7,9 @@ vision: [V-GAME-039, V-GAME-040]
 needs_gpu: false
 touches: [packages/saltline/src/ui/controls.js, packages/saltline/src/ui/controls.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T11:36:51Z
+heartbeat: 2026-12-07T11:36:51Z
 attempts: 0
 branch: 
 sha: 
@@ -58,3 +58,6 @@ In `packages/saltline/src/ui/controls.js` and `packages/saltline/src/ui/controls
   - `[cpu]` (`V-GAME-040`) Rebinds `fire` to `KeyF`, simulates a page reload from the same `storage`, presses `KeyF` -> `fire` triggers, and pressing the old `Mouse0` binding does NOT fire (and old `KeyF` conflict is cleanly released).
   - `[cpu]` (`V-GAME-040`) Sets horizontal FOV to `110` on a `PerspectiveCamera` at `16:9` (`aspect = 16/9`) and verifies the camera's computed horizontal FOV equals `110 deg` (`within 1e-6 deg`), plus sensitivity `0.1–10`, hold/toggle modes, and `invertY`.
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/saltline/src/ui/controls.js packages/saltline/src/ui/controls.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T11:36:51Z ft-worker-1: claimed

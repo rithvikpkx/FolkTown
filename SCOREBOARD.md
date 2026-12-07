@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**8 / 880 VERIFIED** · 18 merged · 113 in progress · 0 regressed · 741 open
+**8 / 880 VERIFIED** · 18 merged · 117 in progress · 0 regressed · 737 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -823,14 +823,14 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-WPN-007 | P0 | Aiming and optics | IN_PROGRESS | T-0062 | 2026-12-07 |  |
 | V-WPN-008 | P0 | Damage falloff and range | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-009 | P0 | Time-to-kill bands | IN_PROGRESS | T-0009 | 2026-12-07 |  |
-| V-WPN-010 | P0 | Hitscan and projectiles | OPEN |  | 2026-12-07 |  |
+| V-WPN-010 | P0 | Hitscan and projectiles | IN_PROGRESS | T-0063 | 2026-12-07 |  |
 | V-WPN-011 | P1 | Penetration | OPEN |  | 2026-12-07 |  |
 | V-WPN-012 | P1 | Dropped weapons | OPEN |  | 2026-12-07 |  |
-| V-WPN-013 | P0 | Ammo resupply | OPEN |  | 2026-12-07 |  |
+| V-WPN-013 | P0 | Ammo resupply | IN_PROGRESS | T-0063 | 2026-12-07 |  |
 | V-WPN-014 | P2 | Attachments | OPEN |  | 2026-12-07 |  |
 | V-WPN-015 | P0 | Weapon models and animations | OPEN |  | 2026-12-07 |  |
 | V-WPN-016 | P1 | Weapon sound | OPEN |  | 2026-12-07 |  |
-| V-WPN-017 | P0 | Weapon availability by mode | OPEN |  | 2026-12-07 |  |
+| V-WPN-017 | P0 | Weapon availability by mode | IN_PROGRESS | T-0063 | 2026-12-07 |  |
 | V-WPN-018 | P0 | M4A1 carbine | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-019 | P1 | AKM rifle | OPEN |  | 2026-12-07 |  |
 | V-WPN-020 | P1 | MP5 submachine gun | OPEN |  | 2026-12-07 |  |
@@ -845,7 +845,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-WPN-029 | P0 | M17 sidearm | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-030 | P1 | Glock 18 machine pistol | OPEN |  | 2026-12-07 |  |
 | V-WPN-031 | P1 | S&W 686 revolver | OPEN |  | 2026-12-07 |  |
-| V-WPN-032 | P0 | Rivet hammer | OPEN |  | 2026-12-07 |  |
+| V-WPN-032 | P0 | Rivet hammer | IN_PROGRESS | T-0063 | 2026-12-07 |  |
 | V-WPN-033 | P1 | M67 fragmentation grenade | OPEN |  | 2026-12-07 |  |
 | V-WPN-034 | P1 | M84 flashbang | OPEN |  | 2026-12-07 |  |
 | V-WPN-035 | P1 | M18 smoke grenade | OPEN |  | 2026-12-07 |  |

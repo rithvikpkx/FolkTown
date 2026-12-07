@@ -7,9 +7,9 @@ vision: [V-WPN-010, V-WPN-013, V-WPN-017, V-WPN-032]
 needs_gpu: false
 touches: [packages/sim/src/saltline/weapon-projectiles-and-melee.ts, packages/sim/test/saltline/weapon-projectiles-and-melee.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T14:43:03Z
+heartbeat: 2026-12-07T14:43:03Z
 attempts: 0
 branch: 
 sha: 
@@ -73,3 +73,6 @@ Implement shared hitscan vs physical projectile ballistics (`V-WPN-010`), 11-are
 ## Out of scope
 
 - Bullet wall penetration (`V-WPN-011`), dropped weapon despawn (`V-WPN-012`), and 3D hammer/weapon meshes (`V-WPN-015`).
+
+## Notes / handoff
+- 2026-12-07T14:43:03Z ft-worker-2: claimed

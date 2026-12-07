@@ -1,0 +1,42 @@
+{
+  "id": "cov-jnsn",
+  "code": "JNSN",
+  "ground": "1",
+  "module": "hotspots/cov-stadium-health.js",
+  "footprint": [
+    [
+      [-103.7, -232.1],
+      [-121.2, -253],
+      [-123.7, -251],
+      [-127.2, -255.2],
+      [-138.7, -245.8],
+      [-137.4, -244.3],
+      [-142.7, -239.5],
+      [-125.7, -217.9],
+      [-123.5, -219.6],
+      [-120.1, -215.4],
+      [-108.4, -224.9],
+      [-110.1, -227]
+    ]
+  ],
+  "tops": [12.0],
+  "floors": [
+    {
+      "y": 0.05,
+      "ceil": 3.4
+    }
+  ],
+  "exits": [
+    {
+      "a": [-111.1, -240.93],
+      "b": [-112.51, -242.62],
+      "stoop": false
+    },
+    {
+      "a": [-131.88, -225.76],
+      "b": [-130.65, -224.19],
+      "stoop": false
+    }
+  ],
+  "note": "ground floor only: the upper storey is the module cantilever, whose single soffit-to-roof collider covers the whole upper floor"
+}

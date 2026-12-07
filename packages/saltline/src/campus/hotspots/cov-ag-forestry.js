@@ -6,6 +6,9 @@
 //  - way/117396588 flat-roofed three-storey brick block (lidar 12.3 m) facing the service road on its east side.
 // Sources: Esri ortho (.scratch/aer/ag.jpg, reference only) and the lidar; no freely downloadable ground photos were found.
 import { covMerged, rect } from './lib/alt-academic-core-cov.js';
+import { roomkit } from '../roomkit/index.js';
+import L_EEL from '../roomkit/layouts/cov-eel.json';
+import L_FPRD from '../roomkit/layouts/cov-fprd.json';
 
 const glassRoof = (ridge, o = {}) => ({ type: 'gable', mat: 'ghRoof', gableMat: 'ghWall', ridge, oh: 0.12, ohEnd: 0.05, fascia: 'frameW', ...o });
 const KNEE = { mat: 'brick', h: 0.75, out: 0.05 };
@@ -66,5 +69,8 @@ const FPRD = {
 };
 
 export async function build() {
-  return covMerged('cov-ag-forestry', [[FORS, EEL, FPRD]], {}, { x: -40, z: 528, tx: -55, tz: 500 }, { loaderLift: true });
+  const r = covMerged('cov-ag-forestry', [[FORS, EEL, FPRD]], {}, { x: -40, z: 528, tx: -55, tz: 500 }, { loaderLift: true });
+  // plan-driven room-kit interiors (tools/plans/buildings/cov-eel.json, cov-fprd.json); Forestry's plan registers below IoU .75
+  for (const L of [L_EEL, L_FPRD]) roomkit(null, L, { baseY: 0 }).finish(r, { auto: true, stoops: false });
+  return r;
 }

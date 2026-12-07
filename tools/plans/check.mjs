@@ -24,6 +24,18 @@ const IDS = (
     .map((f) => f.slice(0, -5))
     .join(',')
 ).split(',');
+// the module each layout is wired into (tools/plans/buildings/<id>.json module; a covMerged module carries several)
+const MOD = Object.fromEntries(
+  IDS.map((id) => {
+    let m = id;
+    try {
+      const b = JSON.parse(readFileSync(path.join(HERE, 'buildings', `${id}.json`), 'utf8'));
+      if (b.module) m = path.basename(b.module, '.js');
+    } catch {}
+    return [id, m];
+  }),
+);
+const MODS = [...new Set(Object.values(MOD))];
 const VERBOSE = argv.includes('-v');
 // FT_RK_POSES=<file>: also write screenshot poses (tools/alt-world-shots.mjs format) for each building
 const POSES = process.env.FT_RK_POSES ? {} : null;
@@ -90,7 +102,7 @@ async function load() {
   const s0 = globalThis.location.search;
   globalThis.location.search = '?eager=1';
   try {
-    return { G, hot: await loadAllHotspots(G, zone, { filter: IDS.join(',') }), warns };
+    return { G, hot: await loadAllHotspots(G, zone, { filter: MODS.join(',') }), warns };
   } finally {
     console.warn = ow;
     console.log = ol;
@@ -111,7 +123,7 @@ const A = await load(),
 for (const w of A.warns) if (VERBOSE || /roomkit|failed/i.test(w)) console.log('  warn:', w);
 check(
   A.hot.failed.length === 0,
-  `${A.hot.names.length}/${IDS.length} modules built${A.hot.failed.length ? ` FAILED ${A.hot.failed.join(',')}` : ''}`,
+  `${A.hot.names.length}/${MODS.length} modules built${A.hot.failed.length ? ` FAILED ${A.hot.failed.join(',')}` : ''}`,
 );
 const T = A.G.terrain;
 Object.assign(Kn, { terrain: T.heightAt, terrainMinY: T.minY, terrainMaxY: T.maxY });
@@ -201,10 +213,12 @@ function walk(pos, vel, pts, maxFrames = 2400) {
 }
 
 for (const id of IDS) {
-  const l = A.hot.list.find((q) => q.name === id),
-    l2 = B.hot.list.find((q) => q.name === id);
+  const l = A.hot.list.find((q) => q.name === MOD[id]),
+    l2 = B.hot.list.find((q) => q.name === MOD[id]);
   results.push(`\n[${id}]`);
-  const rk = l?.stats?.roomkit;
+  const rk = l?.stats?.roomkit?.parts?.[id] ?? l?.stats?.roomkit,
+    it = rk?.interior ?? l?.interior,
+    nLights = rk?.lights ?? l?.lights.length;
   if (!rk?.prep) {
     bad(`${id}: no room-kit stats (module not wired)`);
     continue;
@@ -289,8 +303,8 @@ for (const id of IDS) {
     );
   }
   check(
-    l.lights.length <= 2 && l.lights.every((q) => !q.castShadow),
-    `${l.lights.length} light descriptors (<= 2), no shadow casters`,
+    nLights <= 2 && l.lights.every((q) => !q.castShadow),
+    `${nLights} light descriptors (<= 2), no shadow casters`,
   );
 
   // interior build: draws, tris, textures, slices
@@ -298,7 +312,7 @@ for (const id of IDS) {
   globalThis.__ftPlanSlice = 0;
   globalThis.__ftPlanTrace = [];
   const t0 = performance.now(),
-    pr = l.interior.build(),
+    pr = it.build(),
     sync = performance.now() - t0,
     r = await pr,
     ms = performance.now() - t0,

@@ -98,7 +98,9 @@ export function roomkit(K, L, o = {}) {
      * keeps off them). opts.auto: no facade hooks were used (K may be null): the plan's exits are the entrances, the
      * module's solids/boxes inside the shell are dropped (they become the covers), and the entrances are cut into the
      * module's meshes (auto.js). opts.relevel: world polygons of the module's site, levelled back to its base after every
-     * module's lift if a neighbour's pad left them 0.2 m+ lower (opts.relevelBlend, default 4 m).
+     * module's lift if a neighbour's pad left them 0.2 m+ lower (opts.relevelBlend, default 4 m). opts.hallWins: the
+     * facade's tall windows on a hall's side walls ([{ c: world [x, z] centre, w, y0, y1 (module y), arch, cols, rows }]),
+     * drawn on the hall's walls inside (prep rm.hall.wins).
      */
     finish(h, opts = {}) {
       const F = frameOf(L);
@@ -112,6 +114,7 @@ export function roomkit(K, L, o = {}) {
         opts = { ...opts, covers: [...(opts.covers || []), ...d.dropped, ...rings] };
         autoSt = { dropped: d.dropped.length };
       }
+      if (opts.hallWins) rec.hallWins = opts.hallWins;
       const P = prep(L, rec);
       const kit = (x) =>
         createInterior({
@@ -183,7 +186,11 @@ export function roomkit(K, L, o = {}) {
       const ring = L.shell[0],
         cx = ring.reduce((s, p) => s + p[0], 0) / ring.length,
         cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+      // the meshes are built at y 0 = baseY: a module whose group does not sit at baseY (covMerged's terrainAware clusters bake
+      // each building's base into the geometry, group at 0) gets the difference on the interior group
+      const meshDy = baseY - (h.group?.position?.y || 0);
       const interior = {
+        layout: L.id,
         anchor: D.toW(cx, cz),
         radius: 120,
         show: 40,
@@ -212,6 +219,7 @@ export function roomkit(K, L, o = {}) {
               tris,
               finishMs: performance.now() - tf,
             };
+            if (Math.abs(meshDy) > 1e-4) M.group.position.y = meshDy;
             built = interior.built = M.group;
             return { group: M.group };
           };
@@ -220,7 +228,9 @@ export function roomkit(K, L, o = {}) {
           return building;
         },
       };
-      h.interior = interior;
+      // a second layout on the same module (covMerged: several buildings in one module): one interior for them all
+      h.interior =
+        h.interior?.layout || h.interior?.parts ? joinInteriors(h.interior, interior) : interior;
       if (opts.auto) {
         // the entrances, cut through whatever the module drew there (sill kept: the cut starts 2 cm up). cutApertures and the
         // stoop mesh live in the group frame: terrainAware modules sit the group at baseY, so take its position off
@@ -346,30 +356,88 @@ export function roomkit(K, L, o = {}) {
       };
       const up = h.update;
       h.update = function (...a) {
-        veil.visible = !built?.visible;
+        veil.visible = !h.interior?.built?.visible;
         return up?.apply(this, a);
       };
-      h.stats = {
-        ...(h.stats || {}),
-        roomkit: {
-          colliders: out.solids.length + out.boxes.length,
-          rooms: P.rooms.length,
-          walls: P.walls.length,
-          exits: P.exits.length,
-          core: !!P.core,
-          veil: veil.children.length,
-          ...(autoSt ? { auto: autoSt } : {}),
-        },
+      const st = {
+        layout: L.id,
+        colliders: out.solids.length + out.boxes.length,
+        lights: out.lights.length,
+        rooms: P.rooms.length,
+        walls: P.walls.length,
+        exits: P.exits.length,
+        core: !!P.core,
+        veil: veil.children.length,
+        ...(autoSt ? { auto: autoSt } : {}),
       };
       // for tools/plans/check.mjs (capsule walks, reachability): the prepared layout and its frame, not serialised
-      Object.defineProperty(h.stats.roomkit, 'prep', {
+      Object.defineProperty(st, 'prep', {
         value: { P, toW: D.toW, baseY },
         enumerable: false,
       });
+      // this layout's own lazy interior (the loader keeps only the module's, which joins several layouts' interiors)
+      Object.defineProperty(st, 'interior', { value: interior, enumerable: false });
+      // several layouts: stats.roomkit is the first one's, stats.roomkit.parts every one's by layout id
+      // (a copy of the first, so the stats stay serialisable)
+      const prev = h.stats?.roomkit;
+      let rk = st;
+      if (prev?.layout) {
+        const parts = { ...(prev.parts || { [prev.layout]: prev }), [L.id]: st },
+          first = Object.values(parts)[0];
+        rk = { ...first, parts };
+        Object.defineProperty(rk, 'prep', { value: first.prep, enumerable: false });
+      }
+      h.stats = { ...(h.stats || {}), roomkit: rk };
       return h;
     },
   };
   return RK;
+}
+
+/**
+ * one lazy interior for several room-kit interiors of a module (covMerged: a cluster of buildings): build() builds the
+ * parts one after another (each in slices) into one group, each part one `floor` spanning every height, so the loader
+ * shows them together and a budget gate measures each building's plan against the per-floor budget
+ */
+function joinInteriors(a, b) {
+  const parts = [...(a.parts || [a]), b],
+    anchor = [0, 1].map((k) => parts.reduce((s, p) => s + p.anchor[k], 0) / parts.length);
+  const it = {
+    parts,
+    anchor,
+    radius: Math.max(
+      ...parts.map((p) => p.radius + Math.hypot(p.anchor[0] - anchor[0], p.anchor[1] - anchor[1])),
+    ),
+    show: Math.max(...parts.map((p) => p.show)),
+    see: Math.max(...parts.map((p) => p.see)),
+    entrances: parts.flatMap((p) => p.entrances),
+    warm: parts.map((p) => p.warm),
+    build: () => {
+      if (it.building) return it.building;
+      it.building = parts
+        .reduce(
+          (q, p) => q.then((rs) => Promise.resolve(p.build()).then((r) => [...rs, r])),
+          Promise.resolve([]),
+        )
+        .then((rs) => {
+          const g = new Group();
+          g.name = `${parts.map((p) => p.layout).join('+')}-interior`;
+          for (const r of rs) g.add(r.group);
+          const sub = rs.map((r) => r.group.userData.roomkit);
+          g.userData.tris = sub.reduce((s, q) => s + q.tris, 0);
+          g.userData.roomkit = {
+            draws: sub.reduce((s, q) => s + q.draws, 0),
+            tris: g.userData.tris,
+            finishMs: Math.max(...sub.map((q) => q.finishMs)),
+            parts: sub,
+          };
+          it.built = g;
+          return { group: g, floors: rs.map((r) => ({ y0: -1000, y1: 1000, group: r.group })) };
+        });
+      return it.building;
+    },
+  };
+  return it;
 }
 
 /** a simple ring ([[x, z]...], either winding) pushed out by d (mitred, mitres capped at 3 d) */

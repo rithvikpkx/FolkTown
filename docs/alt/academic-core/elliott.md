@@ -145,6 +145,9 @@ caught in the +6° aisle at local (32.4, 40.0). With `colfix=0`, the scratch cap
 W stairs → 1H01 → bridge bay → passage 4 → radial aisle → forestage stair → stage → NW side aisle → passage 1 → E stairs →
 out), and the 6 wall pushes hold.
 
+Gates: STRICT interior-budget ok (29 draws, 0 shadow, 47,295 tris, 8 lights, 6/7 own tex, build in ~3 ms slices, worst
+3.5 ms); inside ~90 fps; approach 0 frames over 50 ms.
+
 Shots: `elliott-int-{porch,vestibule,gh01-w,stair-w,1h01,house-rear,house-side,house-mid,house-front,stage,air-ne}.jpg`.
 Photo side by sides: `elliott-int-sbs-{gh01,stair,house,stage}.jpg`.
 

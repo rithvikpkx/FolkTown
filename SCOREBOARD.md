@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 27 in progress · 0 regressed · 827 open
+**0 / 880 VERIFIED** · 26 merged · 30 in progress · 0 regressed · 824 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -126,11 +126,11 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-020 | P0 | Hit volumes and headshots | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-021 | P0 | Fall damage | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-022 | P1 | Explosion damage | OPEN |  | 2026-12-07 |  |
-| V-GAME-023 | P0 | Kill credit and assists | OPEN |  | 2026-12-07 |  |
-| V-GAME-024 | P0 | Elimination causes | OPEN |  | 2026-12-07 |  |
+| V-GAME-023 | P0 | Kill credit and assists | IN_PROGRESS | T-0025 | 2026-12-07 |  |
+| V-GAME-024 | P0 | Elimination causes | IN_PROGRESS | T-0025 | 2026-12-07 |  |
 | V-GAME-025 | P1 | Friendly fire | OPEN |  | 2026-12-07 |  |
 | V-GAME-026 | P0 | Death presentation | OPEN |  | 2026-12-07 |  |
-| V-GAME-027 | P0 | Respawn and spawn protection | OPEN |  | 2026-12-07 |  |
+| V-GAME-027 | P0 | Respawn and spawn protection | IN_PROGRESS | T-0025 | 2026-12-07 |  |
 | V-GAME-028 | P2 | Spawn choice in team modes | OPEN |  | 2026-12-07 |  |
 | V-GAME-029 | P1 | Consumables | OPEN |  | 2026-12-07 |  |
 | V-GAME-030 | P0 | Hit markers | OPEN |  | 2026-12-07 |  |

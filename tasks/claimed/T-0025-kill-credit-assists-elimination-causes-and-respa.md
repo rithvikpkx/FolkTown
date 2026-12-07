@@ -7,9 +7,9 @@ vision: [V-GAME-023, V-GAME-024, V-GAME-027]
 needs_gpu: false
 touches: [packages/sim/src/saltline/match.ts, packages/sim/test/saltline/match.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T09:58:17Z
+heartbeat: 2026-12-07T09:58:17Z
 attempts: 0
 branch: 
 sha: 
@@ -51,3 +51,6 @@ In `packages/sim/src/saltline/match.ts` and `packages/sim/test/saltline/match.te
   - `[cpu]` (`V-GAME-024`) Produces one death of every cause type (`weapon`, `headshot`, `explosion`, `melee`, `fall`, `zone`, `rescue`, `vehicle`, `self`, `team_kill`) and verifies each appears with the expected cause & icon id in the kill-feed event stream.
   - `[cpu]` (`V-GAME-027`) Across `1,000` simulated respawns in a 16-player FFA, `>= 95%` of spawns have no enemy within `25 m` and `0` spawns have an enemy with clear line of sight; a protected player who fires (or aims/throws) at `0.5 s` loses protection on that tick and takes damage normally.
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/sim/src/saltline/match.ts packages/sim/test/saltline/match.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T09:58:17Z ft-worker-2: claimed

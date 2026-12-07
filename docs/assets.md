@@ -429,6 +429,8 @@ Per-team asset lists, copied from each team report in `docs/alt/`. Anything mark
 | Elliott curtain velour `hifi/elliott/velour.jpg` (red-toned) | https://polyhaven.com/a/velour_velvet | Poly Haven | CC0 |
 | Elliott interior fluting, seat fabric, Deco inlay, EXIT signs (canvas) | generated in code | FolkTown | n/a |
 | Elliott reference photos (not shipped) `reference/alt/elliott/` | `reference/alt/elliott/sources.txt` | various | needs-clearance unless listed |
+| Elliott plan-based interior (2026-12): lobby marble = `hifi/univ/marble.jpg` tinted rose, terrazzo/planks reused; acoustic tile, signs, beams (canvas) | as above / generated in code | as above / FolkTown | CC0 / n/a |
+| Elliott interior reference photos (not shipped) `reference/hifi-v2/interiors/elliott/photo-*.jpg` (6) | Flickr, listed in `reference/hifi-v2/interiors/elliott/sources.txt` | gaylordd | CC BY 2.0 (credit required) |
 | University Hall interior marble `hifi/univ/marble.jpg` | https://ambientcg.com/view?id=Marble012 | ambientCG (Lennart Demes) | CC0 |
 | University Hall interior oak `hifi/univ/oak.jpg` | https://polyhaven.com/a/oak_veneer_01 | Poly Haven | CC0 |
 | University Hall interior carpet, iron filigree alpha, screen, EXIT signs (canvas) | generated in code | FolkTown | n/a |

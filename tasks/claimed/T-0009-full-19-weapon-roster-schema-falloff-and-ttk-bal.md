@@ -7,9 +7,9 @@ vision: [V-WPN-001, V-WPN-008, V-WPN-009, V-WPN-018, V-WPN-029]
 needs_gpu: false
 touches: [packages/saltline/src/weapons/weapons.json, packages/saltline/src/weapons/roster.js, packages/saltline/src/weapons/roster.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T08:13:59Z
+heartbeat: 2026-12-07T08:13:59Z
 attempts: 0
 branch: 
 sha: 
@@ -68,3 +68,6 @@ Define the complete 19-weapon roster, linear damage-falloff curves, and time-to-
 ## Out of scope
 
 - 3D GLB weapon model authoring for new guns (separate asset tasks).
+
+## Notes / handoff
+- 2026-12-07T08:13:59Z ft-worker-2: claimed

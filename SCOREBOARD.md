@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 5 in progress · 0 regressed · 849 open
+**0 / 880 VERIFIED** · 26 merged · 10 in progress · 0 regressed · 844 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -814,15 +814,15 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-VEH-054 | P1 | Simulation cost | OPEN |  | 2026-12-07 |  |
 | V-VEH-055 | P1 | Memory and loading | OPEN |  | 2026-12-07 |  |
 | V-VEH-056 | P1 | Free Roam vehicles: unarmed and unharmed | OPEN |  | 2026-12-07 |  |
-| V-WPN-001 | P0 | Weapon roster | OPEN |  | 2026-12-07 |  |
+| V-WPN-001 | P0 | Weapon roster | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-002 | P0 | Loadouts | OPEN |  | 2026-12-07 |  |
 | V-WPN-003 | P0 | Switching weapons | OPEN |  | 2026-12-07 |  |
 | V-WPN-004 | P0 | Reloading | OPEN |  | 2026-12-07 |  |
 | V-WPN-005 | P0 | Spread | OPEN |  | 2026-12-07 |  |
 | V-WPN-006 | P0 | Recoil | OPEN |  | 2026-12-07 |  |
 | V-WPN-007 | P0 | Aiming and optics | OPEN |  | 2026-12-07 |  |
-| V-WPN-008 | P0 | Damage falloff and range | OPEN |  | 2026-12-07 |  |
-| V-WPN-009 | P0 | Time-to-kill bands | OPEN |  | 2026-12-07 |  |
+| V-WPN-008 | P0 | Damage falloff and range | IN_PROGRESS | T-0009 | 2026-12-07 |  |
+| V-WPN-009 | P0 | Time-to-kill bands | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-010 | P0 | Hitscan and projectiles | OPEN |  | 2026-12-07 |  |
 | V-WPN-011 | P1 | Penetration | OPEN |  | 2026-12-07 |  |
 | V-WPN-012 | P1 | Dropped weapons | OPEN |  | 2026-12-07 |  |
@@ -831,7 +831,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-WPN-015 | P0 | Weapon models and animations | OPEN |  | 2026-12-07 |  |
 | V-WPN-016 | P1 | Weapon sound | OPEN |  | 2026-12-07 |  |
 | V-WPN-017 | P0 | Weapon availability by mode | OPEN |  | 2026-12-07 |  |
-| V-WPN-018 | P0 | M4A1 carbine | OPEN |  | 2026-12-07 |  |
+| V-WPN-018 | P0 | M4A1 carbine | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-019 | P1 | AKM rifle | OPEN |  | 2026-12-07 |  |
 | V-WPN-020 | P1 | MP5 submachine gun | OPEN |  | 2026-12-07 |  |
 | V-WPN-021 | P1 | P90 personal defence weapon | OPEN |  | 2026-12-07 |  |
@@ -842,7 +842,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-WPN-026 | P1 | M24 bolt-action sniper rifle | OPEN |  | 2026-12-07 |  |
 | V-WPN-027 | P2 | M82 anti-materiel rifle | OPEN |  | 2026-12-07 |  |
 | V-WPN-028 | P1 | RPG-7 launcher | OPEN |  | 2026-12-07 |  |
-| V-WPN-029 | P0 | M17 sidearm | OPEN |  | 2026-12-07 |  |
+| V-WPN-029 | P0 | M17 sidearm | IN_PROGRESS | T-0009 | 2026-12-07 |  |
 | V-WPN-030 | P1 | Glock 18 machine pistol | OPEN |  | 2026-12-07 |  |
 | V-WPN-031 | P1 | S&W 686 revolver | OPEN |  | 2026-12-07 |  |
 | V-WPN-032 | P0 | Rivet hammer | OPEN |  | 2026-12-07 |  |

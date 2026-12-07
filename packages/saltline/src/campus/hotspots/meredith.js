@@ -21,6 +21,8 @@ import { canvasTex } from './lib/g7-extras-kit.js';
 import { kit } from './lib/g5-farwest-kit.js';
 import { modernMats, facade, westSite, picnic, SU, SV } from './lib/alt-dorms-w-modern.js';
 import { fernMat, ferns, leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/meredith.json';
 
 const p = [[-801.77, 100.22], [-801.78, 102.47], [-804.67, 102.48], [-804.64, 114.98], [-801.81, 114.96], [-801.84, 117.49], [-833.63, 149.72],
   [-824.27, 159.07], [-796.7, 130.86], [-771.77, 130.46], [-743.02, 158.61], [-733.85, 149.18], [-762.16, 120.99], [-762.32, 96.17],
@@ -65,6 +67,8 @@ export async function build() {
   }), { FAR: 250 }); leafyShrubs(K);
   const { B, F } = K;
   const decks = []; // walk-mode floors: {f, s0, s1, o0, o1, y(s,o)} in face frames, or world rects
+  const steps = []; // physics for the drawn porch: platform, end flights, picket rail (relative to the module base)
+  const col = (x0, z0, x1, z1, y0, y1) => steps.push({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], baseY: y0, topY: y1, surface: 'concrete', noProxy: true });
   const at = (f, x, z) => [(x - f.a[0]) * f.e[0] + (z - f.a[1]) * f.e[1], (x - f.a[0]) * f.n[0] + (z - f.a[1]) * f.n[1]];
   // thin straight tube between two 3D points (pipe rails), 4 sides
   const tube = (buf, a, b, r = 0.032) => {
@@ -179,6 +183,9 @@ export async function build() {
     ferns(B.bush, sh.filter((_, i) => i % 4 !== 1), { r: 0.75, h: 1.0, n: 12, w: 0.6 }); ferns(B.bush2, sh.filter((_, i) => i % 4 === 1), { r: 0.85, h: 1.5, n: 12, w: 0.6 });
     ferns(B.bush, sh.map(([x, z]) => [x + 0.15, z + 0.6]), { r: 0.55, h: 0.75, n: 9, w: 0.55 }); // filler between, so the bed reads as one mass
     decks.push({ rect: [x0, z0, x1, z1], y: () => h });
+    col(x0, z0, x1, z1, -0.4, h);
+    for (const [za, sd] of [[z0, -1], [z1, 1]]) for (let k = 1; k <= 5; k++) { const a = za + sd * 0.3 * (k - 1), b = za + sd * 0.3 * k; col(x0, Math.min(a, b), x1, Math.max(a, b), -0.4, h - (k * h) / 6); }
+    col(x1 - 0.14, z0, x1 - 0.06, z1, h, h + 1.08);
     for (const [za, sd] of [[z0, -1], [z1, 1]]) decks.push({ rect: [x0, Math.min(za, za + sd * run), x1, Math.max(za, za + sd * run)], y: (x, z) => Math.max(0, h - Math.ceil(Math.abs(z - za) / 0.3) * (h / 6)) });
   }
   { // "MEREDITH HALL" board on two white posts in the bed in front of the porch (m-02)
@@ -205,6 +212,7 @@ export async function build() {
     }
     return undefined;
   };
-  const h = K.finish({ solids: [P, D, TW], centre: CEN, trees: site.trees, stats: {} });
-  return { ...h, floor, view: { x: -700, z: 108 }, replaces: ['way/128488696'] };
+  const h = K.finish({ solids: [P, D, TW, ...steps], centre: CEN, trees: site.trees, stats: {} });
+  // room-kit ground floor from the plan (auto mode): the two porch storefront doors open, reached up the porch's end flights
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, floor, view: { x: -700, z: 108 }, replaces: ['way/128488696'] }, { auto: true, stoops: false });
 }

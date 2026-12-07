@@ -223,7 +223,7 @@ export function roomkit(K, L, o = {}) {
               const o = terrainOver(T, rings),
                 poke = o.max - (groundW + FY);
               built.userData.roomkit.terrainPoke = Math.round(poke * 100) / 100;
-            built.userData.roomkit.terrainPokeAt = o.at.map((v) => Math.round(v * 10) / 10);
+              built.userData.roomkit.terrainPokeAt = o.at.map((v) => Math.round(v * 10) / 10);
               if (poke > -0.02)
                 console.warn(
                   `[roomkit] ${L.id}: terrain ${poke.toFixed(2)} m above the ground floor at ${o.at.map((v) => v.toFixed(1))}`,

@@ -5,7 +5,7 @@
 // own axis frame and writes packages/saltline/src/campus/roomkit/layouts/<id>.json: wall rectangles, doorways, coarse
 // room types with their rectangles, stair rooms and plan exits, all in metres. No names, numbers, labels or areas leave
 // this script. --debug writes a PNG per building to $FT_PLAN_DEBUG (default /tmp/ft-roomkit) for checking.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -39,7 +39,12 @@ const WALL = -1,
 const args = process.argv.slice(2),
   debug = args.includes('--debug'),
   only = args.filter((a) => !a.startsWith('--'));
-const BUILDINGS = JSON.parse(readFileSync(path.join(HERE, 'buildings.json'), 'utf8')).buildings;
+// one file per building (tools/plans/buildings/<id>.json), so batches add buildings without touching each other
+const BDIR = path.join(HERE, 'buildings');
+const BUILDINGS = readdirSync(BDIR)
+  .filter((f) => f.endsWith('.json'))
+  .sort()
+  .map((f) => JSON.parse(readFileSync(path.join(BDIR, f), 'utf8')));
 
 // ------------------------------------------------------------------ registration
 /** sample points (0.5 m lattice) inside the plan's room outlines, plan metres */
@@ -453,7 +458,7 @@ function extract(B) {
   const pts = samplePlan(plan, 0.5);
   // real buildings are not drawn mirrored (peirce and stone register unmirrored with the plan's y-down axis), and a
   // footprint that is symmetric about its long axis cannot tell the mirror image apart, so the search is unmirrored
-  // unless buildings.json says "mirror": "any"
+  // unless buildings/<id>.json says "mirror": "any"
   const reg = register(pts, rings, excl, B.mirror === 'any' ? [0, 1] : [B.mirror ? 1 : 0]);
   const { th, mx, c } = reg;
   // local frame = plan axes (mirrored if needed), origin at the plan sample centroid; world = toW(local) with yaw = -th

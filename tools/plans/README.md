@@ -24,9 +24,9 @@ lobby service storage kitchen meeting lecture classroom complab lab office loung
 all in metres in the layout frame. No names, numbers, labels or areas. `roomkit.test.ts` fails if a layout gains any
 other room field or type.
 
-## buildings.json
+## buildings/<id>.json
 
-One entry per building: `id` (hotspot id), `code` (FMS code; `planDir()` maps it to the folder via
+One file per building (batches add files in parallel; `extract.mjs` reads them all): `id` (hotspot id), `code` (FMS code; `planDir()` maps it to the folder via
 `reference/floorplans/manifest.json`), `ground` (ground-floor sheet), `module`, `footprint` (the module's world rings,
 copied), `tops` (roof height per ring), `floors` (`y` finished-floor height above the module base and `ceil` clear
 height, ground first). `exclude` rings exist but do **not** use them for porticos: the module's `RK.recess` handles
@@ -70,7 +70,7 @@ return RK.finish(K.finish({ solids: [/* no footprint */] }), { covers: [FOOTPRIN
 
 Drop the module's footprint solids (the interior's skin, floor, walls and upper storeys replace them); keep yards,
 trunks and elevated pieces (K.finish drops `baseY` from solids, so push elevated ones after it). Then add the
-`buildings.json` entry, extract, and run `check.mjs` until it passes.
+`buildings/<id>.json` entry, extract, and run `check.mjs` until it passes.
 
 ## check.mjs
 

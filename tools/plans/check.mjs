@@ -7,15 +7,22 @@
 //   - capsule walks with game/mats.js moveCapsule: from 4 m outside each entrance through the door to the end of its
 //     passage; from the ground landing up every flight of the stair core to every landing (V-INT-013)
 //   - flood fill at the capsule's radius from the entrances over the ground floor: the share of plan rooms reached
-// Usage: node tools/plans/check.mjs [peirce,stone-hall,matthews] [-v]      exit 1 on a failure
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+// Usage: node tools/plans/check.mjs [id,id,...] [-v]  (default: every layout)      exit 1 on a failure
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const argv = process.argv.slice(2);
-const IDS = (argv.find((a) => !a.startsWith('-')) || 'peirce,stone-hall,matthews').split(',');
+// default: every generated layout
+const IDS = (
+  argv.find((a) => !a.startsWith('-')) ||
+  readdirSync(path.join(ROOT, 'packages/saltline/src/campus/roomkit/layouts'))
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => f.slice(0, -5))
+    .join(',')
+).split(',');
 const VERBOSE = argv.includes('-v');
 // FT_RK_POSES=<file>: also write screenshot poses (tools/alt-world-shots.mjs format) for each building
 const POSES = process.env.FT_RK_POSES ? {} : null;

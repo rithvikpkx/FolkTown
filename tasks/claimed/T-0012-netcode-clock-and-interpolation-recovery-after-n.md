@@ -7,9 +7,9 @@ vision: [V-NET-024, V-NET-027]
 needs_gpu: false
 touches: [packages/netcode/src/clock.ts, packages/netcode/src/interpolation.ts, packages/netcode/src/stats.ts, packages/netcode/test]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T08:54:45Z
+heartbeat: 2026-12-07T08:54:45Z
 attempts: 0
 branch: 
 sha: 
@@ -50,3 +50,6 @@ Implement and verify the P0 netcode clock synchronization, interpolation delay f
 ## Out of scope
 
 - Changing wire format in `packages/shared/src/net/` or server files in `packages/server/`.
+
+## Notes / handoff
+- 2026-12-07T08:54:45Z ft-worker-2: claimed

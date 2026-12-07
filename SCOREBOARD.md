@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 14 in progress · 0 regressed · 840 open
+**0 / 880 VERIFIED** · 26 merged · 16 in progress · 0 regressed · 838 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -492,10 +492,10 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-021 | P0 | Input queue and clock dilation | OPEN |  | 2026-12-07 |  |
 | V-NET-022 | P0 | Movement validated by construction | OPEN |  | 2026-12-07 |  |
 | V-NET-023 | P0 | Client prediction | OPEN |  | 2026-12-07 |  |
-| V-NET-024 | P0 | Interpolation of remote entities | OPEN |  | 2026-12-07 |  |
+| V-NET-024 | P0 | Interpolation of remote entities | IN_PROGRESS | T-0012 | 2026-12-07 |  |
 | V-NET-025 | P0 | Lag compensation | OPEN |  | 2026-12-07 |  |
 | V-NET-026 | P0 | Hit confirmation | OPEN |  | 2026-12-07 |  |
-| V-NET-027 | P0 | Clock synchronisation | OPEN |  | 2026-12-07 |  |
+| V-NET-027 | P0 | Clock synchronisation | IN_PROGRESS | T-0012 | 2026-12-07 |  |
 | V-NET-028 | P0 | Playable latency range | OPEN |  | 2026-12-07 |  |
 | V-NET-029 | P0 | Remote player presentation | OPEN |  | 2026-12-07 |  |
 | V-NET-030 | P1 | Network diagnostics overlay | OPEN |  | 2026-12-07 |  |

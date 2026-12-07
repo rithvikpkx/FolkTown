@@ -40,23 +40,30 @@ function baffleTex() {
   return ct(c);
 }
 
-function slateDoorTex(isDouble = true) {
-  // Recessed painted slate blue-grey steel dressing-room / loading bunker doors (photo 06)
-  const [c, g] = cnv(256, 256);
-  g.fillStyle = '#6d7e8d'; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = '#3f4c57'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
-  if (isDouble) {
-    g.fillStyle = '#3a4650'; g.fillRect(124, 6, 8, 244);
-    g.fillStyle = '#b4bcc2';
-    g.fillRect(96, 126, 20, 8); g.fillRect(140, 126, 20, 8);
-    g.strokeStyle = '#536270'; g.lineWidth = 4;
-    g.strokeRect(20, 22, 92, 92); g.strokeRect(144, 22, 92, 92);
-    g.strokeRect(20, 140, 92, 96); g.strokeRect(144, 140, 92, 96);
-  } else {
-    g.fillStyle = '#b4bcc2'; g.fillRect(198, 126, 24, 8);
-    g.strokeStyle = '#536270'; g.lineWidth = 4;
-    g.strokeRect(26, 22, 204, 92); g.strokeRect(26, 140, 204, 96);
-  }
+function slateDoorAtlasTex() {
+  // Left half [0..0.5]: double door; right half [0.5..1]: single door (1 draw instead of 2)
+  const [c, g] = cnv(512, 256);
+  const paintDoor = (ox, isDouble) => {
+    g.save();
+    g.translate(ox, 0);
+    g.fillStyle = '#6d7e8d'; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#3f4c57'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
+    if (isDouble) {
+      g.fillStyle = '#3a4650'; g.fillRect(124, 6, 8, 244);
+      g.fillStyle = '#b4bcc2';
+      g.fillRect(96, 126, 20, 8); g.fillRect(140, 126, 20, 8);
+      g.strokeStyle = '#536270'; g.lineWidth = 4;
+      g.strokeRect(20, 22, 92, 92); g.strokeRect(144, 22, 92, 92);
+      g.strokeRect(20, 140, 92, 96); g.strokeRect(144, 140, 92, 96);
+    } else {
+      g.fillStyle = '#b4bcc2'; g.fillRect(198, 126, 24, 8);
+      g.strokeStyle = '#536270'; g.lineWidth = 4;
+      g.strokeRect(26, 22, 204, 92); g.strokeRect(26, 140, 204, 96);
+    }
+    g.restore();
+  };
+  paintDoor(0, true);
+  paintDoor(256, false);
   return ct(c);
 }
 
@@ -96,8 +103,7 @@ export async function build(G = {}, zone = {}) {
     baffle: std({ map: baffleTex(), roughness: 0.82, metalness: 0.15 }),
     iron: std({ color: 0x18191b, roughness: 0.45, metalness: 0.65 }),
     foot: std({ color: 0x5c5d61, roughness: 0.84 }),
-    doorDbl: std({ map: slateDoorTex(true), roughness: 0.48, metalness: 0.35 }),
-    doorSgl: std({ map: slateDoorTex(false), roughness: 0.48, metalness: 0.35 }),
+    doorAtlas: std({ map: slateDoorAtlasTex(), roughness: 0.48, metalness: 0.35 }),
     reveal: std({ color: 0x8e8a80, roughness: 0.92 }),
     plaque: std({ map: bronzePlaqueTex(), roughness: 0.5, metalness: 0.55 }),
     wood: std({ color: 0x7b5636, roughness: 0.78 }),
@@ -152,14 +158,15 @@ export async function build(G = {}, zone = {}) {
       { s0: mid - 6.6, s1: mid - 5.62, h0: 0.05, h1: 2.2, d: 0.48, frame: 0.1, sill: false },
       { s0: mid + 5.62, s1: mid + 6.6, h0: 0.05, h1: 2.2, d: 0.48, frame: 0.1, sill: false },
     ];
-    // Draw fieldstone SE bunker facade with recessed openings
-    wallHoles({ wall: B.stone, reveal: B.reveal, glass: B.doorDbl, stone: B.cap, void: B.doorDbl }, Fse, 0, L, -1.8, BUNKER_H, [dblHole], { k: 1 / 1.6 });
+    // Draw fieldstone SE bunker facade with recessed openings (frame only; door panels mapped into doorAtlas)
+    wallHoles({ wall: B.stone, reveal: B.reveal, glass: B.doorAtlas, stone: B.cap, void: B.reveal }, Fse, 0, L, -1.8, BUNKER_H, [{ ...dblHole, glass: false }], { k: 1 / 1.6 });
+    fq(B.doorAtlas, Fse, dblHole.s0, dblHole.s1, dblHole.h0, dblHole.h1, -dblHole.d + 0.03, 1, [[0, 0], [0.5, 0], [0.5, 1], [0, 1]]);
     // Overlay single slate-blue steel dressing-room doors cleanly inside their reveals
     for (const sh of sglHoles) {
       B.reveal.q(Fse.P(sh.s0, sh.h0, 0), Fse.P(sh.s0, sh.h0, -sh.d), Fse.P(sh.s0, sh.h1, -sh.d), Fse.P(sh.s0, sh.h1, 0), 2, 2);
       B.reveal.q(Fse.P(sh.s1, sh.h0, -sh.d), Fse.P(sh.s1, sh.h0, 0), Fse.P(sh.s1, sh.h1, 0), Fse.P(sh.s1, sh.h1, -sh.d), 2, 2);
       B.reveal.q(Fse.P(sh.s1, sh.h1, 0), Fse.P(sh.s0, sh.h1, 0), Fse.P(sh.s0, sh.h1, -sh.d), Fse.P(sh.s1, sh.h1, -sh.d), 2, 2);
-      fq(B.doorSgl, Fse, sh.s0, sh.s1, sh.h0, sh.h1, -sh.d + 0.03, 1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      fq(B.doorAtlas, Fse, sh.s0, sh.s1, sh.h0, sh.h1, -sh.d + 0.03, 1, [[0.5, 0], [1, 0], [1, 1], [0.5, 1]]);
       fband(B.cap, Fse, sh.s0 - 0.1, sh.s1 + 0.1, sh.h1, sh.h1 + 0.14, 0, 0.08, 1);
     }
     // Limestone coping slab + black pipe safety rail along bunker roof edge
@@ -355,7 +362,39 @@ export async function build(G = {}, zone = {}) {
   near.add(shM);
 
   let tris = 0;
-  for (const b of Object.values(B)) if (b.tris) { near.add(b.mesh()); tris += b.tris; }
+  // Pack untextured matte concrete/stone/wood and light architectural steles/soffits into vertex-colored meshes
+  const packedKeys = new Set();
+  const packGroup = (keys, opts, cast = true) => {
+    const active = keys.filter((k) => B[k]?.tris);
+    if (!active.length) return;
+    const out = new Buf(std({ color: 0xffffff, vertexColors: true, ...opts }), true);
+    for (const k of active) {
+      packedKeys.add(k);
+      const src = B[k], col = src.mat.color;
+      const vCount = src.p.length / 3;
+      out.p.push(...src.p);
+      out.n.push(...src.n);
+      out.uv.push(...src.uv);
+      for (let i = 0; i < vCount; i++) out.c.push(col.r, col.g, col.b);
+      out.tris += src.tris;
+    }
+    const m = out.mesh();
+    m.castShadow = cast;
+    near.add(m);
+    tris += out.tris;
+  };
+  packGroup(['conc', 'deck', 'dark', 'roofTop', 'foot', 'reveal', 'wood'], { roughness: 0.85 });
+  packGroup(['cap', 'fascia', 'dish', 'stele'], { roughness: 0.65, emissive: 0x22221e });
+  packGroup(['corten', 'iron'], { roughness: 0.62, metalness: 0.42 });
+
+  const noShadowKeys = new Set(['grass', 'light', 'plaque']);
+  for (const [k, b] of Object.entries(B)) {
+    if (packedKeys.has(k) || !b.tris) continue;
+    const m = b.mesh();
+    if (noShadowKeys.has(k)) m.castShadow = false;
+    near.add(m);
+    tris += b.tris;
+  }
   tris += shrubs.length * (shG.attributes.position.count / 3);
 
   // ---------- 7. Far LOD ----------

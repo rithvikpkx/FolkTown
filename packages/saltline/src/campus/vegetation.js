@@ -400,6 +400,17 @@ export async function loadContextTrees(zone, have, opts = {}) {
   return out;
 }
 
+const MED_TREE_SPECIES = {
+  oak: { clusters: 26 },
+  maple: { clusters: 28 },
+  mapleA: { clusters: 28 },
+  locust: { clusters: 22 },
+  locustA: { clusters: 22 },
+  linden: { clusters: 26 },
+  pear: { clusters: 18 },
+  spruce: { clusters: 22 },
+};
+
 /** Returns a Group with update(camera). Trees come from zone.trees, else zone.props (trunk cylinders in purdue-mall.json).
  *  opts.terrain plants each tree at terrain.heightAt(x, z) unless the tree already carries a world y. */
 export function buildTrees(zone, opts = {}) {
@@ -409,33 +420,45 @@ export function buildTrees(zone, opts = {}) {
     const SG = TR ? shadeGround(TR) : null;
     if (TR) setShadeGround(SG); // far tree ground shades draped on the terrain
     const src = zone.trees?.length ? 'trees' : 'props';
-    const g = buildWalkTrees(TR ? { ...zone, [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) } : zone);
+    const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+    const qTier = qs ? qs.get('q') : null;
+    const trimMed = !vegMode.walk && qs?.get('bake') !== '1' && (!qTier || qTier === 'medium' || qTier === 'low');
+    const speciesOv = trimMed ? { ...MED_TREE_SPECIES, ...(zone.species || {}) } : zone.species;
+    const g = buildWalkTrees(
+      TR
+        ? { ...zone, ...(speciesOv ? { species: speciesOv } : {}), [src]: (zone[src] ?? []).map((t) => ({ ...t, y: yAt(t) })) }
+        : speciesOv
+          ? { ...zone, species: speciesOv }
+          : zone,
+    );
+    const pending = [];
     if (TR && opts.context !== false) {
-      loadContextTrees(zone, zone[src] ?? [], opts).then((list) => {
+      pending.push(loadContextTrees(zone, zone[src] ?? [], opts).then((list) => {
         const ctx = list.map((t) => ({ ...t, y: yAt(t) }));
         g.addTrees(ctx);
         // forest floor: leaf-litter patches under the woods and litter shoulders on woodland trails (team context, env/ctx-forest.js)
-        if (!/[?&]floor=0/.test(location.search)) import('./env/ctx-forest.js').then((F) => {
+        if (!/[?&]floor=0/.test(location.search)) return import('./env/ctx-forest.js').then((F) => {
           const fl = F.buildForest(zone, ctx, { terrain: TR, ground: SG, covers: opts.covers, y0: zone.ground?.heights?.[0] ?? 0 });
           g.add(fl); const up = g.update; g.update = (camera) => { up(camera); fl.update(camera); };
           addNoGrassDiscs(F.forestNoGrass(ctx));
           if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).forest = fl.stats;
         }).catch((e) => console.error('[veg] forest floor', e));
-      }).catch((e) => console.warn('[veg] context trees', e));
+      }).catch((e) => console.warn('[veg] context trees', e)));
       addNoGrassPaths(zone);
       // landscape furniture (fences, hedges, walls, golf flags, field goals/nets, playgrounds, towers): team context, ctx-landscape.js
-      if (!/[?&]land=0/.test(location.search)) import('./env/ctx-landscape.js').then((L) => L.buildLandscape(zone, { terrain: TR, covers: opts.covers, y0 })).then((land) => {
+      if (!/[?&]land=0/.test(location.search)) pending.push(import('./env/ctx-landscape.js').then((L) => L.buildLandscape(zone, { terrain: TR, covers: opts.covers, y0 })).then((land) => {
         g.add(land); const up = g.update; g.update = (camera) => { up(camera); land.update(camera); }; g.land = land.stats;
-      }).catch((e) => console.error('[veg] landscape', e));
+      }).catch((e) => console.error('[veg] landscape', e)));
       // standing crops on the farmland areas (corn / soybeans, late summer): team context, env/ctx-farm.js
-      import('./env/ctx-farm.js').then((F) => F.buildFarms(zone, { terrain: TR, covers: opts.covers, y0 })).then((farm) => {
+      pending.push(import('./env/ctx-farm.js').then((F) => F.buildFarms(zone, { terrain: TR, covers: opts.covers, y0 })).then((farm) => {
         g.add(farm); if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).farm = farm.stats;
-      }).catch((e) => console.error('[veg] farms', e));
+      }).catch((e) => console.error('[veg] farms', e)));
       // far layer east of the ring (low-detail West Lafayette and Lafayette on the horizon apron): team context, env/ctx-far.js
-      if (zone.ring && !/[?&]far=0/.test(location.search)) import('./env/ctx-far.js').then((F) => F.buildFar(zone, { terrain: TR, trees: g })).then((far) => {
+      if (zone.ring && !/[?&]far=0/.test(location.search)) pending.push(import('./env/ctx-far.js').then((F) => F.buildFar(zone, { terrain: TR, trees: g })).then((far) => {
         g.add(far); g.far = far.stats; if (typeof window !== 'undefined') (window.__ctx = window.__ctx || {}).far = far.stats;
-      }).catch((e) => console.error('[veg] far layer', e));
+      }).catch((e) => console.error('[veg] far layer', e)));
     }
+    g.ready = Promise.allSettled(pending);
     return g;
   }
   const src = zone.trees?.length ? zone.trees : zone.props ?? [];
@@ -494,5 +517,6 @@ export function buildTrees(zone, opts = {}) {
     }
     g.stats.near = a; g.stats.mid = b; g.stats.far = c;
   };
+  g.ready = Promise.resolve([]);
   return g;
 }

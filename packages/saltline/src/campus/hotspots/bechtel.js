@@ -1,7 +1,7 @@
 // Bechtel Innovation Design Center (Purdue BIDC, OSM way/693623661, ArcGIS #767, Shive-Hattery 2017)
 // Flagship #4: 360° high-fidelity exterior + seamless walk-in 2-story High Bay Makerspace & 2nd-floor Design Studio mezzanine.
 // build(G, zone) -> { id, replaces, footprints, clear, group, solids, boxes, interiorBoxes, lights, navOpen, stats, update }.
-import { DoubleSide, MeshStandardMaterial } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
 // alt/academic-eng round pass: own kit copy (photo-matched silver seam panels, horizontal-rib corrugated screen, red-brown
 // running-bond brick with normal maps), full-width S light shelves, stair glass only on the SE brick return, better far LOD.
 import { Kit, materials, brickRunTex, seamPanelTex, corrugTex } from './lib/alt-academic-eng-west-kit.js';
@@ -48,12 +48,12 @@ export async function build(G = {}, zone = {}) {
     glassStair: stairGlass,
     glassSlot: slotGlass,
     woodPier: new MeshStandardMaterial({ side: DoubleSide, color: 0xb67e46, roughness: 0.65 }),
-    duct: new MeshStandardMaterial({ side: DoubleSide, color: 0xc2c6ca, metalness: 0.65, roughness: 0.32 }),
     charcoal: new MeshStandardMaterial({ side: DoubleSide, color: 0x2b2f34, metalness: 0.32, roughness: 0.55 }),
     galv: new MeshStandardMaterial({ side: DoubleSide, color: 0xaab0b6, metalness: 0.62, roughness: 0.38 }),
-    screenDark: new MeshStandardMaterial({ side: DoubleSide, color: 0x16191e, roughness: 0.4, metalness: 0.3 }),
     screenGlow: new MeshStandardMaterial({ side: DoubleSide, color: 0x9be2f5, emissive: 0x2a88a8, emissiveIntensity: 1.4, roughness: 0.3 }),
   });
+  M.duct = M.galv;
+  M.screenDark = M.charcoal;
   M.panelBig.userData.campusProbe = true;
   M.corrugated.userData.campusProbe = true;
   M.fasc.userData.campusProbe = true;
@@ -429,7 +429,7 @@ export async function build(G = {}, zone = {}) {
   k.flat('mulch', [S.P(7.5, 0, 0.05), S.P(29.8, 0, 0.05), S.P(29.8, 0, 1.55), S.P(7.5, 0, 1.55)].map((p) => [p[0], p[2]]), 0.025, 0.3);
   for (let s = 8.1; s < 29.3; s += 0.85) {
     const p = S.P(s, 0, 0.8 + Math.sin(s * 2.7) * 0.26);
-    k.tuft(p[0], p[2], 0.42, s % 3 < 1.5 ? 0.78 : 0.62, s % 5 < 2 ? 'grassGreen' : 'grass');
+    k.tuft(p[0], p[2], 0.42, s % 3 < 1.5 ? 0.78 : 0.62, 'grass');
   }
   // SE corner bed + blue-light emergency phone & yellow fire hydrant (photo 05)
   k.flat('mulch', [[-386.6, -10.6], [-382.2, -10.6], [-382.2, -8.8], [-386.6, -8.8]], 0.025, 0.3);
@@ -456,28 +456,30 @@ export async function build(G = {}, zone = {}) {
   // ================================================================
   // 7. SEAMLESS WALK-IN INTERIOR (High Bay Makerspace + 2nd-Floor Mezzanine)
   // ================================================================
+  const localLightWarm = new MeshStandardMaterial({ side: DoubleSide, color: 0xfff8ea, emissive: 0xffecd0, emissiveIntensity: 2.0, roughness: 0.3 });
+  const intMats = {
+    ceiling: new MeshStandardMaterial({ side: DoubleSide, color: 0xf3ead8, emissive: 0x9a7448, emissiveIntensity: 0.85, roughness: 0.9 }), // lit soffits read warm through the glass
+    floor: new MeshStandardMaterial({ side: DoubleSide, color: 0xb9bdbc, emissive: 0x2c2820, roughness: 0.38, metalness: 0.05 }), // sealed grey epoxy concrete
+    carpet: new MeshStandardMaterial({ side: DoubleSide, color: 0x4b4f56, roughness: 0.94 }), // studio flecked charcoal carpet
+    wall: new MeshStandardMaterial({ side: DoubleSide, color: 0xe8eaec, emissive: 0x4a4236, roughness: 0.88 }), // faked lit interior: no live lights reach it
+    teal: new MeshStandardMaterial({ side: DoubleSide, color: 0x0c8fa3, emissive: 0x06505c, roughness: 0.82 }), // signature teal acoustic CMU / vestibule accent
+    oak: new MeshStandardMaterial({ side: DoubleSide, color: 0xb47f47, emissive: 0x4a2a10, roughness: 0.65 }), // reclaimed oak portal cladding
+    steel: new MeshStandardMaterial({ side: DoubleSide, color: 0x484f56, metalness: 0.62, roughness: 0.44 }), // raw hot-rolled steel columns
+    crane: new MeshStandardMaterial({ side: DoubleSide, color: 0xeab818, metalness: 0.45, roughness: 0.36 }), // iconic safety-yellow gantry crane
+    duct: new MeshStandardMaterial({ side: DoubleSide, color: 0xc2c6ca, metalness: 0.65, roughness: 0.32 }), // exposed galvanized spiral HVAC
+    cloud: new MeshStandardMaterial({ side: DoubleSide, color: 0xeaecee, roughness: 0.85 }), // circular dropped white acoustic clouds
+    truss: new MeshStandardMaterial({ side: DoubleSide, color: 0xe3e5e7, metalness: 0.35, roughness: 0.5 }), // white exposed bar joists
+    cncWhite: new MeshStandardMaterial({ side: DoubleSide, color: 0xe4e6e8, metalness: 0.25, roughness: 0.42 }),
+    cncRed: new MeshStandardMaterial({ side: DoubleSide, color: 0xb82622, metalness: 0.25, roughness: 0.45 }),
+    toolBlue: new MeshStandardMaterial({ side: DoubleSide, color: 0x24568a, metalness: 0.45, roughness: 0.4 }),
+    magenta: new MeshStandardMaterial({ side: DoubleSide, color: 0x9b2d64, roughness: 0.9 }), // 2nd-floor studio accent seating
+    glass: clearGlass,
+    lightWarm: localLightWarm,
+    light: localLightWarm,
+  };
   const K = createInterior({
     baseY: 0, origin: [0, 0], yaw: 0, name: 'bechtel_interior',
-    materials: {
-      ceiling: new MeshStandardMaterial({ side: DoubleSide, color: 0xf3ead8, emissive: 0x9a7448, emissiveIntensity: 0.85, roughness: 0.9 }), // lit soffits read warm through the glass
-      floor: new MeshStandardMaterial({ side: DoubleSide, color: 0xb9bdbc, emissive: 0x2c2820, roughness: 0.38, metalness: 0.05 }), // sealed grey epoxy concrete
-      carpet: new MeshStandardMaterial({ side: DoubleSide, color: 0x4b4f56, roughness: 0.94 }), // studio flecked charcoal carpet
-      wall: new MeshStandardMaterial({ side: DoubleSide, color: 0xe8eaec, emissive: 0x4a4236, roughness: 0.88 }), // faked lit interior: no live lights reach it
-      teal: new MeshStandardMaterial({ side: DoubleSide, color: 0x0c8fa3, emissive: 0x06505c, roughness: 0.82 }), // signature teal acoustic CMU / vestibule accent
-      oak: new MeshStandardMaterial({ side: DoubleSide, color: 0xb47f47, emissive: 0x4a2a10, roughness: 0.65 }), // reclaimed oak portal cladding
-      steel: new MeshStandardMaterial({ side: DoubleSide, color: 0x484f56, metalness: 0.62, roughness: 0.44 }), // raw hot-rolled steel columns
-      crane: new MeshStandardMaterial({ side: DoubleSide, color: 0xeab818, metalness: 0.45, roughness: 0.36 }), // iconic safety-yellow gantry crane
-      duct: new MeshStandardMaterial({ side: DoubleSide, color: 0xc2c6ca, metalness: 0.65, roughness: 0.32 }), // exposed galvanized spiral HVAC
-      cloud: new MeshStandardMaterial({ side: DoubleSide, color: 0xeaecee, roughness: 0.85 }), // circular dropped white acoustic clouds
-      truss: new MeshStandardMaterial({ side: DoubleSide, color: 0xe3e5e7, metalness: 0.35, roughness: 0.5 }), // white exposed bar joists
-      cncWhite: new MeshStandardMaterial({ side: DoubleSide, color: 0xe4e6e8, metalness: 0.25, roughness: 0.42 }),
-      cncRed: new MeshStandardMaterial({ side: DoubleSide, color: 0xb82622, metalness: 0.25, roughness: 0.45 }),
-      toolBlue: new MeshStandardMaterial({ side: DoubleSide, color: 0x24568a, metalness: 0.45, roughness: 0.4 }),
-      magenta: new MeshStandardMaterial({ side: DoubleSide, color: 0x9b2d64, roughness: 0.9 }), // 2nd-floor studio accent seating
-      glass: clearGlass,
-      light: new MeshStandardMaterial({ side: DoubleSide, color: 0xffffff, emissive: 0xf6f9ff, emissiveIntensity: 2.2, roughness: 0.3 }),
-      lightWarm: new MeshStandardMaterial({ side: DoubleSide, color: 0xfff8ea, emissive: 0xffecd0, emissiveIntensity: 2.0, roughness: 0.3 }),
-    },
+    materials: intMats,
   });
 
   // Shell layer (K.shell, always drawn with the near LOD): everything seen through the storefronts, the showcase curtain
@@ -854,7 +856,61 @@ export async function build(G = {}, zone = {}) {
   const trees = buildWalkTrees({ trees: [[-408.6, -6.9], [-393.0, -6.9], [-421.6, -18.0], [-421.6, -31.0]].map(([x, z], i) => ({ x, z, sp: i < 2 ? 'locust' : 'linden', scale: 0.4 + i * 0.015 })) });
   trees.name = 'bechtel_trees';
   const fin = K.finish();
-  const { group, near, tris, trisFar, draws, drawsFar } = k.finish(ID, [-400, -26], 250, (cam) => trees.update?.(cam));
+  const packPlainMeshes = (parent, matSet, matOpts, castShadow) => {
+    const pick = parent.children.filter(
+      (m) => m.isMesh && matSet.has(m.material) && m.geometry && !m.geometry.index && m.geometry.attributes.position && m.geometry.attributes.normal && m.geometry.attributes.uv && m.position.lengthSq() === 0 && m.rotation.x === 0 && m.rotation.y === 0 && m.rotation.z === 0,
+    );
+    if (pick.length < 2) return;
+    let total = 0;
+    for (const m of pick) total += m.geometry.attributes.position.count;
+    const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), uv = new Float32Array(total * 2), col = new Float32Array(total * 3);
+    let vo = 0;
+    for (const m of pick) {
+      const g = m.geometry, n = g.attributes.position.count, c = m.material.color;
+      pos.set(g.attributes.position.array, vo * 3);
+      nrm.set(g.attributes.normal.array, vo * 3);
+      uv.set(g.attributes.uv.array, vo * 2);
+      const srcCol = g.attributes.color?.array;
+      for (let i = 0; i < n; i++) {
+        const k = (vo + i) * 3;
+        col[k] = srcCol ? srcCol[i * 3] * c.r : c.r;
+        col[k + 1] = srcCol ? srcCol[i * 3 + 1] * c.g : c.g;
+        col[k + 2] = srcCol ? srcCol[i * 3 + 2] * c.b : c.b;
+      }
+      vo += n;
+      parent.remove(m);
+      g.dispose();
+    }
+    const mg = new BufferGeometry();
+    mg.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    mg.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
+    mg.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    mg.setAttribute('color', new Float32BufferAttribute(col, 3));
+    mg.computeBoundingSphere();
+    const mm = new Mesh(mg, new MeshStandardMaterial({ side: DoubleSide, vertexColors: true, ...matOpts }));
+    mm.castShadow = castShadow;
+    mm.receiveShadow = true;
+    parent.add(mm);
+  };
+  // Pack untextured static material buckets & skip outdoor directional shadow casting on enclosed indoor geometry / flat decals
+  packPlainMeshes(K.shell, new Set([intMats.steel, intMats.crane, intMats.duct, intMats.truss]), { metalness: 0.5, roughness: 0.42 }, false);
+  packPlainMeshes(K.shell, new Set([intMats.carpet, intMats.cloud]), { roughness: 0.88 }, false);
+  packPlainMeshes(K.group, new Set([intMats.cncWhite, intMats.cncRed, intMats.toolBlue, intMats.steel]), { metalness: 0.35, roughness: 0.43, userData: { interior: true } }, false);
+  packPlainMeshes(K.group, new Set([intMats.oak, intMats.teal, intMats.magenta, intMats.wall]), { roughness: 0.82, emissive: 0x241c14, userData: { interior: true } }, false);
+  for (const m of K.shell.children) {
+    if (m.isMesh && m.material !== intMats.floor) m.castShadow = false;
+  }
+  for (const m of K.group.children) {
+    if (m.isMesh) m.castShadow = false;
+  }
+  const extNoShadow = new Set([M.walk, M.mulch, M.grass, M.grassGreen, M.redShrub, M.screenGlow]);
+  const { group, near, tris, trisFar, drawsFar } = k.finish(ID, [-400, -26], 250, (cam) => trees.update?.(cam));
+  packPlainMeshes(near, new Set([M.charcoal, M.dark, M.stairFrame, M.frame, M.iron]), { metalness: 0.4, roughness: 0.52 }, true);
+  packPlainMeshes(near, new Set([M.trim, M.roofFlat, M.woodPier, M.hydrant, M.wood]), { roughness: 0.8 }, true);
+  for (const m of near.children) {
+    if (m.isMesh && extNoShadow.has(m.material)) m.castShadow = false;
+  }
+  const nearDraws = near.children.filter((c) => c.isMesh).length;
   near.add(K.shell, K.group);
   group.add(trees);
 
@@ -872,7 +928,7 @@ export async function build(G = {}, zone = {}) {
     interiorBoxes: fin.interiorBoxes,
     lights: fin.lights,
     navOpen: fin.navOpen,
-    stats: { tris: tris + fin.tris, trisFar, draws: draws + K.shell.children.length + K.group.children.length, drawsFar, interiorTris: fin.tris - fin.shellTris, shellTris: fin.shellTris },
+    stats: { tris: tris + fin.tris, trisFar, draws: nearDraws + K.shell.children.length + K.group.children.length, drawsFar, interiorTris: fin.tris - fin.shellTris, shellTris: fin.shellTris },
     // loose equipment shown by the loader within 60 m, or through the SW vestibule / north roll-up door within 80 m
     interior: { group: K.group, show: 60, see: 80, entrances: [[-414.2, -8.55], [-408.75, -43.0]] },
     view: { x: VP[0], z: VP[1], yaw: Math.atan2(-(VT[0] - VP[0]), -(VT[1] - VP[1])) },

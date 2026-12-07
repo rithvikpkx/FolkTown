@@ -215,6 +215,9 @@ export function comparePoseBudgets(
       poses: {},
     };
   }
+  if (Array.isArray(measured.hotspotsFailed) && measured.hotspotsFailed.length > 0) {
+    failures.push(`hotspots failed to build: ${measured.hotspotsFailed.join(', ')}`);
+  }
 
   const expectedIds = HOTSPOT_POSES.map((p) => p.id);
   for (const id of expectedIds) {
@@ -858,7 +861,16 @@ function safeIntersectsFrustum(frustum, obj, tmpSphere) {
 function classifyWorldLayer(obj, levelRoot, hotspotGroupNames, specialRefs) {
   let cur = obj;
   let topUnderLevel = null;
+  let ctxSubLayer = null;
   while (cur.parent) {
+    if (
+      cur.name === 'ctx_far' ||
+      cur.name === 'ctx_farm' ||
+      cur.name === 'ctx_landscape' ||
+      cur.name === 'ctx_forest_floor'
+    ) {
+      ctxSubLayer = cur.name;
+    }
     if (cur.parent === levelRoot) {
       topUnderLevel = cur;
       break;
@@ -866,6 +878,7 @@ function classifyWorldLayer(obj, levelRoot, hotspotGroupNames, specialRefs) {
     cur = cur.parent;
   }
   if (!topUnderLevel) return 'sky';
+  if (ctxSubLayer) return ctxSubLayer;
   if (topUnderLevel === specialRefs.ground || topUnderLevel === specialRefs.fixProps)
     return 'ground';
   if (topUnderLevel === specialRefs.grass || topUnderLevel.name === 'campus_grass') return 'grass';
@@ -1118,6 +1131,8 @@ export async function measurePosesNode({
       roads: level.hifi.roads,
       street: level.hifi.street,
     };
+    await specialRefs.trees?.ready;
+    await new Promise((r) => setTimeout(r, 10));
 
     const measuredPoses = {};
     for (const pose of poses) {
@@ -1167,11 +1182,13 @@ export async function measurePosesNode({
         }
       }
 
-      // Sync camera probe -> level.update() -> re-sync after atmo() far/near -> drive LOD pumps twice.
+      // Sync camera probe -> settle chunked terrain/roads LODs -> level.update() -> drive LOD pumps twice.
       camProbe?.onBeforeRender?.(G.renderer, scene, camera);
       level.update();
       camera.updateMatrixWorld(true);
       camera.updateProjectionMatrix();
+      for (let i = 0; i < 4; i++) specialRefs.ground?.update?.(camera, 1e9);
+      specialRefs.roads?.update?.({ position: camera.position }, 1e9);
       camProbe?.onBeforeRender?.(G.renderer, scene, camera);
       level.update();
 
@@ -1407,6 +1424,12 @@ if (isMain) {
     : await measurePosesNode({ quiet: !args.verbose });
 
   if (args.updateBaseline) {
+    if (Array.isArray(measured.hotspotsFailed) && measured.hotspotsFailed.length > 0) {
+      console.error(
+        `Refusing to update baseline: hotspots failed to build (${measured.hotspotsFailed.join(', ')})`,
+      );
+      process.exit(1);
+    }
     const baselinePayload = {
       schemaVersion: 1,
       mode: measured.mode,

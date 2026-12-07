@@ -108,6 +108,11 @@ describe('pose-budget (V-PERF-008, V-PERF-024)', () => {
     expect(strict.failures.some((f) => f.includes('[union]') && f.includes('V-PERF-024'))).toBe(
       true,
     );
+
+    const brokenHotspot = { ...makeSyntheticBaseline(), hotspotsFailed: ['bechtel'] };
+    const brokenRes = comparePoseBudgets(brokenHotspot, makeSyntheticBaseline());
+    expect(brokenRes.ok).toBe(false);
+    expect(brokenRes.failures.some((f) => f.includes('hotspots failed to build'))).toBe(true);
   });
 
   it('runs the live 12-pose pure-Node counter against tools/pose-budget-baseline.json and catches a seeded +15% regression', () => {
@@ -115,7 +120,7 @@ describe('pose-budget (V-PERF-008, V-PERF-024)', () => {
     const baseline = JSON.parse(readFileSync(DEFAULT_BASELINE_PATH, 'utf8'));
     expect(Object.keys(baseline.poses)).toHaveLength(12);
 
-    const raw = execFileSync(process.execPath, [CLI, '--json'], {
+    const raw = execFileSync(process.execPath, [CLI, '--strict-v-perf-024', '--json'], {
       encoding: 'utf8',
       timeout: 240_000,
       maxBuffer: 32 * 1024 * 1024,
@@ -130,13 +135,18 @@ describe('pose-budget (V-PERF-008, V-PERF-024)', () => {
     });
     const parsed = JSON.parse(raw);
     expect(parsed.comparison.ok).toBe(true);
+    expect(parsed.comparison.vPerf024Warnings).toEqual([]);
     expect(parsed.measured.hotspotsFailed).toEqual([]);
 
     for (const p of HOTSPOT_POSES) {
       const poseStats = parsed.measured.poses[p.id];
       expect(poseStats, `missing measured pose ${p.id}`).toBeDefined();
       expect(poseStats.mainDraws).toBeGreaterThan(0);
+      expect(poseStats.mainDraws).toBeLessThanOrEqual(V_PERF_024_LIMITS.mainDraws);
+      expect(poseStats.shadowDraws).toBeLessThanOrEqual(V_PERF_024_LIMITS.shadowDraws);
       expect(poseStats.triangles).toBeGreaterThan(0);
+      expect(poseStats.triangles).toBeLessThanOrEqual(V_PERF_024_LIMITS.triangles);
+      expect(poseStats.maxLayerTriangles).toBeLessThanOrEqual(V_PERF_024_LIMITS.maxLayerTriangles);
       expect(poseStats.geometries).toBeGreaterThan(0);
       expect(poseStats.textures).toBeGreaterThan(0);
       expect(poseStats.programs).toBeGreaterThan(0);

@@ -7,9 +7,9 @@ vision: [V-NET-041, V-OPS-003, V-OPS-020, V-OPS-023, V-DONE-018]
 needs_gpu: false
 touches: [packages/saltline/src/net/status-ui.js, packages/saltline/src/net/status-ui.test.ts, docs/operations.md, tools/operations-doc.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T09:39:21Z
+heartbeat: 2026-12-07T09:39:21Z
 attempts: 0
 branch: 
 sha: 
@@ -63,3 +63,6 @@ Complete the close-code error card coverage (`V-NET-041`) and write the canonica
 ## Out of scope
 
 - Running `pnpm deploy:server` or touching live DanBot/Vercel configuration.
+
+## Notes / handoff
+- 2026-12-07T09:39:21Z ft-worker-1: claimed

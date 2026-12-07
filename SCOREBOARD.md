@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 22 in progress · 0 regressed · 832 open
+**0 / 880 VERIFIED** · 26 merged · 27 in progress · 0 regressed · 827 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -84,7 +84,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DONE-015 | P1 | First-time players get in alone | OPEN |  | 2026-12-07 |  |
 | V-DONE-016 | P1 | Real networks | OPEN |  | 2026-12-07 |  |
 | V-DONE-017 | P0 | All three owners sign off | OPEN |  | 2026-12-07 |  |
-| V-DONE-018 | P0 | Excluded features stay out | OPEN |  | 2026-12-07 |  |
+| V-DONE-018 | P0 | Excluded features stay out | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-DONE-019 | P1 | One rule set at release | OPEN |  | 2026-12-07 |  |
 | V-EXP-001 | P0 | Click a link and play | OPEN |  | 2026-12-07 |  |
 | V-EXP-002 | P0 | The title screen offers every way to play | IN_PROGRESS | T-0010 | 2026-12-07 |  |
@@ -509,7 +509,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-038 | P0 | Reload keeps the seat | OPEN |  | 2026-12-07 |  |
 | V-NET-039 | P0 | Server restarts and crash recovery | IN_PROGRESS | T-0011 | 2026-12-07 |  |
 | V-NET-040 | P1 | Away and idle players | OPEN |  | 2026-12-07 |  |
-| V-NET-041 | P0 | Close codes map to cards | OPEN |  | 2026-12-07 |  |
+| V-NET-041 | P0 | Close codes map to cards | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-NET-042 | P1 | Vehicles online | OPEN |  | 2026-12-07 |  |
 | V-NET-043 | P1 | Destruction online | OPEN |  | 2026-12-07 |  |
 | V-NET-044 | P1 | Weather and time of day online | OPEN |  | 2026-12-07 |  |
@@ -615,7 +615,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NPC-075 | P0 | Soak with no failures | OPEN |  | 2026-12-07 |  |
 | V-OPS-001 | P0 | Free addresses now, own domain at launch | OPEN |  | 2026-12-07 |  |
 | V-OPS-002 | P0 | Fast static delivery | OPEN |  | 2026-12-07 |  |
-| V-OPS-003 | P0 | Every game server on DanBot | OPEN |  | 2026-12-07 |  |
+| V-OPS-003 | P0 | Every game server on DanBot | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-OPS-004 | P1 | Capacity | OPEN |  | 2026-12-07 |  |
 | V-OPS-005 | P1 | Low latency from campus | OPEN |  | 2026-12-07 |  |
 | V-OPS-006 | P2 | Test servers that look after themselves | OPEN |  | 2026-12-07 |  |
@@ -632,10 +632,10 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-OPS-017 | P0 | Player data store | OPEN |  | 2026-12-07 |  |
 | V-OPS-018 | P0 | Selfie privacy | OPEN |  | 2026-12-07 |  |
 | V-OPS-019 | P1 | Reporting and moderation | OPEN |  | 2026-12-07 |  |
-| V-OPS-020 | P0 | Cost ceiling of $0 a month | OPEN |  | 2026-12-07 |  |
+| V-OPS-020 | P0 | Cost ceiling of $0 a month | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-OPS-021 | P1 | Credits and disclaimer | OPEN |  | 2026-12-07 |  |
 | V-OPS-022 | P1 | Live weather feed | OPEN |  | 2026-12-07 |  |
-| V-OPS-023 | P1 | Operations runbook | OPEN |  | 2026-12-07 |  |
+| V-OPS-023 | P1 | Operations runbook | IN_PROGRESS | T-0016 | 2026-12-07 |  |
 | V-OPS-024 | P1 | Two GPU verifiers | OPEN |  | 2026-12-07 |  |
 | V-OPS-025 | P1 | Weekly perf run by hand on the baseline | OPEN |  | 2026-12-07 |  |
 | V-OPS-026 | P2 | Agent sessions on two data accounts | OPEN |  | 2026-12-07 |  |

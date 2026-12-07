@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 0 merged · 10 in progress · 0 regressed · 870 open
+**0 / 880 VERIFIED** · 3 merged · 7 in progress · 0 regressed · 870 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -71,10 +71,10 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-DONE-002 | P0 | No Purdue marks | IN_PROGRESS | T-0002 | 2026-12-07 |  |
 | V-DONE-003 | P0 | Only allowed outside services | OPEN |  | 2026-12-07 |  |
 | V-DONE-004 | P1 | Unsupported devices are told | OPEN |  | 2026-12-07 |  |
-| V-DONE-005 | P0 | Every requirement VERIFIED at one commit | IN_PROGRESS | T-0001 | 2026-12-07 |  |
-| V-DONE-006 | P0 | The vision document is well-formed | IN_PROGRESS | T-0001 | 2026-12-07 |  |
+| V-DONE-005 | P0 | Every requirement VERIFIED at one commit | MERGED | T-0001 | 2026-12-07 |  |
+| V-DONE-006 | P0 | The vision document is well-formed | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-007 | P0 | All suites green on the right machines | OPEN |  | 2026-12-07 |  |
-| V-DONE-008 | P0 | Decisions written in as fact | IN_PROGRESS | T-0001 | 2026-12-07 |  |
+| V-DONE-008 | P0 | Decisions written in as fact | MERGED | T-0001 | 2026-12-07 |  |
 | V-DONE-009 | P0 | No open gaps | OPEN |  | 2026-12-07 |  |
 | V-DONE-010 | P0 | Released | OPEN |  | 2026-12-07 |  |
 | V-DONE-011 | P0 | A sixteen-player night | OPEN |  | 2026-12-07 |  |

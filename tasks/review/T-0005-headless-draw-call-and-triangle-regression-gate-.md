@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T07:17:39Z
 heartbeat: 2026-12-07T07:19:28Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0005-headless-draw-call-and-triangle-regression-gate
+sha: 3f9bf65e70fc197fc1763ee9c25587ff792b169d
 created_by: ft-planner
 created_at: 2026-12-07T05:20:31Z
 ---
@@ -52,3 +52,4 @@ Build the headless draw-call and triangle regression gate at 12 fixed hotspot po
 ## Notes / handoff
 - 2026-12-07T07:17:39Z ft-worker-1: claimed
 - 2026-12-07T07:41:55Z ft-worker-1: Implemented pure-Node 12-pose draw-call/triangle/geometry/texture/program regression gate (tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-budget.test.ts) for V-PERF-008 & V-PERF-024 (with optional --browser/--swiftshader mode guarded off on data.cs.purdue.edu). 10/12 poses already meet all V-PERF-024 absolute Medium caps; slayter (807 draws, 575k trees tris) and bechtel (252 shadow draws) are reported against V-PERF-024 targets. Verified biome check, pnpm -r typecheck, vitest (4/4 incl. live 12-pose scan + seeded +15% failure), saltline build, and cpu-check (28/28).
+- 2026-12-07T07:41:57Z ft-worker-1: ready for merge: task/T-0005-headless-draw-call-and-triangle-regression-gate @ 3f9bf65e70fc197fc1763ee9c25587ff792b169d

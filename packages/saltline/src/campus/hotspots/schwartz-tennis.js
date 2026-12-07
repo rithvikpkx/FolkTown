@@ -215,8 +215,8 @@ export async function build(G = {}) {
   res.group.position.y = baseY;
   const view = { x: -1995.0, z: -1006.0, label: 'Schwartz Tennis Center', category: 'Athletics & Rec' };
   view.yaw = Math.atan2(-(-2015 - view.x), -(-1032 - view.z));
-  // room-kit ground floor from the FMS plan (auto mode; solids carry world y): the storefront doors, two court-side exit
-  // doors off the south corridor and one north exit door onto the courts
+  // room-kit ground floor from the FMS plan (auto mode; solids carry world y): the SE lobby storefront door and three
+  // north exit doors onto the courts
   return roomkit(null, LAYOUT, { baseY }).finish({ ...res, terrainAware: true, replaces: ['way/283069991', 'way/283069988', 'way/283069989', ...Array.from({ length: 11 }, (_, i) => 'way/' + (917105374 + i))], clear: [SITE], view }, { auto: true, stoops: false });
 }
 

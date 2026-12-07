@@ -351,7 +351,7 @@ export async function build(G) {
     // context: the lab interior first (its floor F sets the door opening); same slab datum as shed()
     HI = h6Interior({ h, q: H6, b0: footing(T, h, H6).base + 0.05, eave: 7.0 });
     const pd6 = HI.door; // u0..u1 on face 0, PH tall from HI.F (was the dummy pdoor at u 0.8)
-    const S6 = shed(H6, { eave: 7.0, rise: 1.5, wall: PALE, roof: col(0xd6d8d6), doors: { 0: [{ u0: 2.5, u1: 17.5, h: 6.2, n: 4, ns: true }, { u0: 19, u1: 34, h: 6.2, n: 4, ns: true }] }, pd: {}, holes: { 0: [{ u0: pd6.u0, u1: pd6.u1, v0: HI.F - 3, v1: HI.F + pd6.h }] } });
+    const S6 = shed(H6, { eave: 7.0, rise: 1.5, wall: PALE, roof: col(0xd6d8d6), doors: { 0: [{ u0: 8.92, u1: 15.69, h: 6.2, n: 2, ns: true }, { u0: 17.29, u1: 27.45, h: 6.2, n: 3, ns: true }] }, pd: {}, holes: { 0: [{ u0: pd6.u0, u1: pd6.u1, v0: HI.F - 3, v1: HI.F + pd6.h }] } });
     solids.splice(solids.indexOf(H6), 1); solids.push(...HI.shell, ...HI.solids); // context: shell + lab colliders
     { // context: door trim, head flashing and lamp (always); the closed steel leaf (HD) while the interior is hidden
       const F = S6.Fs[0], fy = HI.F;
@@ -362,7 +362,7 @@ export async function build(G) {
       wbox(HD, F, pd6.u0, pd6.u1, fy, fy + pd6.h, -0.1, -0.05, DOOR, {});
       wbox(HD, F, pd6.u1 - 0.22, pd6.u1 - 0.08, fy + 0.95, fy + 1.05, -0.05, 0.0, col(0xb8bcbf), {});
     }
-    signQ(S6.Fs[0], 17.4, 19.1, S6.b0 + 6.9, S6.b0 + 8.6, 0.05, atlasUV(180, 330, 80, 80));
+    signQ(S6.Fs[0], 15.64, 17.34, S6.b0 + 6.9, S6.b0 + 8.6, 0.05, atlasUV(180, 330, 80, 80)); // over the pier (HGR6 plan doors)
     const SW = shed(H6W, { eave: 8.0, rise: 1.6, wall: GREY, roof: col(0x9ea3a6), doors: { 0: [{ u0: 3.5, u1: 33, h: 6.8, n: 6 }] }, pd: { 3: [6, 22] } });
     signQ(SW.Fs[0], 1.0, 2.8, SW.b0 + 5.6, SW.b0 + 7.4, 0.05, atlasUV(270, 330, 80, 80));
     flat(H6E, 5.4, { wall: GREY2, roof: col(0x7b7f82) });

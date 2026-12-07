@@ -1,15 +1,21 @@
 // Hangar 6 propulsion lab and engine test cell, Purdue University Airport (alt/context, interiors phase).
+//   Layout: the official space plan (HGR6-1083, 1st floor; see the constants below). The lab is room 100, the aircraft
+//   bay (x XW..XE), with its doors, the restroom box 100A, the column lines and the six-leaf apron door where the plan has
+//   them; the room strips either side are closed (their doors drawn shut). Putting a propulsion lab in Hangar 6 and the
+//   test cell in room 110 is inferred (the real powerplant lab is elsewhere at the airport); reference/hifi-v2/interiors/
+//   airport-h6/layout-spec.md marks each element photo-based, plan-based or inferred.
 //   The PROPULSION LAB (the metal shed's open bay): a glossy white epoxy floor with yellow walk lines, white painted block
 //   walls with a blue stripe at 3.1 m, a ribbed white deck on white rafters, red sprinkler mains, LED high bays. Middle: a
 //   small turbofan (grey fan case, white spinner, 28 blades, the core, gearbox and yellow harness) on a blue steel stand,
 //   a blue rolling work platform beside it, its safety box painted on the floor. North wall: dark tool cabinets under black
-//   teaching posters with a blue header stripe, a 3D printer, a tall cabinet, the PROPULSION LAB wall graphic; a
-//   workbench. East wall: red roll cabinets. South: the apron doors' inner leaves, orange carts, a blue grated cart, a
-//   helicopter rotor blade on two stands, an open red tool box and a tyre on the floor.
-//   The TEST CELL (north-west corner, block-walled, with a ceiling): a turboprop with a black spinner and three black
+//   teaching posters with a blue header stripe, the exit door, the coiling door, a 3D printer, a tall cabinet, the
+//   PROPULSION LAB wall graphic; a workbench. East partition: red roll cabinets. South: the apron doors' inner leaves, the
+//   big turbofan on its stand, two run booths, orange carts, a blue grated cart, a helicopter rotor blade on two stands, an
+//   open red tool box and a tyre on the floor.
+//   The TEST CELL (room 110, north-west, block-walled, with a ceiling): a turboprop with a black spinner and three black
 //   blades on a black steel test frame, its exhaust stacks ducted up through the ceiling, acoustic baffles, an intake
-//   louvre, the red propeller plane painted across the floor, a DANGER sign, a steel door; an observation window in its
-//   east wall with the control desk (engine gauge screens) outside it.
+//   louvre, the red propeller plane painted across the floor, a DANGER sign, a steel double door; an observation window in
+//   its east wall with the control desk (engine gauge screens) outside it.
 //   References: reference/alt/airport-hangars/ (hangar-interior-turbofan-lab.jpg, engine-test-cell.jpg,
 //   hangar-interior-lab.jpg, hangar-interior-students.jpg; sources.txt; needs-clearance, docs/assets.md). Siting the lab in
 //   Hangar 6 is an assumption (the photos do not say which hangar). Everything is canvas or vertex colour.
@@ -39,14 +45,24 @@ const lin = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) /
 // ---------------------------------------------------------------- geometry (local metres, y above the floor F)
 // shed footprint 0..L x 0..D, inner wall faces, ridge along x at z RZ, the deck's rise
 const L = 36.29, D = 23.14, X0 = 0.15, X1 = L - 0.15, Z0 = 0.15, Z1 = D - 0.15, RZ = D / 2, RISE = 1.5;
-// apron door leaves (inner faces z DI) and the personnel door (module face 0 runs east -> west: x = L - u)
-const DI = D - 0.36, DOORS = [[L - 17.5, L - 2.5], [L - 34, L - 19]], PX0 = L - 1.8, PX1 = L - 0.7, PH = 2.2;
-// test cell: block walls (east x CX..CX + CT, south z CZ..CZ + CT), ceiling CH; door, observation window
-const CX = 10.85, CZ = 13.85, CT = 0.25, CH = 5.0, CDX0 = 2.4, CDX1 = 3.6, CW = { z0: 3.6, z1: 10.4, y0: 1.0, y1: 2.45 };
+// Room layout from the official space plan (HGR6-1083, Hangar No. 6, 1st floor; internal, not committed): the shed is the
+// plan's east block. Room 100 (the aircraft bay, 6,086 SF) is x XW..XE; the west strip x 0..XW is room 110 (here the test
+// cell, z 0..CZ) over 110A / 114 / 118.x (closed doors WD); the east strip XE..L is 120..132 + corridor 1H01 (closed door
+// H1D) and is solid. Restroom 100A stands in the bay's north-east corner (RA). North wall: a steel door ND and an overhead
+// coiling door OD (to shop 140). Measured off the plan, about +-0.2 m.
+const XW = 6.25, XE = 29.9, WT = 0.25;
+// apron door leaves (inner faces z DI; the plan's six 3.03 m leaves across x 8.84..27.37, split at the wicket) and the
+// personnel door between them (module face 0 runs east -> west: x = L - u)
+const DI = D - 0.36, DOORS = [[20.6, 27.37], [8.84, 19.0]], PX0 = 19.25, PX1 = 20.35, PH = 2.2;
+// test cell (room 110): block walls (east x CX..CX + CT = the partition XW, south z CZ), ceiling CH; double door CD and
+// the observation window CW in the east wall
+const CX = XW - WT, CZ = 7.0, CT = WT, CH = 5.0, CD = { z0: 2.0, z1: 3.5 }, CW = { z0: 4.0, z1: 6.6, y0: 1.0, y1: 2.45 };
+const RA = { x0: 26.3, z0: Z0, x1: XE, z1: 4.23, h: 3.0, dx0: 26.8, dx1: 27.7 }, H1D = [14.9, 15.8];
+const WD = [[10.2, 11.2], [19.1, 19.8], [19.8, 20.5]], ND = [15.7, 16.6], OD = [17.0, 20.0], OH = 3.6;
 // turbofan (axis along x, fan face east at TFX), turboprop (axis along x, prop plane at TPX)
-const TFX = 24.5, TFY = 1.45, TFZ = 9.0, TPX = 8.4, TPY = 2.0, TPZ = 7.0;
+const TFX = 24.5, TFY = 1.45, TFZ = 9.0, TPX = 3.9, TPY = 2.0, TPZ = 4.6;
 
-export const H6LAB = { L, D, X0, X1, Z0, Z1, CX, CZ, CT, CH, CDX0, CDX1, PX0, PX1, TFX, TFZ, TPX, TPZ };
+export const H6LAB = { L, D, X0, X1, Z0, Z1, XW, XE, CX, CZ, CT, CH, CD, PX0, PX1, TFX, TFZ, TPX, TPZ };
 
 // ---------------------------------------------------------------- canvas textures (warm / mesh pass only)
 const AW = 2048, AH = 1024;
@@ -273,53 +289,59 @@ function* plan(K, live, G) {
   const nav = (ax, az, bx, bz, w) => { if (live) return; const p = K.toW(ax, az), q = K.toW(bx, bz); K.navOpen.push([p[0], p[1], q[0], q[1], w]); };
 
   // ================================================================ floor, floor collider, walk lines
-  hq('epoxy', X0, Z0, X1, Z1, 0, false);
+  hq('epoxy', XW, Z0, XE, Z1, 0, false); hq('epoxy', X0, Z0, CX, CZ, 0, false); hq('epoxy', CX, CD.z0, XW, CD.z1, 0, false);
   hq('metal', PX0, Z1, PX1, D + 0.02, 0, false, 1, C.chrome); // threshold through the door reveal
   solid(0, 0, L, D, -0.6, 0, 'concrete');
   { const ln = (x0, z0, x1, z1, col = C.yellow) => hq('paint', x0, z0, x1, z1, 0.004, false, 1, col);
-    // walk lane from the door north along the east side, across the bay, to the test cell door
-    ln(33.6, 2.0, 33.7, Z1 - 0.1); ln(12.4, 13.2, 33.7, 13.3); ln(12.4, 13.2, 12.5, 15.0); ln(4.0, 15.0, 12.5, 15.1);
-    // the turbofan's safety box, the platform's
+    // walk lane from the personnel door north to the cross aisle, along it, up the west side to the test cell door
+    ln(19.75, 13.3, 19.85, Z1 - 0.1); ln(8.4, 13.2, 28.6, 13.3); ln(8.35, 2.75, 8.45, 13.3); ln(XW + 0.05, 2.7, 8.45, 2.8);
+    // the turbofan's safety box, the big engine's
     const rect = (x0, z0, x1, z1, w = 0.08, col) => { ln(x0, z0, x1, z0 + w, col); ln(x0, z1 - w, x1, z1, col); ln(x0, z0, x0 + w, z1, col); ln(x1 - w, z0, x1, z1, col); };
-    rect(19.4, 7.2, 26.4, 12.6); rect(13.2, 15.8, 28.2, 21.6, 0.06, C.white);
-    // the cell's red propeller plane and its hazard edge outside the window
-    ln(TPX - 0.1, Z0 + 0.1, TPX + 0.1, CZ - 0.05, C.red); ln(CX + CT, 3.2, CX + CT + 0.3, 10.8, C.yellow);
+    rect(19.4, 7.2, 26.4, 12.6); rect(15.1, 15.8, 27.8, 21.6, 0.06, C.white);
+    // the cell's red propeller plane
+    ln(TPX + 0.12, Z0 + 0.1, TPX + 0.32, CZ - 0.05, C.red);
   }
   yield;
 
   // ================================================================ shell: block walls, gables, deck, rafters, sprinklers, high bays
   const HP = { u0: PX0, u1: PX1, y0: 0, y1: PH };
   const doorH = 6.2 + G.dB; // apron door head above F
-  // north wall (behind the cell too), east gable, west gable, south wall around the apron doors and the personnel door
-  vq('cmu', 'x', Z0, 1, X0, X1, 0, SC);
-  vq('cmu', 'z', X1, -1, Z0, Z1, 0, SC); vq('cmu', 'z', X0, 1, Z0, Z1, 0, SC);
+  // room 100: the north wall (its doors drawn proud), the west partition (the cell's double door and window cut through;
+  // the closed doors to 110A / 114 / 118.x drawn proud), the east partition (1H01's door), the south wall around the
+  // apron doors and the personnel door; the gables over the partitions
+  vq('cmu', 'x', Z0, 1, XW, XE, 0, SC);
+  face('cmu', 'z', XW, 1, Z0, Z1, 0, SC, [{ u0: CD.z0, u1: CD.z1, y0: 0, y1: 2.15 }, { u0: CW.z0, u1: CW.z1, y0: CW.y0, y1: CW.y1 }]);
+  vq('cmu', 'z', XE, -1, Z0, Z1, 0, SC);
   { const holes = [HP, ...DOORS.map(([a, b]) => ({ u0: a, u1: b, y0: 0, y1: doorH }))];
-    face('cmu', 'x', Z1, -1, X0, X1, 0, SC, holes); }
+    face('cmu', 'x', Z1, -1, XW, XE, 0, SC, holes); }
   const gq = (k, c, s, za, zb) => qn(B(k), [c, SC, za], [c, SC, zb], [c, dk(zb), zb], [c, dk(za), za], [s, 0, 0], [[za, SC], [zb, SC], [zb, dk(zb)], [za, dk(za)]]);
-  gq('cmu', X0, 1, Z0, RZ); gq('cmu', X0, 1, RZ, Z1); gq('cmu', X1, -1, Z0, RZ); gq('cmu', X1, -1, RZ, Z1);
+  gq('cmu', XW, 1, Z0, RZ); gq('cmu', XW, 1, RZ, Z1); gq('cmu', XE, -1, Z0, RZ); gq('cmu', XE, -1, RZ, Z1);
   const dq = (xa, xb, za, zb) => qn(B('deck'), [xa, dk(za), za], [xb, dk(za), za], [xb, dk(zb), zb], [xa, dk(zb), zb], [0, -1, 0], [[xa, za], [xb, za], [xb, zb], [xa, zb]]);
-  dq(X0, X1, Z0, RZ); dq(X0, X1, RZ, Z1);
+  dq(XW, XE, Z0, RZ); dq(XW, XE, RZ, Z1);
   // blue stripe at 3.1 m, dark base trim
   { const Bs = 'paint';
-    wb(Bs, 'x', Z0, Z0 + 0.012, CX + CT, X1, 3.08, 3.13, C.blue); wb(Bs, 'z', X1, X1 - 0.012, Z0, Z1, 3.08, 3.13, C.blue);
-    for (const [ax, c, s, u0, u1] of [['x', Z0, 1, CX + CT, X1], ['z', X1, -1, Z0, Z1], ['z', X0, 1, CZ + CT, Z1]]) wb(Bs, ax, c, c + s * 0.015, u0, u1, 0, 0.12, C.dGrey);
-    for (const [u0, u1] of [[X0, DOORS[1][0]], [DOORS[1][1], DOORS[0][0]], [DOORS[0][1], PX0], [PX1, X1]]) wb(Bs, 'x', Z1, Z1 - 0.015, u0, u1, 0, 0.12, C.dGrey);
+    for (const [u0, u1] of [[XW, OD[0]], [OD[1], XE]]) wb(Bs, 'x', Z0, Z0 + 0.012, u0, u1, 3.08, 3.13, C.blue);
+    wb(Bs, 'z', XE, XE - 0.012, Z0, Z1, 3.08, 3.13, C.blue); wb(Bs, 'z', XW, XW + 0.012, Z0, Z1, 3.08, 3.13, C.blue);
+    const tr = (ax, c, s, spans) => { for (const [u0, u1] of spans) wb(Bs, ax, c, c + s * 0.015, u0, u1, 0, 0.12, C.dGrey); };
+    tr('x', Z0, 1, [[XW, ND[0]], [ND[1], OD[0]], [OD[1], RA.x0]]); tr('z', XW, 1, [[Z0, CD.z0], [CD.z1, Z1]]); tr('z', XE, -1, [[RA.z1, Z1]]);
+    tr('x', Z1, -1, [[XW, DOORS[1][0]], [DOORS[1][1], PX0], [PX1, DOORS[0][0]], [DOORS[0][1], XE]]);
   }
-  // portal frames every 6 m (white I-section columns and rafters), purlins, ridge
-  { const Bp = B('paint', true), XF = [X0 + 0.1, 6.15, 12.15, 18.15, 24.15, 30.15, X1 - 0.1];
+  // portal frames on the plan's column lines (white I-section columns on the north wall, rafters), purlins, ridge; the
+  // south columns stand in the door line
+  { const Bp = B('paint', true), XF = [9.2, 15.3, 20.8, 26.9];
     for (const x of XF) {
-      for (const [za, zc] of [[Z0, RZ], [Z1, RZ]]) K.beam(Bp, [x, SC - 0.25, za + 0.15], [x, dk(zc) - 0.2, zc], 0.28, C.white);
-      if (x > 1 && x < L - 1) for (const z of [Z0 + 0.15, Z1 - 0.15]) box('paint', x - 0.14, 0, z - 0.14, x + 0.14, SC - 0.1, z + 0.14, C.white);
+      for (const [za, zc] of [[Z0 + 0.15, RZ], [Z1 - 0.15, RZ]]) K.beam(Bp, [x, SC - 0.25, za], [x, dk(zc) - 0.2, zc], 0.28, C.white);
+      if (x < RA.x0) box('paint', x - 0.14, 0, Z0, x + 0.14, SC - 0.1, Z0 + 0.28, C.white);
     }
-    for (const z of [2.8, 5.6, 8.4, RZ, 14.6, 17.4, 20.2]) K.beam(Bp, [X0, dk(z) - 0.08, z], [X1, dk(z) - 0.08, z], 0.12, C.white);
+    for (const z of [2.8, 5.6, 8.4, RZ, 14.6, 17.4, 20.2]) K.beam(Bp, [XW, dk(z) - 0.08, z], [XE, dk(z) - 0.08, z], 0.12, C.white);
   }
   // red sprinkler mains along x, branch drops with heads
   { const Bm = B('metal', true);
-    for (const z of [5.0, 18.0]) { const y = dk(z) - 0.5; pipeX('metal', y, z, X0 + 0.2, X1 - 0.2, 0.06, 8, C.red); for (let x = 3; x < X1; x += 3.6) { K.beam(Bm, [x, y, z], [x, y - 0.35, z], 0.03, C.red); box('metal', x - 0.04, y - 0.4, z - 0.04, x + 0.04, y - 0.35, z + 0.04, C.chrome); } }
-    pipeZ('metal', 1.2, SC - 1.0, Z0 + 0.2, Z1 - 0.2, 0.08, 8, C.red);
+    for (const z of [5.0, 18.0]) { const y = dk(z) - 0.5; pipeX('metal', y, z, XW + 0.2, XE - 0.2, 0.06, 8, C.red); for (let x = XW + 1.0; x < XE - 0.3; x += 3.6) { K.beam(Bm, [x, y, z], [x, y - 0.35, z], 0.03, C.red); box('metal', x - 0.04, y - 0.4, z - 0.04, x + 0.04, y - 0.35, z + 0.04, C.chrome); } }
+    pipeZ('metal', XW + 0.5, SC - 1.0, Z0 + 0.2, Z1 - 0.2, 0.08, 8, C.red);
   }
   // LED high bays (round, on drop rods) in a 4 x 3 grid
-  for (const x of [15.0, 21.0, 27.0, 33.0]) for (const z of [4.6, RZ, 18.6]) {
+  for (const x of [9.0, 15.0, 21.0, 27.0]) for (const z of [4.6, RZ, 18.6]) {
     const y = dk(z) - 1.4; cylY('paint', x, z, y, y + 0.18, 0.28, 12, C.grey); hq('light', x - 0.2, z - 0.2, x + 0.2, z + 0.2, y - 0.003, true);
     K.beam(B('metal', true), [x, y + 0.18, z], [x, dk(z) - 0.05, z], 0.02, C.dGrey);
   }
@@ -327,7 +349,7 @@ function* plan(K, live, G) {
 
   // ================================================================ apron door leaves (inside), personnel door, exits, extinguishers
   for (const [a, b] of DOORS) {
-    const n = 4, w = (b - a) / n;
+    const n = Math.max(1, Math.round((b - a) / 3.05)), w = (b - a) / n;
     for (let i = 0; i < n; i++) { const u = a + i * w, d = i % 2 ? 0.04 : 0.1; wb('paint', 'x', DI, DI - d, u, u + w, 0, doorH, C.door);
       for (let y = 0.6; y < doorH; y += 0.6) wb('paint', 'x', DI - d, DI - d - 0.012, u + 0.05, u + w - 0.05, y, y + 0.03, C.doorB);
       wb('paint', 'x', DI - d, DI - d - 0.02, u + 0.4, u + w - 0.4, doorH * 0.62, doorH * 0.62 + 0.5, C.dGrey); }
@@ -343,39 +365,69 @@ function* plan(K, live, G) {
     box('metal', hx - 0.09, 0.95, Z1 - 0.06 - W + 0.1, hx - 0.05, 1.0, Z1 - 0.06 - 0.15, C.chrome);
     exitSign('x', Z1, -1, (PX0 + PX1) / 2, PH + 0.2);
   }
-  exitSign('z', X1, -1, 20.0, 2.6);
-  for (const [ax, c, s, u] of [['x', Z0, 1, 13.0], ['z', X1, -1, 12.0], ['x', Z1, -1, DOORS[0][0] - 0.6]]) {
+  // closed steel doors: the north exit, 110A / 114 / 118.x on the west partition, 1H01 on the east, 100A's
+  const sDoor = (ax, c, s, u0, u1) => {
+    for (const [a, b] of [[u0 - 0.06, u0], [u1, u1 + 0.06], [u0 - 0.06, u1 + 0.06]]) wb('paint', ax, c, c + s * 0.05, a, b, a === u0 - 0.06 && b === u1 + 0.06 ? 2.13 : 0, 2.19, C.dGrey);
+    wb('paint', ax, c, c + s * 0.035, u0, u1, 0.01, 2.13, C.door);
+    wb('metal', ax, c + s * 0.035, c + s * 0.07, u1 - 0.2, u1 - 0.08, 0.95, 1.05, C.chrome);
+  };
+  sDoor('x', Z0, 1, ND[0], ND[1]); exitSign('x', Z0, 1, (ND[0] + ND[1]) / 2, 2.4);
+  for (const [a, b] of WD) sDoor('z', XW, 1, a, b);
+  sDoor('z', XE, -1, H1D[0], H1D[1]); exitSign('z', XE, -1, (H1D[0] + H1D[1]) / 2, 2.4);
+  // the coiling door to shop 140: slatted curtain, bottom bar, guides, the hood, the push-button station
+  { const [a, b] = OD;
+    wb('metal', 'x', Z0, Z0 + 0.06, a, b, 0, OH, C.lgrey);
+    for (let y = 0.15; y < OH; y += 0.15) wb('metal', 'x', Z0 + 0.06, Z0 + 0.07, a + 0.02, b - 0.02, y, y + 0.02, C.grey);
+    wb('metal', 'x', Z0 + 0.06, Z0 + 0.1, a, b, 0, 0.1, C.dGrey);
+    for (const u of [a - 0.12, b]) wb('metal', 'x', Z0, Z0 + 0.14, u, u + 0.12, 0, OH + 0.1, C.grey);
+    wb('metal', 'x', Z0, Z0 + 0.5, a - 0.15, b + 0.15, OH + 0.05, OH + 0.6, C.grey);
+    box('paint', b + 0.2, 1.2, Z0, b + 0.32, 1.4, Z0 + 0.08, C.dGrey);
+  }
+  // restroom 100A (block box with its door on the south face) and the block screen in front of 1H01's door (2.4 m, inferred)
+  { const { x0, z0, x1, z1, h: hr } = RA;
+    vq('cmu', 'z', x0, -1, z0, z1, 0, hr); vq('cmu', 'x', z1, 1, x0, x1, 0, hr); hq('paint', x0, z0, x1, z1, hr, false, 1, C.lgrey);
+    wb('paint', 'z', x0, x0 - 0.015, z0, z1, 0, 0.12, C.dGrey); wb('paint', 'x', z1, z1 + 0.015, x0, RA.dx0 - 0.06, 0, 0.12, C.dGrey); wb('paint', 'x', z1, z1 + 0.015, RA.dx1 + 0.06, x1, 0, 0.12, C.dGrey);
+    sDoor('x', z1, 1, RA.dx0, RA.dx1);
+    solid(x0, 0, x1, z1, 0, hr, 'concrete');
+    vq('cmu', 'z', 28.0, -1, 14.6, 18.15, 0, 2.4); vq('cmu', 'z', 28.12, 1, 14.72, 18.15, 0, 2.4); vq('cmu', 'x', 18.15, 1, 28.0, 28.12, 0, 2.4);
+    vq('cmu', 'x', 14.6, -1, 28.0, XE, 0, 2.4); vq('cmu', 'x', 14.72, 1, 28.12, XE, 0, 2.4);
+    hq('paint', 28.0, 14.6, 28.12, 18.15, 2.4, false, 1, C.lgrey); hq('paint', 28.12, 14.6, XE, 14.72, 2.4, false, 1, C.lgrey);
+    solid(28.0, 14.6, 28.12, 18.15, 0, 2.4, 'concrete'); solid(28.0, 14.6, XE, 14.72, 0, 2.4, 'concrete');
+  }
+  // the room strips either side of the bay are closed (solid to the roof)
+  solid(0, CZ, XW, D, 0, SC + RISE, 'concrete'); solid(XE, 0, L, D, 0, SC + RISE, 'concrete');
+  for (const [ax, c, s, u] of [['z', RA.x0, -1, 3.4], ['z', XW, 1, 13.0], ['z', XE, -1, 13.6], ['x', Z1, -1, 8.45]]) {
     const p = ax === 'x' ? [u, c + s * 0.12] : [c + s * 0.12, u]; cylY('gloss', p[0], p[1], 0.35, 0.95, 0.085, 10, C.red); box('metal', p[0] - 0.03, 0.95, p[1] - 0.03, p[0] + 0.03, 1.08, p[1] + 0.03, C.black);
     panel(ax, c + s * 0.012, s, u - 0.1, u + 0.1, 1.3, 1.8, A.ext);
   }
   yield;
 
-  // ================================================================ test cell: block walls, ceiling, window, door, baffles, louvre
-  { const ex = CX + CT, sz = CZ + CT;
-    const WH = { u0: CW.z0, u1: CW.z1, y0: CW.y0, y1: CW.y1 }, DH = { u0: CDX0, u1: CDX1, y0: 0, y1: 2.15 };
-    // outside faces, inside faces, the wall tops, the ceiling slab (inside) and its top (seen from the bay)
-    face('cmu', 'z', ex, 1, Z0, sz, 0, CH + 0.2, [WH]); face('cmu', 'z', CX, -1, Z0, CZ, 0, CH, [WH]);
-    face('cmu', 'x', sz, 1, X0, ex, 0, CH + 0.2, [DH]); face('cmu', 'x', CZ, -1, X0, CX, 0, CH, [DH]);
-    hq('paint', X0, Z0, ex, sz, CH + 0.2, false, 1, C.lgrey); hq('paint', X0, Z0, CX, CZ, CH, true, 1, C.white);
-    wb('paint', 'z', ex, ex + 0.015, Z0, sz, 0, 0.12, C.dGrey); wb('paint', 'x', sz, sz + 0.015, ex - CT, ex, 0, 0.12, C.dGrey);
-    // reveals: window (frame, thick glass, sill) and door (frame, steel leaf open into the cell)
+  // ================================================================ test cell (room 110): block walls, ceiling, window, door, baffles, louvre
+  { const ex = XW;
+    const WH = { u0: CW.z0, u1: CW.z1, y0: CW.y0, y1: CW.y1 }, DH = { u0: CD.z0, u1: CD.z1, y0: 0, y1: 2.15 };
+    // inside faces (the partition's bay side is room 100's west wall), the north and west block walls, the ceiling slab
+    face('cmu', 'z', CX, -1, Z0, CZ, 0, CH, [WH, DH]); vq('cmu', 'x', CZ, -1, X0, CX, 0, CH);
+    vq('cmu', 'z', X0, 1, Z0, CZ, 0, CH); vq('cmu', 'x', Z0, 1, X0, CX, 0, CH);
+    hq('paint', X0, Z0, CX, CZ, CH, true, 1, C.white);
+    // reveals: window (frame, thick glass, sill) and the double door (frame, both steel leaves open into the cell)
     const jam = (ax, h, c0, c1) => { for (const u of [h.u0, h.u1]) wb('paint', ax, c0, c1, u - 0.05, u + 0.05, h.y0, h.y1, C.dGrey); wb('paint', ax, c0, c1, h.u0 - 0.05, h.u1 + 0.05, h.y1, h.y1 + 0.06, C.dGrey); if (h.y0 > 0) wb('paint', ax, c0 - 0.03, c1 + 0.03, h.u0 - 0.05, h.u1 + 0.05, h.y0 - 0.05, h.y0, C.dGrey); };
-    jam('z', WH, CX, ex); jam('x', DH, CZ, sz);
+    jam('z', WH, CX, ex); jam('z', DH, CX, ex);
     for (const x of [CX + 0.08, ex - 0.08]) vq('glass', 'z', x, 1, CW.z0, CW.z1, CW.y0, CW.y1);
-    box('paint', CDX0 + 0.02, 0.01, CZ - 1.15, CDX0 + 0.07, 2.13, CZ, C.grey);
-    panel('x', sz + 0.012, 1, CDX0 - 0.1, CDX1 + 0.1, 2.3, 2.42, A.cell); panel('x', sz + 0.012, 1, 4.2, 5.4, 1.2, 1.38, A.ear);
-    panel('z', ex + 0.012, 1, 11.0, 12.6, 2.9, 3.7, A.danger);
-    panel('x', CZ - 0.012, -1, 5.6, 7.2, 2.6, 3.4, A.danger);
+    const lw = (CD.z1 - CD.z0) / 2 - 0.02;
+    box('paint', CX - lw, 0.01, CD.z0 + 0.06, CX - 0.04, 2.13, CD.z0 + 0.11, C.grey); box('paint', CX - lw, 0.01, CD.z1 - 0.11, CX - 0.04, 2.13, CD.z1 - 0.06, C.grey);
+    panel('z', ex + 0.012, 1, CD.z0 - 0.1, CD.z1 + 0.1, 2.3, 2.55, A.cell); panel('z', ex + 0.012, 1, 0.6, 1.8, 1.2, 1.38, A.ear);
+    panel('z', ex + 0.012, 1, 4.5, 6.1, 2.6, 3.4, A.danger);
+    panel('x', CZ - 0.012, -1, 2.0, 3.6, 2.6, 3.4, A.danger);
     // west wall acoustic baffles, north wall intake louvre, fluorescent strips, the exhaust collectors up through the ceiling
-    for (let z = 0.6; z < CZ - 0.8; z += 1.3) { wb('baff', 'z', X0, X0 + 0.08, z, z + 1.2, 0.5, CH - 0.4); }
-    wb('metal', 'x', Z0, Z0 + 0.1, 3.5, 7.5, 2.4, 4.6, C.grey);
-    for (let y = 2.5; y < 4.55; y += 0.15) K.beam(B('metal', true), [3.55, y, Z0 + 0.13], [7.45, y - 0.04, Z0 + 0.18], 0.03, C.lgrey);
-    for (const [x, z] of [[3.0, 4.0], [3.0, 10.0], [8.0, 11.0], [8.0, 3.0]]) { box('paint', x - 0.6, CH - 0.08, z - 0.08, x + 0.6, CH, z + 0.08, C.white); hq('light', x - 0.58, z - 0.06, x + 0.58, z + 0.06, CH - 0.083, true); }
+    for (let z = 0.6; z + 1.2 <= CZ - 0.2; z += 1.3) { wb('baff', 'z', X0, X0 + 0.08, z, z + 1.2, 0.5, CH - 0.4); }
+    wb('metal', 'x', Z0, Z0 + 0.1, 1.0, 5.0, 2.4, 4.6, C.grey);
+    for (let y = 2.5; y < 4.55; y += 0.15) K.beam(B('metal', true), [1.05, y, Z0 + 0.13], [4.95, y - 0.04, Z0 + 0.18], 0.03, C.lgrey);
+    for (const [x, z] of [[1.8, 1.6], [1.8, 5.6], [4.6, 1.6], [4.6, 5.6]]) { box('paint', x - 0.6, CH - 0.08, z - 0.08, x + 0.6, CH, z + 0.08, C.white); hq('light', x - 0.58, z - 0.06, x + 0.58, z + 0.06, CH - 0.083, true); }
     for (const sz2 of [-1, 1]) { const z = TPZ + sz2 * 0.62; revX('metal', TPY + 0.05, z, [[TPX - 1.4, 0.0], [TPX - 1.4, 0.13], [TPX - 1.15, 0.16]], 10, C.caseD);
       K.beam(B('metal', true), [TPX - 1.15, TPY + 0.1, z], [TPX - 1.15, TPY + 0.9, z + sz2 * 0.5], 0.32, C.dGrey); cylY('metal', TPX - 1.15, z + sz2 * 0.5, TPY + 0.9, CH, 0.25, 10, C.grey); }
-    // colliders: east wall (window stays solid), south wall either side of the door, lintel
-    solid(CX, Z0, ex, sz, 0, CH + 0.2, 'concrete'); solid(X0, CZ, CDX0, sz, 0, CH + 0.2, 'concrete'); solid(CDX1, CZ, CX, sz, 0, CH + 0.2, 'concrete');
-    solid(CDX0, CZ, CDX1, sz, 2.15, CH + 0.2, 'concrete', true);
+    // colliders: the partition either side of the door (the window stays solid), the lintel
+    solid(CX, 0, ex, CD.z0, 0, SC, 'concrete'); solid(CX, CD.z1, ex, CZ, 0, SC, 'concrete');
+    solid(CX, CD.z0, ex, CD.z1, 2.15, SC, 'concrete', true);
   }
   yield;
 
@@ -408,19 +460,19 @@ function* plan(K, live, G) {
     }
     panel('z', TPX - 0.9, 1, z - 0.06, z + 0.06, y + 0.35, y + 0.47, A.tag);
     solid(fx0 - 0.1, z - fw - 0.1, TPX + 0.7, z + fw + 0.1, 0, 2.9, 'metal');
-    // the prop arc stays free of the walk: a rope line on stanchions across the cell at x = TPX - 2.8
-    for (const zz of [1.2, 12.6]) { cylY('metal', TPX + 1.2, zz, 0, 0.95, 0.03, 6, C.chrome); cylY('metal', TPX + 1.2, zz, 0, 0.03, 0.16, 10, C.dGrey); }
-    K.beam(Bm, [TPX + 1.2, 0.9, 1.2], [TPX + 1.2, 0.9, 12.6], 0.03, C.yellow);
-    solid(TPX + 1.12, 1.0, TPX + 1.28, 12.8, 0, 1.0, 'metal');
+    // the prop arc stays free of the walk: a rope line on stanchions across the cell east of the prop, the disc itself solid
+    for (const zz of [3.6, 6.8]) { cylY('metal', TPX + 1.2, zz, 0, 0.95, 0.03, 6, C.chrome); cylY('metal', TPX + 1.2, zz, 0, 0.03, 0.16, 10, C.dGrey); }
+    K.beam(Bm, [TPX + 1.2, 0.9, 3.6], [TPX + 1.2, 0.9, 6.8], 0.03, C.yellow);
+    solid(TPX + 1.12, 3.5, TPX + 1.28, CZ, 0, 1.0, 'metal'); solid(TPX - 0.2, z - 1.3, TPX + 0.75, z + 1.3, 0, 3.3, 'metal');
   }
   yield;
 
   // ================================================================ control desk outside the window
-  { const x0 = CX + CT + 0.05, x1 = x0 + 0.75, z0 = 4.0, z1 = 10.0;
+  { const x0 = XW + 0.05, x1 = x0 + 0.75, z0 = 3.8, z1 = 6.8;
     box('paint', x0, 0.72, z0, x1, 0.76, z1, C.lgrey); box('paint', x0 + 0.02, 0, z0 + 0.02, x1 - 0.02, 0.72, z0 + 0.6, C.cab); box('paint', x0 + 0.02, 0, z1 - 0.6, x1 - 0.02, 0.72, z1 - 0.02, C.cab);
-    for (const zc of [5.3, 7.0, 8.7]) { box('paint', x0 + 0.18, 0.76, zc - 0.05, x0 + 0.26, 0.98, zc + 0.05, C.black); box('paint', x0 + 0.12, 0.98, zc - 0.32, x0 + 0.17, 1.33, zc + 0.32, C.black); panel('z', x0 + 0.172, 1, zc - 0.3, zc + 0.3, 1.0, 1.31, A.gauges, 'screen'); }
-    box('paint', x0 + 0.38, 0.76, 6.6, x0 + 0.62, 0.8, 7.4, C.dGrey); for (const zc of [6.75, 7.0, 7.25]) box('metal', x0 + 0.45, 0.8, zc - 0.015, x0 + 0.5, 0.95, zc + 0.015, zc === 7.0 ? C.red : C.black);
-    chair(x1 + 0.55, 6.2, -PI / 2, C.navy); chair(x1 + 0.55, 8.0, -PI / 2, C.navy);
+    for (const zc of [4.5, 5.3, 6.1]) { box('paint', x0 + 0.18, 0.76, zc - 0.05, x0 + 0.26, 0.98, zc + 0.05, C.black); box('paint', x0 + 0.12, 0.98, zc - 0.32, x0 + 0.17, 1.33, zc + 0.32, C.black); panel('z', x0 + 0.172, 1, zc - 0.3, zc + 0.3, 1.0, 1.31, A.gauges, 'screen'); }
+    box('paint', x0 + 0.38, 0.76, 5.0, x0 + 0.62, 0.8, 5.8, C.dGrey); for (const zc of [5.15, 5.4, 5.65]) box('metal', x0 + 0.45, 0.8, zc - 0.015, x0 + 0.5, 0.95, zc + 0.015, zc === 5.4 ? C.red : C.black);
+    chair(x1 + 0.55, 4.6, -PI / 2, C.navy); chair(x1 + 0.55, 6.0, -PI / 2, C.navy);
     solid(x0, z0, x1, z1, 0, 0.9, 'wood');
   }
   yield;
@@ -478,21 +530,21 @@ function* plan(K, live, G) {
 
   // ================================================================ north wall: cabinets, printer, posters, banner, workbench
   { const zc = Z0;
-    // dark lab cabinets with a worktop (14..20.6), spinner models and a binder row on it
-    for (let x = 14.0; x < 20.5; x += 1.1) { box('paint', x, 0.1, zc, x + 1.08, 0.9, zc + 0.62, C.cab); for (const [ya, yb] of [[0.12, 0.38], [0.4, 0.62], [0.64, 0.88]]) box('paint', x + 0.03, ya, zc + 0.62, x + 1.05, yb, zc + 0.635, C.cabD); box('metal', x + 0.4, 0.82, zc + 0.635, x + 0.68, 0.84, zc + 0.66, C.chrome); }
-    box('paint', 13.98, 0.9, zc, 20.62, 0.94, zc + 0.66, C.dGrey);
-    for (const [x, r] of [[14.5, 0.12], [15.0, 0.09], [16.2, 0.1]]) { const Bk = B('gloss', true); for (let i = 0; i < 10; i++) { const a0 = (i / 10) * 2 * PI, a1 = ((i + 1) / 10) * 2 * PI, P = (a, rr, yy) => [x + rr * Math.cos(a), yy, zc + 0.35 + rr * Math.sin(a)]; qn(Bk, P(a0, r, 0.94), P(a1, r, 0.94), P(a1, 0, 0.94 + r * 2.2), P(a0, 0, 0.94 + r * 2.2), [Math.cos((a0 + a1) / 2), 0.4, Math.sin((a0 + a1) / 2)], null, C.white); } }
-    for (let k = 0; k < 14; k++) box('paint', 18.2 + k * 0.08, 0.94, zc + 0.08, 18.26 + k * 0.08, 1.24, zc + 0.36, [C.blue, C.dGrey, C.red, C.white][k % 4]);
-    // 3D printer (black cabinet, lit build window, screen), the tall cabinet
-    box('paint', 20.8, 0, zc, 21.65, 1.75, zc + 0.8, C.black); box('paint', 20.88, 0.9, zc + 0.8, 21.57, 1.55, zc + 0.81, C.dGrey); hq('light', 20.9, zc + 0.1, 21.55, zc + 0.7, 1.52, true);
-    panel('x', zc + 0.812, 1, 20.95, 21.2, 0.7, 0.85, A.printer, 'screen'); box('paint', 21.0, 0.95, zc + 0.3, 21.45, 1.05, zc + 0.6, C.white);
-    box('paint', 21.85, 0, zc, 22.85, 2.0, zc + 0.6, C.cab); box('paint', 22.34, 0.05, zc + 0.6, 22.36, 1.95, zc + 0.61, C.black);
+    // dark lab cabinets with a worktop (9.5..15.0, between the column lines), spinner models and a binder row on it
+    for (let x = 9.5; x < 14.9; x += 1.1) { box('paint', x, 0.1, zc, x + 1.08, 0.9, zc + 0.62, C.cab); for (const [ya, yb] of [[0.12, 0.38], [0.4, 0.62], [0.64, 0.88]]) box('paint', x + 0.03, ya, zc + 0.62, x + 1.05, yb, zc + 0.635, C.cabD); box('metal', x + 0.4, 0.82, zc + 0.635, x + 0.68, 0.84, zc + 0.66, C.chrome); }
+    box('paint', 9.48, 0.9, zc, 15.0, 0.94, zc + 0.66, C.dGrey);
+    for (const [x, r] of [[10.0, 0.12], [10.5, 0.09], [11.7, 0.1]]) { const Bk = B('gloss', true); for (let i = 0; i < 10; i++) { const a0 = (i / 10) * 2 * PI, a1 = ((i + 1) / 10) * 2 * PI, P = (a, rr, yy) => [x + rr * Math.cos(a), yy, zc + 0.35 + rr * Math.sin(a)]; qn(Bk, P(a0, r, 0.94), P(a1, r, 0.94), P(a1, 0, 0.94 + r * 2.2), P(a0, 0, 0.94 + r * 2.2), [Math.cos((a0 + a1) / 2), 0.4, Math.sin((a0 + a1) / 2)], null, C.white); } }
+    for (let k = 0; k < 14; k++) box('paint', 13.8 + k * 0.08, 0.94, zc + 0.08, 13.86 + k * 0.08, 1.24, zc + 0.36, [C.blue, C.dGrey, C.red, C.white][k % 4]);
+    // 3D printer (black cabinet, lit build window, screen), the tall cabinet (east of the coiling door and the column)
+    box('paint', 21.1, 0, zc, 21.95, 1.75, zc + 0.8, C.black); box('paint', 21.18, 0.9, zc + 0.8, 21.87, 1.55, zc + 0.81, C.dGrey); hq('light', 21.2, zc + 0.1, 21.85, zc + 0.7, 1.52, true);
+    panel('x', zc + 0.812, 1, 21.25, 21.5, 0.7, 0.85, A.printer, 'screen'); box('paint', 21.3, 0.95, zc + 0.3, 21.75, 1.05, zc + 0.6, C.white);
+    box('paint', 22.15, 0, zc, 23.15, 2.0, zc + 0.6, C.cab); box('paint', 22.64, 0.05, zc + 0.6, 22.66, 1.95, zc + 0.61, C.black);
     // posters with the blue header (the refs' teaching boards) above the cabinets, the wall graphic further east
-    [[14.2, A.p0], [15.7, A.p1], [17.2, A.p2], [18.7, A.p3]].forEach(([x, r]) => { box('paint', x - 0.03, 1.47, zc, x + 1.23, 2.73, zc + 0.02, C.black); panel('x', zc + 0.022, 1, x, x + 1.2, 1.5, 2.7, r); });
-    panel('x', zc + 0.012, 1, 25.0, 33.0, 3.4, 4.4, A.banner);
+    [[9.7, A.p0], [11.0, A.p1], [12.3, A.p2], [13.6, A.p3]].forEach(([x, r]) => { box('paint', x - 0.03, 1.47, zc, x + 1.23, 2.73, zc + 0.02, C.black); panel('x', zc + 0.022, 1, x, x + 1.2, 1.5, 2.7, r); });
+    panel('x', zc + 0.012, 1, 21.0, 26.2, 3.5, 4.15, A.banner);
     panel('x', zc + 0.012, 1, 23.4, 24.6, 1.5, 1.68, A.smoke);
-    // workbench (blue steel frame, butcher block top, vise, pegboard) at 11.6..13.4 on the north wall
-    { const x0 = 11.5, x1 = 13.5, Bm = B('metal', true);
+    // workbench (blue steel frame, butcher block top, vise, pegboard) at the west end of the north wall
+    { const x0 = 6.8, x1 = 8.8, Bm = B('metal', true);
       box('paint', x0, 0.86, zc, x1, 0.92, zc + 0.75, C.wood);
       for (const x of [x0 + 0.05, x1 - 0.05]) for (const z of [zc + 0.05, zc + 0.7]) K.beam(Bm, [x, 0, z], [x, 0.86, z], 0.05, C.blue);
       K.beam(Bm, [x0 + 0.05, 0.2, zc + 0.7], [x1 - 0.05, 0.2, zc + 0.7], 0.04, C.blue);
@@ -501,37 +553,37 @@ function* plan(K, live, G) {
       const Rt = rng(89); for (let k = 0; k < 9; k++) { const x = x0 + 0.15 + k * 0.2 + (Rt() - 0.5) * 0.06, h = 0.12 + Rt() * 0.2, yt = 1.3 + Rt() * 0.45; box('metal', x - 0.012, yt - h, zc + 0.03, x + 0.012, yt, zc + 0.05, [C.red, C.dGrey, C.chrome][k % 3]); }
       solid(x0, zc, x1, zc + 0.8, 0, 0.95, 'wood');
     }
-    solid(13.98, zc, 22.9, zc + 0.85, 0, 1.2, 'wood');
+    solid(9.48, zc, 15.0, zc + 0.85, 0, 1.2, 'wood'); solid(21.1, zc, 23.2, zc + 0.85, 0, 2.0, 'wood');
   }
   yield;
 
-  // ================================================================ east wall red roll cabinets; south: carts, blade, toolbox, tyre
-  { rollCab('z', X1, -1, 3.0, 4.2, 1.05, C.red, C.redD); rollCab('z', X1, -1, 4.3, 5.5, 1.05, C.red, C.redD); rollCab('z', X1, -1, 5.6, 6.5, 1.4, C.red, C.redD);
-    rollCab('z', X1, -1, 7.8, 9.2, 1.05, C.red, C.redD);
-    for (const z of [3.6, 4.9, 8.5]) panel('z', X1 - 0.64, -1, z - 0.2, z + 0.2, 0.98, 1.03, A.badge);
-    solid(X1 - 0.7, 2.95, X1, 6.55, 0, 1.45, 'metal'); solid(X1 - 0.7, 7.75, X1, 9.25, 0, 1.1, 'metal');
+  // ================================================================ east partition red roll cabinets; south: carts, blade, toolbox, tyre
+  { rollCab('z', XE, -1, 5.0, 6.2, 1.05, C.red, C.redD); rollCab('z', XE, -1, 6.3, 7.5, 1.05, C.red, C.redD); rollCab('z', XE, -1, 7.6, 8.5, 1.4, C.red, C.redD);
+    rollCab('z', XE, -1, 9.6, 11.0, 1.05, C.red, C.redD);
+    for (const z of [5.6, 6.9, 10.3]) panel('z', XE - 0.64, -1, z - 0.2, z + 0.2, 0.98, 1.03, A.badge);
+    solid(XE - 0.7, 4.95, XE, 8.55, 0, 1.45, 'metal'); solid(XE - 0.7, 9.55, XE, 11.05, 0, 1.1, 'metal');
   }
   { // orange carts (frame, two shelves, castors), one with a grey tool box and drawings on top
     const cart = (x0, z0, x1, z1) => { const Bm = B('metal', true);
       for (const x of [x0, x1]) for (const z of [z0, z1]) { K.beam(Bm, [x, 0.12, z], [x, 0.9, z], 0.04, C.orange); cylY('metal', x, z, 0, 0.12, 0.05, 8, C.black); }
       for (const y of [0.3, 0.88]) { box('paint', x0, y, z0, x1, y + 0.03, z1, C.wood); for (const z of [z0, z1]) K.beam(Bm, [x0, y, z], [x1, y, z], 0.045, C.orange); }
       solid(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, 0, 0.95, 'metal'); };
-    cart(14.0, 16.4, 15.6, 17.2); cart(26.2, 16.4, 27.8, 17.2);
-    box('metal', 14.3, 0.91, 16.55, 14.9, 1.1, 16.95, C.grey); box('paint', 15.0, 0.915, 16.5, 15.5, 0.92, 17.1, C.white);
+    cart(15.4, 16.4, 17.0, 17.2); cart(26.2, 16.4, 27.8, 17.2);
+    box('metal', 15.7, 0.91, 16.55, 16.3, 1.1, 16.95, C.grey); box('paint', 16.4, 0.915, 16.5, 16.9, 0.92, 17.1, C.white);
     // blue grated platform cart (the lab ref)
-    { const x0 = 16.4, x1 = 17.6, z0 = 16.3, z1 = 17.3, hp = 0.75, Bm = B('metal', true);
+    { const x0 = 17.6, x1 = 18.8, z0 = 16.3, z1 = 17.3, hp = 0.75, Bm = B('metal', true);
       for (const x of [x0, x1]) for (const z of [z0, z1]) { K.beam(Bm, [x, 0.1, z], [x, hp, z], 0.05, C.navy); cylY('metal', x, z, 0, 0.1, 0.05, 8, C.black); }
       box('metal', x0, hp - 0.03, z0, x1, hp, z1, C.dGrey); for (let z = z0 + 0.05; z < z1; z += 0.08) box('metal', x0 + 0.02, hp, z, x1 - 0.02, hp + 0.004, z + 0.015, C.grey);
       K.beam(Bm, [x0, 0.15, z0], [x1, hp - 0.05, z1], 0.04, C.navy); K.beam(Bm, [x1, 0.15, z0], [x0, hp - 0.05, z1], 0.04, C.navy);
       solid(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, 0, 0.8, 'metal'); }
     // helicopter rotor blade on two padded stands (white, red and white tip)
-    { const y = 1.05, z = 19.6, xa = 13.5, xb = 20.8, Bb = B('paint', true);
+    { const y = 1.05, z = 19.6, xa = 21.0, xb = 28.3, Bb = B('paint', true);
       box('paint', xa, y - 0.02, z - 0.2, xb, y + 0.04, z + 0.2, C.white); qn(B('atlas'), [xa, y + 0.041, z + 0.2], [xb, y + 0.041, z + 0.2], [xb, y + 0.041, z - 0.2], [xa, y + 0.041, z - 0.2], [0, 1, 0], UV(A.blade));
       box('metal', xa - 0.35, y - 0.06, z - 0.12, xa, y + 0.08, z + 0.12, C.grey);
-      for (const x of [14.6, 19.4]) { K.beam(Bb, [x, 0, z - 0.4], [x, y - 0.02, z], 0.06, C.red); K.beam(Bb, [x, 0, z + 0.4], [x, y - 0.02, z], 0.06, C.red); box('paint', x - 0.15, y - 0.08, z - 0.25, x + 0.15, y - 0.02, z + 0.25, C.black); }
-      solid(14.4, z - 0.45, 14.8, z + 0.45, 0, 1.1, 'metal'); solid(19.2, z - 0.45, 19.6, z + 0.45, 0, 1.1, 'metal'); }
+      for (const x of [22.1, 26.9]) { K.beam(Bb, [x, 0, z - 0.4], [x, y - 0.02, z], 0.06, C.red); K.beam(Bb, [x, 0, z + 0.4], [x, y - 0.02, z], 0.06, C.red); box('paint', x - 0.15, y - 0.08, z - 0.25, x + 0.15, y - 0.02, z + 0.25, C.black); }
+      solid(21.9, z - 0.45, 22.3, z + 0.45, 0, 1.1, 'metal'); solid(26.7, z - 0.45, 27.1, z + 0.45, 0, 1.1, 'metal'); }
     // open red tool box and a main-wheel tyre on the floor (the students ref)
-    { const x0 = 28.8, z0 = 18.2; box('gloss', x0, 0, z0, x0 + 0.75, 0.42, z0 + 0.4, C.red); box('gloss', x0, 0.42, z0 - 0.06, x0 + 0.75, 0.47, z0 + 0.4, C.redD);
+    { const x0 = 23.6, z0 = 17.9; box('gloss', x0, 0, z0, x0 + 0.75, 0.42, z0 + 0.4, C.red); box('gloss', x0, 0.42, z0 - 0.06, x0 + 0.75, 0.47, z0 + 0.4, C.redD);
       box('gloss', x0, 0.42, z0 - 0.38, x0 + 0.75, 0.82, z0 - 0.34, C.red); box('metal', x0 + 0.28, 0.83, z0 - 0.38, x0 + 0.47, 0.86, z0 - 0.34, C.chrome);
       revX('paint', 0.18, z0 + 1.0, [[x0 + 0.95, 0.06], [x0 + 0.95, 0.18], [x0 + 1.0, 0.2], [x0 + 1.12, 0.2], [x0 + 1.17, 0.18], [x0 + 1.17, 0.06]], 16, C.tyre);
       solid(x0, z0 - 0.4, x0 + 0.75, z0 + 0.4, 0, 0.5, 'metal'); }
@@ -541,7 +593,7 @@ function* plan(K, live, G) {
   // ================================================================ powerplant-lab kit (polytechnic.purdue.edu powerplant-lab photos)
   // A PW4000-class high-bypass turbofan, cowls off, on a black stand with yellow-edged diamond plate and an aluminium step
   // (powerplant-lab-1.jpg); fan face east at BX, axis along x at (BY, BZ)
-  { const BX = 11.2, BY = 2.05, BZ = 19.4, y = BY, z = BZ, Bm = B('metal', true);
+  { const BX = 14.0, BY = 2.05, BZ = 19.4, y = BY, z = BZ, Bm = B('metal', true);
     // fan case: silver lip, the green primer band, the tan fan cowl, the rear flange; the dark duct inside; the fan frame
     revX('metal', y, z, [[BX, 1.36], [BX - 0.05, 1.44], [BX - 0.5, 1.44]], 32, C.silver);
     revX('metal', y, z, [[BX - 0.5, 1.44], [BX - 0.62, 1.45]], 32, C.primer);
@@ -586,10 +638,10 @@ function* plan(K, live, G) {
   }
   yield;
 
-  // two yellow engine run booths against the south door leaves (featured photo): open fronts to the bay, a dark window
-  // band, a flat-four with a black two-blade prop inside each
-  { const zb = DI - 0.06, zf = zb - 1.6, hb = 2.05;
-    for (const [x0, x1] of [[29.3, 30.85], [30.95, 32.5]]) {
+  // two yellow engine run booths against the south wall either side of the apron doors (featured photo): open fronts to
+  // the bay, a dark window band, a flat-four with a black two-blade prop inside each
+  { const zb = Z1 - 0.02, zf = zb - 1.6, hb = 2.05;
+    for (const [x0, x1] of [[6.5, 8.05], [27.75, 29.3]]) {
       box('gloss', x0, 0, zf, x1, 0.12, zb, C.booth); box('gloss', x0, hb - 0.08, zf, x1, hb, zb, C.booth); box('gloss', x0, 0.12, zb - 0.06, x1, hb - 0.08, zb, C.booth);
       for (const x of [x0, x1 - 0.06]) box('gloss', x, 0.12, zf, x + 0.06, hb - 0.08, zb - 0.06, C.booth);
       box('paint', x0 + 0.06, 1.25, zb - 0.07, x1 - 0.06, 1.85, zb - 0.06, C.black); box('gloss', x0 - 0.01, 1.86, zf - 0.02, x1 + 0.01, hb - 0.08, zf + 0.04, C.booth);
@@ -604,7 +656,7 @@ function* plan(K, live, G) {
   // steel-grid workbench tables along the north wall (featured photo) with parts on them, and three flat-four engines on
   // orange stands in front of them
   { const zc = Z0, Bm = B('metal', true);
-    for (const x0 of [26.2, 27.7, 29.2, 30.7]) { const x1 = x0 + 1.5, z0 = zc + 0.25, z1 = zc + 1.15;
+    for (const x0 of [23.25, 24.75]) { const x1 = x0 + 1.5, z0 = zc + 0.25, z1 = zc + 1.15;
       for (const x of [x0 + 0.03, x1 - 0.03]) for (const z of [z0 + 0.03, z1 - 0.03]) box('metal', x - 0.025, 0, z - 0.025, x + 0.025, 0.9, z + 0.025, C.grey);
       for (const yy of [0.3, 0.88]) { box('metal', x0, yy, z0, x1, yy + 0.03, z0 + 0.04, C.grey); box('metal', x0, yy, z1 - 0.04, x1, yy + 0.03, z1, C.grey);
         box('metal', x0, yy, z0, x0 + 0.04, yy + 0.03, z1, C.grey); box('metal', x1 - 0.04, yy, z0, x1, yy + 0.03, z1, C.grey);
@@ -615,7 +667,7 @@ function* plan(K, live, G) {
         if (Rp() < 0.5) cylY('metal', px, pz, 0.91, 0.91 + 0.12 + Rp() * 0.15, 0.06 + Rp() * 0.04, 8, c); else box('metal', px - 0.12, 0.91, pz - 0.08, px + 0.12, 0.91 + 0.08 + Rp() * 0.1, pz + 0.08, c); }
       solid(x0, z0, x1, z1, 0, 0.95, 'metal');
     }
-    for (const ex of [27.0, 29.2, 31.4]) { const ez = 4.3, ey = 1.12;
+    for (const ex of [21.8, 23.6, 25.4]) { const ez = 4.6, ey = 1.12;
       // orange stand: a post on three splayed legs, the mount plate
       box('gloss', ex - 0.05, 0.1, ez - 0.05, ex + 0.05, ey - 0.25, ez + 0.05, C.stand);
       for (let k = 0; k < 3; k++) { const a = (k / 3) * 2 * PI + 0.5; K.beam(B('gloss', true), [ex, 0.6, ez], [ex + 0.55 * Math.cos(a), 0.02, ez + 0.55 * Math.sin(a)], 0.05, C.stand); }
@@ -628,31 +680,29 @@ function* plan(K, live, G) {
       solid(ex - 0.6, ez - 0.6, ex + 0.6, ez + 0.6, 0, ey + 0.2, 'metal');
     }
   }
-  // yellow flammables cabinet on the east wall north of the extinguisher
-  { const z0 = 10.0, z1 = 11.1, h = 1.65;
-    wb('gloss', 'z', X1, X1 - 0.46, z0, z1, 0.05, h, C.booth); wb('gloss', 'z', X1 - 0.46, X1 - 0.47, z0 + 0.03, (z0 + z1) / 2 - 0.005, 0.1, h - 0.05, C.booth);
-    wb('gloss', 'z', X1 - 0.46, X1 - 0.47, (z0 + z1) / 2 + 0.005, z1 - 0.03, 0.1, h - 0.05, C.booth); wb('paint', 'z', X1 - 0.47, X1 - 0.475, z0 + 0.2, z1 - 0.2, 1.1, 1.3, C.red);
-    solid(X1 - 0.5, z0, X1, z1, 0, h, 'metal');
+  // yellow flammables cabinet on the east partition north of the extinguisher
+  { const z0 = 12.0, z1 = 13.1, h = 1.65;
+    wb('gloss', 'z', XE, XE - 0.46, z0, z1, 0.05, h, C.booth); wb('gloss', 'z', XE - 0.46, XE - 0.47, z0 + 0.03, (z0 + z1) / 2 - 0.005, 0.1, h - 0.05, C.booth);
+    wb('gloss', 'z', XE - 0.46, XE - 0.47, (z0 + z1) / 2 + 0.005, z1 - 0.03, 0.1, h - 0.05, C.booth); wb('paint', 'z', XE - 0.47, XE - 0.475, z0 + 0.2, z1 - 0.2, 1.1, 1.3, C.red);
+    solid(XE - 0.5, z0, XE, z1, 0, h, 'metal');
   }
-  // high bays over the big engine's corner (outside the cell)
-  for (const x of [4.0, 9.0]) { const zz = 18.6, yy = dk(zz) - 1.4; cylY('paint', x, zz, yy, yy + 0.18, 0.28, 12, C.grey); hq('light', x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, yy - 0.003, true); K.beam(B('metal', true), [x, yy + 0.18, zz], [x, dk(zz) - 0.05, zz], 0.02, C.dGrey); }
   yield;
 
   // ================================================================ lights (7), interior boxes, nav
-  K.light(15.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(15.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(28.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(28.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
-  K.light(5.5, CH - 0.5, 7.0, { color: 0xf2f6ff, intensity: 16, distance: 11 });
-  K.light(34.0, 2.8, 20.5, { color: 0xfff1dc, intensity: 6, distance: 7 });
-  K.light(7.0, SC - 0.6, 19.0, { color: 0xf4f7ff, intensity: 26, distance: 16 }); // the big engine's corner
+  K.light(12.5, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
+  K.light(12.5, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
+  K.light(24.0, SC - 0.6, 6.0, { color: 0xf4f7ff, intensity: 34, distance: 20 });
+  K.light(24.0, SC - 0.6, 17.5, { color: 0xf4f7ff, intensity: 34, distance: 20 });
+  K.light(3.1, CH - 0.5, 3.6, { color: 0xf2f6ff, intensity: 14, distance: 8 }); // the test cell
+  K.light(19.8, 2.8, 21.4, { color: 0xfff1dc, intensity: 6, distance: 7 }); // over the personnel door
+  K.light(7.8, 3.0, 4.8, { color: 0xf4f7ff, intensity: 8, distance: 7 }); // the control desk
   K.lightPool(TFX - 1.5, TFZ, 3.2, { intensity: 0.12, sx: 1.4 });
-  K.lightPool(8.0, 19.4, 4.0, { intensity: 0.1, sx: 1.6 });
-  K.lightPool(5.5, 7.0, 3.5, { intensity: 0.1 });
+  K.lightPool(11.0, 19.4, 4.0, { intensity: 0.1, sx: 1.6 });
+  K.lightPool(3.1, 3.6, 3.0, { intensity: 0.1 });
   const tile = (x0, z0, x1, z1, nx, nz, y0, y1, fog) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) K.interior({ x0: x0 + (x1 - x0) * i / nx, z0: z0 + (z1 - z0) * j / nz, x1: x0 + (x1 - x0) * (i + 1) / nx, z1: z0 + (z1 - z0) * (j + 1) / nz }, y0, y1, { fog }); };
   tile(0, 0, L, D, 6, 4, -0.3, SC + RISE + 0.2, 0.35);
-  nav(L - 1.25, D + 1.0, L - 1.25, D - 2.0, 1.1); nav(33.6, 2.0, 33.6, 21.5, 2.0); nav(12.4, 13.6, 33.6, 13.6, 1.8); nav(3.0, 15.0, 12.4, 15.0, 1.6);
-  nav(3.0, 15.5, 3.0, 11.0, 1.1); nav(3.0, 11.0, 3.0, 2.0, 1.6); nav(13.0, 2.0, 13.0, 13.0, 1.4); nav(18.5, 14.5, 32.0, 14.5, 1.4); nav(22.0, 2.0, 22.0, 6.4, 1.2);
+  nav(19.8, D + 1.0, 19.8, D - 2.0, 1.1); nav(19.8, 21.0, 19.8, 13.3, 1.2); nav(8.4, 13.3, 28.6, 13.3, 1.6); nav(8.4, 13.3, 8.4, 2.75, 1.2);
+  nav(8.4, 2.75, 5.0, 2.75, 1.0); nav(5.0, 2.75, 1.2, 1.6, 0.9); nav(28.6, 4.8, 28.6, 13.3, 1.0); nav(19.0, 13.3, 19.0, 1.4, 1.0); nav(9.0, 6.0, 19.0, 6.0, 1.2);
 }
 
 // ---------------------------------------------------------------- module hook (airport-hangars.js)
@@ -688,7 +738,7 @@ export function h6Interior({ h, q, b0, eave }) {
   const hz = (x, z, hx, hzz, y, hy, fog) => { const c = toW(x, z); return { c: [c[0], y, c[1]], h: [hx, hy, hzz], yaw, fog }; };
   const hazeBoxes = [hz(L / 2, D / 2, L / 2 - 0.15, D / 2 - 0.15, F + (G.SC + RISE) / 2, (G.SC + RISE) / 2 + 0.1, 0.35)];
 
-  const out = { F, solids, boxes, interiorBoxes, hazeBoxes, lights, navOpen, shell, group: null, tris: 0, draws: 0, door: { u0: 0.7, u1: 1.8, h: PH } };
+  const out = { F, solids, boxes, interiorBoxes, hazeBoxes, lights, navOpen, shell, group: null, tris: 0, draws: 0, door: { u0: L - PX1, u1: L - PX0, h: PH } };
   let building = null;
   const mark = (m) => {
     if (!m.isMesh) return;

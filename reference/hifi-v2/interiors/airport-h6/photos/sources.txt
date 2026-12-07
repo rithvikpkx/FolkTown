@@ -1,0 +1,5 @@
+# filename | source page URL | direct image URL | author | licence
+powerplant-lab-featured.jpg | https://polytechnic.purdue.edu/facilities/powerplant-lab | https://polytechnic.purdue.edu/sites/default/files/lab-photos/powerplant-lab-featured.jpg | Purdue Polytechnic Institute | unknown (needs-clearance)
+powerplant-lab-1.jpg | https://polytechnic.purdue.edu/facilities/powerplant-lab | https://polytechnic.purdue.edu/sites/default/files/styles/label_card/public/lab-photos/powerplant-lab-1.jpg?itok=mPyx5v5T | Purdue Polytechnic Institute | unknown (needs-clearance)
+powerplant-lab-2.jpg | https://polytechnic.purdue.edu/facilities/powerplant-lab | https://polytechnic.purdue.edu/sites/default/files/styles/label_card/public/lab-photos/powerplant-lab-2.jpg?itok=7AZ8fUn8 | Purdue Polytechnic Institute | unknown (needs-clearance)
+powerplant-lab-3.jpg | https://polytechnic.purdue.edu/facilities/powerplant-lab | https://polytechnic.purdue.edu/sites/default/files/styles/label_card/public/lab-photos/powerplant-lab-3.jpg?itok=IRA0tMW0 | Purdue Polytechnic Institute | unknown (needs-clearance)

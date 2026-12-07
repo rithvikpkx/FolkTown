@@ -8,7 +8,7 @@
 //     passage; from the ground landing up every flight of the stair core to every landing (V-INT-013)
 //   - flood fill at the capsule's radius from the entrances over the ground floor: the share of plan rooms reached
 // Usage: node tools/plans/check.mjs [id,id,...] [-v]  (default: every layout)      exit 1 on a failure
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadShim } from './lib/shim.mjs';

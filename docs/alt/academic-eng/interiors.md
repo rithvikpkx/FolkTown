@@ -763,8 +763,11 @@ Exterior changes (`wang.js`, commented in its header)
   dropped (the open door).
 - `solids` = `[CUT, STW, ...interior solids]`; boxes, interiorBoxes, lights, navOpen and interior are returned.
 
-Capsule walk (`moveCapsule`, wang.js colliders, fixes OFF: the current `modules.wang` fixes raise solid 0 and fill the
-old ground floor, so they block the door lane until the re-bake)
+Capsule walk (`moveCapsule`, wang.js colliders, fixes OFF: the then-current `modules.wang` fixes raised solid 0 and filled
+the old ground floor, so they blocked the door lane until the re-bake)
+- 7 Dec (`ojas/land`, world `a8e9df6b…`): `modules.wang` re-made from a raw rect audit (x 64..192, z -448..-256; 109
+  adds for the old 142). On the real bake, corrections on, the capsule goes from Northwestern Ave (s 183, t 302) through
+  the door, round the lobby, up the stair (top landing y base + 4.90) along the suite corridor to s 178 and back out.
 - Door lanes at s 182.5, 183.03 and 183.55 reach the lobby (t 308.4, y 0.05). Stair: mid landing 2.48, top landing
   4.90, corridor 4.90. Back down and out to Northwestern Ave (y 0.00).
 - Lobby stops: storefront glass and the closed east door t 307.02, west wall s 178.72, back wall t 314.53, east wall s

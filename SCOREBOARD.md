@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 31 in progress · 0 regressed · 823 open
+**0 / 880 VERIFIED** · 26 merged · 33 in progress · 0 regressed · 821 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -481,7 +481,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-010 | P0 | Teams and balance | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-011 | P0 | Room lifecycle | OPEN |  | 2026-12-07 |  |
 | V-NET-012 | P1 | Private room host | OPEN |  | 2026-12-07 |  |
-| V-NET-013 | P0 | Display names | OPEN |  | 2026-12-07 |  |
+| V-NET-013 | P0 | Display names | IN_PROGRESS | T-0035 | 2026-12-07 |  |
 | V-NET-014 | P0 | Server authority | OPEN |  | 2026-12-07 |  |
 | V-NET-015 | P0 | Tick and snapshot rates | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
@@ -524,7 +524,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-053 | P2 | Aim and behaviour anomaly flags | OPEN |  | 2026-12-07 |  |
 | V-NET-054 | P0 | Malformed-input robustness | OPEN |  | 2026-12-07 |  |
 | V-NET-055 | P1 | Audible range consistency | OPEN |  | 2026-12-07 |  |
-| V-NET-056 | P0 | Word filter | OPEN |  | 2026-12-07 |  |
+| V-NET-056 | P0 | Word filter | IN_PROGRESS | T-0035 | 2026-12-07 |  |
 | V-NET-057 | P1 | Text chat, quick chat and pings only | OPEN |  | 2026-12-07 |  |
 | V-NET-058 | P1 | Mute and block | OPEN |  | 2026-12-07 |  |
 | V-NET-059 | P1 | Reporting | OPEN |  | 2026-12-07 |  |

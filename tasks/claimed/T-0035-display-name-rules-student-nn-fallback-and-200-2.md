@@ -7,9 +7,9 @@ vision: [V-NET-013, V-NET-056]
 needs_gpu: false
 touches: [packages/shared/src/net/names.ts, packages/shared/test/net/names.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T10:12:53Z
+heartbeat: 2026-12-07T10:12:53Z
 attempts: 0
 branch: 
 sha: 
@@ -49,3 +49,6 @@ In `packages/shared/src/net/names.ts` and `packages/shared/test/net/names.test.t
 
 - `MALLOC_ARENA_MAX=2 UV_THREADPOOL_SIZE=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm exec vitest run --maxWorkers=1 packages/shared/test/net/names.test.ts` -> PASS (`0` misses on `>= 200` blocked variants, `0` false blocks on `>= 200` clean campus words).
 - `pnpm -r --workspace-concurrency=1 typecheck` and `pnpm exec biome check packages/shared/src/net/names.ts packages/shared/test/net/names.test.ts`.
+
+## Notes / handoff
+- 2026-12-07T10:12:53Z ft-worker-1: claimed

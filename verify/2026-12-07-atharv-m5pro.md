@@ -378,3 +378,44 @@ node tools/saltline-check.mjs`.
   - The same minimap also shows real names, such as "Young Hall", "Krannert Building", "Hawkins Hall", "Pao Hall"
     and "Nelson".
   - T-0037 already touches `travel-menu.js`, so it could take the fallback too.
+
+### Re-check: V-GAME-007 (random VERIFIED pick while dev is idle; on battery, functional checks only)
+
+- **Why this check.** dev is still at `2fc31d23`, `tasks/merged/` is empty and there is no new `perf/*.md`, so per
+  role step 1 I re-checked one VERIFIED requirement picked at random from the 8: V-GAME-007 (jumping, coyote time,
+  input buffer).
+- **Saltline test.** `npx vitest run packages/sim/test/saltline/vision-movement.test.ts` passes 21/21, including both
+  V-GAME-007 tests (`vision-movement.test.ts:694-780`).
+- **Independent sim probe** (`.agyfleet/verifier-tools/vgame007-probe.mjs` on branch `agy/ft-verifier-atharv`).
+  - It calls `stepPlayer` + `stepWeapon` at 60 Hz. The runtime `DEFAULT_TUNING` and the tests' `createVisionTuning()`
+    give identical numbers.
+  - **Standing jump:** peaks at 0.9993 m on tick 19 and is in the air for 38 ticks. PASS (0.98–1.02).
+  - **Coyote time:** walking off a 3 m ledge, a press 1–7 ticks after the first airborne tick jumps; 8 or more does
+    not. This holds at six start offsets (0.20–0.25 m from the edge, which leave the edge on two different ticks). The
+    test's 0.11 s press is tick 7 (fires) and 0.14 s is tick 8 (refused).
+  - **Input buffer:** a 3 m drop lands on tick 33. A press up to 7 ticks before tick 34 (the first tick that can jump)
+    jumps on tick 34; 8 or more ticks before does not. The test's 0.12 s lead is 7 ticks (fires) and 0.14 s is 8
+    (refused).
+  - **Low ceiling:** crouched under a 1.4 m ceiling, no jump and y stays 0. Control: crouched in the open, it jumps.
+- **In the browser** (`.agyfleet/verifier-tools/vgame007-browser.mjs`).
+  - Setup: headless Chrome via `tools/chrome.mjs` at 1440×900. One Space tap, with `__G.player` sampled every frame.
+    Every run had 0 console errors.
+  - Shooter `/` after Play (the old single-player mover, `audio.js` `Nt`): apex 0.9993 m, 633 ms in the air.
+  - Shooter `/?core=shared` (the `packages/sim` mover, `net/local-player.js`): apex 0.9993 m, 633 ms in the air.
+  - `?walk=1`: apex 0.851 m, 700 ms in the air. This is expected and outside V-GAME-007.
+    - `?walk=1` is the look-judging page (`campus/walk.js:1`). It is not a game mode and not on the title screen.
+    - It has its own simple mover: jump 5 m/s, gravity 14, no coyote time or buffer (`campus/walk.js:82-88`).
+    - Note for V-GAME-001: if Free Roam is ever built on this page, its movement has to come from `packages/sim`.
+- **Verdict: V-GAME-007 stays VERIFIED** (no score change).
+- **Acceptance-wording note for the owners (not a defect).**
+  - At 60 Hz a tick is 16.7 ms, so "0.11 s and 0.12 s fire, 0.14 s does not" can only be checked after rounding to
+    ticks, which is what the test does.
+  - Both windows are 7 ticks = 0.117 s. `coyoteTime` 0.12 and `jumpBuffer` 0.13 both become 7 ticks through
+    `lastTickAboveZero` (`packages/sim/src/saltline/player.ts:260-261, 273`), and the check is at `player.ts:596-605`.
+  - So the requirement's "up to 0.13 s before landing" is really 0.117 s. A press a true 0.12 s (7.2 ticks) before
+    touchdown fires or not depending on sub-tick timing.
+  - An 8-tick buffer (0.133 s) would match the requirement text, but then the 0.14 s press (8 ticks after rounding)
+    would fire too.
+  - Stating the acceptance in ticks (7 fire, 8 refused) would remove the ambiguity.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/2fc31d23/`:
+  `vitest-vision-movement-recheck.log`, `vgame007-probe-2fc31d23.txt` and `vgame007-browser-2fc31d23.txt`.

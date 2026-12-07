@@ -9,7 +9,7 @@ touches: [packages/saltline/src/campus/vegetation.js, packages/saltline/src/camp
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T09:22:26Z
-heartbeat: 2026-12-07T09:22:26Z
+heartbeat: 2026-12-07T09:26:08Z
 attempts: 1
 branch: task/T-0028-strict-v-perf-024-medium-caps
 sha: b79490bb3edb6feb8df9b39188de5e20f684ac83

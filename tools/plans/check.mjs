@@ -395,13 +395,14 @@ for (const id of IDS) {
     }
   }
 
-  // flood fill (0.4 m cells, capsule radius) over the ground floor from the first entrance's passage
+  // flood fill (0.2 m cells, capsule radius, 8-connected: diagonal doorways pass) over the ground floor from the first
+  // entrance's passage
   if (inside) {
     const ring = P.L.shell.flat(),
       xs = ring.map((p) => p[0]),
       zs = ring.map((p) => p[1]);
     const [x0, z0, x1, z1] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)],
-      CS = 0.4;
+      CS = 0.2;
     const nx = Math.ceil((x1 - x0) / CS),
       nz = Math.ceil((z1 - z0) / CS);
     const lp = (i, j) => [x0 + (i + 0.5) * CS, z0 + (j + 0.5) * CS];
@@ -432,6 +433,10 @@ for (const id of IDS) {
         [-1, 0],
         [0, 1],
         [0, -1],
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
       ]) {
         const a = i + di,
           b = j + dj;
@@ -476,7 +481,7 @@ for (const id of IDS) {
       } else missed[rm.t] = (missed[rm.t] || 0) + 1;
     }
     const share = rooms ? reached / rooms : 1;
-    // every entrance leads into the same connected floor (a 0.4 m cell next to it was reached)
+    // every entrance leads into the same connected floor (a flood cell next to it was reached)
     const cellOf = (x, z) => {
       const p = F.toL(x, z);
       return [Math.floor((p[0] - x0) / CS), Math.floor((p[1] - z0) / CS)];

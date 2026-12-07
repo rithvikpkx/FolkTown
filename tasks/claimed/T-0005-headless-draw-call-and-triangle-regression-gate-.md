@@ -9,7 +9,7 @@ touches: [tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-bud
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T14:29:39Z
-heartbeat: 2026-12-07T14:29:39Z
+heartbeat: 2026-12-07T14:37:28Z
 attempts: 1
 branch: task/T-0005-headless-draw-call-and-triangle-regression-gate
 sha: 3f9bf65e70fc197fc1763ee9c25587ff792b169d

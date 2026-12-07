@@ -419,3 +419,185 @@ node tools/saltline-check.mjs`.
   - Stating the acceptance in ticks (7 fire, 8 refused) would remove the ambiguity.
 - **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/2fc31d23/`:
   `vitest-vision-movement-recheck.log`, `vgame007-probe-2fc31d23.txt` and `vgame007-browser-2fc31d23.txt`.
+
+## dev `1c302fb0` (sixth combined bake; on battery, functional checks only)
+
+- **What changed** (`2fc31d23` → `1c302fb0`, 193 files): Ojas's "Sixth combined bake".
+  - hero interiors ELLT, UNIV, ME, BRNG and HOVD;
+  - roomkit batches B6–B8 (11 new generated interiors, reviewed below);
+  - meredith/ford perf work;
+  - a world re-bake `666f6c1a` → `3682c9e4` with spliced collision fixes, and a new golden trace.
+  - In `packages/sim` only the golden fixture changed (`fixtures/golden/campus.json.gz`, 205,597 → 205,627 bytes).
+- **Tasks:** `tasks/merged/` is empty and there is no `perf/*.md`, so this section has no task verdicts.
+- **Power:** the whole run was on battery (53 % → 41 %), so this section makes **no fps or load-time claims**. The fps
+  baseline (bench, arena 1× and CPU 2×) and the cold visit at 2.4 Mbit/s wait for the next turn on mains power.
+
+### `pnpm verify:gpu` (`tools/hifi/ft-lock.sh node tools/gpu-verify.mjs --no-build`), on battery
+
+**PASS**: rc 0, 158 s, 0 console errors, 0 failed hotspots.
+
+| Scenario | OK | Hotspots (at `2fc31d23`) | Draw calls / tris | fps on battery (AC at `2fc31d23`) |
+|---|---|---|---|---|
+| shooter `/?` | ✅ | 202 (201) | 951 / 2.32 M | |
+| machines `/?enemies=machines` | ✅ | 190 (190) | 1128 / 2.78 M | |
+| walk `/?walk=1` | ✅ | 208 (208) | 1241 / 2.39 M | |
+| bench-shooter `/?bench=1` | ✅ | 202 (202) | 923 / 2.68 M | 76.1 (76.5) |
+| bench-walk `/?walk=1&bench=1` | ✅ | 202 (202) | 908 / 2.63 M | 80 (81) |
+
+- **Interiors registered: 86** (75 at `2fc31d23`). The 11 new ones are exactly the B6–B8 roomkit ids, and none were removed.
+- The battery fps only shows that nothing collapsed. It is not comparable and is not a baseline.
+- **Evidence** (branch `agy/ft-verifier-atharv`, `.agyfleet/verifier-data/1c302fb0/`): `gpu-verify-1c302fb0-battery.log`,
+  `gpu-verify-report-1c302fb0-battery.md`.
+
+### CPU re-checks: the 8 VERIFIED requirements hold at `1c302fb0`
+
+- `npx vitest run packages/sim`: 14 files, 330/330 tests pass. This includes `vision-movement.test.ts` 21/21, which
+  covers V-GAME-002, -005, -007, -008, -016, -020 and -021.
+- `node tools/swarm/vision-lint.mjs docs/final-vision.md --release`: rc 0, 880 requirements, 0 DECISION NEEDED, 0 errors
+  (V-DONE-008). `docs/final-vision.md` did not change.
+
+### Roomkit LIGHT review: batches B6, B7 and B8 (on battery, functional checks only)
+
+This follows the LIGHT rule in DECISIONS 2026-12-07 (Ojas). `docs/build-status.md` says Ojas's local verifier passed each
+piece before the bake, so this is the independent swarm check.
+
+- **B6** (07:51): tss `b7809272`, bcc `931a9f12`, cov-crtn `24cac42a`, cov-lyle `8c5ddcdb`. **Sample: tss.**
+- **B7** (08:23): fst-east `7a3912ba`, fst-west `7307f14a`, fst-central `04e04e49`, hagle `b5c24701`, plus the re-extraction
+  `c524c2ce` (bcc, hagle, horticulture, meredith, stone-hall). **Sample: fst-central.**
+- **B8** (09:06): world-univ-church `6a1b2a1c`, hort-greenhouse `7c2033a5`, schwartz-tennis `e2a6e866`.
+  **Sample: world-univ-church.**
+
+**Verdict: all three batches pass every gate. The B6 sample, tss, has one visible defect, below, to fix later.** Nothing
+here regresses a VERIFIED requirement.
+
+**Diff scope: PASS.**
+- The 14 layout JSONs (11 new, 3 re-extracted) hold only geometry, ids and axes, the coarse room type `t`, and
+  `src.plans`. There is one new type: `gym`, for schwartz-tennis's tennis hall.
+- `tools/plans/buildings/*.json` hold only FMS codes, and the hotspot module diffs add only OSM way ids.
+- No plan files, room names, room numbers or areas appear anywhere.
+- Still open from batches A and B: `reference/floorplans/` is not gitignored.
+- The scan output is `.agyfleet/verifier-data/1c302fb0/roomkit-scope-b6-b8.txt`.
+
+**`tools/plans/check.mjs` on all 11: OK** (3 s). The command was
+`FT_RK_POSES=… tools/hifi/ft-lock.sh node tools/plans/check.mjs tss,bcc,cov-crtn,…`. The ids must be comma-separated:
+with spaces it builds only the first one.
+
+| id | solids | draws / tris | entrances (connected) | flood fill, rooms reached | stair core (landing) |
+|---|---|---|---|---|---|
+| tss | 129 | 9 / 10.0k | 5 (5/5) | 51/51 | 1/1 (4.00 m) |
+| bcc | 439 | 9 / 5.2k | 1 (1/1) | 26/26 | none |
+| cov-crtn | 902 | 10 / 14.4k | 1 (1/1) | 61/63 (a lab and a lounge not reached) | 1/1 (4.60 m) |
+| cov-lyle | 1371 | 10 / 18.5k | 2 (2/2) | 95/96 (a restroom) | 1/1 (4.10 m) |
+| fst-central | 82 | 9 / 10.4k | 4 (4/4) | 49/51 (2 dorms) | 1/1 (3.90 m) |
+| fst-east | 198 | 9 / 9.8k | 4 (4/4) | 59/59 | 1/1 (3.00 m) |
+| fst-west | 224 | 9 / 10.2k | 4 (4/4) | 59/61 (2 dorms, as the README notes) | 1/1 (3.00 m) |
+| hagle | 99 | 10 / 4.8k | 4 (4/4) | 19/19 | 1/1 (4.60 m) |
+| hort-greenhouse | 176 | 9 / 10.0k | 3 (3/3) | 43/43 | none |
+| schwartz-tennis | 367 | 9 / 4.4k | 4 (4/4) | 22/22 | 1/1 (4.50 m) |
+| world-univ-church | 518 | 9 / 6.0k | 1 (1/1) | 27/27 | none |
+
+- Every building rebuilds deterministically and has 0 coincident collider faces, so the sixth bake's new rule holds.
+- The worst build slice is 1.94–3.23 ms (the limit is 8).
+- world-univ-church now reaches 27/27 rooms, so the README's 59 % → 100 % fix holds.
+- For information only, check.mjs counts coplanar pairs among the facade modules' own solids: hort-greenhouse 1,
+  schwartz-tennis 16, world-univ-church 1.
+
+**Saltline smoke: PASS.** The command was `DIST=packages/saltline/dist PAGE='index.html?at=<id>&interiors=eager' node
+tools/saltline-check.mjs`. All runs exit 0 with 0 console errors.
+- tss: ready after 10.1 s (limit 20 s), 334 frames.
+- fst-central: ready after 10.2 s, 351 frames.
+- world-univ-church: ready after 10.4 s, 343 frames.
+
+**In-browser capsule walk: all three samples get in, with 0 console errors.** The tool
+(`.agyfleet/verifier-tools/rk-walk.mjs`) holds the real `KeyW` for 3 s from the `-out` pose, through the entrance, on
+`?walk=1`.
+- tss: (−507.60, −0.22, −20.10) → (−507.60, −0.17, −31.86). That is 11.76 m, ending 3.21 m past the lobby point. Feet
+  dy +0.05 m.
+- fst-central: (−862.85, 1.42, 271.50) → (−862.85, 1.45, 259.74). That is 11.76 m, ending 3.21 m past. Feet dy +0.03 m.
+- world-univ-church: (333.37, −2.99, 153.20) → (333.31, −1.99, 141.53). That is 11.67 m, ending 3.12 m past.
+  - The tool prints FAIL here only because its |dy| ≤ 0.6 m rule assumes a door at grade.
+  - The dy of +1.00 m equals the portico entrance's 1.00 m sill. check.mjs reports "entrance 1 (1.50 m, sill 1.00) … feet
+    0.00 m above the floor".
+  - **Judged PASS.** This is a limit of my tool, not a defect.
+
+**Spot-check shots** (`tools/alt-world-shots.mjs`, q=medium, 1440×900, at the check.mjs poses, page logs empty).
+- Shots taken: tss lobby and room; fst-central door and lobby; hagle lobby and room; world-univ-church lobby and room;
+  hort-greenhouse room; schwartz-tennis room.
+- These show the interior correctly: the fst-central door and lobby, the hagle room, the world-univ-church lobby and the
+  schwartz-tennis room.
+
+**Defect (fix later): tss keeps the module's fake storefront rooms inside the room-kit ground floor.**
+- **What the module draws.** `tss.js` builds its ground-floor storefronts with `K.store()`. That helper models a fake room
+  behind the glass: a floor, a lit ceiling, a painted back wall, end walls and furniture. They are render-only quads with
+  no colliders (`packages/saltline/src/campus/hotspots/lib/alt-fields-corec-halls.js:6` and `:134ff`).
+  - F_S mall face: 5 stores, each 5.5 m deep. They come from `brickFace(… { ground: 'store', segs })` (`tss.js:118`),
+    which calls `K.store` (`tss.js:86`). The depth is `storeO.dI` 5.5 (`tss.js:71`).
+  - F_SE tower-foot entrance: one 'lobby' store (`tss.js:124`).
+  - Not checked one by one: the F_E1 store (`tss.js:126`), the F_CN and courtyard `panelFace` stores (`tss.js:99ff`), the
+    F_SW glass column (`tss.js:111`) and the tower stores (`tss.js:153`).
+- **Why they stay.** `b7809272` put the room-kit ground floor in the same footprint, in auto mode (`tss.js:266`).
+  `dropCovered` (`packages/saltline/src/campus/roomkit/auto.js:76`, called at `roomkit/index.js:109`) drops only the
+  module's solids and boxes. The store quads stay in the `tss-near` group.
+- **The intended fix already exists in the sister building.** `0410a389` gave frieda-parker's ground-floor `K.store` calls
+  `GI = { floor: false, ceilQ: false, back: false, ends: [false, false], furn: 'none' }`. Its comment reads "ground-floor
+  storefronts look into the room-kit interior: no fake room box behind the glass" (`frieda-parker.js:35-36`). `tss.js`
+  has no such override.
+- **What the player sees.**
+  - **Main entrance.** Past the tower-foot doors the player stands inside the 'lobby' store: blue-grey painted walls with
+    poster panels, and a store bench ([shot](shots/2026-12-07-atharv-1c302fb0-rk-tss-lobby-store-box.jpg)).
+    - A raycast from the `tss-lobby` pose (−507.6, −28.65) hits the store's back wall 3.95 m ahead (z −32.6) and its end
+      wall 1.42 m to the left (x −509.02).
+    - The room-kit lobby's own walls stand behind these: 6.73 m ahead (z −35.38) and 11.25 m to the left (x −518.85).
+  - **Mall-face lounge** (the largest work room: x −515.6 … −542.4, z −27.9 … −24.9).
+    - Pairs of store end walls 0.62 m apart stand across the room at x −524.63/−525.25 and −531.83/−532.45. There are
+      single walls at −518.35 and −539.03.
+    - The stores' back wall, at z −30, cuts through the room-kit rooms.
+    - The check.mjs `tss-room` pose sees only a grey wall 0.26 m away. See the
+      [shot from the middle of the lounge](shots/2026-12-07-atharv-1c302fb0-rk-tss-lounge-store-walls.jpg).
+  - **The walls have no colliders.** A capsule walk west at full speed from (−519.50, −26.40) went straight through the
+    pair at x −524.63/−525.25. It covered 11.77 m in 3 s and ended at x −531.27, 0.00 m off-axis, with 0 errors.
+    `FT_RK_PROBE` finds only the floor slab and the upper tower mass at these points.
+- **Why the gates missed it.** check.mjs and rk-walk test only colliders, so render-only leftovers pass both. A check that
+  flags near-group mesh bounds inside the shell below the first floor (auto mode, deeper than the facade) would catch
+  this whole class.
+- **Scope.** The other 10 B6–B8 modules have no `K.store` calls, and frieda-parker (batch B) already has the override.
+- **Evidence** (branch `agy/ft-verifier-atharv`, `.agyfleet/verifier-data/1c302fb0/`): `roomkit-tss-room-ray.txt`,
+  `roomkit-tss-lobby-ray.txt` and `roomkit-tss-ghost-walk.txt`.
+
+**Cosmetic notes (fix later):**
+- **hagle lobby:** the lounge's wood floor meets the corridor tile along a stair-stepped edge. See the right half of the
+  [shot](shots/2026-12-07-atharv-1c302fb0-rk-hagle-lobby-floor-edge.jpg).
+- **world-univ-church hall:**
+  - Classroom tables and chairs fill the church's main hall
+    ([shot](shots/2026-12-07-atharv-1c302fb0-rk-world-univ-church-hall.jpg)). `docs/build-status.md` already plans a
+    worship room type for B9.
+  - A thin dark horizontal blade crosses the brick pier on the left wall near the ceiling. It may be a facade piece showing
+    through; I did not investigate.
+- **hort-greenhouse room pose:** the camera stands behind a door leaf, which is a pose artifact. There may be a small
+  grass tuft at the foot of a brick wall; unconfirmed.
+
+**Hero interiors (ELLT, UNIV, ME, BRNG, HOVD):** these get the full review, which I run only on request.
+- Functional check only: `verify:gpu` loads all five (`elliott`, `university-hall`, `me`, `beering`, `hovde`) with 0
+  console errors.
+- FYI for the owners: the hero notes `reference/hifi-v2/interiors/{beering,elliott,hovde,me,univ}/layout-spec.md` cite a
+  few room numbers (e.g. hovde "room 119", univ "room 136"). This is outside the LIGHT scope; I took no action.
+
+### Requirements
+
+- **No score changes.** The 8 VERIFIED requirements hold at `1c302fb0` (see the CPU re-checks above).
+- **Waiting for the M1:** none. T-0003, the runner the M1 needs, is not done, and there is no `perf/*.md`.
+- **Awaiting owner play-test:** the [human] line of V-DONE-002.
+
+### Regressions
+
+None:
+- `verify:gpu` passes with 0 console errors in every run.
+- No VERIFIED requirement fails.
+- fps was not compared, because the run was on battery.
+
+### Shots
+
+- [tss: the main-entrance lobby is the fake 'lobby' store box](shots/2026-12-07-atharv-1c302fb0-rk-tss-lobby-store-box.jpg)
+- [tss: store end walls across the mall-face lounge](shots/2026-12-07-atharv-1c302fb0-rk-tss-lounge-store-walls.jpg)
+- [hagle: the stair-stepped edge between wood floor and tile](shots/2026-12-07-atharv-1c302fb0-rk-hagle-lobby-floor-edge.jpg)
+- [world-univ-church: classroom furniture in the main hall, worship type planned for B9](shots/2026-12-07-atharv-1c302fb0-rk-world-univ-church-hall.jpg)

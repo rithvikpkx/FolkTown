@@ -6,6 +6,8 @@ import { CanvasTexture, DoubleSide, Mesh, MeshStandardMaterial, PlaneGeometry, R
 import { Kit, materials, ashlarTex } from './lib/g4-west-kit.js';
 import { parallaxGlassMaterial } from './lib/glass.js';
 import { inPoly } from './lib/common.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/bcc.json';
 
 const ID = 'bcc';
 const RING = [
@@ -534,6 +536,8 @@ export async function build(G = {}, zone = {}) {
   k.prism('lantern', [[-459.0, -23.2], [-454.6, -23.2], [-454.6, -18.8], [-459.0, -18.8]], H, 12.8, 1, { far: true });
 
   const { group, tris, trisFar, draws, drawsFar } = k.finish(ID, [-461, -26]);
-  return { id: ID, replaces: ['way/158620074'], group, solids: [RING], clear: [RING], stats: { tris, trisFar, draws, drawsFar },
+  const out = { id: ID, replaces: ['way/158620074'], group, solids: [RING], clear: [RING], stats: { tris, trisFar, draws, drawsFar },
     view: { x: -436, z: -2, yaw: Math.atan2(-(-451.4 + 436), -(-16.9 + 2)) }, update() {} };
+  // ground floor from the FMS plan (room kit, auto mode): entered through the main notch doors beside the rotunda
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(out, { auto: true, stoops: false });
 }

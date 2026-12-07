@@ -16,6 +16,8 @@ import { std } from './lib/common.js';
 import { farTex, pbr } from './lib/g5-farwest-kit.js';
 import { glassT, hallKit, panelTex, pgGlass, signTex } from './lib/alt-fields-corec-halls.js';
 import data from './data/tss.json';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/tss.json';
 
 const RING = data.osm['way/327303065'].ring.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]);
 const FR = RING.filter((_, i) => ![5, 11, 14, 19, 20, 21, 22, 33].includes(i)); // facade ring: collinear points dropped
@@ -259,5 +261,7 @@ export async function build(G, zone) {
     }
   };
   out.view = { x: -482, z: -2, yaw: Math.atan2(-(-522 + 482), -(-32 + 2)) };
-  return out;
+  // ground floor from the FMS plan (room kit, auto mode): the tower-foot entrance, the east lounge door, the two mall-face
+  // storefront doors and the courtyard door
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(out, { auto: true, stoops: false });
 }

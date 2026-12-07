@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T05:15:48Z
 heartbeat: 2026-12-07T05:26:13Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0001-vision-and-scoreboard-check-cli
+sha: c12a899fba559801c38803b5966a500dff7eaf06
 created_by: ft-planner
 created_at: 2026-12-07T05:15:02Z
 ---
@@ -58,3 +58,4 @@ Specifically:
 ## Notes / handoff
 - 2026-12-07T05:15:48Z ft-worker-1: claimed
 - 2026-12-07T05:31:17Z ft-worker-1: Verified: tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md (880 reqs, 880/880 rows, 0 DECISION NEEDED, 0 errors), vision-lint.mjs --release (0 errors), tools/vision-check.test.ts (11/11 pass), biome check, pnpm -r typecheck, saltline build, and 71/71 test files (1533 pass; note pre-existing Linux x64 1-ULP libm diff in determinism.test.ts and pre-existing cpu-check.mjs missing globalThis.ImageData for cary-quad/ford-dining + 50 unregistered hotspot modules on origin/dev, left untouched per touches scope).
+- 2026-12-07T05:31:19Z ft-worker-1: ready for merge: task/T-0001-vision-and-scoreboard-check-cli @ c12a899fba559801c38803b5966a500dff7eaf06 (Added tools/vision-check.mjs and tools/vision-check.test.ts for V-DONE-005, V-DONE-006, V-DONE-008)

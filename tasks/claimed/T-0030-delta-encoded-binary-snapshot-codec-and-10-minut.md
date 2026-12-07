@@ -55,3 +55,4 @@ In `packages/shared/src/net/codec.ts` and `packages/shared/test/net/codec.test.t
 
 ## Notes / handoff
 - 2026-12-07T11:07:01Z ft-worker-2: claimed
+- 2026-12-07T11:25:58Z ft-worker-2: Implemented V-NET-032 per-entity binary quantised codecs (RemotePlayer <= 13 B, VehicleSnap 16 B <= 16 B, NpcSnap 14 B <= 16 B, ownState <= 144 B, <= 64 events) and zero-allocation baseline delta snapshot codec (encodeDeltaSnapshot / decodeDeltaSnapshot / copyDeltaSnapshot) in packages/shared/src/net/codec.ts while preserving 100% compatibility of MsgType.SNAP. Verified round-trips, packet-loss baseline deltas, 5k delta fuzz + 100k fuzz.test.ts frames, and 10-minute (18,000 snapshots @ 30 Hz) full-room trace (16 players, 64 NPCs, 24 vehicles) within p99 <= 1,400 B and mean <= 15 KB/s.

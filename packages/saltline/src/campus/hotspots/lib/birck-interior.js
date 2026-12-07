@@ -1,11 +1,14 @@
-// world: Birck Nanotechnology Center entrance atrium (alt/world, round 9s). The curved two-storey glass hall behind birck.js's
-//   front: light grey terrazzo, the curtain wall seen from inside (its panes face out, so the campus shows through the
-//   mullion grid), the rust panel tower's back standing in the hall, a curved mezzanine at 5 m on white columns with a glass
-//   rail and a light wood cap, a straight stair up at the east end, a black hex-perforated screen at the west end of the rail,
-//   a white bulkhead band at 8.6-12 m carrying a colourful hexagon graphic, a skylight slot in the ceiling, a cherry panel
-//   wall with light wood doors and the centre's name in the ground floor lobby, club chairs (tan, blue, sea green) with black
-//   ottomans and white drum tables, and the Lego AFM model in its glass case. Entered through the two glass vestibules
-//   (birck.js vest(): open outer doors, inner openings cut in the hall glass).
+// world: Birck Nanotechnology Center entrance atrium (alt/world, round 9s; re-laid from the building's floor plans, #36).
+//   The curved two-storey glass hall behind birck.js's front and the lounge "spine" running back from it to a curved cherry
+//   wall: light terrazzo, the curtain wall seen from inside (clear glass while the atrium shows, birck.js), the rust panel
+//   tower standing in the hall (a solid core with doors on its sides), the wing fronts in cherry panels, a second floor at
+//   5 m (front strips along the glass with a glass rail and a light wood cap, a black hex screen at the west end; the spine
+//   floor round a long open slot), an elevator core (diamond) at the slot's north end, a straight stair with a mid landing in
+//   the slot climbing south, white columns, a white bulkhead at 8.6-12 m with the colourful hexagon graphic, a skylight over
+//   the slot, flush double doors in the spine walls, the centre's name on the back wall, club chairs (tan, blue, sea green)
+//   round white drum tables and the Lego AFM model in its glass case. Entered through the two glass vestibules (birck.js
+//   vest(): open outer doors, inner openings cut in the hall glass).
+//   Layout: reference/hifi-v2/interiors/birck/layout-spec.md ([plan] items measured from the plans, scale from OSM).
 //   References: reference/alt/birck-interior/ (sources.txt): fl-1808423723 (skylight slot, hex screen), fl-1808424441 (2nd
 //   floor lounge, rail, track lights, chairs), fl-1809271388 (cherry wall lobby, terrazzo), fl-1809271234 (Lego AFM case);
 //   abeolson 2007, all rights reserved: needs-clearance. fl-52297650885 (white tile, tan armchairs, hexagon graphic wall),
@@ -14,7 +17,7 @@
 // Lazy (hifi/hotspots.js "Lazy interiors"): plan() runs on a dry kit at load (colliders, lights, interiorBoxes, navOpen) and on
 // a meshOnly kit on first approach (runPlan slices); deterministic. World frame (origin 0, yaw 0); birck.js is lifted by the
 // loader, so the kit's baseY is 0 and the colliders are relative to the module floor. Canvas textures only.
-import { DoubleSide, MeshStandardMaterial } from 'three';
+import { DoubleSide, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
 import { canvasTex } from './g7-extras-kit.js';
 import { rng } from './common.js';
@@ -30,20 +33,51 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const lin = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255].map((v) => v ** 2.2);
+const lerpP = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+/** point in polygon ([x, z] ring) */
+const pip = (P, x, z) => {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, zi] = P[i], [xj, zj] = P[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+};
+/** triangles [[a, b, c] ...] of a ring with holes */
+const tri3 = (poly, holes = []) => {
+  const all = [...poly, ...holes.flat()];
+  return ShapeUtils.triangulateShape(poly.map(([x, z]) => new Vector2(x, z)), holes.map((h) => h.map(([x, z]) => new Vector2(x, z)))).map((t) => t.map((i) => all[i]));
+};
 
-// ---------------------------------------------------------------- frame (must match birck.js: AC, AR, ARC, C, RB, VW, VE, vest())
+// ---------------------------------------------------------------- frame (must match birck.js: AC, AR, ARC, C, VW, VE, vest())
 const AC = [-894.2, 512.3], AR = 47.4, A0 = Math.atan2(468.2 - 512.3, -911.7 + 894.2), A1 = Math.atan2(468.3 - 512.3, -876.7 + 894.2);
 const ARC = Array.from({ length: 25 }, (_, i) => { const a = A0 + ((A1 - A0) * i) / 24; return [AC[0] + Math.cos(a) * AR, AC[1] + Math.sin(a) * AR]; });
 const arcZ = (x) => AC[1] - Math.sqrt(AR * AR - (x - AC[0]) ** 2);
 const C = [...ARC, [-877.5, 482], [-911, 482]];
-const ZB = 480.9, ZW = 471.2; // back wall face; the wings start here (white side walls inside from ZW back)
-const wx = (z) => -911.7 + (0.7 * (z - 468.2)) / 13.8 + 0.25, ex = (z) => -876.7 - (0.8 * (z - 468.3)) / 13.7 - 0.25;
+const wx = (z) => -911.7 + (0.7 * (z - 468.2)) / 13.8 + 0.25, ex = (z) => -876.7 - (0.8 * (z - 468.3)) / 13.7 - 0.25; // hall side walls (inner faces)
 const VW = [-905.5, -901.6], VE = [-886.6, -883.3], VZF = 463.5, VH = 3.7;
-const RB = [-898.6, 463.1, -889.7, 466];
-const MS = 4.6, MY = 5.0, UY = 8.6, CY = 12.0; // mezzanine soffit / floor, upper soffit, ceiling
-const zf = (x) => arcZ(x) + 9.0, zu = (x) => zf(x) + 0.2; // mezzanine edge, bulkhead face
-const MX = [-911.0, -907.8, -904.5, -901.5, -898.5, -895.5, -892.5, -889.5, -886.5, -883.5, -880.9, -879.1, -877.4];
-const STX = -880, STW = 1.8, STZ0 = arcZ(-880) + 1.8, STZ1 = STZ0 + 25 * 0.3; // stair: 25 x 0.2 m risers, 0.3 m treads
+const FY = 0.04, MS = 4.6, MY = 5.0, UY = 8.6, CY = 12.0, SK = 11.2; // floor, 2nd floor soffit / floor, upper soffit, hall ceiling, skylight
+// plan-calibrated (layout-spec.md; floor 1 0.0334 m/px, floor 2 0.027 m/px, anchored on the vestibules and the hall glass)
+const M1 = [wx(472.9), 472.9], L1 = [-902.4, 471.6], H1 = [-885.7, 471.7], E1 = [ex(472.7), 472.7]; // wing fronts: M1-L1 west, H1-E1 east
+const spW = (z) => -902.4 + 0.105 * (z - 471.6), spE = (z) => -885.7 - 0.1145 * (z - 471.7); // spine walls (narrowing south)
+const K1 = [spW(507.4), 507.4], I1 = [spE(507.4), 507.4];
+const BC = [-894.2, 517.0], BR = 10.6; // the curved back wall (apex z 506.4)
+const BACK = (() => {
+  const a0 = Math.atan2(I1[1] - BC[1], I1[0] - BC[0]), a1 = Math.atan2(K1[1] - BC[1], K1[0] - BC[0]);
+  return Array.from({ length: 7 }, (_, i) => (i === 0 ? I1 : i === 6 ? K1 : [BC[0] + Math.cos(a0 + ((a1 - a0) * i) / 6) * BR, BC[1] + Math.sin(a0 + ((a1 - a0) * i) / 6) * BR]));
+})();
+const SPINE = [L1, H1, ...BACK];
+const F1 = [...ARC, E1, H1, ...BACK, L1, M1]; // ground floor
+const TW = [[-898.7, 465.1], [-889.5, 465.1], [-890.5, 474.3], [-897.7, 474.3]]; // rust tower core
+// 2nd floor: front strips (edges zfL / zfR) either side of the tower, the spine floor behind it, the slot and the elevator
+const Sw = [wx(469.73), 469.73], Bt = [-898.37, 468.1], Ct = [-897.7, 474.3], Dt = [-890.5, 474.3], Et = [-889.83, 468.2], Ft = [ex(469.81), 469.81];
+const F2 = [Sw, Bt, Ct, Dt, Et, Ft, E1, H1, ...BACK, L1, M1];
+const EC = [-896.8, 480.7], ER = 2.33;
+const DIA = [[EC[0], EC[1] - ER], [EC[0] + ER, EC[1]], [EC[0], EC[1] + ER], [EC[0] - ER, EC[1]]]; // N E S W
+const sx = (z) => -899.4 + 0.12866 * (z - 478.5);
+const SLOT = [[-896.67, 478.5], DIA[1], DIA[2], [sx(484.6), 484.6], [-897.2, 495.6], [-890.7, 495.6], [-889.2, 478.5]]; // edges 0, 1: elevator faces
+const SC = [-894, 488];
+const STX = -891.7, STW = 1.8, SA0 = 484.3, SA1 = 488.8, SB1 = 495.6, LY = 2.52; // stair: flight A, landing, flight B (climbs +z)
 // inner door openings in the hall glass (vestibule centre +- 0.95 m), edges snapped to an arc vertex within 0.3 m so no
 // sliver panes are left (birck.js cuts the same spans)
 const doorAt = (xc) => {
@@ -52,16 +86,17 @@ const doorAt = (xc) => {
   return { xc, xa, xb, z: arcZ(xc) };
 };
 export const BIRCK_DOORS = [doorAt((VW[0] + VW[1]) / 2), doorAt((VE[0] + VE[1]) / 2)];
-export const BIRCK_F = { AC, AR, ARC, arcZ, C, VW, VE, VZF, VH, ZB };
+/** the interior's footprint pieces (birck.js carves its massing solids round SPINE) */
+export const BIRCK_F = { AC, AR, ARC, arcZ, C, VW, VE, VZF, VH, SPINE, spW, spE, BACK };
 
 // ---------------------------------------------------------------- canvas textures (mesh pass only)
-function terrazzoTex() { // 2 m of light grey terrazzo: marble chips in a pale matrix, soft clouding, a divider strip on two edges
+function terrazzoTex() { // 2 m of near-white polished terrazzo (2022 photos: white floor): fine pale chips, soft clouding, a divider strip
   return canvasTex(512, 512, (g, w, h) => {
-    const R = rng(201); g.fillStyle = '#d3d2cc'; g.fillRect(0, 0, w, h);
+    const R = rng(201); g.fillStyle = '#ebeae5'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 50; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, R() < 0.5 ? 'rgba(255,255,252,0.18)' : 'rgba(150,148,140,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
     for (let i = 0; i < 9000; i++) {
       const k = R(), s = 0.8 + R() * 2.6;
-      g.fillStyle = k < 0.32 ? 'rgba(128,126,120,0.55)' : k < 0.6 ? 'rgba(250,250,246,0.75)' : k < 0.72 ? 'rgba(62,60,58,0.5)' : k < 0.84 ? 'rgba(176,156,128,0.45)' : 'rgba(205,205,200,0.6)';
+      g.fillStyle = k < 0.32 ? 'rgba(170,168,162,0.4)' : k < 0.6 ? 'rgba(255,255,252,0.8)' : k < 0.66 ? 'rgba(90,88,84,0.35)' : k < 0.8 ? 'rgba(196,180,156,0.35)' : 'rgba(222,222,218,0.6)';
       g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8));
     }
     g.fillStyle = 'rgba(150,138,112,0.75)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
@@ -172,7 +207,13 @@ function todPump(M) {
 function* plan(K, live) {
   const B = (k, c = false) => K.buf(k, c);
   const qn = (Bk, a, b, c, d, n, uvs, col) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bk.q(a, b, c, d, 1, 1, uvs, col); else Bk.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]], col); };
-  const W = { white: lin(0xf2f2ee), tan: lin(0xb07a4a), blue: lin(0x6f97b5), green: lin(0x7fa99a), black: lin(0x1c1c1e), grey: lin(0x9a9c9e), yellow: lin(0xf2c230), red: lin(0xc8302a), lblue: lin(0x2f6fb8), mat: lin(0x2b2b2d), mull: lin(0xe6e6e2) };
+  const W = { white: lin(0xf2f2ee), tan: lin(0xb07a4a), blue: lin(0x6f97b5), green: lin(0x7fa99a), black: lin(0x1c1c1e), grey: lin(0x9a9c9e), yellow: lin(0xf2c230), red: lin(0xc8302a), lblue: lin(0x2f6fb8), mat: lin(0x2b2b2d), mull: lin(0xe6e6e2), leaf: lin(0xd2ad7e) };
+  /** unit normal of segment a -> b ([x, z]) on the side of point p */
+  const nrm = (a, b, p) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = lerpP(a, b, 0.5);
+    const n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+    return (p[0] - m[0]) * n[0] + (p[1] - m[1]) * n[1] < 0 ? [-n[0], -n[1]] : n;
+  };
   /** vertical quad from a to b ([x, z]), y0..y1, facing n ([nx, nz]); uv = (s along * us from s0, y * vs) */
   const vq = (k, a, b, y0, y1, n, us = 1, vs = 1, s0 = 0, col) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -181,119 +222,143 @@ function* plan(K, live) {
   };
   /** horizontal quad over 4 points ([x, z]) at y, facing up or down; uv = world x, z * us */
   const hp = (k, pts, y, down, us = 1, col) => qn(B(k, !!col), ...pts.map(([x, z]) => [x, y, z]), [0, down ? -1 : 1, 0], pts.map(([x, z]) => [x * us, z * us]), col);
+  /** horizontal triangles (tri3) at y, facing up or down; uv = world x, z * us */
+  const ht = (k, tris, y, down, us = 1) => {
+    const Bk = B(k);
+    for (const [a, b0, c0] of tris) {
+      const cr2 = (b0[0] - a[0]) * (c0[1] - a[1]) - (b0[1] - a[1]) * (c0[0] - a[0]), [b, c] = (cr2 > 0) !== down ? [c0, b0] : [b0, c0];
+      Bk.tri([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [a[0] * us, a[1] * us], [b[0] * us, b[1] * us], [c[0] * us, c[1] * us]);
+    }
+  };
+  const sq = (k, x, z, r, y) => hp(k, [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], y, true);
   const bx = (k, x0, y0, z0, x1, y1, z1, col) => K.box(B(k, !!col), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, col);
   const imgZ = (k, c, s, x0, x1, y0, y1, uvs) => { const [l, r] = s > 0 ? [x0, x1] : [x1, x0]; qn(B(k), [l, y0, c], [r, y0, c], [r, y1, c], [l, y1, c], [0, 0, s], uvs); };
   const cr = (x0, z0, x1, z1, y0, y1, o) => K.collide([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o);
   /** wall collider th thick on the side of segment a -> b toward point p */
-  const thin = (a, b, th, p, y0, y1, o) => {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    let n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L]; if ((p[0] - m[0]) * n[0] + (p[1] - m[1]) * n[1] < 0) n = [-n[0], -n[1]];
-    K.collide([a, b, [b[0] + n[0] * th, b[1] + n[1] * th], [a[0] + n[0] * th, a[1] + n[1] * th]], y0, y1, o);
+  const thin = (a, b, th, p, y0, y1, o) => { const n = nrm(a, b, p); K.collide([a, b, [b[0] + n[0] * th, b[1] + n[1] * th], [a[0] + n[0] * th, a[1] + n[1] * th]], y0, y1, o); };
+  /** closed flush door on the wall a -> b, s metres from a, on the side of p: frame, leaf, (split), handles */
+  const door = (a, b, p, s, w, h, y0, { dbl = false, frame = 'lightwood', leaf = null } = {}) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = nrm(a, b, p), ry = Math.atan2(-t[1], t[0]);
+    const at = (u, d) => [a[0] + t[0] * (s + u) + n[0] * d, a[1] + t[1] * (s + u) + n[1] * d];
+    let c = at(0, 0.03); K.box(B(frame), c[0], y0 + (h + 0.08) / 2, c[1], w + 0.16, h + 0.08, 0.06, ry);
+    c = at(0, 0.065); if (leaf) K.box(B(leaf), c[0], y0 + h / 2, c[1], w, h, 0.02, ry); else K.box(B('paint', true), c[0], y0 + h / 2, c[1], w, h, 0.02, ry, W.leaf);
+    if (dbl) { c = at(0, 0.078); K.box(B('dark'), c[0], y0 + h / 2, c[1], 0.02, h, 0.01, ry); }
+    if (!leaf) for (const u of dbl ? [-0.12, 0.12] : [w / 2 - 0.15]) { c = at(u, 0.11); K.box(B('steel'), c[0], y0 + 1.25, c[1], 0.03, 0.7, 0.06, ry); }
   };
-  const out = (p) => { const d = Math.hypot(p[0] - AC[0], p[1] - AC[1]); return [(p[0] - AC[0]) / d, (p[1] - AC[1]) / d]; }; // away from AC: toward the arc glass
-  const lerpP = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
   const LO = { noProxy: true, surface: 'wood' };
+  const slotE = SLOT.map((p, i) => [p, SLOT[(i + 1) % SLOT.length]]); // 0, 1: elevator faces; 4: the south edge (stair top)
 
-  // ================================================================ floors: terrazzo hall, threshold strips at the inner doors
-  const FY = 0.04;
-  for (let i = 0; i < 24; i++) { const p = ARC[i], q = ARC[i + 1]; hp('terrazzo', [p, q, [q[0], ZB], [p[0], ZB]], FY, false, 0.5); }
-  for (const d of BIRCK_DOORS) bx('paint', d.xa, FY - 0.01, d.z - 0.45, d.xb, FY + 0.008, arcZ(d.xc) + 0.6, W.mat); // walk-off mat
-  K.collide(C, -0.3, FY, { noNav: true, noProxy: true });
+  // ================================================================ floors: terrazzo hall and spine, walk-off mats at the inner doors
+  ht('terrazzo', tri3(F1), FY, false, 0.5);
+  for (const d of BIRCK_DOORS) bx('paint', d.xa, FY - 0.01, d.z - 0.45, d.xb, FY + 0.008, arcZ(d.xc) + 0.6, W.mat);
+  K.collide([...ARC, E1, M1], -0.3, FY, { noNav: true, noProxy: true });
+  K.collide([L1, H1, I1, K1], -0.3, FY, { noNav: true, noProxy: true });
   yield;
 
-  // ================================================================ walls: side walls (white, from the wings' front back), back wall, rust tower
-  const WL = [wx(ZW), ZW], WR = [wx(ZB), ZB], EL = [ex(ZW), ZW], ER = [ex(ZB), ZB];
-  vq('wall', WL, WR, 0, CY, [1, 0]); vq('wall', EL, ER, 0, CY, [-1, 0]);
-  vq('cherry', [WR[0], ZB], [ER[0], ZB], FY, MS, [0, -1], 1 / 4.8, 1 / 4.6, WR[0] + 911);
-  vq('wall', [WR[0], ZB], [ER[0], ZB], MY, UY, [0, -1]);
-  vq('rust', [RB[0], RB[3]], [RB[2], RB[3]], 0, CY, [0, 1], 1 / 3, 1 / 3);
-  vq('rust', [RB[0], arcZ(RB[0])], [RB[0], RB[3]], 0, CY, [-1, 0], 1 / 3, 1 / 3); vq('rust', [RB[2], arcZ(RB[2])], [RB[2], RB[3]], 0, CY, [1, 0], 1 / 3, 1 / 3);
-  // skirting along the cherry wall, light wood doors (ground: a double door at the centre; mezzanine: two single doors), the name plate
-  bx('dark', WR[0], FY, ZB - 0.02, ER[0], 0.12, ZB);
-  const door = (xc, w, h, y0, dbl) => {
-    bx('lightwood', xc - w / 2 - 0.08, y0, ZB - 0.06, xc + w / 2 + 0.08, y0 + h + 0.08, ZB - 0.01);
-    bx('paint', xc - w / 2, y0, ZB - 0.07, xc + w / 2, y0 + h, ZB - 0.05, lin(0xd2ad7e));
-    if (dbl) bx('dark', xc - 0.01, y0, ZB - 0.08, xc + 0.01, y0 + h, ZB - 0.06);
-    for (const s of dbl ? [-1, 1] : [1]) bx('steel', xc + s * (dbl ? 0.12 : w / 2 - 0.15) - 0.015, y0 + 0.9, ZB - 0.14, xc + s * (dbl ? 0.12 : w / 2 - 0.15) + 0.015, y0 + 1.6, ZB - 0.08);
-  };
-  door(-894.2, 1.8, 2.6, FY, true); door(-903, 1.0, 2.2, MY, false); door(-886, 1.0, 2.2, MY, false);
-  imgZ('atlas', ZB - 0.04, -1, -897.2, -891.2, 3.15, 3.65, UV(A.sign));
-  imgZ('atlas', ZB - 0.07, -1, -894.5, -893.9, 2.75, 2.975, UV(A.exit));
-  for (const x of [-903, -886]) imgZ('atlas', ZB - 0.07, -1, x - 0.3, x + 0.3, MY + 2.38, MY + 2.605, UV(A.exit));
+  // ================================================================ walls: wing fronts (cherry / white), hall side walls, spine walls and doors, back wall, sign
+  for (const [a, b, p] of [[M1, L1, [-906, 466]], [H1, E1, [-882, 466]]]) {
+    const n = nrm(a, b, p);
+    vq('cherry', a, b, FY, MS, n, 1 / 4.8, 1 / 4.6); vq('wall', a, b, MS, UY, n);
+    K.beam(B('dark'), [a[0] + n[0] * 0.02, FY + 0.06, a[1] + n[1] * 0.02], [b[0] + n[0] * 0.02, FY + 0.06, b[1] + n[1] * 0.02], 0.08); // skirting
+  }
+  vq('wall', [wx(471.2), 471.2], M1, 0, CY, [1, 0]); vq('wall', [ex(471.2), 471.2], E1, 0, CY, [-1, 0]); // (468.2 - 471.2: the glass returns)
+  const IN = [-894, 490];
+  for (const [a, b] of [[L1, K1], [H1, I1]]) {
+    const n = nrm(a, b, IN);
+    vq('wall', a, b, FY, UY, n);
+    for (const zc of [487.6, 497.8]) for (const y0 of [FY, MY]) door(a, b, IN, ((zc - a[1]) / (b[1] - a[1])) * Math.hypot(b[0] - a[0], b[1] - a[1]), 1.8, 2.4, y0, { dbl: true });
+  }
+  {
+    const BP = [-894.2, 495];
+    let s0 = 0;
+    for (let i = 0; i < 6; i++) {
+      const a = BACK[i], b = BACK[i + 1], n = nrm(a, b, BP);
+      const L = vq('cherry', a, b, FY, MS, n, 1 / 4.8, 1 / 4.6, s0); vq('wall', a, b, MS, UY, n); s0 += L;
+      if (i === 0 || i === 5) for (const y0 of [FY, MY]) door(a, b, BP, L / 2, 0.95, 2.2, y0);
+    }
+    bx('dark', -896.3, 3.0, 506.15, -892.1, 3.6, 506.6); // the centre's name on the back wall
+    imgZ('atlas', 506.13, -1, -896.2, -892.2, 3.13, 3.46, UV(A.sign));
+  }
   for (const d of BIRCK_DOORS) { const z = d.z + 0.32; bx('dark', d.xc - 0.34, 3.06, z - 0.03, d.xc + 0.34, 3.32, z + 0.03); imgZ('atlas', z + 0.035, 1, d.xc - 0.3, d.xc + 0.3, 3.075, 3.3, UV(A.exit)); }
   yield;
 
-  // ================================================================ mezzanine: slab strips (tile on top, white soffit below), fascia, downlights
-  for (let i = 0; i + 1 < MX.length; i++) {
-    const x0 = MX[i], x1 = MX[i + 1], st = x0 > -881 && x1 < -879, z0 = st ? STZ1 : zf(x0), z1 = st ? STZ1 : zf(x1);
-    const pts = [[x0, z0], [x1, z1], [x1, ZB], [x0, ZB]];
-    hp('tile', pts, MY, false, 1 / 1.2); hp('wall', pts, MS, true);
-    vq('wall', [x0, z0], [x1, z1], MS, MY, out([(x0 + x1) / 2, (z0 + z1) / 2]));
-    K.collide(pts, MS, MY, { noProxy: true });
-  }
-  for (let x = -909.6; x < -878; x += 2.4) for (let z = zf(x) + 1.2; z < ZB - 0.5; z += 2.0) {
-    if (x > -881.5 && z < STZ1 + 0.5) continue;
-    hp('light', [[x - 0.13, z - 0.13], [x + 0.13, z - 0.13], [x + 0.13, z + 0.13], [x - 0.13, z + 0.13]], MS - 0.01, true);
-  }
-  yield;
-
-  // ================================================================ mezzanine edge: glass rail with a light wood cap; the hex screen at the west end
-  for (let i = 0; i + 1 < MX.length; i++) {
-    const x0 = MX[i], x1 = MX[i + 1]; if (x0 > -881 && x1 < -879) continue;
-    const a = [x0, zf(x0) - 0.05], b = [x1, zf(x1) - 0.05];
-    if (x1 <= -904.5 + 1e-6) { // perforated screen, 2.2 m tall, on a dark frame
-      vq('hex', a, b, MY, MY + 2.2, out(a), 1 / 0.5, 1 / 0.5, x0);
-      K.beam(B('dark'), [a[0], MY + 2.2, a[1]], [b[0], MY + 2.2, b[1]], 0.06); K.beam(B('dark'), [a[0], MY + 0.03, a[1]], [b[0], MY + 0.03, b[1]], 0.06);
-      for (const p of [a, b]) K.beam(B('dark'), [p[0], MY, p[1]], [p[0], MY + 2.2, p[1]], 0.06);
-      thin(a, b, 0.08, AC, MY, MY + 2.2, { noProxy: true });
-      continue;
+  // ================================================================ cores: the rust tower (doors on its sides), the elevator (steel doors)
+  {
+    const TC = [-894.1, 469.7];
+    for (const [a, b] of [[TW[0], TW[3]], [TW[3], TW[2]], [TW[1], TW[2]]]) vq('rust', a, b, 0, CY, nrm(a, b, [a[0] + b[0] - TC[0], a[1] + b[1] - TC[1]]), 1 / 3, 1 / 3);
+    for (const [a, b] of [[TW[0], TW[3]], [TW[1], TW[2]]]) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), P = [2 * a[0] - TC[0], a[1]];
+      door(a, b, P, ((470.5 - a[1]) / (b[1] - a[1])) * L, 0.95, 2.2, FY);
+      door(a, b, P, ((471.0 - a[1]) / (b[1] - a[1])) * L, 0.95, 2.2, MY);
     }
-    K.railing(a, b, { y0: MY, h: 1.07, glass: true, mat: 'steel', every: 1.5, noNav: true });
-    K.beam(B('lightwood'), [a[0], MY + 1.1, a[1]], [b[0], MY + 1.1, b[1]], 0.09);
+    const eOut = (a, b) => [a[0] + b[0] - EC[0], a[1] + b[1] - EC[1]]; // a point outside the face a -> b
+    for (let i = 0; i < 4; i++) { const a = DIA[i], b = DIA[(i + 1) % 4]; vq('wall', a, b, 0, SK, nrm(a, b, eOut(a, b))); }
+    door(DIA[1], DIA[2], eOut(DIA[1], DIA[2]), Math.hypot(ER, ER) / 2, 1.1, 2.2, FY, { dbl: true, frame: 'steel', leaf: 'steel' });
+    door(DIA[3], DIA[0], eOut(DIA[3], DIA[0]), Math.hypot(ER, ER) / 2, 1.1, 2.2, MY, { dbl: true, frame: 'steel', leaf: 'steel' });
   }
-  // the stair up at the east end (terrazzo treads, white stringers, steel rails)
-  K.stairs({ x: STX, z: STZ0, dir: 0, width: STW, rise: MY - 0.0, y0: FY - 0.04, mat: 'terrazzo', riserMat: 'wall', stringerMat: 'wall', railMat: 'steel', surface: 'concrete' });
   yield;
 
-  // ================================================================ columns, upper soffit, bulkhead with the hexagon graphic, track lights
-  for (const x of [-906, -899.5, -893, -886.5]) {
-    const z = zf(x) + 0.45;
+  // ================================================================ 2nd floor: slab (tile on top, white soffit), fascia, downlights
+  const T2 = tri3(F2, [SLOT]);
+  ht('tile', T2, MY, false, 1 / 1.2); ht('wall', T2, MS, true);
+  for (const t of T2) K.collide(t, MS, MY, { noNav: true, noProxy: true });
+  vq('wall', Sw, Bt, MS, MY, nrm(Sw, Bt, [-905, 460])); vq('wall', Et, Ft, MS, MY, nrm(Et, Ft, [-883, 460]));
+  for (let i = 2; i < 7; i++) { const [p, q] = slotE[i]; vq('wall', p, q, MS, MY, nrm(p, q, SC)); }
+  const inSlab = (x, z) => [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]].every(([dx, dz]) => pip(F2, x + dx, z + dz) && !pip(SLOT, x + dx, z + dz) && !pip(DIA, x + dx, z + dz) && !pip(TW, x + dx, z + dz));
+  for (let x = -910.2; x < -877; x += 2.4) for (let z = 469.4; z < 507; z += 2.4) if (inSlab(x, z)) { sq('light', x, z, 0.13, MS - 0.01); sq('light', x, z, 0.1, UY - 0.01); }
+  yield;
+
+  // ================================================================ 2nd floor edges: glass rails with a light wood cap; the hex screen at the west end
+  const rail = (a, b) => { K.railing(a, b, { y0: MY, h: 1.07, glass: true, mat: 'steel', every: 1.5, noNav: true }); K.beam(B('lightwood'), [a[0], MY + 1.1, a[1]], [b[0], MY + 1.1, b[1]], 0.09); };
+  {
+    const Hx = lerpP(Sw, Bt, 0.413); // perforated screen, 2.2 m tall, on a dark frame (x < -906)
+    vq('hex', Sw, Hx, MY, MY + 2.2, nrm(Sw, Hx, [-905, 460]), 1 / 0.5, 1 / 0.5);
+    for (const y of [MY + 0.03, MY + 2.2]) K.beam(B('dark'), [Sw[0], y, Sw[1]], [Hx[0], y, Hx[1]], 0.06);
+    for (const p of [Sw, Hx]) K.beam(B('dark'), [p[0], MY, p[1]], [p[0], MY + 2.2, p[1]], 0.06);
+    thin(Sw, Hx, 0.08, [-905, 475], MY, MY + 2.2, { noProxy: true });
+    rail(Hx, Bt);
+  }
+  rail(Et, Ft);
+  for (const i of [2, 3, 5, 6]) rail(...slotE[i]);
+  rail([-897.2, 495.6], [-892.65, 495.6]); // the south edge, open at the stair top
+  yield;
+
+  // ================================================================ the stair in the slot: flight A, landing, flight B (terrazzo treads, white, steel rails)
+  {
+    const x0 = STX - STW / 2, x1 = STX + STW / 2, SB0 = SA1 + 2.3, st = { x: STX, dir: 0, width: STW, maxStep: 0.17, mat: 'terrazzo', riserMat: 'wall', stringerMat: 'wall', railMat: 'steel', surface: 'concrete' };
+    K.stairs({ ...st, z: SA0, y0: 0, rise: LY });
+    bx('wall', x0, 0, SA1, x1, LY - 0.002, SB0); hp('terrazzo', [[x0, SA1], [x1, SA1], [x1, SB0], [x0, SB0]], LY, false, 0.5);
+    cr(x0, SA1, x1, SB0, -0.3, LY, { surface: 'concrete' });
+    K.stairs({ ...st, z: SB0, y0: LY, rise: MY - LY });
+    bx('wall', x0, 0, SB0, x1, LY, SB1); cr(x0, SB0, x1, SB1, -0.3, LY, { surface: 'concrete', noNav: true });
+    for (const x of [x0 + 0.05, x1 - 0.05]) K.railing([x, SA1], [x, SB0], { y0: LY, h: 0.95, mat: 'steel', every: 1.2, noNav: true });
+    for (const [xa, xb] of [[x0 - 0.06, x0], [x1, x1 + 0.06]]) { cr(xa, SA0, xb, SA1, -0.3, LY + 0.9, { noNav: true }); cr(xa, SB0, xb, SB1, -0.3, MY + 0.9, { noNav: true }); }
+  }
+  // columns: floor 1 and floor 2 round the slot and the tower
+  for (const [x, z] of [[-899.9, 478.0], [-899.0, 485.0], [-898.5, 489.5], [-897.7, 496.7], [-888.5, 478.0], [-889.4, 485.0], [-889.8, 489.5], [-890.7, 496.7]]) {
     K.column(x, z, { r: 0.25, y0: FY, y1: MS, mat: 'wall', seg: 12 });
     K.column(x, z, { r: 0.25, y0: MY, y1: UY, mat: 'wall', seg: 12 });
   }
-  for (let i = 0; i + 1 < MX.length; i++) {
-    const x0 = MX[i], x1 = MX[i + 1], a = [x0, zu(x0)], b = [x1, zu(x1)];
-    hp('wall', [a, b, [x1, ZB], [x0, ZB]], UY, true);
-    vq('wall', a, b, UY, CY, out([(x0 + x1) / 2, (a[1] + b[1]) / 2]));
-  }
-  { // hexagon graphic along the bulkhead's middle, x -906 .. -882.5 (left of the viewer = +x)
-    const g0 = -906, g1 = -882.5, r = A.hexg, gy0 = 9.0, gy1 = 11.6;
-    const xs = [g0, ...MX.filter((x) => x > g0 && x < g1), g1], vb = 1 - r[3] / AH, vt = 1 - r[1] / AH, u = (x) => (r[0] + ((g1 - x) / (g1 - g0)) * (r[2] - r[0])) / AW;
-    for (let i = 0; i + 1 < xs.length; i++) {
-      const x0 = xs[i], x1 = xs[i + 1], n = out([(x0 + x1) / 2, zu((x0 + x1) / 2)]), z0 = zu(x0) - 0.02, z1 = zu(x1) - 0.02;
-      qn(B('atlas'), [x0, gy0, z0], [x1, gy0, z1], [x1, gy1, z1], [x0, gy1, z0], [n[0], 0, n[1]], [[u(x0), vb], [u(x1), vb], [u(x1), vt], [u(x0), vt]]);
-    }
-  }
-  { // curved track lights under the upper soffit over the mezzanine lounge (ref fl-1808424441)
-    let prev = null;
-    for (let x = -910.5; x <= -878; x += 1.5) {
-      const p = [x, zf(x) + 2.2];
-      if (prev) K.beam(B('dark'), [prev[0], UY - 0.08, prev[1]], [p[0], UY - 0.08, p[1]], 0.05);
-      bx('dark', p[0] - 0.06, UY - 0.32, p[1] - 0.06, p[0] + 0.06, UY - 0.1, p[1] + 0.06);
-      hp('light', [[p[0] - 0.045, p[1] - 0.045], [p[0] + 0.045, p[1] - 0.045], [p[0] + 0.045, p[1] + 0.045], [p[0] - 0.045, p[1] + 0.045]], UY - 0.325, true);
-      prev = p;
-    }
-  }
   yield;
 
-  // ================================================================ ceiling at 12 m with the skylight slot (arc + 3 .. arc + 7 m)
-  for (let i = 0; i < 24; i++) {
-    const p = ARC[i], q = ARC[i + 1], at = (pt, d) => [pt[0], pt[1] + d];
-    hp('wall', [p, q, at(q, 3), at(p, 3)], CY, true);
-    hp('wall', [at(p, 7), at(q, 7), [q[0], zu(q[0])], [p[0], zu(p[0])]], CY, true);
-    hp('day', [at(p, 3), at(q, 3), at(q, 7), at(p, 7)], CY + 0.28, true);
-    for (const d of [3, 7]) vq('wall', at(p, d), at(q, d), CY, CY + 0.28, [0, d < 5 ? 1 : -1]);
-    K.beam(B('paint', true), [p[0], CY + 0.25, p[1] + 3], [p[0], CY + 0.25, p[1] + 7], 0.06, W.mull);
+  // ================================================================ ceilings: the hall's at 12 m over the front strips, the bulkheads with the hexagon
+  // graphic, the upper soffit, the slot walls and its skylight
+  const WSP = [...ARC.filter(([x]) => x < -898.75), [-898.7, arcZ(-898.7)], Bt, Sw];
+  const ESP = [[-889.5, arcZ(-889.5)], ...ARC.filter(([x]) => x > -889.45), Ft, Et];
+  ht('wall', tri3(WSP), CY, true); ht('wall', tri3(ESP), CY, true);
+  for (const [p, q, fp] of [[Bt, Sw, [-905, 460]], [Ft, Et, [-883, 460]]]) { // east end first: the band reads left to right
+    const n = nrm(p, q, fp), o = (pt) => [pt[0] + n[0] * 0.02, pt[1] + n[1] * 0.02], a = o(p), b = o(q), r = A.hexg;
+    vq('wall', p, q, UY, CY, n);
+    const u0 = r[0] / AW, u1 = r[2] / AW, vb = 1 - r[3] / AH, vt = 1 - r[1] / AH;
+    qn(B('atlas'), [a[0], 9.0, a[1]], [b[0], 9.0, b[1]], [b[0], 11.6, b[1]], [a[0], 11.6, a[1]], [n[0], 0, n[1]], [[u0, vb], [u1, vb], [u1, vt], [u0, vt]]);
+  }
+  ht('wall', T2, UY, true);
+  for (let i = 2; i < 7; i++) { const [p, q] = slotE[i]; vq('wall', p, q, UY, SK, nrm(p, q, SC)); }
+  ht('day', tri3(SLOT), SK, true);
+  for (let z = 480; z < SB1; z += 2) { // skylight mullions across the slot
+    const xs = [];
+    for (const [p, q] of slotE) if ((p[1] - z) * (q[1] - z) < 0) xs.push(p[0] + ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]));
+    if (xs.length > 1) K.beam(B('paint', true), [Math.min(...xs), SK - 0.04, z], [Math.max(...xs), SK - 0.04, z], 0.06, W.mull);
   }
   yield;
 
@@ -309,7 +374,6 @@ function* plan(K, live) {
     for (const u of [-0.32, 0.32]) { p = at(u, 0.02); K.box(P, p[0], y0 + 0.5, p[1], 0.14, 0.24, 0.78, yaw, col); }
     K.collide([at(-0.4, -0.42), at(0.4, -0.42), at(0.4, 0.42), at(-0.4, 0.42)], y0, y0 + 0.85, LO);
   };
-  const ottoman = (x, z, y0 = FY) => { bx('dark', x - 0.28, y0, z - 0.28, x + 0.28, y0 + 0.42, z + 0.28); cr(x - 0.28, z - 0.28, x + 0.28, z + 0.28, y0, y0 + 0.42, LO); };
   const drum = (x, z, y0 = FY, r = 0.28, h = 0.5) => {
     const P = K.buf('paint', true), n = 12;
     for (let i = 0; i < n; i++) {
@@ -324,25 +388,18 @@ function* plan(K, live) {
     for (let k = 0; k < 4; k++) { const a = rot + (k * Math.PI) / 2; club(x + Math.sin(a) * 1.05, z + Math.cos(a) * 1.05, a + Math.PI, cols[k % cols.length], y0); }
     drum(x, z, y0);
   };
-  ring4(-908.3, 470.5, [W.green, W.tan]);
-  ring4(-899.5, 470.3, [W.tan]);
-  ring4(-894.2, 469.6, [W.blue, W.blue, W.green, W.blue], Math.PI / 4);
-  ring4(-889.4, 470.3, [W.green, W.tan]);
-  ottoman(-906.6, 472.6); ottoman(-891.6, 472.4);
-  // lobby under the mezzanine: chairs in pairs with their backs to the cherry wall, drum tables between
-  for (const [xa, ca, cb] of [[-908.6, W.tan, W.green], [-901.8, W.green, W.tan], [-888.9, W.tan, W.tan], [-883.2, W.green, W.tan]]) {
-    club(xa, ZB - 0.75, Math.PI, ca); club(xa + 1.6, ZB - 0.75, Math.PI, cb); drum(xa + 0.8, ZB - 0.7, FY, 0.24, 0.48);
-  }
+  ring4(-907.5, 470.0, [W.green, W.tan]);
+  ring4(-881.6, 470.2, [W.green, W.tan]);
+  ring4(-894.2, 500.2, [W.blue, W.blue, W.green, W.blue], Math.PI / 4);
+  club(-899.6, 492.4, Math.PI / 2, W.tan); club(-899.6, 494.0, Math.PI / 2, W.green); drum(-899.65, 493.2, FY, 0.24, 0.48); // against the spine wall
   yield;
-  // mezzanine lounge (ref fl-1808424441): blue, sea green and tan chairs, black ottomans, white drum tables
-  for (const [x, cols] of [[-907.6, [W.blue, W.green]], [-899.6, [W.tan, W.blue]], [-891.8, [W.green, W.green]], [-884.6, [W.blue, W.tan]]]) {
-    club(x - 0.9, ZB - 0.8, Math.PI, cols[0], MY); club(x + 0.9, ZB - 0.8, Math.PI, cols[1], MY); drum(x, ZB - 0.75, MY);
-    ottoman(x - 0.9, ZB - 2.0, MY); ottoman(x + 0.9, ZB - 2.0, MY);
-  }
-  club(-896.0, zf(-896) + 1.6, 0, W.blue, MY); club(-894.4, zf(-894.4) + 1.6, 0, W.green, MY); // looking out over the hall
-  club(-888.0, zf(-888) + 1.6, 0, W.tan, MY);
+  // 2nd floor (ref fl-1808424441): a pair looking over the slot, a ring at the south end, chairs at the front glass
+  club(-896.0, 476.4, 0, W.blue, MY); club(-894.4, 476.4, 0, W.green, MY); drum(-895.2, 476.2, MY, 0.24, 0.48);
+  ring4(-894.2, 501.2, [W.tan, W.green], 0, MY);
+  club(-907.2, 470.2, Math.PI, W.blue, MY); club(-905.6, 470.0, Math.PI, W.tan, MY); drum(-906.4, 470.5, MY, 0.24, 0.48);
+  club(-884.6, 469.95, Math.PI, W.green, MY); club(-883.0, 470.15, Math.PI, W.blue, MY); drum(-883.8, 470.45, MY, 0.24, 0.48);
   { // the Lego atomic force microscope in its glass case (ref fl-1809271234)
-    const x = -908.3, z = 474.4, P = K.buf('paint', true);
+    const x = -895.6, z = 490.5, P = K.buf('paint', true);
     bx('dark', x - 0.62, FY, z - 0.47, x + 0.62, 0.92, z + 0.47);
     bx('glass', x - 0.6, 0.92, z - 0.45, x + 0.6, 1.72, z + 0.45);
     K.box(P, x, 0.95, z, 1.0, 0.05, 0.7, 0, W.grey);
@@ -362,12 +419,13 @@ function* plan(K, live) {
     bx('paint', c - 0.95, 0.03, VZF + 0.15, c + 0.95, 0.045, zb - 0.6, W.mat);
     K.lightPool(c, (VZF + zb) / 2, 1.6, { intensity: 0.22, y: 0.05 });
   }
-  // pools of light from the fixtures
-  for (const x of [-903, -894, -885]) K.lightPool(x, arcZ(x) + 6, 4.5, { intensity: 0.16, y: FY + 0.012 });
-  for (const x of [-905, -897, -889, -882]) K.lightPool(x, zf(x) + 2.6, 2.6, { intensity: 0.2, y: FY + 0.012 });
-  for (const x of [-905, -897, -889]) K.lightPool(x, zf(x) + 2.6, 2.4, { intensity: 0.18, y: MY + 0.012 });
+  // pools of light from the fixtures (none under the stair: it blew out, #38)
+  for (const x of [-905, -883.5]) K.lightPool(x, 469.6, 2.6, { intensity: 0.14, y: FY + 0.012 });
+  K.lightPool(-895.4, 487.5, 2.6, { intensity: 0.12, y: FY + 0.012 });
+  for (const z of [476.4, 501.5]) K.lightPool(-894.2, z, 2.4, { intensity: 0.2, y: FY + 0.012 });
+  for (const z of [476.4, 501.0]) K.lightPool(-894.3, z, 2.2, { intensity: 0.18, y: MY + 0.012 });
 
-  // ================================================================ colliders (dry pass): hall glass with the door openings, sides, back, roof, vestibules
+  // ================================================================ colliders (dry pass): hall glass with the door openings, wings, spine, roofs, cores, vestibules
   if (!live) {
     for (let i = 0; i < 24; i++) {
       const p = ARC[i], q = ARC[i + 1], cuts = [];
@@ -381,8 +439,13 @@ function* plan(K, live) {
       if (t < 1 - 1e-3) thin(lerpP(p, q, t), q, 0.25, AC, -0.3, 13);
     }
     thin(ARC[0], [-911, 482], 0.25, AC, -0.3, 13); thin(ARC[24], [-877.5, 482], 0.25, AC, -0.3, 13);
-    cr(-911, ZB, -877.5, 482, -0.3, 13);
-    K.collide(C, CY, 13, {}); // the roof (birck.js flatRoof at 12.3, parapet to 13)
+    K.collide([M1, L1, [spW(481), 481], [-911, 481]], -0.3, 13); K.collide([H1, E1, [-877.5, 481], [spE(481), 481]], -0.3, 13); // the wings behind their fronts
+    thin(L1, K1, 0.25, [-910, 490], -0.3, SK); thin(H1, I1, 0.25, [-878, 490], -0.3, SK);
+    for (let i = 0; i < 6; i++) thin(BACK[i], BACK[i + 1], 0.25, BC, -0.3, SK);
+    K.collide(C, CY, 13, {}); // the hall roof (birck.js flatRoof at 12.3, parapet to 13)
+    K.collide(SPINE, SK, 16, {}); // the spine's skylight / the lab block over it
+    K.collide([[-898.7, 464.5], [-889.5, 464.5], TW[2], TW[3]], -0.3, CY + 0.6); // the tower core
+    K.collide(DIA, -0.3, SK); // the elevator core
     for (const [x0, x1] of [VW, VE]) { // glass vestibules: side walls, front either side of the open doors, lintel, canopy, open leaves
       const c = (x0 + x1) / 2, zb = arcZ(c) + 0.4;
       cr(x0 - 0.06, VZF, x0 + 0.06, zb, -0.3, VH); cr(x1 - 0.06, VZF, x1 + 0.06, zb, -0.3, VH);
@@ -393,22 +456,25 @@ function* plan(K, live) {
     }
   }
 
-  // ================================================================ lights, interior boxes, nav
-  for (const x of [-903, -894, -885]) K.light(x, 10, arcZ(x) + 5, { color: 0xf4f6ff, intensity: 60, distance: 26 });
-  for (const x of [-900, -888]) K.light(x, MS - 0.4, 478.5, { color: 0xfff1dc, intensity: 14, distance: 11 });
-  for (const x of [-903, -888]) K.light(x, UY - 0.4, 478.5, { color: 0xfff1dc, intensity: 14, distance: 11 });
+  // ================================================================ lights (8), interior boxes, nav
+  for (const x of [-905, -883.5]) K.light(x, 10, 467.6, { color: 0xf4f6ff, intensity: 40, distance: 20 });
+  for (const z of [483.5, 491]) K.light(-894.3, 10, z, { color: 0xf4f6ff, intensity: 45, distance: 20 });
+  for (const z of [476.4, 501.5]) K.light(-894.2, MS - 0.4, z, { color: 0xfff1dc, intensity: 10, distance: 11 });
+  for (const [x, z] of [[-894.2, 476.4], [-894.4, 501.0]]) K.light(x, UY - 0.4, z, { color: 0xfff1dc, intensity: 10, distance: 11 });
   for (let k = 0; k < 8; k++) {
     const x0 = -911.7 + (k * 35) / 8, x1 = -911.7 + ((k + 1) * 35) / 8;
-    K.interior({ x0, z0: Math.max(arcZ(x0), arcZ(x1)) + 0.1, x1, z1: 481 }, -0.3, CY + 0.3, { fog: 1 });
+    K.interior({ x0, z0: Math.max(arcZ(x0), arcZ(x1)) + 0.1, x1, z1: 473.2 }, -0.3, CY + 0.3, { fog: 1 });
   }
+  K.interior({ x0: -902.6, z0: 473.2, x1: -885.6, z1: 490 }, -0.3, SK + 0.3, { fog: 1 });
+  K.interior({ x0: -901, z0: 490, x1: -887.3, z1: 507.6 }, -0.3, SK + 0.3, { fog: 1 });
   for (const [x0, x1] of [VW, VE]) { const c = (x0 + x1) / 2; K.interior({ x0, z0: VZF, x1, z1: arcZ(c) + 0.1 }, -0.3, VH - 0.1, { fog: 1 }); }
   if (!live) for (const d of BIRCK_DOORS) K.navOpen.push([d.xc, 461, d.xc, d.z + 2.5, 1.6]);
 }
 
 // ---------------------------------------------------------------- module hook (birck.js)
 /**
- * The Birck entrance atrium + its two vestibules: colliders, light descriptors, interiorBoxes and navOpen now (dry kit,
- * module frame, lifted with the module by the loader), meshes in interior.build() (meshOnly kit parented under the module).
+ * The Birck entrance atrium, its spine and the two vestibules: colliders, light descriptors, interiorBoxes and navOpen now
+ * (dry kit, module frame, lifted with the module by the loader), meshes in interior.build() (meshOnly kit under the module).
  */
 export function birckInterior() {
   const materials = mats();
@@ -421,7 +487,7 @@ export function birckInterior() {
   const out = { solids, boxes, interiorBoxes, lights, navOpen, group: null, tris: 0, draws: 0 };
   out.interior = {
     // the hall glass is opaque from outside, so the atrium shows through the vestibule doors (or from inside)
-    anchor: [-894, 474], radius: 140, show: 6, see: 90,
+    anchor: [-894, 480], radius: 140, show: 6, see: 90,
     entrances: BIRCK_DOORS.flatMap((d) => [[d.xc, VZF - 0.2, 1.5], [d.xc, d.z + 0.3, 1.5]]),
     warm: materials, // world: the lazy materials (and their canvas textures) one per slice while the camera approaches
     build: () => (building ??= (async () => {
@@ -441,6 +507,12 @@ export function birckInterior() {
   };
   out.update = () => { if (pump) pump(); };
   out.isShown = () => !!(out.group?.visible && out.group.parent);
-  out.noGrass = [C.map((p) => p.slice()), ...[VW, VE].map(([x0, x1]) => [[x0, VZF], [x1, VZF], [x1, arcZ((x0 + x1) / 2) + 0.4], [x0, arcZ((x0 + x1) / 2) + 0.4]])];
+  // terrain to keep out of / sink under the floors: the hall, the spine (FY 0.04) and the vestibules (0.02)
+  const vest = [VW, VE].map(([x0, x1]) => [[x0, VZF], [x1, VZF], [x1, arcZ((x0 + x1) / 2) + 0.4], [x0, arcZ((x0 + x1) / 2) + 0.4]]);
+  out.noGrass = [C.map((p) => p.slice()), SPINE.map((p) => p.slice()), ...vest];
+  out.sink = [0.08, 0.15, 0.01, 0.01];
+  // blend (m) of each sink: the spine is walled in by the building's massing, so its sink grades out over more than a
+  // terrain cell (no cell straddling a spine wall pokes up through the floor); the hall and vestibules meet the lawn at 0.3
+  out.sinkBlend = [0.3, 3, 0.3, 0.3];
   return out;
 }

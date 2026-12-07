@@ -11,15 +11,18 @@
 // Measured from the OSM ring, the 0.15 m ortho and USGS 3DEP LiDAR (data/raw/alt-dorms-w/lidar-disco.npz): wings 11 m, entrance hall 13 m,
 // lab blocks 16-17.5 m, stair towers 19 m, cleanroom 18 m, shafts 19.5-20.5 m, south strip 7 m, stacks ~22 m. Bays, joints and window
 // sizes from the photos (1.5 x 0.75 m panels, 4.2 m ribbon groups at 6.5 m).
-// Interior (ojas/birck): the entrance atrium behind the curved glass hall lives in lib/birck-interior.js (lazy meshes, eager
-// colliders; layout in reference/hifi-v2/interiors/birck/layout-spec.md). Edits here are the hook: the hall glass is drawn here
-// (piece C is 'none' in skin) with the two inner door openings cut (BIRCK_DOORS), the vestibules' outer doors stand open, a
-// dark void fills each inner opening while the interior is hidden, and the hall prism C is no longer a solid (the interior's
-// thin glass / back wall / roof colliders replace it).
+// Interior (ojas/birck): the entrance atrium behind the curved glass hall and the lounge spine running back from it to the
+// curved back wall (laid out from the floor plans) live in lib/birck-interior.js (lazy meshes, eager colliders; layout in
+// reference/hifi-v2/interiors/birck/layout-spec.md). Edits here are the hook: the hall glass is drawn here (piece C is 'none'
+// in skin) with the two inner door openings cut (BIRCK_DOORS), clear glass while the atrium shows; the vestibules' outer doors
+// stand open, a dark void fills each inner opening while the interior is hidden; the hall prism C is no longer a solid and the
+// lab-block solids TM / NOTCH / CO are carved round the spine (TMW*, TME*, NOTCH*, CO*: the interior's thin walls / roofs
+// replace them there); the terrain sinks under the floors (int.noGrass / int.sink).
 import { BufferGeometry, Float32BufferAttribute, Mesh } from 'three';
 import { kit } from './lib/g5-farwest-kit.js';
 import { birckInterior, BIRCK_DOORS } from './lib/birck-interior.js';
-import { std } from './lib/common.js';
+import { Buf, std } from './lib/common.js';
+import { clearArchGlassMaterial, nightPaneGlass } from './lib/glass.js';
 import { tube } from './lib/g7-extras-kit.js';
 import { agwMats } from './lib/alt-dorms-w-ag-west.js';
 import { NOTREES, discoMats, skin, glassWall, poleLamp, fence, latticeStack, signWall, letterMat, walkIn, replantD } from './lib/alt-dorms-w-disco.js';
@@ -39,6 +42,10 @@ const NOTCH = rect(-904, 497, -886, 505);
 const GTW = rect(-949.2, 485, -945.4, 504.6), GTE = rect(-843, 485.3, -839.5, 504.9);
 const SHW = [[-943, 503], [-934, 503], [-934, 509], [-942.4, 509]], SHE = rect(-856, 503, -847, 508.5);
 const CO = rect(-942, 505, -843, 512.5);
+// collision pieces of TM, NOTCH and CO carved round the interior's spine (BIRCK_F.SPINE: walls spW / spE, back arc to z 507.4)
+const TMW1 = [[-928, 481], [-901.41, 481], [-899.73, 497], [-928, 497]], TMW2 = rect(-928, 497, -904, 505), NOTCHW = [[-904, 497], [-899.73, 497], [-898.89, 505], [-904, 505]];
+const TME1 = [[-886.78, 481], [-862, 481], [-862, 497], [-888.61, 497]], TME2 = rect(-886, 497, -862, 505), NOTCHE = [[-888.61, 497], [-886, 497], [-886, 505], [-889.52, 505]];
+const COW = [[-942, 505], [-898.89, 505], [-898.64, 507.4], [-898.64, 512.5], [-942, 512.5]], COM = rect(-898.64, 507.4, -889.79, 512.5), COE = [[-889.52, 505], [-843, 505], [-843, 512.5], [-889.79, 512.5], [-889.79, 507.4]];
 const CR = rect(-934, 512, -859, 547);
 const WB = rect(-942.4, 527.5, -931, 537.5), WBX = rect(-945.7, 530.9, -942.4, 536.6), WL = rect(-942.3, 537.5, -933.4, 547);
 const ST1 = rect(-933.4, 545, -919, 553), ST2 = rect(-868, 545, -856, 553);
@@ -88,11 +95,19 @@ export async function build() {
   ];
   const { coverAt } = skin(K, pieces);
   const int = birckInterior();
+  // hall glass: the kit's reflective pane glass from outside (own material instance so the mesh can be found after finish());
+  // while the atrium is shown it becomes clear architectural glass, so from inside the campus and daylight show through
+  // (the kit's glass is double-sided and opaque: from inside it read as a teal patchwork, verifier #38)
+  const hallMat = nightPaneGlass(std({ vertexColors: true, roughness: 0.12, metalness: 0.65, envMapIntensity: 1.0 }), 'birck-hall');
+  const hallClear = clearArchGlassMaterial({ tint: 0xb4c8cc, minAlpha: 0.08, maxAlpha: 0.75, name: 'birck_hall_clear_glass' });
+  const hallBuf = new Buf(hallMat, true); { const t = hallBuf.tri.bind(hallBuf); hallBuf.tri = (a, b, c, ua, ub, uc, col) => t(a, b, c, ua, ub, uc, col ?? [1, 1, 1]); }
+  B.hallGlass = hallBuf; // (on the kit's buffer table: finish() meshes it with the rest)
 
   // ---------------------------------------------------------------- the curved glass hall (skin's 'glass' piece, plus the two inner
   // door openings 0..3 m at BIRCK_DOORS; the glass panes face out, so from inside the campus shows through the mullion grid)
   {
     const top = 13, band = 0.8, gy = top - band, DH = 3.0, gw = { bay: 1.55, row: 1.1, tint: [0.22, 0.29, 0.3], blinds: 0.12 };
+    const g0 = B.glass; B.glass = hallBuf; // the hall panes go in their own buffer (swapped to clear glass while the atrium shows)
     for (const f of K.ringFaces(C, 0.2)) {
       const c0 = Math.min(coverAt(f, f.L * 0.1, C), coverAt(f, f.L / 2, C), coverAt(f, f.L * 0.9, C)); if (c0 >= top - 0.05) continue;
       const yb = c0 > 0 ? Math.max(-0.3, c0 - 0.1) : -0.3;
@@ -109,6 +124,7 @@ export async function build() {
       K.wall(B.silver, f, 0, gy, f.L, top, [], 1 / 3, 1 / 3);
       K.quad(F.farG, f, 0, -0.3, f.L, top, 0, 1 / 1.5, 1 / 1.2);
     }
+    B.glass = g0;
     K.flatRoof(C, top - 0.7, { ph: 0.7, t: 0.25, cop: 'cap', roof: 'membrane' });
   }
   // a dark void in each inner opening while the atrium is hidden (out.update)
@@ -238,17 +254,23 @@ export async function build() {
   for (let i = 0; i < 6; i++) K.rack(-913.5 + i * 0.9, 461.6, Math.PI / 2 - 0.12);
   for (let i = 0; i < 4; i++) K.rack(-831.5 + i * 0.9 * 0.3, 499.5 + i * 0.85, 0.3);
 
-  const solids = [W1, E1, TW, TE, TM, NOTCH, GTW, GTE, SHW, SHE, CO, CR, WB, WBX, WL, ST1, ST2, SS, DC, EL, RB, WV, EV]; // C: the interior's colliders
+  const solids = [W1, E1, TW, TE, TMW1, TMW2, NOTCHW, TME1, TME2, NOTCHE, GTW, GTE, SHW, SHE, COW, COM, COE, CR, WB, WBX, WL, ST1, ST2, SS, DC, EL, RB, WV, EV]; // C, spine: the interior's colliders
   const extra = [[-912.0, 459.0, 'linden', 0.9], [-869.0, 459.8, 'linden', 0.9], [-938.0, 463.4, 'maple', 0.9], [-852.0, 461.8, 'maple', 0.85]];
-  const trees = NOTREES ? [] : replantD(K, CLEAR, [...solids, C, rect(-945.3, 512.6, -934, 526.2), rect(-843.3, 513.4, -836, 548), rect(-948.4, 551, -895, 566)], { gap: 2.5, extra, paths });
+  const trees = NOTREES ? [] : replantD(K, CLEAR, [...solids, ...int.noGrass, rect(-945.3, 512.6, -934, 526.2), rect(-843.3, 513.4, -836, 548), rect(-948.4, 551, -895, 566)], { gap: 2.5, extra, paths });
   const h = K.finish({ solids: [...solids, ...int.solids], centre: [-895, 512], trees, stats: {} });
+  const hallMeshes = []; h.group.traverse((o) => { if (o.isMesh && o.material === hallMat) { o.castShadow = false; o.renderOrder = 2; hallMeshes.push(o); } });
+  let clearOn = false;
   const vx = -860, vz = 440, tx = -894, tz = 468;
   return {
     ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752221', 'way/941664819'],
     boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass,
-    update() { int.update(); const hid = !int.isShown(); for (const m of voids) m.visible = hid; },
-    // the terrain under the hall (noGrass[0]) and the vestibules sinks just below their floors (FY 0.04, 0.02), graded out
-    // over 0.3 m; the vestibules only just, so the lawn round them barely dips
-    afterLift({ terrain: T, baseY }) { if (T.flattenPoly) int.noGrass.forEach((p, i) => { T.flattenPoly(p, baseY - (i ? 0.01 : 0.08), 0.3); }); },
+    update() {
+      int.update(); const hid = !int.isShown(); for (const m of voids) m.visible = hid;
+      if (clearOn === !hid) return; clearOn = !hid; for (const m of hallMeshes) m.material = clearOn ? hallClear : hallMat;
+    },
+    // the terrain under the hall and the spine (noGrass[0, 1]) and the vestibules sinks just below their floors (FY 0.04, 0.02),
+    // graded out over int.sinkBlend (0.3 m; 3 m round the walled-in spine); the vestibules only just, so the lawn round them
+    // barely dips
+    afterLift({ terrain: T, baseY }) { if (T.flattenPoly) int.noGrass.forEach((p, i) => { T.flattenPoly(p, baseY - int.sink[i], int.sinkBlend[i]); }); },
   };
 }

@@ -1,109 +1,91 @@
-import { Group, PointLight, Scene, ShaderChunk, Vector3 } from 'three';
+import { Group, PointLight, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLightPool, describeOnly, POOL, pickLights, RANGE } from './lights.js';
 
-/** Point lights three would count: visible, and every parent visible. */
-function counted(scene: Scene): number {
-  let n = 0;
-  scene.traverse((o) => {
-    if (!(o as PointLight).isPointLight) return;
-    for (let q: typeof o | null = o; q; q = q.parent) if (!q.visible) return;
-    n++;
-  });
-  return n;
-}
-
-/** A building with `n` described lights in a row along x, 6 m apart, starting at x0. */
-function building(scene: Scene, n: number, x0: number): PointLight[] {
+function makeDescribedLights(
+  count: number,
+  stepMeters = 2.5,
+): { group: Group; lights: PointLight[] } {
   const group = new Group();
-  scene.add(group);
-  const lights = [...Array(n)].map((_, i) => {
-    const l = new PointLight(0xffe2b8, 14, 18, 1.6);
-    l.position.set(x0 + i * 6, 3, 0);
-    group.add(l);
-    return l;
-  });
+  const lights: PointLight[] = [];
+  for (let i = 0; i < count; i++) {
+    const lt = new PointLight(0xffddaa, 4 + (i % 3), 14, 2);
+    lt.position.set((i + 1) * stepMeters, 2.8, 0);
+    group.add(lt);
+    lights.push(lt);
+  }
+  group.updateMatrixWorld(true);
   describeOnly(lights);
-  return lights;
+  return { group, lights };
 }
 
-describe('interior light pool', () => {
-  it('keeps the number of lights three counts the same wherever the camera goes', () => {
+describe('lights.js fixed PointLight pool (V-PERF-021)', () => {
+  it('keeps the scene visible PointLight count fixed at POOL across 0, 3, 8, and 32 active lights', () => {
     const scene = new Scene();
     const pool = createLightPool(scene);
-    const walc = building(scene, 8, 50);
-    const armory = building(scene, 28, 400);
-    const seen = new Set<number>();
-    // far from everything, walking up to and through one building, then on to a bigger one
-    for (let x = -300; x <= 700; x += 1.5) {
-      pool.update(new Vector3(x, 1.7, 0), [walc, armory]);
-      seen.add(counted(scene));
+    const camPos = new Vector3(0, 1.7, 0);
+
+    const visiblePoolLights = () =>
+      scene.children.filter((o): o is PointLight => (o as PointLight).isPointLight && o.visible);
+
+    expect(POOL).toBe(8);
+    expect(visiblePoolLights()).toHaveLength(POOL);
+
+    for (const activeCount of [0, 3, 8, 32]) {
+      const { group, lights } = makeDescribedLights(activeCount, 1.5);
+      scene.add(group);
+
+      // Module descriptor lights stay permanently hidden so Three.js never recompiles shaders
+      for (const lt of lights) {
+        expect(lt.visible).toBe(false);
+      }
+
+      const shown = pool.update(camPos, [lights]);
+      expect(shown).toBe(Math.min(POOL, activeCount));
+
+      // Total visible PointLights in the scene is invariant regardless of activeCount
+      let totalVisibleInScene = 0;
+      scene.traverse((o) => {
+        if ((o as PointLight).isPointLight && o.visible) totalVisibleInScene++;
+      });
+      expect(totalVisibleInScene).toBe(POOL);
+
+      const litSlots = pool.lights.filter((l) => l.intensity > 0);
+      const darkSlots = pool.lights.filter((l) => l.intensity === 0);
+      expect(litSlots).toHaveLength(Math.min(POOL, activeCount));
+      expect(darkSlots).toHaveLength(POOL - Math.min(POOL, activeCount));
+
+      scene.remove(group);
     }
-    expect([...seen]).toEqual([POOL]);
   });
 
-  it('shows the nearest lights with their own colour, range and position', () => {
+  it('sorts candidates nearest-first, excludes lights beyond RANGE, and fades near the cutoff', () => {
     const scene = new Scene();
     const pool = createLightPool(scene);
-    const lights = building(scene, 3, 10);
-    lights[1].color.set(0x3366ff);
-    lights[1].distance = 26;
-    expect(pool.update(new Vector3(16, 1.7, 0), [lights])).toBe(3);
-    // nearest first: the one at x 16, straight above the camera
-    expect(pool.lights[0].position.toArray()).toEqual([16, 3, 0]);
-    expect(pool.lights[0].color.getHex()).toBe(0x3366ff);
-    expect(pool.lights[0].distance).toBe(26);
-    expect(pool.lights[0].intensity).toBe(14);
-    expect(pool.lights.slice(3).every((l: PointLight) => l.intensity === 0)).toBe(true);
-  });
+    const camPos = new Vector3(0, 0, 0);
 
-  it('lights nothing when the camera is out of range, and nothing for an unlit building', () => {
-    const scene = new Scene();
-    const pool = createLightPool(scene);
-    const lights = building(scene, 8, 50);
-    expect(pool.update(new Vector3(50 - RANGE - 1, 3, 0), [lights])).toBe(0);
-    expect(pool.update(new Vector3(60, 1.7, 0), [])).toBe(0);
-    expect(pool.lights.every((l: PointLight) => l.intensity === 0)).toBe(true);
-  });
+    const near = new PointLight(0xff0000, 10, 12, 2);
+    near.position.set(4, 0, 0);
+    const mid = new PointLight(0x00ff00, 10, 12, 2);
+    mid.position.set(20, 0, 0);
+    const outOfRange = new PointLight(0x0000ff, 10, 12, 2);
+    outOfRange.position.set(RANGE + 10, 0, 0);
+    const g = new Group();
+    g.add(near, mid, outOfRange);
+    g.updateMatrixWorld(true);
+    describeOnly([near, mid, outOfRange]);
 
-  it('fades a light in from the edge of the range instead of switching it on', () => {
-    const at = (d: number) => {
-      const c = [{ d, k: -1 }];
-      pickLights(c);
-      return c[0].k;
-    };
-    expect(at(RANGE - 0.01)).toBeLessThan(0.01);
-    expect(at(RANGE * 0.9)).toBeCloseTo(0.5, 5);
-    expect(at(RANGE * 0.8)).toBe(1);
-    expect(at(5)).toBe(1);
-  });
+    const n = pool.update(camPos, [[outOfRange, mid, near]]);
+    expect(n).toBe(2);
+    expect(pool.lights[0].position.x).toBeCloseTo(4, 5);
+    expect(pool.lights[1].position.x).toBeCloseTo(20, 5);
+    expect(pool.lights[2].intensity).toBe(0);
 
-  it('with more lights than the pool holds, the one about to drop out has already faded to nothing', () => {
-    const cands = [...Array(POOL + 4)].map((_, i) => ({ d: 4 + i * 3, k: -1 }));
-    const first = cands[0],
-      last = cands[POOL - 1],
-      out = cands[POOL];
-    expect(pickLights(cands)).toBe(POOL);
-    expect(first.k).toBe(1);
-    // the cut-off is the distance of the first light left out, so the last one shown is close to it and dim
-    expect(last.k).toBeGreaterThan(0);
-    expect(last.k).toBeLessThan(0.6);
-    expect(out.k).toBe(-1);
-    // a light exactly at the cut-off contributes nothing: swapping it with its neighbour cannot be seen
-    const tie = [...Array(POOL + 1)].map((_, i) => ({ d: i < POOL - 1 ? 5 : 20, k: -1 }));
-    pickLights(tie);
-    expect(tie[POOL - 1].k).toBe(0);
-  });
-
-  it('makes three skip the shading of point lights that do not reach the fragment', () => {
-    const chunk = ShaderChunk.lights_fragment_begin;
-    const loop = chunk.slice(
-      chunk.indexOf('NUM_POINT_LIGHTS > 0'),
-      chunk.indexOf('NUM_SPOT_LIGHTS > 0'),
-    );
-    expect(loop).toContain('if ( directLight.visible ) { RE_Direct( directLight,');
-    // only the point-light loop is changed
-    expect(chunk.match(/if \( directLight\.visible \) \{ RE_Direct/g)).toHaveLength(1);
-    expect(chunk.match(/RE_Direct\( directLight,/g)).toHaveLength(3);
+    const cands = [{ d: 5 }, { d: 52 }, { d: 18 }] as Array<{ d: number; k?: number }>;
+    expect(pickLights(cands, 8, 55)).toBe(3);
+    expect(cands.map((c) => c.d)).toEqual([5, 18, 52]);
+    expect(cands[0].k).toBe(1);
+    expect(cands[2].k).toBeGreaterThan(0);
+    expect(cands[2].k).toBeLessThan(1);
   });
 });

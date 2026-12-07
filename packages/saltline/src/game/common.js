@@ -85,14 +85,48 @@ export var Kn = { min: new K(-40, 0, -30), max: new K(40, 30, 30), groundY: 0, s
         rain: 1,
       },
     };
-  export function UM(n) {
-    if (n && jr[n]) return { ...jr[n] };
+  export function detectDefaultQuality({
+    rendererString = "",
+    userAgent = "",
+    maxTouchPoints = 0,
+    width = 1440,
+    height = 900,
+    deviceMemory,
+  } = {}) {
+    let r = String(rendererString || "");
+    let ua = String(userAgent || "");
+    let w = Number.isFinite(width) && width > 0 ? width : 1440;
+    let h = Number.isFinite(height) && height > 0 ? height : 900;
     if (
-      /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ||
-      (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900)
+      /Android|iPhone|iPad|Mobile/i.test(ua) ||
+      (maxTouchPoints > 1 && Math.min(w, h) < 900) ||
+      (Number.isFinite(deviceMemory) && deviceMemory > 0 && deviceMemory <= 4) ||
+      /Mali|Adreno|PowerVR/i.test(r) ||
+      (/Intel/i.test(r) && !/Arc/i.test(r) && /Iris|UHD|HD Graphics/i.test(r))
     )
-      return { ...jr.low };
-    let t = "";
+      return "low";
+    if (/SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(r) || (/Intel/i.test(r) && !/Arc/i.test(r)))
+      return "medium";
+    if (/Apple/i.test(r)) {
+      if (/\bM\d+\s*(Pro|Max|Ultra)\b/i.test(r)) return "high";
+      if (/\bM\d+\b/i.test(r)) return "medium";
+      return w * h <= 1440 * 900 ? "medium" : "high";
+    }
+    if (!r.trim()) return "medium";
+    return "high";
+  }
+  export function UM(n, env) {
+    if (n && jr[n]) return { ...jr[n] };
+    if (env) {
+      let k = detectDefaultQuality(env);
+      return { ...(jr[k] || jr.medium) };
+    }
+    let ua = typeof navigator != "undefined" ? navigator.userAgent : "",
+      mtp = typeof navigator != "undefined" ? navigator.maxTouchPoints || 0 : 0,
+      mem = typeof navigator != "undefined" ? navigator.deviceMemory : void 0,
+      sw = typeof screen != "undefined" && screen.width ? screen.width : 1440,
+      sh = typeof screen != "undefined" && screen.height ? screen.height : 900,
+      t = "";
     try {
       let s = document.createElement("canvas"),
         o = s.getContext("webgl2") || s.getContext("webgl");
@@ -103,9 +137,8 @@ export var Kn = { min: new K(-40, 0, -30), max: new K(40, 30, 30), groundY: 0, s
         a && a.loseContext();
       }
     } catch {}
-    return {
-      ...(/SwiftShader|llvmpipe|Software|Mali|Adreno|PowerVR/i.test(t) || (/Intel/i.test(t) && !/Arc/i.test(t)) ? jr.medium : jr.high),
-    };
+    let k = detectDefaultQuality({ rendererString: t, userAgent: ua, maxTouchPoints: mtp, width: sw, height: sh, deviceMemory: mem });
+    return { ...(jr[k] || jr.medium) };
   }
   export function BM() {
     let n = new Map();

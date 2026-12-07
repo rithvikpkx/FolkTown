@@ -1,7 +1,152 @@
 import { DataTexture as li, RGBAFormat as $0, UnsignedByteType as wi, RepeatWrapping as qs, LinearFilter as x0, NoColorSpace as ci, Vector3 as K, ShaderMaterial as vn, BackSide as ts, BoxGeometry as R0, Mesh as ht, PMREMGenerator as Pa, Scene as mr, Matrix4 as Je, ShaderChunk as Yt, BufferGeometry as pt, BufferAttribute as nt, OrthographicCamera as Mr, NoBlending as qo, HalfFloatType as ro, NearestFilter as Dn, WebGLRenderTarget as Zn, FloatType as us, RedFormat as Jc, ZeroFactor as up, AlwaysDepth as Xc, Vector2 as We, DepthTexture as Xr, UnsignedIntType as oo, DataUtils as Ic, WebGLRenderer as Qp, SRGBColorSpace as In, NoToneMapping as Cs, PCFShadowMap as Bf, PerspectiveCamera as zn, DirectionalLight as Il, PointLight as Aa, ACESFilmicToneMapping as Of, Color as Qe, WebGLCubeRenderTarget as Lc, CubeCamera as Dc, MeshStandardMaterial as L0, PCFSoftShadowMap as lp, Group as At, SphereGeometry as Gi, Vector4 as V4h } from 'three';
 import { ar } from './ns.js';
-import { Z0, T0, zi, Ia, Ro, jr, ns, Ei, ot } from './common.js';
+import { Z0, T0, zi, Ia, Ro, jr, ns, Ei, ot, detectDefaultQuality } from './common.js';
 import { __late as __late_common } from './common.js';
+export { detectDefaultQuality };
+
+export const QUALITY_PIXEL_CAPS = Object.freeze({
+  low: 1_000_000,
+  medium: 1_500_000,
+  high: 2_300_000,
+  ultra: 3_700_000,
+});
+export const DYNAMIC_SCALE_MIN = 0.6;
+export const DYNAMIC_SCALE_MAX = 1.0;
+export const QUALITY_STEP_DOWN = Object.freeze({
+  ultra: 'high',
+  high: 'medium',
+  medium: 'low',
+});
+
+export function clampRenderScale(scale) {
+  if (!Number.isFinite(scale)) return DYNAMIC_SCALE_MAX;
+  return Math.min(DYNAMIC_SCALE_MAX, Math.max(DYNAMIC_SCALE_MIN, scale));
+}
+
+export function computeRenderBufferSize(
+  cssWidth,
+  cssHeight,
+  dpr = 1,
+  tierName = 'medium',
+  dynScale = 1,
+  tierScale,
+) {
+  const wCss = Math.max(2, Number.isFinite(cssWidth) ? cssWidth : 2);
+  const hCss = Math.max(2, Number.isFinite(cssHeight) ? cssHeight : 2);
+  const clampedDpr = Math.min(Math.max(Number.isFinite(dpr) && dpr > 0 ? dpr : 1, 0.5), 2);
+  const clampedDynScale = clampRenderScale(dynScale);
+  const baseScale =
+    Number.isFinite(tierScale) && tierScale > 0
+      ? tierScale
+      : (jr[tierName] && jr[tierName].scale) || 1;
+  let effectiveScale = baseScale * clampedDynScale;
+  const cap = QUALITY_PIXEL_CAPS[tierName] ?? QUALITY_PIXEL_CAPS.high;
+  const rawPixels = wCss * clampedDpr * effectiveScale * (hCss * clampedDpr * effectiveScale);
+  if (rawPixels > cap) {
+    effectiveScale *= Math.sqrt(cap / rawPixels);
+  }
+  let width = Math.max(16, Math.floor(wCss * clampedDpr * effectiveScale));
+  let height = Math.max(16, Math.floor(hCss * clampedDpr * effectiveScale));
+  while (width * height > cap && (width > 16 || height > 16)) {
+    if (width >= height && width > 16) width--;
+    else if (height > 16) height--;
+    else break;
+  }
+  return {
+    width,
+    height,
+    pixels: width * height,
+    cap,
+    clampedDynScale,
+    effectiveScale,
+  };
+}
+
+export function stepAutoQuality(state, avgFrameMs, tierName) {
+  let nextScale = clampRenderScale(state.scale);
+  if (avgFrameMs > 21.5 && nextScale > DYNAMIC_SCALE_MIN) {
+    nextScale =
+      avgFrameMs > 45
+        ? DYNAMIC_SCALE_MIN
+        : Math.max(DYNAMIC_SCALE_MIN, nextScale - (avgFrameMs > 30 ? 0.2 : 0.1));
+    state.upDelay = Math.min(60, (state.upDelay || 4) * 2);
+    state.upWait = state.upDelay;
+  } else if (avgFrameMs < 17.4 && nextScale < DYNAMIC_SCALE_MAX && (state.upWait || 0) <= 0) {
+    nextScale = Math.min(DYNAMIC_SCALE_MAX, nextScale + 0.1);
+    state.upWait = 2;
+  } else if (avgFrameMs < 17.4 && nextScale >= DYNAMIC_SCALE_MAX) {
+    state.upDelay = 4;
+  }
+  nextScale = clampRenderScale(Math.round(nextScale * 10) / 10);
+
+  if (nextScale <= DYNAMIC_SCALE_MIN && avgFrameMs > 26) {
+    state.floorHits = (state.floorHits || 0) + 1;
+    const nextTier = QUALITY_STEP_DOWN[tierName] || null;
+    if (state.floorHits >= 2 && nextTier && jr[nextTier]) {
+      state.floorHits = 0;
+      state.scale = clampRenderScale(0.8);
+      state.settle = 2;
+      state.upDelay = 4;
+      return { scaleChanged: true, droppedTo: nextTier, scale: state.scale };
+    }
+  } else {
+    state.floorHits = 0;
+  }
+
+  const scaleChanged = nextScale !== state.scale;
+  if (scaleChanged) {
+    state.scale = nextScale;
+    state.settle = 1;
+  }
+  return { scaleChanged, droppedTo: null, scale: state.scale };
+}
+
+export function needsShaderRecompile(prevQuality, nextQuality) {
+  if (!prevQuality || !nextQuality) return false;
+  return (
+    (prevQuality.msaa | 0) !== (nextQuality.msaa | 0) ||
+    (prevQuality.shadow | 0) !== (nextQuality.shadow | 0) ||
+    !!prevQuality.ao !== !!nextQuality.ao ||
+    (prevQuality.volSteps | 0) !== (nextQuality.volSteps | 0)
+  );
+}
+
+export function createQualityGate({ getQuality, isPlaying, applyNow, onDeferred, events }) {
+  let pending = null;
+  const flush = () => {
+    if (!pending) return false;
+    const q = pending;
+    pending = null;
+    applyNow(q);
+    return true;
+  };
+  if (events && typeof events.on === 'function') {
+    for (const evName of ['player:respawn', 'player:dead', 'menu:open', 'match:start', 'match:end']) {
+      events.on(evName, flush);
+    }
+    events.on('game:state', (ev) => {
+      if (ev && ev.state && ev.state !== 'playing') flush();
+    });
+  }
+  return {
+    setQuality(nextQuality, opts = {}) {
+      if (!nextQuality) return { applied: false, deferred: false, pending };
+      const next = { ...nextQuality };
+      const cur = getQuality ? getQuality() : null;
+      if (!opts.immediate && isPlaying && isPlaying() && needsShaderRecompile(cur, next)) {
+        pending = next;
+        if (onDeferred) onDeferred(pending);
+        events?.emit?.('quality:deferred', { name: next.name, quality: pending });
+        return { applied: false, deferred: true, pending };
+      }
+      pending = null;
+      applyNow(next);
+      return { applied: true, deferred: false, pending: null };
+    },
+    flush,
+    getPending: () => pending,
+  };
+}
 // forward references, filled in by the owning later file (see README)
 let ca, hw, hh, dt;
 export const __late = {
@@ -1314,6 +1459,20 @@ ${ge}`,
     let e = n.params || {},
       t = document.getElementById("view"),
       i = new Qp({ canvas: t, antialias: !1, powerPreference: "high-performance", alpha: !1, depth: !0, stencil: !1 });
+    if (!n.quality) {
+      let gl0 = i.getContext(),
+        dbg0 = gl0 && gl0.getExtension("WEBGL_debug_renderer_info"),
+        rStr = gl0 ? String(dbg0 ? gl0.getParameter(dbg0.UNMASKED_RENDERER_WEBGL) : gl0.getParameter(gl0.RENDERER)) : "",
+        tier0 = detectDefaultQuality({
+          rendererString: rStr,
+          userAgent: typeof navigator != "undefined" ? navigator.userAgent : "",
+          maxTouchPoints: typeof navigator != "undefined" ? navigator.maxTouchPoints || 0 : 0,
+          width: (t && t.clientWidth) || window.innerWidth || 1440,
+          height: (t && t.clientHeight) || window.innerHeight || 900,
+          deviceMemory: typeof navigator != "undefined" ? navigator.deviceMemory : void 0,
+        });
+      n.quality = { ...(jr[tier0] || jr.medium) };
+    }
     ((i.outputColorSpace = In),
       (i.toneMapping = Cs),
       (i.toneMappingExposure = 1),
@@ -1458,7 +1617,8 @@ ${ge}`,
           .set(Math.cos(te), 0.35 + Math.random() * 0.3, Math.sin(te) * (Math.random() < 0.5 ? -1 : 1))
           .normalize();
       });
-    let S = { scale: 1, enabled: !(e.shot || e.show || e.dynres === "0"), acc: 0, n: 0, settle: 3.5, upWait: 4, upDelay: 4 };
+    let S = { scale: 1, enabled: !(e.shot || e.show || e.dynres === "0"), acc: 0, n: 0, settle: 3.5, upWait: 4, upDelay: 4, floorHits: 0 };
+    let qGate = null;
     function R(G) {
       if (!S.enabled || !M || G > 1500) return;
       if (((S.settle -= G / 1e3), (S.upWait -= G / 1e3), S.settle > 0)) {
@@ -1468,33 +1628,17 @@ ${ge}`,
       if (((S.acc += G), S.n++, S.n < 45 && S.acc < 900)) return;
       let te = S.acc / S.n;
       ((S.acc = 0), (S.n = 0));
-      let oe = S.scale;
-      if (
-        (te > 21.5 && oe > 0.6
-          ? ((oe = te > 45 ? 0.6 : Math.max(0.6, oe - (te > 30 ? 0.2 : 0.1))),
-            (S.upDelay = Math.min(60, S.upDelay * 2)),
-            (S.upWait = S.upDelay))
-          : te < 17.4 && oe < 1 && S.upWait <= 0
-            ? ((oe = Math.min(1, oe + 0.1)), (S.upWait = 2))
-            : te < 17.4 && oe >= 1 && (S.upDelay = 4),
-        (oe = Math.round(oe * 10) / 10),
-        oe <= 0.6 && te > 26)
-      ) {
-        S.floorHits = (S.floorHits || 0) + 1;
-        let ee = { ultra: "high", high: "medium", medium: "low" }[n.quality.name];
-        if (S.floorHits >= 2 && ee && jr[ee]) {
-          ((S.floorHits = 0),
-            (S.scale = 0.8),
-            (S.settle = 2),
-            (S.upDelay = 4),
-            console.log("[render] frame time " + te.toFixed(0) + " ms at minimum scale: dropping quality to " + ee));
-          try {
-            (Q.setQuality({ ...jr[ee] }), n.events.emit("quality:auto", { name: ee }));
-          } catch {}
-          return;
-        }
-      } else S.floorHits = 0;
-      oe !== S.scale && ((S.scale = oe), (S.settle = 1), Q.resize());
+      let activeTier = ((qGate && qGate.getPending()) || n.quality).name;
+      let step = stepAutoQuality(S, te, activeTier);
+      if (step.droppedTo) {
+        let ee = step.droppedTo;
+        console.log("[render] frame time " + te.toFixed(0) + " ms at minimum scale: dropping quality to " + ee);
+        try {
+          (Q.setQuality({ ...jr[ee] }), Q.resize(), n.events.emit("quality:auto", { name: ee }));
+        } catch {}
+        return;
+      }
+      step.scaleChanged && Q.resize();
     }
     let z = [],
       I = {},
@@ -1676,31 +1820,31 @@ ${ge}`,
           } catch {}
           (i.setRenderTarget(null), (S.settle = 3.5), (S.acc = 0), (S.n = 0));
         },
-        setQuality(G) {
-          n.quality = G;
-          let te = p();
-          f.shadow.mapSize.x !== te && (f.shadow.mapSize.set(te, te), f.shadow.map && (f.shadow.map.dispose(), (f.shadow.map = null)));
-          let oe = G.msaa | 0;
-          (g.samples !== oe && ((g.samples = oe), g.dispose()), E && E.applyQuality(), Q.resize());
+        setQuality(G, te) {
+          return qGate.setQuality(G, te);
+        },
+        getPendingQuality() {
+          return qGate.getPending();
+        },
+        flushPendingQuality() {
+          return qGate.flush();
         },
         resize() {
           let G = Math.max(2, t.clientWidth || window.innerWidth),
             te = Math.max(2, t.clientHeight || window.innerHeight),
             oe = Math.min(window.devicePixelRatio || 1, 2),
-            ee = n.quality.scale || 1;
+            activeQ = (qGate && qGate.getPending()) || n.quality,
+            ee = activeQ.scale || 1,
+            buf = computeRenderBufferSize(G, te, oe, activeQ.name, M ? S.scale : 1, ee),
+            O = buf.width,
+            q = buf.height;
           if (M) {
             (i.setPixelRatio(oe), i.setSize(G, te, !1));
-            let le = ee * S.scale,
-              xe = { low: 1e6, medium: 15e5, high: 23e5, ultra: 37e5 }[n.quality.name] || 23e5,
-              j = G * oe * te * oe * le * le;
-            j > xe && (le *= Math.sqrt(xe / j));
-            let O = Math.max(16, Math.round(G * oe * le)),
-              q = Math.max(16, Math.round(te * oe * le));
             (g.setSize(O, q),
               (b.image.width !== O || b.image.height !== q) && ((b.image.width = O), (b.image.height = q), (b.needsUpdate = !0)),
               E && E.resize(O, q),
               Q.resolution.set(O, q));
-          } else (i.setPixelRatio(oe * ee), i.setSize(G, te, !1), Q.resolution.set(Math.round(G * oe * ee), Math.round(te * oe * ee)));
+          } else (i.setPixelRatio(buf.effectiveScale * oe), i.setSize(G, te, !1), Q.resolution.set(O, q));
           ((a.aspect = l.aspect = G / te), a.updateProjectionMatrix(), l.updateProjectionMatrix());
         },
         frame(G) {
@@ -1748,6 +1892,20 @@ ${ge}`,
         },
       },
       W = null;
+    function applyQualityNow(G) {
+      n.quality = G;
+      let te = p();
+      f.shadow.mapSize.x !== te && (f.shadow.mapSize.set(te, te), f.shadow.map && (f.shadow.map.dispose(), (f.shadow.map = null)));
+      let oe = G.msaa | 0;
+      (g.samples !== oe && ((g.samples = oe), g.dispose()), E && E.applyQuality(), Q.resize());
+    }
+    qGate = createQualityGate({
+      getQuality: () => n.quality,
+      isPlaying: () => !!(n.game && n.game.state === "playing"),
+      applyNow: applyQualityNow,
+      onDeferred: () => Q.resize(),
+      events: n.events,
+    });
     function J() {
       let G = n.level && n.level.interiorBoxes;
       if (!G || !G.length) return;

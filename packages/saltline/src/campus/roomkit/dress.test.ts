@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import { rectIndex } from './dress.js';
-import { prep } from './prep.js';
+import { Buf } from '../hotspots/lib/common.js';
+import { chairMesh, doorTris, drawDoor, drawPiece, pieceTris, rectIndex } from './dress.js';
+import { DRESS_CAP, prep } from './prep.js';
 
 // the dress pass (dress.js, furniture.js, prep.js rooms): door sets, paint / floors and furniture stay geometry-only,
 // never block a way through, and come out the same on every build
@@ -124,6 +126,33 @@ describe('room-kit dress pass', () => {
             ).toBe(true);
             if (P.core) expect(hit(P.core.rect, b)).toBe(false);
           }
+      });
+
+      it('counts its triangles exactly and keeps them under the dress budget', () => {
+        const mat = new MeshBasicMaterial();
+        const B = new Buf(mat, true);
+        const chairs: unknown[] = [];
+        let est = 0;
+        for (const d of doors) {
+          drawDoor(B, d, 0, 3);
+          est += doorTris(d);
+        }
+        for (const rm of P.rooms)
+          for (const p of rm.furn) {
+            drawPiece(B, p, 0, chairs);
+            if (p.s !== 'chair') est += pieceTris(p);
+          }
+        expect(B.tris).toBe(est);
+        if (chairs.length) {
+          const m = chairMesh(mat, chairs);
+          const g = m.geometry;
+          const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
+          expect(n).toBe(pieceTris({ s: 'chair' }));
+          est += n * chairs.length;
+        }
+        expect(P.dress.tris).toBe(est);
+        if (P.dress.trimmed)
+          expect(est).toBeLessThanOrEqual(DRESS_CAP - (1500 + 17 * P.walls.length));
       });
 
       it('is deterministic', () => {

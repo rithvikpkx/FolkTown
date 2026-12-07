@@ -1,9 +1,12 @@
 // Room-kit prep: everything the interior plan needs, derived once (deterministically) from the layout JSON plus what the
 // facade module recorded while drawing (ground-floor glass, entrance doors, recesses). Pure data, local metres; runs at
 // module build time, so keep it cheap (a few ms for a large building).
-import { backedBy, dressDoors, dressRooms, rectIndex } from './dress.js';
+import { backedBy, dressDoors, dressRooms, rectIndex, trimDress } from './dress.js';
 import { furnish } from './furniture.js';
 import { hash, rarea, rgrow, rhit, rinside, rmerge, rng, rsubAll } from './geom.js';
+
+/** whole-interior triangle target for the dress trim (V-INT allows 30k; the rest is margin) */
+export const DRESS_CAP = 28500;
 
 const D_MIN = 0.35,
   D_MAX = 0.6;
@@ -289,6 +292,10 @@ export function prep(L, rec) {
         .flatMap((r) => furnish(r, 'corridor', R, keep, { backed, fountain: r === rm.big }));
     else if (rm.t !== 'stair' && rm.t !== 'lift')
       rm.furn = furnish(rm.big, rm.t, R, keep, { backed });
+  // triangle budget (V-INT 30k, the gate counting every chair instance): the shell, paint, floors, troffers and core
+  // run about 1.5k + 17 a wall rect (measured over the committed layouts); door sets and furniture get what is left
+  // under DRESS_CAP, trimmed least-missed first
+  const trim = trimDress(rooms, doors, DRESS_CAP - (1500 + 17 * walls.length));
   // two real lights: the largest lobby / corridor rects (else the largest rooms)
   const lit = rooms
     .filter((r) => r.t === 'lobby' || r.t === 'corridor')
@@ -315,7 +322,7 @@ export function prep(L, rec) {
     outside,
     P,
     roomAt: at,
-    dress: { doors },
+    dress: { doors, tris: trim.tris, trimmed: trim.dropped },
   };
 }
 

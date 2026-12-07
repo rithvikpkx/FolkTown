@@ -352,9 +352,10 @@ export function drawDoor(B, d, FY, CY) {
     const f = s > 0 ? t1 : t0,
       b0 = Math.min(f, f + s * ct),
       b1 = Math.max(f, f + s * ct);
-    aab(B, R2(u0 - cw, u0, b0, b1), FY, yh + cw, FRAME, thin(s) | along(1));
-    aab(B, R2(u1, u1 + cw, b0, b1), FY, yh + cw, FRAME, thin(s) | along(-1));
-    aab(B, R2(u0, u1, b0, b1), yh, yh + cw, FRAME, thin(s) | NY | PY);
+    // casings: face and soffit only (their 18 mm edges barely show): 8 tris a side
+    aab(B, R2(u0 - cw, u0, b0, b1), FY, yh + cw, FRAME, thin(s));
+    aab(B, R2(u1, u1 + cw, b0, b1), FY, yh + cw, FRAME, thin(s));
+    aab(B, R2(u0, u1, b0, b1), yh, yh + cw, FRAME, thin(s) | NY);
   }
   for (const L of d.leaves) {
     const [x0, z0, x1, z1] = L.r,
@@ -381,7 +382,7 @@ export function drawDoor(B, d, FY, CY) {
         FY + 1.0,
         FY + 1.04,
         STEEL,
-        along(s) | PY | thin(1) | thin(-1),
+        along(s) | PY,
       );
       if (L.lite)
         aab(
@@ -661,12 +662,12 @@ const tri = (B, a, b, c, n, col) => {
   else B.tri(a, c, b, [0, 0], [0, 1], [1, 0], col);
 };
 
-/** one chair template (front +z, seat at 0.46), unit vertex colours: fabric white (tinted per instance), frame dark */
-function chairGeometry(mat) {
-  const B = new Buf(mat, true),
-    W = [1, 1, 1],
+/** one chair (front +z, seat at 0.46), unit vertex colours: fabric white (tinted per instance), frame dark. 36 tris:
+ * the seat's underside and the legs' inner faces never show */
+function chairParts(B) {
+  const W = [1, 1, 1],
     D = [0.18, 0.18, 0.19];
-  aab(B, [-0.22, -0.2, 0.22, 0.22], 0.43, 0.48, W);
+  aab(B, [-0.22, -0.2, 0.22, 0.22], 0.43, 0.48, W, ALL & ~NY);
   aab(B, [-0.21, -0.23, 0.21, -0.19], 0.48, 0.88, W, ALL & ~NY);
   for (const [x, z] of [
     [-0.2, -0.2],
@@ -674,8 +675,107 @@ function chairGeometry(mat) {
     [-0.2, 0.17],
     [0.17, 0.17],
   ])
-    aab(B, [x, z, x + 0.03, z + 0.03], 0, 0.43, D, ALL & ~NY & ~PY);
+    aab(B, [x, z, x + 0.03, z + 0.03], 0, 0.43, D, (x < 0 ? NX : PX) | (z < 0 ? NZ : PZ));
+}
+function chairGeometry(mat) {
+  const B = new Buf(mat, true);
+  chairParts(B);
   return B.mesh().geometry;
+}
+
+// ------------------------------------------------------------------ triangle budget
+// counts what drawPiece / drawDoor / the chair template emit (by running them on a counting buffer), so the dress can
+// be trimmed in prep, before any geometry exists, and the collider (dry) and mesh passes agree on what stays
+const counter = () => ({
+  n: 0,
+  q() {
+    this.n += 2;
+  },
+  tri() {
+    this.n += 1;
+  },
+});
+let chairTris = 0;
+/** triangles one piece adds to the building (an instanced chair counts its template, as the budget gate does) */
+export function pieceTris(p) {
+  if (p.s === 'chair') {
+    if (!chairTris) {
+      const C = counter();
+      chairParts(C);
+      chairTris = C.n;
+    }
+    return chairTris;
+  }
+  const C = counter();
+  drawPiece(C, p, 0, []);
+  return C.n;
+}
+/** triangles one door set adds */
+export function doorTris(d) {
+  const C = counter();
+  drawDoor(C, d, 0, 3);
+  return C.n;
+}
+
+const TRIM = [
+  // what goes first when a building is over its dress budget: office plants, monitors, wall signs, half the lab
+  // stools, the rest of the plants, plaques, chairs, desks and tables, then any remaining loose furniture
+  { s: 'plant', rooms: (t) => t !== 'lobby' && t !== 'lounge' },
+  { s: 'monitor' },
+  { s: 'flag' },
+  { s: 'stool', every: 2 },
+  { s: 'plant' },
+  { plaque: true },
+  { s: 'chair' },
+  { s: 'stool' },
+  { s: 'desk' },
+  { s: 'table' },
+  { s: 'board' },
+  { s: 'sofa' },
+  { s: 'ctable' },
+  { s: 'bench' },
+];
+
+/**
+ * trims the dress (rooms[].furn, door sets) to `budget` triangles, in the TRIM order, deterministic. Leaves and
+ * frames stay (they are what makes a doorway read). Returns { tris, dropped }.
+ */
+export function trimDress(rooms, doors, budget) {
+  const cost = new Map();
+  const tp = (p) => {
+    let n = cost.get(p);
+    if (n === undefined) cost.set(p, (n = pieceTris(p)));
+    return n;
+  };
+  let tris = 0;
+  for (const d of doors) tris += doorTris(d);
+  for (const rm of rooms) for (const p of rm.furn) tris += tp(p);
+  if (tris <= budget) return { tris, dropped: 0 };
+  let dropped = 0;
+  for (const st of TRIM) {
+    if (tris <= budget) break;
+    if (st.plaque) {
+      for (const d of doors)
+        if (d.plaque && tris > budget) {
+          const t0 = doorTris(d);
+          d.plaque = null;
+          tris -= t0 - doorTris(d);
+          dropped++;
+        }
+      continue;
+    }
+    for (const rm of rooms) {
+      if (st.rooms && !st.rooms(rm.t)) continue;
+      let k = 0;
+      rm.furn = rm.furn.filter((p) => {
+        if (tris <= budget || p.s !== st.s || (st.every && k++ % st.every)) return true;
+        tris -= tp(p);
+        dropped++;
+        return false;
+      });
+    }
+  }
+  return { tris, dropped };
 }
 
 /** every chair of a building as one InstancedMesh (local frame, like the kit group) */

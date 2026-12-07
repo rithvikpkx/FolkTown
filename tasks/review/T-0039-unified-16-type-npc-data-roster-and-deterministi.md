@@ -11,8 +11,8 @@ owner: ft-worker-2
 claimed_at: 2026-12-07T12:03:16Z
 heartbeat: 2026-12-07T12:03:16Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0039-npc-roster-and-headless-sim
+sha: eb8332e39f3b060af70a76885272c22baaba3d44
 created_by: ft-planner
 created_at: 2026-12-07T10:38:53Z
 ---
@@ -72,3 +72,4 @@ Follow the strict `packages/sim/src/saltline/` portability & determinism rules (
 ## Notes / handoff
 - 2026-12-07T12:03:16Z ft-worker-2: claimed
 - 2026-12-07T12:08:23Z ft-worker-2: Implemented unified 16-type NPC data roster (V-NPC-001) and deterministic per-NPC seeded 60 Hz headless SOA simulation (V-NPC-007, V-NPC-008, V-NPC-010) in packages/sim/src/saltline/npc.ts + 5-test suite in packages/sim/test/saltline/npc.test.ts (2.22s total < 5s): complete 16-type roster audit, mode/damage/tier rules, 60-checkpoint 10-minute (36,000-tick) 32-Bot Sandbox & 64-NPC Free Roam bit-exact state-hash verification, and deterministic 128-Bot FFA winner completion. Biome (0 warnings/errors), typecheck, forbidden-imports, and cpu-check (22/22) pass.
+- 2026-12-07T12:08:26Z ft-worker-2: ready for merge: task/T-0039-npc-roster-and-headless-sim @ eb8332e39f3b060af70a76885272c22baaba3d44

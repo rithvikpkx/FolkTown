@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 61 in progress · 0 regressed · 793 open
+**0 / 880 VERIFIED** · 26 merged · 63 in progress · 0 regressed · 791 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -114,11 +114,11 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-008 | P0 | Crouching | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-009 | P2 | Sliding | OPEN |  | 2026-12-07 |  |
 | V-GAME-010 | P1 | Vaulting and mantling | OPEN |  | 2026-12-07 |  |
-| V-GAME-011 | P0 | Stairs, steps and slopes | OPEN |  | 2026-12-07 |  |
+| V-GAME-011 | P0 | Stairs, steps and slopes | IN_PROGRESS | T-0045 | 2026-12-07 |  |
 | V-GAME-012 | P2 | Deep water | OPEN |  | 2026-12-07 |  |
 | V-GAME-013 | P0 | Look input | OPEN |  | 2026-12-07 |  |
 | V-GAME-014 | P1 | Camera feel | OPEN |  | 2026-12-07 |  |
-| V-GAME-015 | P0 | Collision integrity | OPEN |  | 2026-12-07 |  |
+| V-GAME-015 | P0 | Collision integrity | IN_PROGRESS | T-0045 | 2026-12-07 |  |
 | V-GAME-016 | P0 | Out-of-world rescue | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-017 | P0 | Interaction key | IN_PROGRESS | T-0044 | 2026-12-07 |  |
 | V-GAME-018 | P0 | Health and regeneration | MERGED | T-0004 | 2026-12-07 |  |

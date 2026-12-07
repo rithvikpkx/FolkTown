@@ -7,9 +7,9 @@ vision: [V-GAME-011, V-GAME-015]
 needs_gpu: false
 touches: [packages/sim/src/saltline/player.ts, packages/sim/src/saltline/tuning.ts, packages/sim/test/saltline/collision-integrity.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T12:41:59Z
+heartbeat: 2026-12-07T12:41:59Z
 attempts: 0
 branch: 
 sha: 
@@ -58,3 +58,6 @@ Implement `45°` slope walkability / `> 45°` steep-slope sliding (`V-GAME-011`)
 ## Out of scope
 
 - Editing `packages/sim/src/saltline/world.ts`, `packages/sim/src/saltline/bots.ts`, or `packages/sim/src/saltline/nav.ts` (`T-0042`).
+
+## Notes / handoff
+- 2026-12-07T12:41:59Z ft-worker-2: claimed

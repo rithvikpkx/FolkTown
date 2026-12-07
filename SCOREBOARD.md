@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 3 merged · 10 in progress · 0 regressed · 867 open
+**0 / 880 VERIFIED** · 3 merged · 21 in progress · 0 regressed · 856 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -105,13 +105,13 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-EXP-017 | P0 | Smooth is part of the experience | OPEN |  | 2026-12-07 |  |
 | V-EXP-018 | P0 | Stand-in names, exact architecture | OPEN |  | 2026-12-07 |  |
 | V-GAME-001 | P0 | Single source of gameplay rules | OPEN |  | 2026-12-07 |  |
-| V-GAME-002 | P0 | Fixed-step deterministic simulation | OPEN |  | 2026-12-07 |  |
-| V-GAME-003 | P0 | Tuning is data, server values win | OPEN |  | 2026-12-07 |  |
-| V-GAME-004 | P0 | Ground speeds | OPEN |  | 2026-12-07 |  |
-| V-GAME-005 | P0 | Acceleration and air control | OPEN |  | 2026-12-07 |  |
-| V-GAME-006 | P0 | Sprinting rules | OPEN |  | 2026-12-07 |  |
-| V-GAME-007 | P0 | Jumping, coyote time and input buffer | OPEN |  | 2026-12-07 |  |
-| V-GAME-008 | P0 | Crouching | OPEN |  | 2026-12-07 |  |
+| V-GAME-002 | P0 | Fixed-step deterministic simulation | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-003 | P0 | Tuning is data, server values win | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-004 | P0 | Ground speeds | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-005 | P0 | Acceleration and air control | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-006 | P0 | Sprinting rules | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-007 | P0 | Jumping, coyote time and input buffer | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-008 | P0 | Crouching | IN_PROGRESS | T-0004 | 2026-12-07 |  |
 | V-GAME-009 | P2 | Sliding | OPEN |  | 2026-12-07 |  |
 | V-GAME-010 | P1 | Vaulting and mantling | OPEN |  | 2026-12-07 |  |
 | V-GAME-011 | P0 | Stairs, steps and slopes | OPEN |  | 2026-12-07 |  |
@@ -119,12 +119,12 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-013 | P0 | Look input | OPEN |  | 2026-12-07 |  |
 | V-GAME-014 | P1 | Camera feel | OPEN |  | 2026-12-07 |  |
 | V-GAME-015 | P0 | Collision integrity | OPEN |  | 2026-12-07 |  |
-| V-GAME-016 | P0 | Out-of-world rescue | OPEN |  | 2026-12-07 |  |
+| V-GAME-016 | P0 | Out-of-world rescue | IN_PROGRESS | T-0004 | 2026-12-07 |  |
 | V-GAME-017 | P0 | Interaction key | OPEN |  | 2026-12-07 |  |
-| V-GAME-018 | P0 | Health and regeneration | OPEN |  | 2026-12-07 |  |
+| V-GAME-018 | P0 | Health and regeneration | IN_PROGRESS | T-0004 | 2026-12-07 |  |
 | V-GAME-019 | P1 | Armour | OPEN |  | 2026-12-07 |  |
-| V-GAME-020 | P0 | Hit volumes and headshots | OPEN |  | 2026-12-07 |  |
-| V-GAME-021 | P0 | Fall damage | OPEN |  | 2026-12-07 |  |
+| V-GAME-020 | P0 | Hit volumes and headshots | IN_PROGRESS | T-0004 | 2026-12-07 |  |
+| V-GAME-021 | P0 | Fall damage | IN_PROGRESS | T-0004 | 2026-12-07 |  |
 | V-GAME-022 | P1 | Explosion damage | OPEN |  | 2026-12-07 |  |
 | V-GAME-023 | P0 | Kill credit and assists | OPEN |  | 2026-12-07 |  |
 | V-GAME-024 | P0 | Elimination causes | OPEN |  | 2026-12-07 |  |

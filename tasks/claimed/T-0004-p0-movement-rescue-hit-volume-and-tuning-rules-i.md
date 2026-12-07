@@ -7,9 +7,9 @@ vision: [V-GAME-002, V-GAME-003, V-GAME-004, V-GAME-005, V-GAME-006, V-GAME-007,
 needs_gpu: false
 touches: [packages/sim/src/saltline/player.ts, packages/sim/src/saltline/tuning.ts, packages/sim/test/saltline/vision-movement.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T07:00:25Z
+heartbeat: 2026-12-07T07:00:25Z
 attempts: 0
 branch: 
 sha: 
@@ -58,3 +58,6 @@ Carefully audit `packages/sim/src/saltline/player.ts`, `tuning.ts`, `weapons.ts`
 ## Out of scope
 
 - Editing `packages/saltline` single-player JS files or committing golden-trace files.
+
+## Notes / handoff
+- 2026-12-07T07:00:25Z ft-worker-2: claimed

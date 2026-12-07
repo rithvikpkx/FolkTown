@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 63 in progress · 0 regressed · 791 open
+**0 / 880 VERIFIED** · 26 merged · 66 in progress · 0 regressed · 788 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -728,9 +728,9 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-UI-013 | P0 | Field of view | OPEN |  | 2026-12-07 |  |
 | V-UI-014 | P0 | Key remapping and controls screen | OPEN |  | 2026-12-07 |  |
 | V-UI-015 | P2 | Gamepad and touch | OPEN |  | 2026-12-07 |  |
-| V-UI-016 | P0 | Audio settings | OPEN |  | 2026-12-07 |  |
-| V-UI-017 | P0 | HUD and crosshair settings | OPEN |  | 2026-12-07 |  |
-| V-UI-018 | P0 | Settings persistence | OPEN |  | 2026-12-07 |  |
+| V-UI-016 | P0 | Audio settings | IN_PROGRESS | T-0043 | 2026-12-07 |  |
+| V-UI-017 | P0 | HUD and crosshair settings | IN_PROGRESS | T-0043 | 2026-12-07 |  |
+| V-UI-018 | P0 | Settings persistence | IN_PROGRESS | T-0043 | 2026-12-07 |  |
 | V-UI-019 | P0 | Core HUD layout | OPEN |  | 2026-12-07 |  |
 | V-UI-020 | P0 | Connection quality indicator | OPEN |  | 2026-12-07 |  |
 | V-UI-021 | P0 | Crosshair and hit markers | OPEN |  | 2026-12-07 |  |

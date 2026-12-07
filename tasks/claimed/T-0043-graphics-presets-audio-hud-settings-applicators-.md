@@ -7,9 +7,9 @@ vision: [V-UI-016, V-UI-017, V-UI-018]
 needs_gpu: false
 touches: [packages/saltline/src/ui/settings.js, packages/saltline/src/ui/settings.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T12:45:59Z
+heartbeat: 2026-12-07T12:45:59Z
 attempts: 0
 branch: 
 sha: 
@@ -73,3 +73,6 @@ Build the FolkTown graphics, audio, and HUD/crosshair settings store, DOM/audio-
 ## Out of scope
 
 - Editing `packages/saltline/src/ui/idcard.js` (`T-0013`), `packages/saltline/src/ui/controls.js` (`T-0031`), `packages/saltline/src/game/hud.js` (`T-0029`), or `packages/saltline/src/audio/bus-graph.js` (`T-0041`).
+
+## Notes / handoff
+- 2026-12-07T12:45:59Z ft-worker-1: claimed

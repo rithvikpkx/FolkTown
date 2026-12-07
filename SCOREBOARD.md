@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 16 in progress · 0 regressed · 838 open
+**0 / 880 VERIFIED** · 26 merged · 22 in progress · 0 regressed · 832 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -103,7 +103,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-EXP-015 | P0 | Civilians only in peaceful Free Roam | OPEN |  | 2026-12-07 |  |
 | V-EXP-016 | P0 | Free, with nothing for sale | MERGED | T-0002 | 2026-12-07 |  |
 | V-EXP-017 | P0 | Smooth is part of the experience | OPEN |  | 2026-12-07 |  |
-| V-EXP-018 | P0 | Stand-in names, exact architecture | OPEN |  | 2026-12-07 |  |
+| V-EXP-018 | P0 | Stand-in names, exact architecture | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-GAME-001 | P0 | Single source of gameplay rules | OPEN |  | 2026-12-07 |  |
 | V-GAME-002 | P0 | Fixed-step deterministic simulation | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-003 | P0 | Tuning is data, server values win | MERGED | T-0004 | 2026-12-07 |  |
@@ -471,19 +471,19 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-MODE-053 | P1 | Online Sandbox permissions | OPEN |  | 2026-12-07 |  |
 | V-NET-001 | P0 | Online entry from the title screen | OPEN |  | 2026-12-07 |  |
 | V-NET-002 | P0 | Quick Play | OPEN |  | 2026-12-07 |  |
-| V-NET-003 | P0 | Room codes | OPEN |  | 2026-12-07 |  |
+| V-NET-003 | P0 | Room codes | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-004 | P0 | Creating a room | OPEN |  | 2026-12-07 |  |
 | V-NET-005 | P0 | Invite links | OPEN |  | 2026-12-07 |  |
 | V-NET-006 | P1 | Public room list | OPEN |  | 2026-12-07 |  |
 | V-NET-007 | P0 | Sixteen humans per room | OPEN |  | 2026-12-07 |  |
-| V-NET-008 | P0 | Bot fill | OPEN |  | 2026-12-07 |  |
+| V-NET-008 | P0 | Bot fill | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-009 | P0 | Joining mid-match | OPEN |  | 2026-12-07 |  |
-| V-NET-010 | P0 | Teams and balance | OPEN |  | 2026-12-07 |  |
+| V-NET-010 | P0 | Teams and balance | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-011 | P0 | Room lifecycle | OPEN |  | 2026-12-07 |  |
 | V-NET-012 | P1 | Private room host | OPEN |  | 2026-12-07 |  |
 | V-NET-013 | P0 | Display names | OPEN |  | 2026-12-07 |  |
 | V-NET-014 | P0 | Server authority | OPEN |  | 2026-12-07 |  |
-| V-NET-015 | P0 | Tick and snapshot rates | OPEN |  | 2026-12-07 |  |
+| V-NET-015 | P0 | Tick and snapshot rates | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
 | V-NET-017 | P0 | Determinism and golden traces | MERGED | T-0017 | 2026-12-07 |  |
 | V-NET-018 | P0 | World identity and collision bake | MERGED | T-0018 | 2026-12-07 |  |
@@ -502,7 +502,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-031 | P0 | Bandwidth budget | OPEN |  | 2026-12-07 |  |
 | V-NET-032 | P0 | Snapshot encoding | OPEN |  | 2026-12-07 |  |
 | V-NET-033 | P0 | Relevance filtering | OPEN |  | 2026-12-07 |  |
-| V-NET-034 | P0 | Redundant input commands | OPEN |  | 2026-12-07 |  |
+| V-NET-034 | P0 | Redundant input commands | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-035 | P0 | Join payload and world cache | OPEN |  | 2026-12-07 |  |
 | V-NET-036 | P1 | Avatar delivery online | OPEN |  | 2026-12-07 |  |
 | V-NET-037 | P0 | Drop recovery | OPEN |  | 2026-12-07 |  |

@@ -7,9 +7,9 @@ vision: [V-NET-003, V-NET-008, V-NET-010, V-NET-015, V-NET-034, V-EXP-018]
 needs_gpu: false
 touches: [packages/server/src/bots.ts, packages/server/test/bots.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T08:56:25Z
+heartbeat: 2026-12-07T08:56:25Z
 attempts: 0
 branch: 
 sha: 
@@ -53,3 +53,6 @@ Replace the real Purdue hall names in `packages/server/src/bots.ts` with the sta
 ## Out of scope
 
 - Editing `packages/server/src/room.ts`, `config.ts`, `statefile.ts`, or `runtime.ts` (owned by other open tasks).
+
+## Notes / handoff
+- 2026-12-07T08:56:25Z ft-worker-1: claimed

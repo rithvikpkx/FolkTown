@@ -1,10 +1,10 @@
-<!-- updated 2026-12-07T05:04:16Z -->
+<!-- updated 2026-12-07T05:10:05Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T00:03:45-05:00
+Updated: 2026-12-07T00:09:45-05:00
 
 ## Current task & branch
-- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; `ft-planner` is actively running its first gap-analysis pass to populate the queue).
-- Workspace branch: `agy/ft-worker-1` (fast-forwarded to `origin/dev` @ `f8b28804`; `.agyfleet/` in `.git/info/exclude`).
+- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; `ft-planner` is still running its first gap-analysis pass to populate the queue).
+- Workspace branch: `agy/ft-worker-1` (fast-forwarded to `origin/dev` @ `a7f98513`; `.agyfleet/` in `.git/info/exclude`).
 
 ## Done
 - Installed Node `v22.23.5` and `pnpm@12.18.0` into `~/.local/node-v22` symlinked into `~/.local/bin/{node,npm,npx,corepack,pnpm,pnpx}`.
@@ -17,6 +17,7 @@ Updated: 2026-12-07T00:03:45-05:00
 3. Cut `task/T-NNNN-<slug>` from `origin/dev`, implement, verify, push `task/*` branch, mark `ready`, and write handoff.
 
 ## Decisions & gotchas (traps hit on data.cs.purdue.edu)
+- **Owner decision (2026-12-07, Ojas)**: Do NOT use or install Blender at all (no Blender models, scenes, scripts, bakes, or MCP connectors). Build geometry in code (three.js hotspot modules) or process downloaded assets with node tools (`gltf-transform`, `ktx`, etc.).
 - **Swarm push rule**: `.swarm/README.md` hard rule says: push ONLY `task/*` branches and `swarm` (never push `dev`, `main`, or `agy/*`). `.agyfleet/` is excluded via `.git/info/exclude` so `task/*` branches stay clean.
 - **Process & virtual data-segment limits on `data.cs.purdue.edu`**: `ulimit -u` is `512` across ALL sessions of `rpravee` and `ulimit -d` is `4194304` KB (4 GB). Without bounding thread pools and glibc malloc arenas, Rolldown/Rayon and V8 crash with `pthread_create: Resource temporarily unavailable` or `memory allocation failed`. Always prefix build/test commands with:
   `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2048"`

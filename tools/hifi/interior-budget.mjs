@@ -33,7 +33,8 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const KIT = new Set((process.env.KIT || '').split(',').filter(Boolean));
 const FAR = '4000,400,4000,4000,0,4100'; // no interior anchor within its radius: nothing builds on its own
 // eager=1: deferred (lod.defer) modules load with the page, so their interiors are probed too (interiors stay lazy)
-process.env.PAGE = `index.html?walk=1&q=${process.env.Q || 'medium'}&noaudio=1&eager=1&cam=${FAR}${process.env.EXTRA || ''}`;
+// idispose=0: the camera stays far away, so V-INT-025 dispose (hotspots.js) would free each interior as it is measured
+process.env.PAGE = `index.html?walk=1&q=${process.env.Q || 'medium'}&noaudio=1&eager=1&idispose=0&cam=${FAR}${process.env.EXTRA || ''}`;
 const waiverFile =
   process.env.WAIVERS || new URL('./interior-budget-waivers.json', import.meta.url).pathname;
 const waivers = process.env.STRICT

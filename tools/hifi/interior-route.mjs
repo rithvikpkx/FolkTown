@@ -11,6 +11,9 @@
 //   env: THROTTLE=4 (CDP Emulation.setCPUThrottlingRate: a ROUGH M1 Air proxy only; the GPU is not throttled)
 //        Q=medium  LAPS=1|2  ROUTE=wang,lilly,...  START=x,z  OUT=.scratch/interior-route.json  DIST=...  FLY=40  WALK=6
 //        GATE=.scratch/interior-budget.json (deferred modules visited = those with an interior there) or DEFERRED=a,b
+//        FAR=x,z (release-check parking spot; default: auto, > 500 m from every toured interior). Parked there before
+//        the tour and after each lap: GPU programs / textures / texture MB should come back within 10% (V-PERF-028).
+//        CTL=<json of the same route with EXTRA=&interiors=0> also judges GL geometries, net of the world's growth.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MB, texBytes } from './interior-budget-lib.mjs';
@@ -93,6 +96,8 @@ function pageLeg(spec) {
     let built = IN.built.length,
       shown = IN.shown,
       late = hot.late ? hot.late.built.length : 0,
+      fr0 = IN.frees || 0,
+      rs0 = IN.restores || 0,
       p0 = window.__ftStats().programs;
     const step = (t) => {
       const dt = t - last;
@@ -110,6 +115,14 @@ function pageLeg(spec) {
           const now = IN.shown.filter((n) => !was.has(n));
           if (now.length) e.push(`shown:${now.join('+')}`);
           shown = IN.shown;
+        }
+        if ((IN.frees || 0) !== fr0) {
+          e.push(`freed+${IN.frees - fr0}`);
+          fr0 = IN.frees;
+        }
+        if ((IN.restores || 0) !== rs0) {
+          e.push(`restored+${IN.restores - rs0}`);
+          rs0 = IN.restores;
         }
         if (hot.late && hot.late.built.length !== late) {
           e.push(`late:${hot.late.built.slice(late).join('+')}`);
@@ -221,6 +234,10 @@ function pageMem() {
     built: hot.interiors.built.length,
     attached,
     shown: hot.interiors.shown.length,
+    freed: (hot.interiors.freed || []).length,
+    frees: hot.interiors.frees || 0,
+    restores: hot.interiors.restores || 0,
+    freeMsMax: Math.max(0, ...Object.values(hot.interiors.freeMs || {})),
   };
 }
 
@@ -332,14 +349,53 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
       built: m.built,
       attached: m.attached,
       shown: m.shown,
+      freed: m.freed,
+      frees: m.frees,
+      restores: m.restores,
+      freeMsMax: m.freeMsMax,
     };
     res.snapshots.push(s);
     console.log('snap', label.padEnd(24), JSON.stringify(s));
     return s;
   };
   const H = async (x, z) => evp(`window.__G.terrain.heightAt(${x}, ${z})`);
+  // FAR: a parking spot over 500 m from every toured interior (and from START), for the release check: V-INT-025 frees
+  // built interiors beyond 400 m, so memory parked there should come back to the before-the-tour baseline (V-PERF-028)
+  const ax0 = [START[0], ...tour.map((r) => r.x)],
+    az0 = [START[1], ...tour.map((r) => r.z)];
+  const cx = (Math.min(...ax0) + Math.max(...ax0)) / 2,
+    cz = (Math.min(...az0) + Math.max(...az0)) / 2;
+  let FAR = process.env.FAR ? process.env.FAR.split(',').map(Number) : null;
+  if (!FAR) {
+    let best = -1;
+    for (let rr = 300; rr <= 3000 && best < 550; rr += 150)
+      for (let k = 0; k < 24; k++) {
+        const p = [cx + rr * Math.cos((k * Math.PI) / 12), cz + rr * Math.sin((k * Math.PI) / 12)];
+        const dmin = Math.min(...ax0.map((x, i) => Math.hypot(x - p[0], az0[i] - p[1])));
+        if (dmin > best) {
+          best = dmin;
+          FAR = p.map(Math.round);
+        }
+      }
+  }
+  res.far = FAR;
+  const park = async (label, from) => {
+    const fy = Math.max((await H(FAR[0], FAR[1])) + 60, from[1]);
+    await evp(
+      `(${pageLeg})(${JSON.stringify({
+        wp: [
+          [...from, 0, 0, 0, 0],
+          [FAR[0], fy, FAR[1], FLY * 2, cx, 0, cz],
+        ],
+      })})`,
+    );
+    await sleep(4000); // frees go one a frame
+    await snap(label);
+    return [FAR[0], fy, FAR[1]];
+  };
   await snap('start');
   let pos = [START[0], (await H(START[0], START[1])) + 30, START[1]];
+  pos = await park('far before tour', pos);
   for (let lap = 1; lap <= LAPS; lap++) {
     for (const r0 of tour) {
       let frames = [],
@@ -441,6 +497,7 @@ await withPage([], { uncapped: true }, async ({ send, ev, logs }) => {
     pos = [START[0], pos[1], START[1]];
     await sleep(5000);
     await snap(`lap${lap} back at start`);
+    pos = await park(`lap${lap} far`, pos);
   }
   if (THROTTLE > 1) await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   res.errors = logs.slice(0, 20);
@@ -453,7 +510,37 @@ res.byLap = [...new Set(res.legs.map((l) => l.lap))].map((lap) => ({
   ...frameStats(res.legs.filter((l) => l.lap === lap).flatMap((l) => l.frameTimes)),
 }));
 const s0 = res.snapshots[0],
-  sEnd = res.snapshots.filter((s) => s.label.includes('back at start'));
+  sEnd = res.snapshots.filter((s) => s.label.includes('back at start') || s.label.includes(' far'));
+const f0 = res.snapshots.find((s) => s.label === 'far before tour');
+// V-PERF-028 release check: parked far away after each lap vs before the tour, within 10%: programs, GL textures and
+// scene texture MB. GL geometries are reported, not judged: the world's own LOD modules keep their buffers after being
+// drawn (a `&interiors=0` control run grows the same), so CTL=<that run's json> judges geometries net of the control.
+const ctl = process.env.CTL ? JSON.parse(readFileSync(process.env.CTL, 'utf8')) : null;
+const ctlGeo = (label) => {
+  const r = ctl && (ctl.release || []).find((q) => q.label === label);
+  return r ? r.pct.gpuGeometries : null;
+};
+res.release = f0
+  ? res.snapshots
+      .filter((s) => /^lap\d+ far$/.test(s.label))
+      .map((s) => {
+        const d = Object.fromEntries(
+          ['programs', 'gpuGeometries', 'gpuTextures', 'sceneTexMB', 'heapMB'].map((k) => [
+            k,
+            +(((s[k] - f0[k]) / Math.max(1, f0[k])) * 100).toFixed(1),
+          ]),
+        );
+        const cg = ctlGeo(s.label);
+        return {
+          label: s.label,
+          pct: d,
+          ctlGeo: cg,
+          ok:
+            ['programs', 'gpuTextures', 'sceneTexMB'].every((k) => d[k] <= 10) &&
+            (cg == null || d.gpuGeometries - cg <= 10),
+        };
+      })
+  : [];
 res.memory = {
   start: s0,
   ends: sEnd,
@@ -484,6 +571,13 @@ console.log(
 );
 console.log('memory start', JSON.stringify(s0));
 for (const e of sEnd) console.log('memory end  ', JSON.stringify(e));
+for (const r of res.release)
+  console.log(
+    `release ${r.label} vs far before tour (%):`,
+    JSON.stringify(r.pct),
+    r.ctlGeo == null ? '(geometries not judged: no CTL)' : `(control geometries ${r.ctlGeo}%)`,
+    r.ok ? 'OK (<=10%)' : 'NOT RELEASED',
+  );
 console.log(
   'hitches > 50 ms:',
   res.hitches.length,

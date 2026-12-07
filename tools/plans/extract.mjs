@@ -381,7 +381,7 @@ const DIRS4 = [
  *     reached neighbour (circulation preferred) at the middle of their longest shared thin wall; repeat.
  * Returns { joins, doors } counts.
  */
-function connectRooms(G, rooms) {
+function connectRooms(G, rooms, seeds = new Set()) {
   const MAXW = 5; // cells of wall crossed (0.5 m)
   const cross = (i, j, a, b) => {
     // from room cell (i, j) step (a, b) through WALL cells to the next labelled cell
@@ -461,7 +461,7 @@ function connectRooms(G, rooms) {
     const seen = new Uint8Array(G.a.length),
       reached = new Set(),
       stack = [];
-    for (const [i, j] of cells[main.r]) {
+    for (const r of new Set([main.r, ...seeds])) for (const [i, j] of cells[r]) {
       seen[j * G.nx + i] = 1;
       stack.push(i, j);
     }
@@ -754,7 +754,8 @@ function extract(B) {
   }
   // doors: pick the door symbol's box edge that lies along a wall, carve through the wall from room to room
   const doors = [],
-    exits = [];
+    exits = [],
+    exitRooms = new Set();
   for (const d0 of doorBoxes(plan.layers.door)) {
     const q = [P2L([d0.x0, d0.y0]), P2L([d0.x1, d0.y1])],
       d = {
@@ -804,20 +805,21 @@ function extract(B) {
     const mid = [(ax + bx) / 2, (ay + by) / 2],
       axis = Math.abs(bx - ax) > Math.abs(by - ay) ? 'x' : 'z';
     doors.push({ c: mid, w: L, axis, ext });
-    if (ext) exits.push({ c: mid, w: L, axis });
+    if (ext) { exits.push({ c: mid, w: L, axis }); for (const t of touched) exitRooms.add(t); }
   }
   // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base;
   // optional approach = world [x, z (, feet y)] or a list of them: check.mjs walks from there (e.g. the foot of a porch flight along
   // the face) through the list to the door instead of straight in from 4 m out):
   // FMS sheets often draw entrance leaves the detector misses. A list replaces the detected exits (their carving stays).
-  if (B.exits) exits.length = 0;
+  if (B.exits) { exits.length = 0; exitRooms.clear(); }
   for (const e of B.exits || []) {
     const [ax, ay] = W2L(e.a),
       [bx, by] = W2L(e.b),
       L = Math.hypot(bx - ax, by - ay),
       nx = -(by - ay) / L,
       ny = (bx - ax) / L;
-    const { carved } = carveDoor(G, ax, ay, bx, by, nx, ny, 1.5);
+    const { carved, touched } = carveDoor(G, ax, ay, bx, by, nx, ny, 1.5);
+    for (const t of touched) exitRooms.add(t);
     for (const [i, j] of carved) G.set(i, j, DOOR);
     const mid = [(ax + bx) / 2, (ay + by) / 2],
       axis = Math.abs(bx - ax) > Math.abs(by - ay) ? 'x' : 'z';
@@ -840,7 +842,10 @@ function extract(B) {
     });
   }
   widenDiagonalDoors(G);
-  const fallback = connectRooms(G, rooms);
+  // "exitSeeds": true in buildings/<id>.json also floods from the rooms the exits open into, not just the largest
+  // circulation room: for blocks split by an outdoor breezeway, which the main flood can't reach. Off by default so
+  // existing layouts don't move.
+  const fallback = connectRooms(G, rooms, B.exitSeeds ? exitRooms : new Set());
   // classify: walls = WALL | VOID (EXT is the runtime's skin), drop specks < 0.04 m2
   const wallish = (i, j) => {
     const v = G.get(i, j);

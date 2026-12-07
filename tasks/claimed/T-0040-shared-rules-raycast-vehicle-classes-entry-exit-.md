@@ -81,3 +81,4 @@ Follow the strict `packages/sim/src/saltline/` portability & determinism invaria
 
 ## Notes / handoff
 - 2026-12-07T11:45:32Z ft-worker-2: claimed
+- 2026-12-07T11:55:21Z ft-worker-2: Implemented deterministic 60 Hz shared-rules vehicle simulation in packages/sim/src/saltline/vehicles.ts (V-VEH-011, V-VEH-014, V-VEH-033, V-VEH-047) + 9-test suite in packages/sim/test/saltline/vehicles.test.ts: raycast-wheel suspension & handling hitting all 8 V-VEH-014 class acceleration/top-speed specs within <1% (tolerance +/-10%) plus bike/scooter and car-only Free Roam/Sandbox boost, 2.5 m door entry (0.8 s enclosed / 0.3 s bike & scooter), driver-first nearest seat, 1-8 seat switching, collider-safe exit & >30 km/h bail-out damage, mode-aware Sandbox/Free Roam run-over damage with driver kill credit, and bit-identical 36,000-tick (10-min) client/server replay. Biome (0 warnings/errors), typecheck, forbidden-imports, and cpu-check (22/22) pass.

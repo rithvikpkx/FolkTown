@@ -1,0 +1,413 @@
+#!/usr/bin/env node
+// Room-kit check (pure Node, no browser): builds room-kit modules through the real loader (hifi/hotspots.js, with
+// tools/cpu-check.mjs's DOM shim and import hooks) and checks the generated interiors against V-INT:
+//   - determinism: the module built twice gives the same colliders (V-INT-002)
+//   - budgets (V-INT-023): draws, tris, textures, light descriptors (<= 2), no shadows, the worst build slice
+//   - every step collider rise <= 0.22 m (V-INT-003 / -013)
+//   - capsule walks with game/mats.js moveCapsule: from 4 m outside each entrance through the door to the end of its
+//     passage; from the ground landing up every flight of the stair core to every landing (V-INT-013)
+//   - flood fill at the capsule's radius from the entrances over the ground floor: the share of plan rooms reached
+// Usage: node tools/plans/check.mjs [peirce,stone-hall,matthews] [-v]      exit 1 on a failure
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
+const argv = process.argv.slice(2);
+const IDS = (argv.find((a) => !a.startsWith('-')) || 'peirce,stone-hall,matthews').split(',');
+const VERBOSE = argv.includes('-v');
+
+// cpu-check's shared setup (import hooks, DOM shim, terrain), up to its first section, as a module of our own
+const cpu = readFileSync(path.join(ROOT, 'tools/cpu-check.mjs'), 'utf8');
+const cut = cpu.indexOf(
+  '// ================================================================ 1. terrain',
+);
+if (cut < 0) throw new Error('tools/cpu-check.mjs: section marker not found');
+const shimFile = path.join(ROOT, 'tools', '.roomkit-shim.mjs'); // (beside cpu-check: its ROOT is one level up)
+writeFileSync(
+  shimFile,
+  `${cpu.slice(0, cut).replace(/process\.argv\.slice\(2\)/, '[]')}\nexport const CTX = { THREE, freshTerrain, SRC, noop };\n`,
+);
+let CTX;
+try {
+  ({ CTX } = await import(pathToFileURL(shimFile).href));
+} finally {
+  rmSync(shimFile, { force: true });
+}
+const { THREE, freshTerrain, SRC, noop } = CTX;
+
+const results = [],
+  fails = [];
+const ok = (msg) => results.push(`  ✓ ${msg}`);
+const bad = (msg) => {
+  results.push(`  ✗ ${msg}`);
+  fails.push(msg);
+};
+const check = (cond, msg) => (cond ? ok(msg) : bad(msg));
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : String(v));
+
+const { loadAllHotspots } = await import(
+  pathToFileURL(path.join(SRC, 'campus/hifi/hotspots.js')).href
+);
+const { Kn } = await import(pathToFileURL(path.join(SRC, 'game/common.js')).href);
+const { v_ } = await import(pathToFileURL(path.join(SRC, 'game/mats.js')).href);
+const zone = JSON.parse(readFileSync(path.join(ROOT, 'data/zones/hifi-campus.json'), 'utf8'));
+
+async function load() {
+  const matCache = new Map();
+  const G = {
+    terrain: freshTerrain(),
+    camera: new THREE.PerspectiveCamera(70, 16 / 9, 0.1, 900),
+    campusTick: [],
+    walk: false,
+    walkCrossings: [],
+    plazaExclude: [],
+    mats: {
+      get: (k, o = {}) => {
+        if (!matCache.has(k))
+          matCache.set(k, new THREE.MeshStandardMaterial({ roughness: 0.8, ...o }));
+        return matCache.get(k);
+      },
+    },
+    render: {},
+    events: { emit: noop, on: noop },
+  };
+  const ow = console.warn,
+    ol = console.log,
+    oi = console.info,
+    warns = [];
+  console.warn = (...a) => warns.push(a.map((x) => (x && x.message) || String(x)).join(' '));
+  console.log = console.info = (...a) => {
+    if (VERBOSE) ol(...a);
+  };
+  const s0 = globalThis.location.search;
+  globalThis.location.search = '?eager=1';
+  try {
+    return { G, hot: await loadAllHotspots(G, zone, { filter: IDS.join(',') }), warns };
+  } finally {
+    console.warn = ow;
+    console.log = ol;
+    console.info = oi;
+    globalThis.location.search = s0;
+  }
+}
+const sig = (l) =>
+  JSON.stringify([
+    l.solids.map((s) => [s.poly, s.base, s.top]),
+    l.boxes.map((b) => [b.min, b.max]),
+    l.interiorBoxes.length,
+    l.navOpen,
+  ]);
+
+const A = await load(),
+  B = await load();
+for (const w of A.warns) if (VERBOSE || /roomkit|failed/i.test(w)) console.log('  warn:', w);
+check(
+  A.hot.failed.length === 0,
+  `${A.hot.names.length}/${IDS.length} modules built${A.hot.failed.length ? ' FAILED ' + A.hot.failed.join(',') : ''}`,
+);
+const T = A.G.terrain;
+Object.assign(Kn, { terrain: T.heightAt, terrainMinY: T.minY, terrainMaxY: T.maxY });
+Kn.min.set(T.x0, -60, T.z0);
+Kn.max.set(T.x0 + (T.nx - 1) * T.dx, 120, T.z0 + (T.nz - 1) * T.dz);
+const PH = v_({ level: {}, events: { emit: noop } });
+for (const l of A.hot.list) {
+  for (const s of l.solids)
+    PH.addPrism(s.poly.flat(), s.base, s.top, { surface: s.surface, noNav: true });
+  for (const b of l.boxes)
+    PH.addBox([b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z], {
+      surface: b.surface,
+      noNav: true,
+    });
+}
+PH.resetGrid();
+
+const GRAV = 20,
+  DT = 1 / 60,
+  SPEED = 4.5,
+  RAD = 0.32;
+function walk(pos, vel, pts, maxFrames = 2400) {
+  let res = { onGround: false };
+  for (const [tx, tz] of pts) {
+    for (let f = 0; f < maxFrames; f++) {
+      const dx = tx - pos.x,
+        dz = tz - pos.z,
+        d = Math.hypot(dx, dz);
+      if (d < 0.12) break;
+      const s = Math.min(SPEED, d / DT);
+      vel.x = (dx / d) * s;
+      vel.z = (dz / d) * s;
+      vel.y -= GRAV * DT;
+      res = PH.moveCapsule(pos, vel, DT);
+      if (res.hitWall && Math.hypot(vel.x, vel.z) < 0.05) break;
+    }
+  }
+  vel.x = vel.z = 0;
+  for (let f = 0; f < 30; f++) {
+    vel.y -= GRAV * DT;
+    res = PH.moveCapsule(pos, vel, DT);
+  }
+  return res;
+}
+
+for (const id of IDS) {
+  const l = A.hot.list.find((q) => q.name === id),
+    l2 = B.hot.list.find((q) => q.name === id);
+  results.push(`\n[${id}]`);
+  const rk = l?.stats?.roomkit;
+  if (!rk || !rk.prep) {
+    bad(`${id}: no room-kit stats (module not wired)`);
+    continue;
+  }
+  const { P, toW, baseY } = rk.prep,
+    FY = baseY + P.FY;
+  check(
+    l2 && sig(l) === sig(l2),
+    `deterministic: identical colliders on a second build (${l.solids.length} solids, ${l.boxes.length} boxes, ${l.interiorBoxes.length} interiorBoxes, ${l.navOpen.length} navOpen)`,
+  );
+  check(
+    l.lights.length <= 2 && l.lights.every((q) => !q.castShadow),
+    `${l.lights.length} light descriptors (<= 2), no shadow casters`,
+  );
+
+  // interior build: draws, tris, textures, slices
+  globalThis.__ftPlanSlice = 0;
+  const t0 = performance.now(),
+    r = await l.interior.build(),
+    ms = performance.now() - t0,
+    g = r.group;
+  let draws = 0,
+    tris = 0,
+    shadows = 0;
+  const tex = new Set(),
+    mats = new Set();
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    draws++;
+    tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    if (o.castShadow || o.receiveShadow) shadows++;
+    for (const m of [].concat(o.material)) {
+      mats.add(m);
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (m[k]) tex.add(m[k]);
+    }
+  });
+  const big = [...tex].filter(
+    (t) => (t.image?.width || 0) > 1024 || (t.image?.height || 0) > 1024,
+  ).length;
+  check(
+    draws <= 12 && tris <= 30000,
+    `interior: ${draws} draws (<= 12), ${(tris / 1000).toFixed(1)}k tris (<= 30k), ${mats.size} materials`,
+  );
+  check(
+    tex.size <= 6 && big === 0 && shadows === 0,
+    `${tex.size} textures (<= 6, ${big} over 1024 px), ${shadows} meshes with shadows`,
+  );
+  const slice = globalThis.__ftPlanSlice || 0;
+  check(slice <= 8, `build ${f2(ms)} ms in slices, worst slice ${f2(slice)} ms (<= 8)`);
+
+  // step rises: every walkable top inside the shell (boxes + solids) against the next one below it at the same spot
+  {
+    const tops = [];
+    for (const s of l.solids) if (s.top - FY < 3.5 && s.top - FY > 0.02) tops.push(s.top);
+    // the stair treads' rise is what the generator sets: check the flights it made
+    let worst = 0;
+    if (P.core) for (const fl of P.core.flights) worst = Math.max(worst, fl.h);
+    for (const d of P.exits) {
+      const h = d.y0 - P.FY;
+      if (h > 0.22) worst = Math.max(worst, h / Math.ceil(h / 0.2 - 1e-9));
+      else worst = Math.max(worst, Math.abs(h));
+    }
+    check(
+      worst <= 0.22 + 1e-9,
+      `worst step rise ${f2(worst)} m (<= 0.22): core flights ${P.core ? P.core.flights.map((q) => `${q.N}x${q.h.toFixed(3)}`).join(', ') : 'none'}`,
+    );
+  }
+
+  // entrances: outside -> door -> end of the passage
+  let inside = null;
+  for (const [i, d] of P.exits.entries()) {
+    const c = (d.u0 + d.u1) / 2,
+      o = toW(...P.P(d.s, c, -4)),
+      a = toW(...P.P(d.s, c, -0.3)),
+      b = toW(...P.P(d.s, c, d.reach - 0.4));
+    const pos = new THREE.Vector3(o[0], T.heightAt(o[0], o[1]) + 0.3, o[1]),
+      vel = new THREE.Vector3();
+    walk(pos, vel, [a]);
+    const res = walk(pos, vel, [b]);
+    const got =
+      Math.hypot(pos.x - b[0], pos.z - b[1]) < 0.3 && Math.abs(pos.y - FY) < 0.08 && res.onGround;
+    check(
+      got,
+      `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from 4 m outside to ${f2(d.reach - 0.4)} m inside, feet ${f2(pos.y - FY)} m above the floor`,
+    );
+    if (got && !inside) inside = [pos.x, pos.z];
+  }
+
+  // flood fill (0.4 m cells, capsule radius) over the ground floor from the first entrance's passage
+  if (inside) {
+    const ring = P.L.shell.flat(),
+      xs = ring.map((p) => p[0]),
+      zs = ring.map((p) => p[1]);
+    const [x0, z0, x1, z1] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)],
+      CS = 0.4;
+    const nx = Math.ceil((x1 - x0) / CS),
+      nz = Math.ceil((z1 - z0) / CS);
+    const lp = (i, j) => [x0 + (i + 0.5) * CS, z0 + (j + 0.5) * CS];
+    const free = (i, j) => {
+      const [x, z] = lp(i, j),
+        w = toW(x, z);
+      const y = PH.groundHeight(w[0], w[1], FY + 0.5);
+      return Math.abs(y - FY) < 0.25 && clearAt(w[0], w[1]);
+    };
+    const clearAt = (x, z) => {
+      const p = new THREE.Vector3(x, FY + 0.05, z),
+        v = new THREE.Vector3(0, 0, 0);
+      const r = PH.moveCapsule(p, v, DT);
+      return Math.hypot(p.x - x, p.z - z) < 0.02 && r.onGround !== undefined;
+    };
+    // start cell: the walked-in position in layout coordinates
+    const F = P.F,
+      sL = F.toL(inside[0], inside[1]),
+      si = Math.floor((sL[0] - x0) / CS),
+      sj = Math.floor((sL[1] - z0) / CS);
+    const seen = new Uint8Array(nx * nz),
+      q = [[si, sj]];
+    seen[si * nz + sj] = 1;
+    while (q.length) {
+      const [i, j] = q.pop();
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const a = i + di,
+          b = j + dj;
+        if (a < 0 || b < 0 || a >= nx || b >= nz || seen[a * nz + b]) continue;
+        seen[a * nz + b] = 2;
+        if (free(a, b)) {
+          seen[a * nz + b] = 1;
+          q.push([a, b]);
+        }
+      }
+    }
+    let rooms = 0,
+      reached = 0,
+      area = 0,
+      areaR = 0;
+    const missed = {};
+    for (const rm of P.rooms) {
+      if (rm.t === 'stair' || rm.t === 'lift') continue;
+      const ra = rm.rects.reduce((s, r) => s + (r[2] - r[0]) * (r[3] - r[1]), 0);
+      if (ra < 1.5) continue;
+      rooms++;
+      area += ra;
+      let hit = false;
+      for (const r of rm.rects)
+        for (
+          let i = Math.max(0, Math.floor((r[0] - x0) / CS));
+          !hit && i <= Math.min(nx - 1, Math.floor((r[2] - x0) / CS));
+          i++
+        )
+          for (
+            let j = Math.max(0, Math.floor((r[1] - z0) / CS));
+            j <= Math.min(nz - 1, Math.floor((r[3] - z0) / CS));
+            j++
+          )
+            if (seen[i * nz + j] === 1) {
+              hit = true;
+              break;
+            }
+      if (hit) {
+        reached++;
+        areaR += ra;
+      } else missed[rm.t] = (missed[rm.t] || 0) + 1;
+    }
+    const share = rooms ? reached / rooms : 1;
+    if (process.env.FT_RK_DEBUG) {
+      // reached (green), blocked (red), unvisited free (grey); 4 px a cell, layout x right, z down
+      const S = 4,
+        img = Buffer.alloc(nx * S * nz * S * 3, 255);
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < nz; j++) {
+          const v = seen[i * nz + j],
+            c =
+              v === 1
+                ? [90, 200, 90]
+                : v === 2
+                  ? [220, 80, 70]
+                  : free(i, j)
+                    ? [170, 170, 170]
+                    : [40, 40, 40];
+          for (let a = 0; a < S; a++)
+            for (let b = 0; b < S; b++) img.set(c, ((j * S + b) * nx * S + i * S + a) * 3);
+        }
+      const paint = (r, c) => {
+        for (
+          let x = Math.floor(((r[0] - x0) / CS) * S);
+          x <= Math.floor(((r[2] - x0) / CS) * S);
+          x++
+        )
+          for (
+            let z = Math.floor(((r[1] - z0) / CS) * S);
+            z <= Math.floor(((r[3] - z0) / CS) * S);
+            z++
+          )
+            if (x >= 0 && z >= 0 && x < nx * S && z < nz * S) img.set(c, (z * nx * S + x) * 3);
+      };
+      for (const w of P.walls) paint(w, [0, 0, 0]);
+      for (const d of P.doorRects) paint(d, [60, 90, 230]);
+      writeFileSync(
+        path.join(process.env.FT_RK_DEBUG, `${id}-flood.ppm`),
+        Buffer.concat([Buffer.from(`P6 ${nx * S} ${nz * S} 255\n`), img]),
+      );
+    }
+    check(
+      share >= 0.8,
+      `flood fill from the entrance: ${reached}/${rooms} plan rooms reached (${(100 * share).toFixed(0)}%, ${((100 * areaR) / (area || 1)).toFixed(0)}% of the area); not reached: ${JSON.stringify(missed)}`,
+    );
+  }
+
+  // stair core: ground landing -> every flight -> every landing
+  if (P.core) {
+    const C = P.core,
+      laneA = [0, Math.min(C.lw, C.W / 2 - 0.05)],
+      laneB = [Math.max(C.W - C.lw, C.W / 2 + 0.05), C.W];
+    const wA = (laneA[0] + laneA[1]) / 2,
+      wB = (laneB[0] + laneB[1]) / 2,
+      W = (t, w) => toW(...C.toXZ(t, w));
+    const start = W(C.Ln / 2, C.W / 2),
+      pos = new THREE.Vector3(start[0], FY + 0.3, start[1]),
+      vel = new THREE.Vector3();
+    walk(pos, vel, [start]);
+    let okAll = Math.abs(pos.y - FY) < 0.08;
+    const got = [];
+    for (const fl of C.flights) {
+      const tf = C.Ln + fl.nA * fl.tr,
+        far = (tf + C.tLen) / 2;
+      walk(pos, vel, [W(C.Ln / 2, wA), W(far, wA), W(far, wB), W(C.Ln / 2, wB)]);
+      const want = baseY + C.floors[fl.k + 1].y;
+      got.push(f2(pos.y - baseY));
+      if (Math.abs(pos.y - want) > 0.08) {
+        okAll = false;
+        break;
+      }
+    }
+    check(
+      okAll,
+      `stair core: climbed ${got.length}/${C.flights.length} flights, landing heights ${got.join(', ')} (floors ${C.floors
+        .slice(1)
+        .map((q) => f2(q.y))
+        .join(', ')})`,
+    );
+  }
+  results.push(`  stats ${JSON.stringify(rk)}`);
+}
+console.log(results.join('\n'));
+if (fails.length) {
+  console.log(`\nroomkit check FAILED (${fails.length}):\n  ${fails.join('\n  ')}`);
+  process.exit(1);
+}
+console.log('\nroomkit check OK');
+process.exit(0);

@@ -2,25 +2,59 @@
   "about": "Plan-to-interior sources (tools/plans/extract.mjs). footprint/exclude/tops copy the hotspot module's world rings (exclude = recesses and yards that stay outside); floors: y (module height of the finished floor) and ceil (clear height) per floor, ground first. code/ground name the FMS plan (reference/floorplans/<code>/<ground>.*, internal). Never list hero buildings with hand-built interiors, WALC, Ross-Ade or Mackey.",
   "buildings": [
     {
-      "id": "peirce", "code": "1158", "ground": "1", "module": "hotspots/peirce.js",
+      "id": "peirce",
+      "code": "1158",
+      "ground": "1",
+      "module": "hotspots/peirce.js",
       "footprint": [
-        [[-103.2, 60.8], [-88.2, 60.5], [-78.6, 60.3], [-64.2, 60.1], [-63.9, 80.8], [-80.0, 80.9], [-94.0, 81.1], [-103.0, 81.2]],
+        [
+          [-103.2, 60.8],
+          [-88.2, 60.5],
+          [-78.6, 60.3],
+          [-64.2, 60.1],
+          [-63.9, 80.8],
+          [-80.0, 80.9],
+          [-94.0, 81.1],
+          [-103.0, 81.2]
+        ],
         [[-94.0, 81.1], [-80.0, 80.9], [-80.0, 85.9], [-94.0, 86.05]]
       ],
       "tops": [11.3, 10.5],
       "floors": [{ "y": 0.12, "ceil": 3.0 }, { "y": 3.6, "ceil": 3.0 }, { "y": 7.4, "ceil": 2.6 }]
     },
     {
-      "id": "stone-hall", "code": "STON", "ground": "1", "module": "hotspots/stone-hall.js",
+      "id": "stone-hall",
+      "code": "STON",
+      "ground": "1",
+      "module": "hotspots/stone-hall.js",
       "footprint": [
-        [[-101.8, 264.7], [-84.3, 264.3], [-83.1, 319.8], [-138.9, 320.9], [-139.2, 302.3], [-101.8, 301.6]],
-        [[-114.9, 262.2], [-101.8, 261.9], [-101.8, 301.6], [-116.6, 301.8], [-116.7, 296.1], [-116.0, 296.0], [-116.1, 293.6], [-114.2, 293.5]]
+        [
+          [-101.8, 264.7],
+          [-84.3, 264.3],
+          [-83.1, 319.8],
+          [-138.9, 320.9],
+          [-139.2, 302.3],
+          [-101.8, 301.6]
+        ],
+        [
+          [-114.9, 262.2],
+          [-101.8, 261.9],
+          [-101.8, 301.6],
+          [-116.6, 301.8],
+          [-116.7, 296.1],
+          [-116.0, 296.0],
+          [-116.1, 293.6],
+          [-114.2, 293.5]
+        ]
       ],
       "tops": [14.4, 5.0],
       "floors": [{ "y": 1.0, "ceil": 3.2 }, { "y": 4.6, "ceil": 3.4 }, { "y": 8.7, "ceil": 3.0 }]
     },
     {
-      "id": "matthews", "code": "MTHW", "ground": "1", "module": "hotspots/matthews.js",
+      "id": "matthews",
+      "code": "MTHW",
+      "ground": "1",
+      "module": "hotspots/matthews.js",
       "footprint": [
         [[-208.8, 262.4], [-182.9, 262.1], [-182.6, 320.7], [-208.4, 320.8]],
         [[-204.1, 244.4], [-187.8, 244.3], [-187.7, 262.2], [-204.0, 262.4]]

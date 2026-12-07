@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T09:58:36Z
 heartbeat: 2026-12-07T10:05:38Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0022-self-host-google-fonts-allowed-hosts
+sha: ce2900d0d0cfab13171d695937261708efd768da
 created_by: ft-planner
 created_at: 2026-12-07T06:38:25Z
 ---
@@ -52,3 +52,4 @@ Self-host the UI fonts currently fetched from Google Fonts in `packages/saltline
 ## Notes / handoff
 - 2026-12-07T09:58:36Z ft-worker-1: claimed
 - 2026-12-07T10:08:07Z ft-worker-1: Self-hosted SIL OFL Latin WOFF2 font files (Saira Condensed 400/500/600/700/900 and JetBrains Mono 400/500, 92.6 KB total, verified wOF2 magic bytes) in packages/saltline/public/fonts/, replaced Google Fonts <link> tags in packages/saltline/index.html with local @font-face rules (font-display: swap), and added tools/allowed-hosts-check.test.ts verifying zero external unallowed URLs across index.html, src/**, dist/**, and session outbound resolvers (V-DONE-003, V-EXP-016). Verified saltline build, allowed-hosts-check.test.ts (4/4), pnpm -r typecheck, and cpu-check (28/28).
+- 2026-12-07T10:08:09Z ft-worker-1: ready for merge: task/T-0022-self-host-google-fonts-allowed-hosts @ ce2900d0d0cfab13171d695937261708efd768da

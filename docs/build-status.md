@@ -6,6 +6,10 @@ The handoff file. Update it at the end of every work package, so a session that 
 
 [`docs/final-vision.md`](final-vision.md) is the end-state spec: every requirement has a `V-…` ID and acceptance checks, and it overrides the implementation plan where they disagree. Long-running agy sessions (on data.cs.purdue.edu under Rithvik's and Ojas's accounts, plus a GPU verifier on each of Atharv's and Ojas's M5 Pro MacBooks whenever they are awake) work towards it; the `[perf]` budgets are measured weekly, by hand, on Rithvik's M1 Air. They coordinate through one shared task queue on the orphan `swarm` branch: `SCOREBOARD.md` shows each requirement's state, `tasks/` holds the queue, `QUESTIONS.md` holds what agents need humans to decide. Read `swarm/README.md` on that branch; the tool is `pnpm swarm` (`tools/swarm/swarm.mjs`). Agents merge to `dev` only after the checks pass; only people release `dev` to `main` and deploy the live server. This file stays the handoff for people; agents hand off on the `swarm` branch.
 
+## Swarm batch 1 (7 December 2026, 00:39 EST): ON DEV, NOT ON MAIN
+
+- **T-0001** (`V-DONE-005`, `V-DONE-006`, `V-DONE-008`, merge `9f9aba55`): added `tools/vision-check.mjs` and `tools/vision-check.test.ts` (11 tests) to lint `docs/final-vision.md`, enforce 1-to-1 parity with `SCOREBOARD.md` (880 requirements, 0 open decisions), and verify six-field RC evidence rows. Colliders unchanged (world `d0b4afb2…`).
+
 ## v1.0.0 (2 December 2026): START HERE
 
 **Atharv and Ojas (and your agents):** what each of you needs to do after the release is in [team/v1-handoff.md](team/v1-handoff.md); its branch workflow is superseded by the paragraph below.

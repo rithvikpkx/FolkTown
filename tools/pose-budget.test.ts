@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   comparePoseBudgets,
   DEFAULT_BASELINE_PATH,
+  diffPoseMeasurements,
   HOTSPOT_POSES,
   V_PERF_024_LIMITS,
 } from './pose-budget.mjs';
@@ -90,6 +91,24 @@ describe('pose-budget (V-PERF-008, V-PERF-024)', () => {
     expect(drawRes.failures.some((f) => f.includes('[mackey]') && f.includes('mainDraws'))).toBe(
       true,
     );
+
+    // Self-determinism failure must fail the gate even when pose counts match baseline
+    const nonDeterministic = {
+      ...structuredClone(baseline),
+      determinismOk: false,
+      determinismDiffs: ['[stewart] layerTriangles.trees: first=410984 vs recheck=492800'],
+    };
+    const detRes = comparePoseBudgets(nonDeterministic, baseline);
+    expect(detRes.ok).toBe(false);
+    expect(detRes.failures.some((f) => f.includes('[determinism]'))).toBe(true);
+
+    // diffPoseMeasurements detects any 1-triangle drift in layerTriangles
+    const poseA = structuredClone(baseline.poses.walc);
+    const poseB = structuredClone(baseline.poses.walc);
+    (poseB.layerTriangles as Record<string, number>).trees = 1;
+    expect(diffPoseMeasurements('walc', poseA, poseB)).toEqual([
+      '[walc] layerTriangles.trees: first=0 vs recheck=1',
+    ]);
   });
 
   it('reports V-PERF-024 absolute Medium cap exceedances and enforces them under strictVPerf024', () => {
@@ -130,6 +149,15 @@ describe('pose-budget (V-PERF-008, V-PERF-024)', () => {
     });
     const parsed = JSON.parse(raw);
     expect(parsed.comparison.ok).toBe(true);
+    expect(parsed.measured.determinismOk).toBe(true);
+    expect(parsed.measured.determinismDiffs).toEqual([]);
+    expect(parsed.measured.settled?.ok).toBe(true);
+    expect(parsed.measured.settled?.contextLayers).toEqual({
+      forest: true,
+      land: true,
+      farm: true,
+      far: true,
+    });
     expect(parsed.measured.hotspotsFailed).toEqual([]);
 
     for (const p of HOTSPOT_POSES) {

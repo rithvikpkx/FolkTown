@@ -216,6 +216,17 @@ export function comparePoseBudgets(
     };
   }
 
+  if (
+    measured.determinismOk === false ||
+    (Array.isArray(measured.determinismDiffs) && measured.determinismDiffs.length > 0)
+  ) {
+    const detail =
+      Array.isArray(measured.determinismDiffs) && measured.determinismDiffs.length > 0
+        ? measured.determinismDiffs.join('; ')
+        : 'determinismOk === false';
+    failures.push(`[determinism] non-deterministic pose measurement: ${detail}`);
+  }
+
   const expectedIds = HOTSPOT_POSES.map((p) => p.id);
   for (const id of expectedIds) {
     const cur = measured.poses[id];
@@ -362,6 +373,8 @@ function decodePNG(buf) {
 }
 
 let nodeEnvInstalled = false;
+const asyncLoadTracker = { active: 0 };
+
 async function installNodeWorldShims() {
   if (nodeEnvInstalled) return import('three');
   nodeEnvInstalled = true;
@@ -617,16 +630,30 @@ export async function load(url, ctx, next) {
     const resolved = fullUrl(this, url);
     const file = pubPath(resolved);
     const img = { width: 4, height: 4, data: new Uint8Array(64), complete: true, src: resolved };
+    asyncLoadTracker.active++;
     if (file && !existsSync(file)) {
-      later(() => onError?.(new Error(`missing ${resolved}`)));
+      later(() => {
+        try {
+          onError?.(new Error(`missing ${resolved}`));
+        } finally {
+          asyncLoadTracker.active = Math.max(0, asyncLoadTracker.active - 1);
+        }
+      });
       return img;
     }
-    later(() => onLoad?.(img));
+    later(() => {
+      try {
+        onLoad?.(img);
+      } finally {
+        asyncLoadTracker.active = Math.max(0, asyncLoadTracker.active - 1);
+      }
+    });
     return img;
   };
   THREE.FileLoader.prototype.load = function (url, onLoad, _p, onError) {
     const resolved = fullUrl(this, url);
     const file = pubPath(resolved);
+    asyncLoadTracker.active++;
     later(() => {
       try {
         if (!file || !existsSync(file)) throw new Error(`missing ${resolved}`);
@@ -641,6 +668,8 @@ export async function load(url, ctx, next) {
         );
       } catch (e) {
         if (onError) onError(e);
+      } finally {
+        asyncLoadTracker.active = Math.max(0, asyncLoadTracker.active - 1);
       }
     });
   };
@@ -675,22 +704,32 @@ export async function load(url, ctx, next) {
       const s = String(url);
       this._src = s;
       const file = pubPath(s);
+      asyncLoadTracker.active++;
       later(() => {
-        this.complete = true;
-        if (file && !existsSync(file)) this.onerror?.(new Error(`missing ${s}`));
-        else this.onload?.({ target: this });
+        try {
+          this.complete = true;
+          if (file && !existsSync(file)) this.onerror?.(new Error(`missing ${s}`));
+          else this.onload?.({ target: this });
+        } finally {
+          asyncLoadTracker.active = Math.max(0, asyncLoadTracker.active - 1);
+        }
       });
     }
   };
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    const url = typeof input === 'string' ? input : (input?.url ?? String(input));
-    if (/^https?:|^data:/.test(url) && !/^https?:\/\/localhost/.test(url)) {
-      return realFetch(input, init);
+    asyncLoadTracker.active++;
+    try {
+      const url = typeof input === 'string' ? input : (input?.url ?? String(input));
+      if (/^https?:|^data:/.test(url) && !/^https?:\/\/localhost/.test(url)) {
+        return await realFetch(input, init);
+      }
+      const file = pubPath(url);
+      if (!file || !existsSync(file)) return new Response('not found', { status: 404 });
+      return new Response(readFileSync(file), { status: 200 });
+    } finally {
+      asyncLoadTracker.active = Math.max(0, asyncLoadTracker.active - 1);
     }
-    const file = pubPath(url);
-    if (!file || !existsSync(file)) return new Response('not found', { status: 404 });
-    return new Response(readFileSync(file), { status: 200 });
   };
 
   return THREE;
@@ -1002,6 +1041,110 @@ function countSceneTotals(scene) {
   };
 }
 
+function sceneStructureFingerprint(scene) {
+  let nodes = 0;
+  let drawables = 0;
+  let vertices = 0;
+  const geos = new Set();
+  scene.traverse((node) => {
+    nodes++;
+    if (node.isMesh || node.isLine || node.isPoints || node.isSprite) {
+      drawables++;
+      if (node.geometry) {
+        geos.add(node.geometry);
+        vertices += node.geometry.attributes?.position?.count ?? 0;
+      }
+    }
+  });
+  return `${nodes}:${drawables}:${geos.size}:${vertices}`;
+}
+
+/**
+ * Wait until all detached async campus/vegetation context promises (`ctx-forest`, `ctx-landscape`,
+ * `ctx-farm`, `ctx-far`), all in-flight asset/file loaders, and any active hotspot interior builds
+ * have settled and the scene graph fingerprint has remained invariant across 6 consecutive ticks.
+ */
+async function awaitSceneSettled({ scene, zone, treesGroup, hot, timeoutMs = 30_000 }) {
+  const tStart = performance.now();
+  let stableTicks = 0;
+  let prevFp = '';
+  let totalTicks = 0;
+
+  while (true) {
+    await new Promise((r) => setTimeout(r, 25));
+    totalTicks++;
+
+    const forest = Boolean(globalThis.__ctx?.forest);
+    const land = Boolean(treesGroup?.land);
+    const farm = Boolean(globalThis.__ctx?.farm);
+    const far = !zone.ring || Boolean(treesGroup?.far || globalThis.__ctx?.far);
+    const asyncIdle = asyncLoadTracker.active === 0;
+    const interiorsIdle = !hot?.list?.some(
+      (l) => l.interior?.state === 'building' || l.interior?.state === 'freeing',
+    );
+    const allReady = forest && land && farm && far && asyncIdle && interiorsIdle;
+
+    if (allReady) {
+      const fp = sceneStructureFingerprint(scene);
+      if (fp === prevFp) {
+        stableTicks++;
+        if (stableTicks >= 6) {
+          return {
+            ok: true,
+            elapsedMs: Math.round(performance.now() - tStart),
+            ticks: totalTicks,
+            contextLayers: { forest, land, farm, far },
+          };
+        }
+      } else {
+        prevFp = fp;
+        stableTicks = 1;
+      }
+    } else {
+      prevFp = '';
+      stableTicks = 0;
+    }
+
+    if (performance.now() - tStart > timeoutMs) {
+      throw new Error(
+        `Scene failed to settle within ${timeoutMs} ms (forest=${forest}, land=${land}, farm=${farm}, far=${far}, inFlightAsync=${asyncLoadTracker.active}, interiorsIdle=${interiorsIdle})`,
+      );
+    }
+  }
+}
+
+export function diffPoseMeasurements(poseId, first, second) {
+  const diffs = [];
+  const scalarFields = [
+    'mainDraws',
+    'shadowDraws',
+    'triangles',
+    'maxLayerTriangles',
+    'maxLayerName',
+    'hotspotsTriangles',
+    'geometries',
+    'textures',
+    'programs',
+  ];
+  for (const field of scalarFields) {
+    if (first[field] !== second[field]) {
+      diffs.push(`[${poseId}] ${field}: first=${first[field]} vs recheck=${second[field]}`);
+    }
+  }
+  const layers = new Set([
+    ...Object.keys(first.layerTriangles || {}),
+    ...Object.keys(second.layerTriangles || {}),
+  ]);
+  for (const layer of [...layers].sort()) {
+    const a = first.layerTriangles?.[layer] ?? 0;
+    const b = second.layerTriangles?.[layer] ?? 0;
+    if (a !== b) {
+      diffs.push(`[${poseId}] layerTriangles.${layer}: first=${a} vs recheck=${b}`);
+    }
+  }
+  return diffs;
+}
+
 /**
  * Measure all 12 hotspot poses in pure Node (no Chrome, no WebGL) at Medium tier.
  */
@@ -1014,8 +1157,9 @@ export async function measurePosesNode({
   const THREE = await installNodeWorldShims();
 
   const searchPrev = globalThis.location.search;
-  globalThis.location.search = `?eager=1&q=${tier}&prewarm=0&probes=0&texhold=0`;
+  globalThis.location.search = `?eager=1&q=${tier}&prewarm=0&probes=0&texhold=0&glbwarm=0&idispose=0`;
   globalThis.__ready = true;
+  globalThis.__ctx = {};
 
   const origLog = console.log;
   const origInfo = console.info;
@@ -1092,8 +1236,9 @@ export async function measurePosesNode({
       campusTick: [],
     };
 
+    const tBuild0 = performance.now();
     const level = await buildHifi(G, zone, { walk: false });
-    await new Promise((r) => setTimeout(r, 20));
+    const buildHifiMs = Math.round(performance.now() - tBuild0);
 
     const camProbe = level.root.getObjectByName('hifi_cam_probe');
     const hot = level.hifi.hot;
@@ -1119,13 +1264,108 @@ export async function measurePosesNode({
       street: level.hifi.street,
     };
 
-    const measuredPoses = {};
-    for (const pose of poses) {
+    // Pre-build the union of all deferred outer-ring modules and lazy interiors reachable by any
+    // pose up front so the scene graph does not grow mid-pass between pose 1 and pose 12.
+    const tPre0 = performance.now();
+    if (hot.deferred?.length && typeof hot.buildDeferred === 'function') {
+      const deferredNames = new Set();
+      for (const pose of poses) {
+        const agl = Math.max(0, pose.eye ?? 1.7);
+        for (const d of hot.deferred) {
+          const lod = d.lod;
+          if (!lod?.centre) {
+            deferredNames.add(d.name);
+            continue;
+          }
+          const dist =
+            Math.hypot(pose.x - lod.centre[0], pose.z - lod.centre[1]) - (lod.radius || 0);
+          if (dist < (lod.buildAt ?? 1100) + agl) deferredNames.add(d.name);
+        }
+      }
+      for (const name of deferredNames) {
+        const p = hot.buildDeferred(name);
+        if (p) await p;
+      }
+      refreshHotspotMap();
+    }
+
+    if (typeof hot.buildInterior === 'function') {
+      const interiorNames = new Set();
+      for (const pose of poses) {
+        for (const l of hot.list) {
+          const it = l.interior;
+          if (it?.state !== 'pending') continue;
+          const dist = Math.hypot(pose.x - it.anchor[0], pose.z - it.anchor[1]);
+          if (dist < (it.radius || 120)) interiorNames.add(l.name);
+        }
+      }
+      for (const name of interiorNames) {
+        const mod = hot.list.find((l) => l.name === name);
+        if (mod?.interior?.warm?.length) {
+          while (mod.interior.warm.length) {
+            const fn = mod.interior.warm.shift();
+            try {
+              fn();
+            } catch {
+              /* handled by buildInterior */
+            }
+          }
+        }
+        await hot.buildInterior(name);
+      }
+    }
+
+    const prebuildMs = Math.round(performance.now() - tPre0);
+
+    // Deterministically await all detached vegetation/context promises (`ctx-forest`, `ctx-landscape`,
+    // `ctx-farm`, `ctx-far`) and in-flight loaders until the scene graph is 100% settled.
+    const settled = await awaitSceneSettled({
+      scene,
+      zone,
+      treesGroup: specialRefs.trees,
+      hot,
+    });
+
+    // Trigger any one-time farPacked revert check up front so no module reverts mid-loop.
+    for (const l of hot.list) {
+      if (l.farPacked?.check) {
+        try {
+          l.farPacked.check();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    const farResetPos = new THREE.Vector3(1e6, level.terrain.heightAt(1e6, 1e6) + 1.7, 1e6);
+    if (specialRefs.ground?.update) {
+      for (let i = 0; i < 4; i++) {
+        specialRefs.ground.update({ position: farResetPos }, 1e9);
+      }
+    }
+
+    const evaluatePose = (pose) => {
+      // Reset streamed road tiles and distance-hysteresis pumps from a canonical far pose so counts
+      // depend solely on `pose` (never on wall-clock frame-slice timers or previous pose history).
+      if (specialRefs.roads?.update) {
+        specialRefs.roads.update({ position: farResetPos }, 1e9);
+      }
+      G.player.pos.set(farResetPos.x, farResetPos.y - 1.7, farResetPos.z);
+      camera.fov = 70;
+      camera.aspect = 16 / 9;
+      camera.near = 0.1;
+      camera.far = 6000;
+      camera.position.copy(farResetPos);
+      camera.lookAt(farResetPos.x + 10, farResetPos.y, farResetPos.z);
+      camera.updateMatrixWorld(true);
+      camera.updateProjectionMatrix();
+      camProbe?.onBeforeRender?.(G.renderer, scene, camera);
+      scene.onBeforeRender?.(G.renderer, scene, camera, null);
+
       const groundY = level.terrain.heightAt(pose.x, pose.z);
       const targetGroundY = level.terrain.heightAt(pose.tx, pose.tz);
       const eyeY = groundY + (pose.eye ?? 1.7);
       const lookY = targetGroundY + (pose.ty ?? 2);
-      const agl = Math.max(0, pose.eye ?? 1.7);
 
       G.player.pos.set(pose.x, groundY, pose.z);
       camera.fov = pose.fov ?? 70;
@@ -1137,33 +1377,13 @@ export async function measurePosesNode({
       camera.updateMatrixWorld(true);
       camera.updateProjectionMatrix();
 
-      // Build any deferred outer-ring modules within buildAt of this pose (e.g. airport-terminal).
-      if (hot.deferred?.length && typeof hot.buildDeferred === 'function') {
-        const toBuild = hot.deferred
-          .filter((d) => {
-            const lod = d.lod;
-            if (!lod?.centre) return true;
-            const dist =
-              Math.hypot(pose.x - lod.centre[0], pose.z - lod.centre[1]) - (lod.radius || 0);
-            return dist < (lod.buildAt ?? 1100) + agl;
-          })
-          .map((d) => d.name);
-        for (const name of toBuild) {
-          const p = hot.buildDeferred(name);
-          if (p) await p;
-        }
-        refreshHotspotMap();
+      // Build all road tiles within NEAR (520 m) and update all ground chunks with unlimited budget.
+      if (specialRefs.roads?.update) {
+        specialRefs.roads.update(camera, 1e9);
       }
-
-      // Build any lazy interiors whose approach radius covers this pose.
-      if (typeof hot.buildInterior === 'function') {
-        for (const l of hot.list) {
-          const it = l.interior;
-          if (it?.state !== 'pending') continue;
-          const dist = Math.hypot(pose.x - it.anchor[0], pose.z - it.anchor[1]);
-          if (dist < (it.radius || 120)) {
-            await hot.buildInterior(l.name);
-          }
+      if (specialRefs.ground?.update) {
+        for (let i = 0; i < 4; i++) {
+          specialRefs.ground.update(camera, 1e9);
         }
       }
 
@@ -1174,6 +1394,16 @@ export async function measurePosesNode({
       camera.updateProjectionMatrix();
       camProbe?.onBeforeRender?.(G.renderer, scene, camera);
       level.update();
+
+      // Re-ensure roads and ground are at their exact unlimited-budget steady state after level.update().
+      if (specialRefs.roads?.update) {
+        specialRefs.roads.update(camera, 1e9);
+      }
+      if (specialRefs.ground?.update) {
+        for (let i = 0; i < 4; i++) {
+          specialRefs.ground.update(camera, 1e9);
+        }
+      }
 
       scene.traverse((o) => {
         if (o.isLOD && typeof o.update === 'function') o.update(camera);
@@ -1192,7 +1422,7 @@ export async function measurePosesNode({
         specialRefs,
       });
 
-      measuredPoses[pose.id] = {
+      return {
         id: pose.id,
         label: pose.label,
         cam: [
@@ -1206,7 +1436,27 @@ export async function measurePosesNode({
         fov: pose.fov ?? 70,
         ...counts,
       };
+    };
+
+    const tPoses0 = performance.now();
+    const measuredPoses = {};
+    for (const pose of poses) {
+      measuredPoses[pose.id] = evaluatePose(pose);
     }
+    const posesMs = Math.round(performance.now() - tPoses0);
+
+    // Built-in self-determinism check: re-measure initial campus-core poses after completing the full
+    // 12-pose sweep and assert exact metric-for-metric equality (including per-layer triangles).
+    const tDet0 = performance.now();
+    const verifyPoses = poses.filter(
+      (p, idx) => idx === 0 || p.id === 'walc' || p.id === 'stewart',
+    );
+    const determinismDiffs = [];
+    for (const vp of verifyPoses) {
+      const rechecked = evaluatePose(vp);
+      determinismDiffs.push(...diffPoseMeasurements(vp.id, measuredPoses[vp.id], rechecked));
+    }
+    const determinismMs = Math.round(performance.now() - tDet0);
 
     const sceneTotals = countSceneTotals(scene);
     return {
@@ -1215,6 +1465,17 @@ export async function measurePosesNode({
       tier,
       limits: V_PERF_024_LIMITS,
       elapsedMs: Math.round(performance.now() - t0),
+      stageMs: {
+        buildHifi: buildHifiMs,
+        prebuild: prebuildMs,
+        settle: settled.elapsedMs,
+        poses: posesMs,
+        determinism: determinismMs,
+      },
+      settled,
+      determinismOk: determinismDiffs.length === 0,
+      determinismCheckedPoses: verifyPoses.map((p) => p.id),
+      determinismDiffs,
       hotspotsBuilt: hot.names.length,
       hotspotsFailed: hot.failed,
       sceneTotals,
@@ -1407,6 +1668,12 @@ if (isMain) {
     : await measurePosesNode({ quiet: !args.verbose });
 
   if (args.updateBaseline) {
+    if (measured.determinismOk === false) {
+      console.error(
+        `Refusing to write baseline: pose measurement was non-deterministic:\n  ${(measured.determinismDiffs || []).join('\n  ')}`,
+      );
+      process.exit(1);
+    }
     const baselinePayload = {
       schemaVersion: 1,
       mode: measured.mode,

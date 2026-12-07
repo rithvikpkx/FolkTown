@@ -11,7 +11,14 @@
 // Measured from the OSM ring, the 0.15 m ortho and USGS 3DEP LiDAR (data/raw/alt-dorms-w/lidar-disco.npz): wings 11 m, entrance hall 13 m,
 // lab blocks 16-17.5 m, stair towers 19 m, cleanroom 18 m, shafts 19.5-20.5 m, south strip 7 m, stacks ~22 m. Bays, joints and window
 // sizes from the photos (1.5 x 0.75 m panels, 4.2 m ribbon groups at 6.5 m).
+// Interior (ojas/birck): the entrance atrium behind the curved glass hall lives in lib/birck-interior.js (lazy meshes, eager
+// colliders; layout in reference/hifi-v2/interiors/birck/layout-spec.md). Edits here are the hook: the hall glass is drawn here
+// (piece C is 'none' in skin) with the two inner door openings cut (BIRCK_DOORS), the vestibules' outer doors stand open, a
+// dark void fills each inner opening while the interior is hidden, and the hall prism C is no longer a solid (the interior's
+// thin glass / back wall / roof colliders replace it).
+import { BufferGeometry, Float32BufferAttribute, Mesh } from 'three';
 import { kit } from './lib/g5-farwest-kit.js';
+import { birckInterior, BIRCK_DOORS } from './lib/birck-interior.js';
 import { std } from './lib/common.js';
 import { tube } from './lib/g7-extras-kit.js';
 import { agwMats } from './lib/alt-dorms-w-ag-west.js';
@@ -57,7 +64,7 @@ export async function build() {
   const isNotch = (f, a, b) => { const m = f.P(f.L / 2, 0, 0); return m[0] > a && m[0] < b && m[2] < 472; };
   const louvreTop = (top) => (f, c0) => (f.L > 3 && c0 < top - 4 ? [{ s0: 1.0, y0: top - 3.2, s1: f.L - 1.0, y1: top - 1.0, t: 'louvre' }] : []);
   const pieces = [
-    { ring: C, top: 13, kind: 'glass', grow: 1.1, gbay: 1.55, band: 0.8, tint: [0.22, 0.29, 0.3] },
+    { ring: C, top: 13, kind: 'none' }, // the hall glass: drawn below with the inner door openings cut (interior hook)
     { ring: W1, top: 11, kind: 'panel', rows: LOW, pil: true, glassFace: (f) => isNotch(f, -917.5, -910.5), band: 0.6 },
     { ring: E1, top: 11, kind: 'panel', rows: LOW, pil: true, glassFace: (f) => isNotch(f, -878, -871), band: 0.6 },
     { ring: TW, top: 17.5, kind: 'panel', rows: [...LOW, [12.2, 13.8, 2]], pil: true },
@@ -80,15 +87,55 @@ export async function build() {
     { ring: RB, top: 12.6, kind: 'rust', cop: 'cap', noRoof: false },
   ];
   const { coverAt } = skin(K, pieces);
+  const int = birckInterior();
+
+  // ---------------------------------------------------------------- the curved glass hall (skin's 'glass' piece, plus the two inner
+  // door openings 0..3 m at BIRCK_DOORS; the glass panes face out, so from inside the campus shows through the mullion grid)
+  {
+    const top = 13, band = 0.8, gy = top - band, DH = 3.0, gw = { bay: 1.55, row: 1.1, tint: [0.22, 0.29, 0.3], blinds: 0.12 };
+    for (const f of K.ringFaces(C, 0.2)) {
+      const c0 = Math.min(coverAt(f, f.L * 0.1, C), coverAt(f, f.L / 2, C), coverAt(f, f.L * 0.9, C)); if (c0 >= top - 0.05) continue;
+      const yb = c0 > 0 ? Math.max(-0.3, c0 - 0.1) : -0.3;
+      const cut = BIRCK_DOORS.map((d) => [f.at(d.xa, arcZ(d.xa)), f.at(d.xb, arcZ(d.xb))].sort((a, b) => a - b)).map(([a, b]) => [Math.max(0, a), Math.min(f.L, b)]).find(([a, b]) => b - a > 0.05 && Math.abs(f.P((a + b) / 2, 0, 0)[2] - arcZ(f.P((a + b) / 2, 0, 0)[0])) < 0.3);
+      if (!cut) glassWall(K, f, 0, yb, f.L, gy, gw);
+      else {
+        const [a, b] = cut;
+        if (a > 0.05) glassWall(K, f, 0, yb, a, gy, { ...gw, bay: a });
+        if (b < f.L - 0.05) glassWall(K, f, b, yb, f.L, gy, { ...gw, bay: f.L - b });
+        glassWall(K, f, a, DH, b, gy, { ...gw, bay: b - a });
+        K.blk(B.mull, f, a, DH - 0.12, b, DH + 0.04, -0.06, 0.08); // door head
+        for (const s of [a, b]) K.blk(B.mull, f, s - 0.05, -0.3, s + 0.05, DH, -0.06, 0.08); // jambs
+      }
+      K.wall(B.silver, f, 0, gy, f.L, top, [], 1 / 3, 1 / 3);
+      K.quad(F.farG, f, 0, -0.3, f.L, top, 0, 1 / 1.5, 1 / 1.2);
+    }
+    K.flatRoof(C, top - 0.7, { ph: 0.7, t: 0.25, cop: 'cap', roof: 'membrane' });
+  }
+  // a dark void in each inner opening while the atrium is hidden (out.update)
+  const voids = [];
+  for (const d of BIRCK_DOORS) {
+    const za = arcZ(d.xa) + 0.3, zb = arcZ(d.xb) + 0.3, g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute([d.xa, 0, za, d.xb, 0, zb, d.xb, 3.0, zb, d.xa, 0, za, d.xb, 3.0, zb, d.xa, 3.0, za], 3)); g.computeVertexNormals();
+    const m = new Mesh(g, std({ color: 0x1b2228, roughness: 0.2, metalness: 0.4, side: 2 })); m.name = 'birck-entrance-void'; K.extraNear.add(m); voids.push(m);
+  }
 
   // ---------------------------------------------------------------- entrance vestibules: glass boxes with paired doors under flat canopies
   const vest = (x0, x1, zf = 463.5, h = 3.7) => {
     const zb = arcZ((x0 + x1) / 2) + 0.4, ring = rect(x0, zf, x1, zb);
     for (const f of K.ringFaces(ring, 0.2)) {
       if (f.n[1] > 0.9) continue; // back face is inside the hall
-      K.curtain(f, 0, 0, f.L, h, { dep: 0, xs: f.n[1] < -0.9 ? [0, f.L / 2 - 0.95, f.L / 2, f.L / 2 + 0.95, f.L] : undefined, bay: 1.1, rows: [2.5], mbuf: B.mull, mw: 0.09, md: 0.12, tint: [0.36, 0.38, 0.37], blinds: 0 });
+      const vo = { dep: 0, bay: 1.1, rows: [2.5], mbuf: B.mull, mw: 0.09, md: 0.12, tint: [0.36, 0.38, 0.37], blinds: 0 };
+      if (f.n[1] < -0.9) { // front: the paired doors stand open (swung out 90 degrees on their outer hinges; colliders in the interior)
+        const c = f.L / 2;
+        K.curtain(f, 0, 0, c - 0.95, h, { ...vo, xs: [0, c - 0.95] }); K.curtain(f, c + 0.95, 0, f.L, h, { ...vo, xs: [c + 0.95, f.L] });
+        K.curtain(f, c - 0.95, 2.5, c + 0.95, h, { ...vo, xs: [c - 0.95, c, c + 0.95], rows: [] });
+        K.blk(B.mull, f, c - 1.0, 2.38, c + 1.0, 2.62, -0.02, 0.1);
+        for (const sd of [-1, 1]) {
+          const x = (x0 + x1) / 2 + sd * 0.96, a = [x, zf - 0.04], b = [x, zf - 0.93];
+          for (const n of [[-1, 0], [1, 0]]) { const lf = K.face(a, b, n); K.curtain(lf, 0, 0.02, lf.L, 2.45, { ...vo, xs: [0, lf.L], rows: [], md: 0.03, mw: 0.1 }); K.blk(B.steel, lf, lf.L - 0.17, 0.95, lf.L - 0.13, 1.95, 0.03, 0.08); }
+        }
+      } else K.curtain(f, 0, 0, f.L, h, vo);
       K.quad(F.farG, f, 0, 0, f.L, h, 0, 1 / 1.5, 1 / 1.2);
-      if (f.n[1] < -0.9) { const c = f.L / 2; for (const s of [c - 0.15, c + 0.15]) K.blk(B.steel, f, s - 0.02, 0.95, s + 0.02, 1.95, 0.02, 0.07); K.blk(B.mull, f, c - 1.0, 2.38, c + 1.0, 2.62, -0.02, 0.1); }
     }
     K.box(B.cap, x0 - 0.15, h, zf - 1.5, x1 + 0.15, h + 0.3, zb); // flat canopy, projecting 1.5 m (cm-BRK-Wiki2)
     K.fillPoly(B.floorL, ring, 0.03, 0.5);
@@ -191,10 +238,14 @@ export async function build() {
   for (let i = 0; i < 6; i++) K.rack(-913.5 + i * 0.9, 461.6, Math.PI / 2 - 0.12);
   for (let i = 0; i < 4; i++) K.rack(-831.5 + i * 0.9 * 0.3, 499.5 + i * 0.85, 0.3);
 
-  const solids = [C, W1, E1, TW, TE, TM, NOTCH, GTW, GTE, SHW, SHE, CO, CR, WB, WBX, WL, ST1, ST2, SS, DC, EL, RB, WV, EV];
+  const solids = [W1, E1, TW, TE, TM, NOTCH, GTW, GTE, SHW, SHE, CO, CR, WB, WBX, WL, ST1, ST2, SS, DC, EL, RB, WV, EV]; // C: the interior's colliders
   const extra = [[-912.0, 459.0, 'linden', 0.9], [-869.0, 459.8, 'linden', 0.9], [-938.0, 463.4, 'maple', 0.9], [-852.0, 461.8, 'maple', 0.85]];
-  const trees = NOTREES ? [] : replantD(K, CLEAR, [...solids, rect(-945.3, 512.6, -934, 526.2), rect(-843.3, 513.4, -836, 548), rect(-948.4, 551, -895, 566)], { gap: 2.5, extra, paths });
-  const h = K.finish({ solids, centre: [-895, 512], trees, stats: {} });
+  const trees = NOTREES ? [] : replantD(K, CLEAR, [...solids, C, rect(-945.3, 512.6, -934, 526.2), rect(-843.3, 513.4, -836, 548), rect(-948.4, 551, -895, 566)], { gap: 2.5, extra, paths });
+  const h = K.finish({ solids: [...solids, ...int.solids], centre: [-895, 512], trees, stats: {} });
   const vx = -860, vz = 440, tx = -894, tz = 468;
-  return { ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752221', 'way/941664819'] };
+  return {
+    ...h, view: { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) }, clear: [CLEAR], replaces: ['way/159752221', 'way/941664819'],
+    boxes: int.boxes, interiorBoxes: int.interiorBoxes, lights: int.lights, navOpen: int.navOpen, interior: int.interior, noGrass: int.noGrass,
+    update() { int.update(); const hid = !int.isShown(); for (const m of voids) m.visible = hid; },
+  };
 }

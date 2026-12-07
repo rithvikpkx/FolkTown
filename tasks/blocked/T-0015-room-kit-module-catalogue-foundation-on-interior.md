@@ -76,3 +76,6 @@ Build the reusable Room-Kit module catalogue (`packages/saltline/src/campus/hots
 ## Out of scope
 
 - Wiring `room-kit.js` into all ordinary campus buildings (`V-INT-002` layout generator will be the next task once `room-kit.js` merges).
+
+## Notes / handoff
+- 2026-12-07T07:03:26Z ft-planner: Retired to blocked per owner decision (DECISIONS.md 2026-12-07, Ojas): Ojas's local agents are building the plan-driven room-kit generator (tools/plans/, src/campus/roomkit/). Do not claim or reopen.

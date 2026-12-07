@@ -67,7 +67,7 @@ function motionP(g, x, y, s, fill, stroke, sx = 1) {
   if (stroke) { g.lineWidth = s * 0.12; g.strokeStyle = stroke; g.strokeText('P', 0, 0); }
   g.fillStyle = fill; g.fillText('P', 0, 0); g.restore();
 }
-function txt(g, s, x, y, font, fill, align = 'center') { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; g.fillText(s, x, y); }
+function txt(g, s, x, y, font, fill, align = 'center', maxW = 0) { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; if (maxW) g.fillText(s, x, y, maxW); else g.fillText(s, x, y); }
 // painted in AW x AH atlas units onto a half-size canvas (perf: 2.8 MB of GPU memory with mips instead of 11 MB; UV() is unchanged)
 function atlasTex() {
   return canvasTex(AW / 2, AH / 2, (g) => {
@@ -83,7 +83,7 @@ function atlasTex() {
     g.fillStyle = '#0c0c0c'; g.fillRect(512, 352, 512, 160); g.strokeStyle = '#5a5a5a'; g.lineWidth = 8; g.strokeRect(516, 356, 504, 152);
     txt(g, 'LAMBERT FIELDHOUSE', 768, 380, 'bold 22px Arial, sans-serif', '#e8e8e8');
     txt(g, '12:00.0', 700, 450, 'bold 86px "Courier New", monospace', '#ffb43a'); txt(g, 'LAP', 930, 420, 'bold 26px Arial', '#e8e8e8'); txt(g, '3', 930, 462, 'bold 54px "Courier New", monospace', '#ff4a3a');
-    txt(g, 'LAMBERT FIELDHOUSE', 256, 360, 'bold 46px Georgia, serif', '#3a2f24');
+    txt(g, 'LAMBERT FIELDHOUSE', 256, 360, 'bold 46px Georgia, serif', '#3a2f24', 'center', 488); // fit the 512-wide sign slot (it clipped 'L' and 'E')
     g.fillStyle = '#f4f4f4'; g.fillRect(0, 400, 160, 160); motionP(g, 82, 482, 128, '#111111', null);
     const PEN = [['#e87722', '#ffffff'], ['#c8102e', '#ffffff'], ['#ffcb05', '#00274c'], ['#18453b', '#ffffff'], ['#4e2a84', '#ffffff'], ['#7a0019', '#ffcc33'], ['#bb0000', '#a7b1b7'], ['#000000', '#cfb991']];
     PEN.forEach(([a, b], j) => {

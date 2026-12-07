@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -12,15 +13,36 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { SavedRooms } from '../src/contracts.ts';
+import { pathToFileURL } from 'node:url';
 import {
+  CloseCode,
+  PROTOCOL_VERSION,
+  ROOM_CODE_ALPHABET,
+  type RosterEntry,
+} from '@folktown/shared/net';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { loadConfig } from '../src/config.ts';
+import {
+  createStubRoomFactory,
+  type RoomFactory,
+  type SavedRoom,
+  type SavedRooms,
+  type SavedSeat,
+} from '../src/contracts.ts';
+import { silentLogger } from '../src/log.ts';
+import { RESTORE_HOLD_MS } from '../src/rooms.ts';
+import { type RunningServer, STATE_CHECKPOINT_MS, startServer } from '../src/server.ts';
+import {
+  dropStateFile,
   dropUsedStateFile,
   parseSavedRooms,
   STATE_FILE_MAX_AGE_MS,
   takeStateFile,
   writeStateFile,
+  writeStateFileAsync,
 } from '../src/statefile.ts';
+import type { TickerClock } from '../src/ticker.ts';
 
 const WORLD = 'ab'.repeat(32);
 const NOW = 1_796_000_000_000;
@@ -516,5 +538,552 @@ describe('the state file on disk', () => {
     chmodSync(dir, 0o500);
     expect(dropUsedStateFile(file)).toMatch(/^EACCES/);
     expect(existsSync(`${file}.used`)).toBe(true);
+  });
+
+  it('writes asynchronously with mode 600, leaves no temporary file, and cleans up stale state files safely', async () => {
+    await writeStateFileAsync(file, state());
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(['rooms-state.json']);
+    expect(takeStateFile(file, CHECK)).toEqual({ kind: 'ok', state: state() });
+    expect(dropUsedStateFile(file)).toBeNull();
+
+    // Failure leaves no temporary file behind.
+    await expect(
+      writeStateFileAsync(join(dir, 'missing', 'rooms-state.json'), state()),
+    ).rejects.toThrow(/ENOENT/);
+    expect(readdirSync(dir)).toEqual([]);
+
+    // `dropStateFile` removes only a regular state file, never `.used`, folders or symlinks.
+    await writeStateFileAsync(file, state());
+    writeFileSync(`${file}.used`, 'kept');
+    expect(dropStateFile(file)).toBeNull();
+    expect(readdirSync(dir)).toEqual(['rooms-state.json.used']);
+    expect(dropStateFile(file)).toBeNull();
+    rmSync(`${file}.used`);
+
+    mkdirSync(file);
+    expect(dropStateFile(file)).toBeNull();
+    expect(existsSync(file)).toBe(true);
+    rmSync(file, { recursive: true });
+  });
+
+  it('serializes and checkpoints 8 full rooms (128 seats) well within the 1 ms tick budget', async () => {
+    const rooms: SavedRoom[] = [];
+    for (let r = 0; r < 8; r++) {
+      const code = Array.from(
+        { length: 6 },
+        (_, i) => ROOM_CODE_ALPHABET[(r * 3 + i) % ROOM_CODE_ALPHABET.length] ?? 'A',
+      ).join('');
+      const mode = r % 2 === 0 ? 'tdm' : 'ffa';
+      const seats: SavedSeat[] = [];
+      for (let s = 0; s < 16; s++) {
+        const idx = r * 16 + s;
+        const token = idx.toString(36).padStart(24, 'a');
+        seats.push({
+          slot: s,
+          token,
+          name: `Player_${r}_${s}`,
+          team: mode === 'tdm' ? ((s % 2) as 0 | 1) : null,
+          eliminations: (idx * 3) % 30,
+          timesEliminated: (idx * 2) % 25,
+        });
+      }
+      rooms.push({
+        code,
+        isPrivate: r % 3 === 0,
+        mode,
+        seed: 1000 + r,
+        tick: 18_000 + r * 60,
+        match: {
+          phase: 'live',
+          ticksLeft: 18_000,
+          matchIndex: r,
+          arena: 'mall',
+          teamScores: mode === 'tdm' ? [24, 19] : [0, 0],
+          winner: -1,
+        },
+        seats,
+      });
+    }
+    const eightFullRooms = state({ rooms });
+    const text = JSON.stringify(eightFullRooms);
+    expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(64 * 1024);
+    expect(parseSavedRooms(text, CHECK)).toEqual({ ok: true, state: eightFullRooms });
+
+    // Warm up and measure event-loop serialization cost across 50 runs.
+    JSON.stringify(eightFullRooms);
+    const iters = 50;
+    const t0 = performance.now();
+    for (let i = 0; i < iters; i++) {
+      JSON.stringify(eightFullRooms);
+    }
+    const avgSerializeMs = (performance.now() - t0) / iters;
+    expect(avgSerializeMs).toBeLessThan(1);
+
+    await writeStateFileAsync(file, eightFullRooms);
+    expect(takeStateFile(file, CHECK)).toEqual({ kind: 'ok', state: eightFullRooms });
+  });
+});
+
+class FakeClock implements TickerClock {
+  private time = 0;
+  private nextId = 1;
+  private readonly timers = new Map<number, { at: number; fn: () => void }>();
+
+  now(): number {
+    return this.time;
+  }
+
+  setTimeout(fn: () => void, ms: number): unknown {
+    const id = this.nextId++;
+    this.timers.set(id, { at: this.time + Math.max(0, ms), fn });
+    return id;
+  }
+
+  clearTimeout(handle: unknown): void {
+    this.timers.delete(handle as number);
+  }
+
+  advance(ms: number): void {
+    const end = this.time + ms;
+    while (true) {
+      let dueId = -1;
+      let dueAt = Number.POSITIVE_INFINITY;
+      for (const [id, t] of this.timers) {
+        if (t.at <= end && t.at < dueAt) {
+          dueAt = t.at;
+          dueId = id;
+        }
+      }
+      if (dueId < 0) break;
+      const entry = this.timers.get(dueId);
+      this.timers.delete(dueId);
+      this.time = dueAt;
+      entry?.fn();
+    }
+    this.time = end;
+  }
+}
+
+/** Wraps `createStubRoomFactory` so tests can bump eliminations and teamScores before a crash. */
+function createScoringRoomFactory(
+  scoreOverrides: Map<
+    string,
+    {
+      teamScores?: [number, number];
+      seats?: Record<number, { eliminations: number; timesEliminated: number }>;
+    }
+  >,
+): RoomFactory {
+  const base = createStubRoomFactory();
+  return (options) => {
+    const room = base(options);
+    return {
+      ...room,
+      get tick() {
+        return room.tick;
+      },
+      save() {
+        const saved = room.save();
+        const ov = scoreOverrides.get(options.code);
+        if (!ov) return saved;
+        return {
+          ...saved,
+          match: {
+            ...saved.match,
+            teamScores: ov.teamScores ?? saved.match.teamScores,
+          },
+          seats: saved.seats.map((s) => {
+            const seatOv = ov.seats?.[s.slot];
+            return seatOv ? { ...s, ...seatOv } : s;
+          }),
+        };
+      },
+    };
+  };
+}
+
+class WsTestClient {
+  readonly ws: WebSocket;
+  readonly texts: Record<string, unknown>[] = [];
+  closed: { code: number; reason: string } | null = null;
+  readonly opened: Promise<boolean>;
+
+  constructor(port: number) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/`, { origin: 'http://localhost:5173' });
+    this.ws.on('message', (data, isBinary) => {
+      if (!isBinary) {
+        this.texts.push(JSON.parse(data.toString()) as Record<string, unknown>);
+      }
+    });
+    this.ws.on('close', (code, reason) => {
+      this.closed = { code, reason: reason.toString() };
+    });
+    this.opened = new Promise((resolve) => {
+      this.ws.once('open', () => resolve(true));
+      this.ws.once('error', () => resolve(false));
+    });
+  }
+
+  async join(overrides: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    expect(await this.opened).toBe(true);
+    const before = this.texts.length;
+    this.ws.send(
+      JSON.stringify({
+        t: 'hello',
+        protocol: PROTOCOL_VERSION,
+        build: 'dev',
+        world: WORLD,
+        name: 'Player',
+        join: { kind: 'quick' },
+        resume: null,
+        ...overrides,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(this.texts.slice(before).some((m) => m.t === 'welcome')).toBe(true);
+    });
+    return this.texts.slice(before).find((m) => m.t === 'welcome') as Record<string, unknown>;
+  }
+
+  waitClosed(): Promise<{ code: number; reason: string }> {
+    if (this.closed) return Promise.resolve(this.closed);
+    return new Promise((resolve) => {
+      this.ws.once('close', (code, reason) => resolve({ code, reason: reason.toString() }));
+    });
+  }
+}
+
+describe('periodic crash-safe server checkpoints (V-NET-039, V-OPS-009)', () => {
+  let dir = '';
+  let stateFile = '';
+  const openSockets: WebSocket[] = [];
+  let runningServer: RunningServer | undefined;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'folktown-checkpoint-'));
+    stateFile = join(dir, 'rooms-state.json');
+  });
+
+  afterEach(async () => {
+    for (const ws of openSockets.splice(0)) ws.terminate();
+    await runningServer?.drain();
+    runningServer = undefined;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('writes atomic checkpoints every 10 s on the server clock and clears stale checkpoints once all seats empty', async () => {
+    expect(STATE_CHECKPOINT_MS).toBe(10_000);
+    expect(RESTORE_HOLD_MS).toBe(60_000);
+
+    const clock = new FakeClock();
+    const overrides = new Map<
+      string,
+      {
+        teamScores?: [number, number];
+        seats?: Record<number, { eliminations: number; timesEliminated: number }>;
+      }
+    >();
+    const srv = await startServer(
+      loadConfig({ HOST: '127.0.0.1', SERVER_PORT: '0' }),
+      silentLogger,
+      {
+        roomFactory: createScoringRoomFactory(overrides),
+        worldHash: WORLD,
+        clock,
+        ticker: false,
+        metricsLogMs: 0,
+        seatHoldMs: 5_000,
+        stateFile,
+      },
+    );
+    runningServer = srv;
+
+    const c = new WsTestClient(srv.port);
+    openSockets.push(c.ws);
+    const w = await c.join({
+      name: 'Anna',
+      join: { kind: 'create', private: false, mode: 'tdm' },
+    });
+    const code = w.room as string;
+    overrides.set(code, {
+      teamScores: [7, 4],
+      seats: { [w.id as number]: { eliminations: 7, timesEliminated: 2 } },
+    });
+
+    // Before 10 s, no periodic checkpoint has fired yet.
+    clock.advance(9_999);
+    expect(existsSync(stateFile)).toBe(false);
+
+    // At 10.0 s, the periodic checkpoint writes `rooms-state.json` atomically.
+    clock.advance(1);
+    await vi.waitFor(() => expect(existsSync(stateFile)).toBe(true));
+    const snap1 = JSON.parse(readFileSync(stateFile, 'utf8')) as SavedRooms;
+    expect(snap1.rooms).toHaveLength(1);
+    expect(snap1.rooms[0]?.match.teamScores).toEqual([7, 4]);
+    expect(snap1.rooms[0]?.seats[0]?.eliminations).toBe(7);
+
+    // Scores advance at t = 14 s; at t = 20 s, checkpoint updates to the fresh scores.
+    overrides.set(code, {
+      teamScores: [12, 6],
+      seats: { [w.id as number]: { eliminations: 12, timesEliminated: 3 } },
+    });
+    clock.advance(10_000);
+    await vi.waitFor(() => {
+      const snap2 = JSON.parse(readFileSync(stateFile, 'utf8')) as SavedRooms;
+      expect(snap2.rooms[0]?.match.teamScores).toEqual([12, 6]);
+      expect(snap2.rooms[0]?.seats[0]?.eliminations).toBe(12);
+    });
+
+    // Player disconnects and seat hold expires (`5_000 ms`), leaving 0 human seats; next 10 s
+    // checkpoint deletes the stale `rooms-state.json`.
+    c.ws.close();
+    await c.waitClosed();
+    clock.advance(6_000);
+    srv.rooms.step();
+    expect(srv.rooms.playerCount()).toBe(0);
+    clock.advance(10_000);
+    await vi.waitFor(() => expect(existsSync(stateFile)).toBe(false));
+  });
+
+  it('recovers 4 active rooms, codes, teams and scores after SIGKILL (kill -9) with no drain, holding seats 60 s', async () => {
+    const serverModuleUrl = pathToFileURL(join(import.meta.dirname, '../src/server.ts')).href;
+    const configModuleUrl = pathToFileURL(join(import.meta.dirname, '../src/config.ts')).href;
+    const contractsModuleUrl = pathToFileURL(join(import.meta.dirname, '../src/contracts.ts')).href;
+    const logModuleUrl = pathToFileURL(join(import.meta.dirname, '../src/log.ts')).href;
+
+    const childScript = `
+      import { startServer } from ${JSON.stringify(serverModuleUrl)};
+      import { loadConfig } from ${JSON.stringify(configModuleUrl)};
+      import { createStubRoomFactory } from ${JSON.stringify(contractsModuleUrl)};
+      import { silentLogger } from ${JSON.stringify(logModuleUrl)};
+
+      const base = createStubRoomFactory();
+      const scoreByRoom = new Map();
+      let roomIdx = 0;
+      const presetScores = [
+        { teamScores: [11, 8], elims: [6, 8] },
+        { teamScores: [4, 15], elims: [4, 9] },
+        { teamScores: [0, 0], elims: [14, 7] },
+        { teamScores: [0, 0], elims: [19, 3] },
+      ];
+
+      const srv = await startServer(
+        loadConfig({
+          HOST: '127.0.0.1',
+          SERVER_PORT: '0',
+          MAX_ROOMS_PER_IP: '8',
+          MAX_PRIVATE_ROOMS_PER_IP: '8',
+          MAX_SOCKETS_PER_IP: '32',
+          MAX_JOINS_PER_IP: '32',
+        }),
+        silentLogger,
+        {
+          roomFactory: (opts) => {
+            const room = base(opts);
+            const preset = presetScores[roomIdx++ % presetScores.length];
+            scoreByRoom.set(opts.code, preset);
+            return {
+              ...room,
+              get tick() { return room.tick; },
+              save() {
+                const s = room.save();
+                const p = scoreByRoom.get(opts.code);
+                return {
+                  ...s,
+                  match: { ...s.match, teamScores: p.teamScores },
+                  seats: s.seats.map((seat, idx) => ({
+                    ...seat,
+                    eliminations: p.elims[idx] ?? seat.eliminations,
+                    timesEliminated: idx + 1,
+                  })),
+                };
+              },
+            };
+          },
+          worldHash: ${JSON.stringify(WORLD)},
+          metricsLogMs: 0,
+          stateFile: ${JSON.stringify(stateFile)},
+          checkpointIntervalMs: 150,
+        },
+      );
+      process.stdout.write(JSON.stringify({ port: srv.port }) + '\\n');
+    `;
+
+    const child = spawn(process.execPath, ['--input-type=module', '-e', childScript], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    try {
+      const childPort = await new Promise<number>((resolve, reject) => {
+        let buf = '';
+        let errBuf = '';
+        child.stderr.on('data', (chunk) => {
+          errBuf += chunk.toString();
+        });
+        child.stdout.on('data', (chunk) => {
+          buf += chunk.toString();
+          const nl = buf.indexOf('\n');
+          if (nl >= 0) {
+            resolve((JSON.parse(buf.slice(0, nl)) as { port: number }).port);
+          }
+        });
+        child.once('exit', (code, signal) => {
+          reject(new Error(`child exited early (${code ?? signal}): ${errBuf}`));
+        });
+      });
+
+      const specs = [
+        { mode: 'tdm', priv: false, names: ['Anna', 'Boris'], teamScores: [11, 8], elims: [6, 8] },
+        { mode: 'tdm', priv: true, names: ['Clara', 'David'], teamScores: [4, 15], elims: [4, 9] },
+        { mode: 'ffa', priv: false, names: ['Elena', 'Farid'], teamScores: [0, 0], elims: [14, 7] },
+        { mode: 'ffa', priv: true, names: ['Grace', 'Henry'], teamScores: [0, 0], elims: [19, 3] },
+      ] as const;
+
+      interface JoinedRecord {
+        code: string;
+        priv: boolean;
+        mode: 'tdm' | 'ffa';
+        teamScores: readonly [number, number];
+        players: {
+          name: string;
+          id: number;
+          resume: string;
+          elim: number;
+          client: WsTestClient;
+        }[];
+      }
+
+      const records: JoinedRecord[] = [];
+      for (const spec of specs) {
+        const c0 = new WsTestClient(childPort);
+        openSockets.push(c0.ws);
+        const w0 = await c0.join({
+          name: spec.names[0],
+          join: { kind: 'create', private: spec.priv, mode: spec.mode },
+        });
+        const code = w0.room as string;
+
+        const c1 = new WsTestClient(childPort);
+        openSockets.push(c1.ws);
+        const w1 = await c1.join({
+          name: spec.names[1],
+          join: { kind: 'room', code },
+        });
+
+        records.push({
+          code,
+          priv: spec.priv,
+          mode: spec.mode,
+          teamScores: spec.teamScores,
+          players: [
+            {
+              name: spec.names[0],
+              id: w0.id as number,
+              resume: w0.resume as string,
+              elim: spec.elims[0],
+              client: c0,
+            },
+            {
+              name: spec.names[1],
+              id: w1.id as number,
+              resume: w1.resume as string,
+              elim: spec.elims[1],
+              client: c1,
+            },
+          ],
+        });
+      }
+
+      // Wait for a periodic checkpoint that captures all 4 rooms (8 seats) with age <= 10 s.
+      await vi.waitFor(() => {
+        expect(existsSync(stateFile)).toBe(true);
+        const checkpoint = JSON.parse(readFileSync(stateFile, 'utf8')) as SavedRooms;
+        expect(checkpoint.rooms).toHaveLength(4);
+        expect(Date.now() - checkpoint.savedAt).toBeLessThanOrEqual(STATE_CHECKPOINT_MS);
+      });
+
+      // Simulate hard crash (`kill -9` / SIGKILL): zero drain, zero 1012 close frames.
+      const exitPromise = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+        (resolve) => {
+          child.once('exit', (code, signal) => resolve({ code, signal }));
+        },
+      );
+      child.kill('SIGKILL');
+      const exitInfo = await exitPromise;
+      expect(exitInfo.signal).toBe('SIGKILL');
+
+      for (const rec of records) {
+        for (const pl of rec.players) {
+          const closed = await pl.client.waitClosed();
+          expect(closed.code).not.toBe(CloseCode.SERVER_RESTART);
+        }
+      }
+
+      // Start fresh server on the same stateFile with a fake clock to verify 60 s restore hold.
+      const recoveryClock = new FakeClock();
+      const recovered = await startServer(
+        loadConfig({
+          HOST: '127.0.0.1',
+          SERVER_PORT: '0',
+          MAX_SOCKETS_PER_IP: '32',
+          MAX_JOINS_PER_IP: '32',
+        }),
+        silentLogger,
+        {
+          roomFactory: createStubRoomFactory(),
+          worldHash: WORLD,
+          clock: recoveryClock,
+          ticker: false,
+          metricsLogMs: 0,
+          stateFile,
+        },
+      );
+      runningServer = recovered;
+
+      expect(recovered.restored).toEqual({ rooms: 4, seats: 8, skipped: 0 });
+      expect(readdirSync(dir)).toEqual([]);
+
+      // Seats stay held across 59.999 s (`RESTORE_HOLD_MS = 60_000`).
+      recoveryClock.advance(RESTORE_HOLD_MS - 1);
+      recovered.rooms.step();
+      expect(recovered.rooms.roomCount()).toBe(4);
+      expect(recovered.rooms.playerCount()).toBe(8);
+
+      // All 8 players reconnect with their pre-crash resume tokens into their exact rooms, seats,
+      // teams and scores.
+      for (const rec of records) {
+        for (const pl of rec.players) {
+          const reconnect = new WsTestClient(recovered.port);
+          openSockets.push(reconnect.ws);
+          const welcome = await reconnect.join({
+            name: pl.name,
+            join: { kind: 'room', code: rec.code },
+            resume: pl.resume,
+          });
+          expect(welcome).toMatchObject({
+            id: pl.id,
+            room: rec.code,
+            private: rec.priv,
+          });
+          const matchMsg = welcome.match as { mode: string; teamScores: [number, number] };
+          expect(matchMsg.mode).toBe(rec.mode);
+          expect(matchMsg.teamScores).toEqual(rec.teamScores);
+
+          const roster = welcome.roster as RosterEntry[];
+          const ownEntry = roster.find((r) => r.id === pl.id);
+          expect(ownEntry).toMatchObject({
+            id: pl.id,
+            name: pl.name,
+            eliminations: pl.elim,
+            away: false,
+          });
+        }
+      }
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGKILL');
+      }
+    }
   });
 });

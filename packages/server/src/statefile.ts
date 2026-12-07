@@ -30,6 +30,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { open as openAsync, rename as renameAsync, rm as rmAsync } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import {
   isArenaId,
@@ -373,6 +374,62 @@ export function dropUsedStateFile(file: string): string | null {
   } catch (err) {
     return errorCode(err) === 'ENOENT' ? null : message(err);
   }
+}
+
+/**
+ * Deletes `file` when a periodic checkpoint finds zero rooms with human seats left, so a later
+ * crash cannot resurrect rooms everyone already left. Anything there but a regular file is left
+ * untouched. Returns why the file couldn't be deleted, or null.
+ */
+export function dropStateFile(file: string): string | null {
+  try {
+    if (lstatSync(file).isFile()) unlinkSync(file);
+    return null;
+  } catch (err) {
+    return errorCode(err) === 'ENOENT' ? null : message(err);
+  }
+}
+
+async function syncFolderAsync(dir: string): Promise<void> {
+  try {
+    const fh = await openAsync(dir, 'r');
+    try {
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    // Not every platform can open or flush a folder; the rename stands anyway.
+  }
+}
+
+/**
+ * Writes `state` to `file` atomically without blocking the 60 Hz tick loop on disk I/O:
+ * serializes `state`, writes `<file>.<pid>.tmp` with mode 600, flushes it, renames it over `file`,
+ * and flushes the parent folder. Leaves no temporary file behind on failure.
+ */
+export async function writeStateFileAsync(file: string, state: SavedRooms): Promise<void> {
+  const payload = `${JSON.stringify(state)}\n`;
+  const tmp = tempFile(file, process.pid);
+  try {
+    await rmAsync(tmp, { force: true });
+    const fh = await openAsync(tmp, 'wx', 0o600);
+    try {
+      await fh.writeFile(payload, 'utf8');
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await renameAsync(tmp, file);
+  } catch (err) {
+    try {
+      await rmAsync(tmp, { force: true });
+    } catch {
+      // Report the original write/rename failure.
+    }
+    throw err;
+  }
+  await syncFolderAsync(dirname(file));
 }
 
 /**

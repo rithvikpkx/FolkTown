@@ -45,7 +45,13 @@ import {
   type RuntimeSource,
   startRuntimeSampler,
 } from './runtime.ts';
-import { dropUsedStateFile, takeStateFile, writeStateFile } from './statefile.ts';
+import {
+  dropStateFile,
+  dropUsedStateFile,
+  takeStateFile,
+  writeStateFile,
+  writeStateFileAsync,
+} from './statefile.ts';
 import { every, systemClock, Ticker, type TickerClock } from './ticker.ts';
 import { VERSION } from './version.ts';
 
@@ -55,6 +61,8 @@ export const JOIN_WINDOW_MS = 10_000;
 export const DRAIN_TIMEOUT_MS = 2000;
 /** Metrics log interval. */
 export const METRICS_LOG_MS = 60_000;
+/** Periodic crash-recovery room-state checkpoint interval (`V-NET-039`, 10 s). */
+export const STATE_CHECKPOINT_MS = 10_000;
 /** Slow-header and slow-body guard for HTTP requests, upgrades included. */
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -85,10 +93,16 @@ export interface ServerOptions {
   lonelyRoomMs?: number;
   restoreHoldMs?: number;
   /**
-   * The state file (statefile.ts): a drain saves the rooms to it and the start restores them
-   * from it. Default null: neither. main.ts passes `config.stateFile` (env `STATE_FILE`).
+   * The state file (statefile.ts): periodic checkpoints and drain save the rooms to it and the
+   * next start restores them from it. Default null: neither. main.ts passes `config.stateFile`
+   * (env `STATE_FILE`).
    */
   stateFile?: string | null;
+  /**
+   * Periodic state-file checkpoint interval in ms when `stateFile` is set (`V-NET-039`).
+   * Default `STATE_CHECKPOINT_MS` (10 s); 0 turns periodic checkpoints off (drain-only).
+   */
+  checkpointIntervalMs?: number;
   /**
    * The runtime sampler behind `/metrics` and the metrics log (event loop, GC, CPU waits). Default:
    * runtime.ts's `startRuntimeSampler`. null: none. The server stops it on drain.
@@ -147,6 +161,8 @@ export interface RunningServer {
   describeRooms(): string[];
   /** One line for the `status` console command. */
   status(): string;
+  /** Writes a crash-recovery state checkpoint now when `stateFile` is configured. */
+  checkpoint(): Promise<void>;
   /**
    * Refuses new upgrades (503) and hellos, saves the rooms to the state file (if there is one),
    * closes every socket with 1012, waits up to `drainTimeoutMs` for the close handshakes, cuts
@@ -281,6 +297,7 @@ export async function startServer(
   const keepaliveMs = options.keepaliveMs ?? config.keepaliveMs;
   const drainTimeoutMs = options.drainTimeoutMs ?? DRAIN_TIMEOUT_MS;
   const metricsLogMs = options.metricsLogMs ?? METRICS_LOG_MS;
+  const checkpointIntervalMs = options.checkpointIntervalMs ?? STATE_CHECKPOINT_MS;
   const worldHash = options.worldHash;
   const stateFile = options.stateFile ?? null;
   const trusted = parseAddressList(config.trustedProxies);
@@ -524,11 +541,52 @@ export async function startServer(
     }
   }
 
+  let checkpointInFlight: Promise<void> | null = null;
+  let wroteCheckpoint = false;
+
+  /** Writes a periodic crash-recovery checkpoint asynchronously (single-flight). Never throws. */
+  function checkpointRooms(file: string): Promise<void> {
+    if (draining) return checkpointInFlight ?? Promise.resolve();
+    if (checkpointInFlight !== null) return checkpointInFlight;
+    const job = (async () => {
+      try {
+        const saved = rooms.save();
+        if (saved.length === 0) {
+          if (wroteCheckpoint) {
+            const kept = dropStateFile(file);
+            if (kept !== null) log.warn(`state file ${file} not cleared: ${kept}`);
+            else wroteCheckpoint = false;
+          }
+          return;
+        }
+        await writeStateFileAsync(file, {
+          format: SAVED_ROOMS_FORMAT,
+          version: VERSION,
+          world: worldHash,
+          savedAt: Date.now(),
+          rooms: saved,
+        });
+        wroteCheckpoint = true;
+      } catch (err) {
+        log.error(`state checkpoint ${file} not written: ${errorText(err)}`);
+      } finally {
+        checkpointInFlight = null;
+      }
+    })();
+    checkpointInFlight = job;
+    return job;
+  }
+
   /** Writes every room with people in it to the state file. Never throws: a failure only logs. */
   function saveRooms(file: string): void {
     try {
       const saved = rooms.save();
       if (saved.length === 0) {
+        if (wroteCheckpoint) {
+          const kept = dropStateFile(file);
+          if (kept !== null) log.warn(`state file ${file} not cleared: ${kept}`);
+          else wroteCheckpoint = false;
+        }
         log.info('no rooms with people in them to save');
         return;
       }
@@ -539,6 +597,7 @@ export async function startServer(
         savedAt: Date.now(),
         rooms: saved,
       });
+      wroteCheckpoint = true;
       const seats = saved.reduce((n, r) => n + r.seats.length, 0);
       log.info(`saved ${plural(saved.length, 'room')} with ${plural(seats, 'seat')} to ${file}`);
     } catch (err) {
@@ -573,14 +632,22 @@ export async function startServer(
   });
   const stopLogging =
     metricsLogMs > 0 ? metrics.startLogging(log, metricsLogMs, gauges, clock) : null;
+  const stopCheckpoint =
+    stateFile !== null && checkpointIntervalMs > 0
+      ? every(clock, checkpointIntervalMs, () => {
+          void checkpointRooms(stateFile);
+        })
+      : null;
   if (options.ticker ?? true) ticker.start();
 
   async function drainNow(): Promise<void> {
     draining = true;
     ticker.stop();
     stopKeepalive();
+    stopCheckpoint?.();
     stopLogging?.();
     runtime?.stop();
+    if (checkpointInFlight !== null) await checkpointInFlight;
     // Save after the last step and before the first 1012, so every seat's token is the one its
     // client will resume with.
     if (stateFile !== null) saveRooms(stateFile);
@@ -628,6 +695,9 @@ export async function startServer(
     health,
     describeRooms: () => rooms.describeLines(),
     status,
+    checkpoint() {
+      return stateFile !== null ? checkpointRooms(stateFile) : Promise.resolve();
+    },
     drain() {
       drained ??= drainNow();
       return drained;

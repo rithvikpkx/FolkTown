@@ -245,6 +245,9 @@ export function roomType(r) {
     u === 'W04'
   )
     return 'storage';
+  // FICM 520 / 523 athletic floors and seating (courts, gyms, pools): open floor, no furniture. 525 athletic support
+  // (team / meeting rooms, lounges, trainers) keeps its name-based type; locker rooms and equipment stores matched above
+  if (/^52[0-3]$/.test(u) || (/\bcourts?\b|\bgym|\bpool|\barena/.test(n) && !/food court/.test(n))) return 'gym';
   if (/kitchen|kitchenette|break/.test(n)) return 'kitchen';
   // FICM 910/920 sleep-study rooms (residence-hall "Resident Room"s), and 950 apartments
   if (/^9[125]\d$/.test(u) || /resident room|bedroom|dorm room|sleep/.test(n)) return 'dorm';

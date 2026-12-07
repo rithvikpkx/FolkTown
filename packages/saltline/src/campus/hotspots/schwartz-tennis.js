@@ -15,6 +15,8 @@
 import { std } from './lib/common.js';
 import { kit, pbr } from './lib/g5-farwest-kit.js';
 import * as SP from './lib/alt-fields-corec-sports.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/schwartz-tennis.json';
 
 const ID = 'schwartz-tennis';
 const SITE = [[-2112, -1090], [-1985, -1090], [-1985, -926], [-2112, -926]];
@@ -213,7 +215,9 @@ export async function build(G = {}) {
   res.group.position.y = baseY;
   const view = { x: -1995.0, z: -1006.0, label: 'Schwartz Tennis Center', category: 'Athletics & Rec' };
   view.yaw = Math.atan2(-(-2015 - view.x), -(-1032 - view.z));
-  return { ...res, terrainAware: true, replaces: ['way/283069991', 'way/283069988', 'way/283069989', ...Array.from({ length: 11 }, (_, i) => 'way/' + (917105374 + i))], clear: [SITE], view };
+  // room-kit ground floor from the FMS plan (auto mode; solids carry world y): the storefront doors, two court-side exit
+  // doors off the south corridor and one north exit door onto the courts
+  return roomkit(null, LAYOUT, { baseY }).finish({ ...res, terrainAware: true, replaces: ['way/283069991', 'way/283069988', 'way/283069989', ...Array.from({ length: 11 }, (_, i) => 'way/' + (917105374 + i))], clear: [SITE], view }, { auto: true, stoops: false });
 }
 
 function drawP(c, W, H) {

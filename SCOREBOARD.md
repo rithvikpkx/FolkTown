@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 76 in progress · 0 regressed · 778 open
+**0 / 880 VERIFIED** · 26 merged · 82 in progress · 0 regressed · 772 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -732,17 +732,17 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-UI-017 | P0 | HUD and crosshair settings | IN_PROGRESS | T-0043 | 2026-12-07 |  |
 | V-UI-018 | P0 | Settings persistence | IN_PROGRESS | T-0043 | 2026-12-07 |  |
 | V-UI-019 | P0 | Core HUD layout | OPEN |  | 2026-12-07 |  |
-| V-UI-020 | P0 | Connection quality indicator | OPEN |  | 2026-12-07 |  |
+| V-UI-020 | P0 | Connection quality indicator | IN_PROGRESS | T-0049 | 2026-12-07 |  |
 | V-UI-021 | P0 | Crosshair and hit markers | OPEN |  | 2026-12-07 |  |
 | V-UI-022 | P0 | Damage feedback | OPEN |  | 2026-12-07 |  |
-| V-UI-023 | P0 | Interaction prompts | OPEN |  | 2026-12-07 |  |
-| V-UI-024 | P0 | Nameplates | OPEN |  | 2026-12-07 |  |
+| V-UI-023 | P0 | Interaction prompts | IN_PROGRESS | T-0049 | 2026-12-07 |  |
+| V-UI-024 | P0 | Nameplates | IN_PROGRESS | T-0049 | 2026-12-07 |  |
 | V-UI-025 | P1 | Vehicle HUD | OPEN |  | 2026-12-07 |  |
 | V-UI-026 | P1 | Location card | OPEN |  | 2026-12-07 |  |
 | V-UI-027 | P1 | HUD performance | OPEN |  | 2026-12-07 |  |
-| V-UI-028 | P0 | Kill feed | OPEN |  | 2026-12-07 |  |
-| V-UI-029 | P0 | Scoreboard | OPEN |  | 2026-12-07 |  |
-| V-UI-030 | P0 | Match phase banners and timers | OPEN |  | 2026-12-07 |  |
+| V-UI-028 | P0 | Kill feed | IN_PROGRESS | T-0049 | 2026-12-07 |  |
+| V-UI-029 | P0 | Scoreboard | IN_PROGRESS | T-0049 | 2026-12-07 |  |
+| V-UI-030 | P0 | Match phase banners and timers | IN_PROGRESS | T-0049 | 2026-12-07 |  |
 | V-UI-031 | P1 | Death card | OPEN |  | 2026-12-07 |  |
 | V-UI-032 | P1 | End-of-match debrief | OPEN |  | 2026-12-07 |  |
 | V-UI-033 | P0 | Minimap | OPEN |  | 2026-12-07 |  |

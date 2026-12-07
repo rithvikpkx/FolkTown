@@ -7,9 +7,9 @@ vision: [V-UI-020, V-UI-023, V-UI-024, V-UI-028, V-UI-029, V-UI-030]
 needs_gpu: false
 touches: [packages/saltline/src/ui/hud-overlays.js, packages/saltline/src/ui/hud-overlays.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T13:31:37Z
+heartbeat: 2026-12-07T13:31:37Z
 attempts: 0
 branch: 
 sha: 
@@ -77,3 +77,6 @@ Build the FolkTown online connection-quality indicator (`V-UI-020`), nearest-onl
 ## Out of scope
 
 - Editing `packages/saltline/src/game/hud.js` (`T-0029`) or GPU 1280×800 / 2560×1600 layout screenshots (`V-UI-019`).
+
+## Notes / handoff
+- 2026-12-07T13:31:37Z ft-worker-2: claimed

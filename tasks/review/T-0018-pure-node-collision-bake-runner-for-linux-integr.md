@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T06:31:29Z
 heartbeat: 2026-12-07T06:59:45Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0018-pure-node-collision-bake-runner
+sha: 1da75190b6baa206731dd36b188a5108014182c3
 created_by: ft-planner
 created_at: 2026-12-07T05:36:53Z
 ---
@@ -63,3 +63,4 @@ Concrete requirements:
 ## Notes / handoff
 - 2026-12-07T06:31:29Z ft-worker-1: claimed
 - 2026-12-07T07:04:25Z ft-worker-1: Verified [cpu] in pure Node on Linux x86_64 (zero Chrome): (1) node tools/net/collision-bake-node.mjs --check builds all 230/230 hotspots (59,125 boxes, 16,627 prisms, 4,569,245 terrain nodes, 5,550,625 nav cells, 1 spawn, 11 arenas), matches committed collision.bin.gz (a8e9df6b...) bit-for-bit on all terrain/nav/spawns/arenas/tags/flags (with <= 1.53e-13 m Darwin-arm64 vs glibc-x86_64 libm rounding on 658 ctx-massing roof angles), and passes all 22,500 probes + walks within 5.40e-13 m (vs 1 mm tolerance); (2) 2-session pure-Node bake into temp dir produces byte-for-byte identical SHA-256 across sessions (tools/net/collision-bake-node.test.ts 3/3 pass); (3) biome check, pnpm -r typecheck, saltline build, and cpu-check (28/28) all pass. Kept strictly within touches (did not touch cpu-check.mjs, collision-bake.mjs, or collision.bin.gz).
+- 2026-12-07T07:04:28Z ft-worker-1: ready for merge: task/T-0018-pure-node-collision-bake-runner @ 1da75190b6baa206731dd36b188a5108014182c3 (Added tools/net/collision-bake-node.mjs and tests for pure-Node Linux collision baking and --check (V-NET-018))

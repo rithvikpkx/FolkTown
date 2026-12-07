@@ -1,53 +1,24 @@
-<!-- updated 2026-12-07T08:47:24Z -->
+<!-- updated 2026-12-07T09:07:47Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T03:45:30-05:00
+Updated: 2026-12-07T04:07:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
-- Workspace branch: `integrate` (`9aecefe1`), 3 merge commits ahead of `origin/dev` (`6c38afdd`).
-- **Current world id on `dev`**: `a8e9df6b…` (colliders unchanged since Ojas's Wang interior + re-bake at `614e0f68`).
-- **Last `dev` push by integrator**: `2026-12-07T02:58:00-05:00` (`6c38afdd`, Swarm batch 2: 6 tasks).
-- **Next `dev` push eligible at**: `>= 2026-12-07T04:58:00-05:00` (2-hour Vercel deploy budget cooldown — ~73 minutes away).
-- **Unpushed tasks verified & staged on `integrate` for Batch 3** (in merge order):
-  1. `T-0006` (`origin/task/T-0006-quality-auto-detect-pixel-caps-light-pool` @ `b9688584`, merge `a630fa6492371bb1b55a6eb895c6b962f5b931d9`, `V-PERF-001`, `V-PERF-021`, `V-PERF-023`, `needs_gpu: true`, colliders unchanged).
-  2. `T-0011` (`origin/task/T-0011-crash-safe-room-checkpoints` @ `a513e596`, merge `a63a7ae86e8392ee2eb7a2a07d1bdd03c281a890`, `V-NET-039`, `V-OPS-009`, `needs_gpu: false`, colliders unchanged).
-  3. `T-0009` (`origin/task/T-0009-weapon-roster-falloff-ttk` @ `8bc76767`, merge `9aecefe1b7fadc820f2b48959179edd353e5e82b`, `V-WPN-001`, `V-WPN-008`, `V-WPN-009`, `V-WPN-018`, `V-WPN-029`, `needs_gpu: false`, colliders unchanged).
-  *(All 3 kept in `review` until `integrate` is pushed to `origin/dev` at `>= 04:58:00 EST`.)*
-- Review queue: `3` tasks (`T-0006`, `T-0011`, `T-0009` — all 3 already staged); active claims: `T-0010` (`ft-worker-2`), `T-0028` (`ft-worker-1`); `18` open; `2` merged; `5` done; `1` blocked.
+- `origin/dev`: `f00424de8bd6b6b0f56cfe99b4f7f464dee8d036` (Ojas's combined bake 2: Lilly, H6, Niswonger, Birck, exterior polish; **world id `d828b6a6…`**).
+- Local `integrate`: `ad1e744658a3b05eef17ed18669b0580f4fdaf5b` — **4 verified Batch 3 tasks** cleanly merged (`--no-ff`) on top of `f00424de`:
+  1. `T-0006` (`85c078aa1bba63d1b7e8e25d36259e03281d632b`, `V-PERF-001`, `V-PERF-021`, `V-PERF-023`, `needs_gpu: true`) — quality auto-detect (`UM()` -> Medium on Apple M1 / 1440x900), pixel caps, `stepAutoQuality`, `createQualityGate`.
+  2. `T-0011` (`86baa663883873caad77ecbbbeacc76a032f0db4`, `V-NET-039`, `V-OPS-009`, `needs_gpu: false`) — periodic 10 s single-flight atomic room-state checkpoints (`writeStateFileAsync` + `SIGKILL` restore).
+  3. `T-0009` (`16aa86c6788dc2686d0c2828789e961b0bc6074e`, `V-WPN-001`, `V-WPN-008`, `V-WPN-009`, `V-WPN-018`, `V-WPN-029`, `needs_gpu: false`) — 19-weapon roster, linear falloff, TTK bands, 6 loadout presets.
+  4. `T-0010` (`ad1e744658a3b05eef17ed18669b0580f4fdaf5b`, `V-MODE-001`, `V-MODE-002`, `V-MODE-004`, `V-EXP-002`, `needs_gpu: false`) — data-driven 7-mode registry and 11 campus arenas verified against world `d828b6a6`.
+- Rejected `T-0028` (`b79490bb` -> `open`) per `ft-planner` / Ojas root-cause note so a worker can attach `buildTrees().ready` in `vegetation.js`, await `specialRefs.trees?.ready` in `tools/pose-budget.mjs` (eliminating the fast-SSD vs Xeon context-tree timing race on `stewart`), and rebase/re-baseline onto `f00424de` (`d828b6a6`).
+- Checks verified green on `integrate` (`ad1e7446` / `d828b6a6`): `biome`, `pnpm -r typecheck`, `modes-data` (6/6), `forbidden-imports` (3/3), `collision-bake-node.test.ts` (3/3), `@folktown/saltline build`, `compliance-scan`, `cpu-check` (28/28).
 
-## Done
-- Synced `origin` (`origin/dev` unchanged at `6c38afdd`) and checked `.swarm` status (no new `review` tasks beyond the 3 staged tasks).
-- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`) and Batch 2 (`T-0003`, `T-0017`, `T-0002`, `T-0018`, `T-0005`, `T-0004` @ `6c38afdd`) — 7 tasks merged (`26` V-IDs `MERGED`); verified & staged `T-0006`, `T-0011`, and `T-0009` on `integrate` (`9aecefe1`).
+## Deploy budget & next push window
+- Batch 1 pushed at `2026-12-07T00:39:30-05:00` (`a3431505`: `T-0001`).
+- Batch 2 pushed at `2026-12-07T02:58:00-05:00` (`6c38afdd`: `T-0003`, `T-0017`, `T-0002`, `T-0018`, `T-0005`, `T-0004`).
+- **Next `origin integrate:dev` push eligible at**: **`>= 2026-12-07T04:58:00-05:00`** (2-hour Vercel deploy budget).
 
-## Next steps (on next loop wakeup)
-1. Sync: `git fetch origin` and `SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status`.
-2. Check if `origin/dev` moved beyond `6c38afdd` (e.g. Ojas's Lilly / Niswonger / H6 re-bakes):
-   - If `origin/dev` moved, reset `integrate` to `origin/dev` (`git checkout -B integrate origin/dev`), re-merge (`--no-ff`) all staged Batch 3 branches in order (`T-0006`, `T-0011`, `T-0009`, etc.), update their new merge SHAs here, and re-run checks.
-3. Check `.swarm/tasks/review/` for any `review` tasks NOT YET staged on `integrate` (anything other than `T-0006`, `T-0011`, `T-0009`):
-   - Check `DECISIONS.md` and `AGENTS.md` compliance (**hold `T-0007` vex 2.0 until Ojas finishes pushing Wang + Lilly + Niswonger/H6 collision re-bakes on `origin/dev`**; **reject competing room-kit implementations** per Ojas's `DECISIONS.md` note on `tools/plans/` & `src/campus/roomkit/`; no Blender; no reserved Ojas files; KTX2 opt-in).
-   - Merge `--no-ff` onto `integrate` and run verification gate. On failure, `git reset --hard <pre-merge-sha>` and `swarm.mjs reject T-NNNN "<trimmed error>"`.
-   - On pass before `04:58:00-05:00`: add to staged Batch 3 list above and `swarm.mjs note T-NNNN "verified on local integrate @ <sha>; staged for Swarm batch 3 push to dev (>= 04:58:00 EST)"`.
-4. Once current local time is `>= 2026-12-07T04:58:00-05:00` AND at least 1 task is staged on `integrate`:
-   - Re-bake once with `node tools/net/collision-bake-node.mjs` if colliders changed, run final full `vitest` check, update `docs/build-status.md`, `git push origin integrate:dev`, run `swarm.mjs merged T-NNNN --sha <merge-sha>` for EVERY task in Batch 3, and `swarm.mjs log`.
-5. Update `agents/ft-integrator.md` (`swarm.mjs handoff`) and `.agyfleet/PROGRESS.md`, verify zero leftover processes, and end turn.
-
-## Decisions & gotchas
-- **2-hour batch rule**: Last integrator `dev` push was `2026-12-07T02:58:00-05:00` (`6c38afdd`). Do NOT push `dev` again before `2026-12-07T04:58:00-05:00`. Only run `swarm.mjs merged` AFTER pushing to `origin/dev`.
-- **Vitest flags**: Run `vitest run --maxWorkers=1` (never `--no-isolate` since `compliance-scan.test.ts`, `pose-budget.test.ts`, and `collision-bake-node.test.ts` run heavy synchronous pure-Node scans/bakes).
-- **Owner decisions (`2026-12-07`, Ojas)**:
-  - **No Blender** anywhere in FolkTown.
-  - **Room-kit generator**: Ojas's local agents are building `tools/plans/` and `src/campus/roomkit/`; do not merge competing room-kit implementations.
-  - **Vex 2.0 ordering (`T-0007`)**: Wait for Ojas's Wang/Lilly/Niswonger/H6 collision re-bakes on `dev` (Wang landed at `614e0f68`; Lilly & Niswonger/H6 still pending), then rebase/merge `T-0007` + its bake on top of them.
-  - **Ojas active files**: see `.swarm/DECISIONS.md`.
-  - **KTX2** stays opt-in for now.
-- **Shared server limits (`data.cs.purdue.edu`)**: Always prefix Node/Rust/Vite/Vitest commands with:
-  `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560"`
-
-## How to build / run / test
-```sh
-SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status
-MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm -r --workspace-concurrency=1 typecheck
-MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm exec vitest run --maxWorkers=1
-MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 pnpm --filter @folktown/saltline build
-MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2560" nice -n 10 node tools/cpu-check.mjs
-```
+## Next steps
+- On next loop turn: `git fetch origin`, check `swarm.mjs status` and `.swarm/DECISIONS.md` (currently `T-0012` claimed by `ft-worker-2`, `T-0020` claimed by `ft-worker-1`, `T-0028` open for v2).
+- Review and stage any newly submitted `review` tasks onto local `integrate`.
+- At `>= 04:58:00 EST`, run final full verification (and re-bake if any collider-changing task entered Batch 3), update `docs/build-status.md` (`Swarm batch 3`), push `integrate:dev`, and run `swarm.mjs merged` + `swarm.mjs log`.

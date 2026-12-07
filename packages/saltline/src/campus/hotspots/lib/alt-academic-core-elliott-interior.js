@@ -1,447 +1,1310 @@
-// Elliott Hall of Music: lazy interior (academic-core alt team, interiors phase, 5 Dec 2026).
-// Plan in the hall's local frame (hotspots/elliott.js: x 0..58.6 NW -> SE, z 0..56.4 NE -> SW, the lobby drum on z > 56.4,
-// origin O, yaw TH; the interior kit's toW with the same origin/yaw is elliott.js W()).
-//   Foyer (ring, floor 0.76): terrazzo with brass inlay rings and a star under the rotunda; plaster walls over a walnut
-//     wainscot with a brass cap and picture rail; cove strip under a 5.9 m plaster ceiling with round downlights; twelve
-//     plaster columns with gilt capitals carry the drum; box-office counters at the two ends of the crossover.
-//   Rotunda (drum R 13.5): fluted pilasters, gilt cornice, a shallow coffered half-dome (ribs) to 14.9 with a lit oculus and
-//     an Art Deco lantern; the back of the drum is the flat face of the stage-house box.
-//   Partition (z 55.9..56.4): three 2.4 x 2.6 m doors from the crossover into the back of the house.
-//   House (58 x 44 m): carpeted rear promenade (0.76) over a gently raked orchestra (28 rows, 0.024 m risers, four
-//     aisles), near-black walls with cream fluted pilasters on a walnut wainscot, red EXIT signs, a dark ceiling with
-//     transverse beams and blue lenses, a blue cove; seats in two tones on alternate rows with dark back shells and amber
-//     aisle step lights; a deep balcony (reached by a stair up the west side aisle) over the back third, its fascia bowed 1.8 m
-//     towards the stage. Lighting: dim cool house, a blue wash on the proscenium, a warm-pink stage.
-//   Stage (deck 1.2): proscenium 30 x 12.3 m with a gilt frame, red velour legs and valance, a band set-up (chairs + stands
-//     on arcs, podium), black stage house; stairs from the orchestra at both ends of the apron.
-// References: reference/alt/elliott/interior/elliott-concert-interior.jpg (house, balcony, ceiling), the team notes
-// docs/alt/academic-core/elliott.md (interior section). Colliders come from a dry pass of the same plan (elliott.js).
+// Elliott Hall of Music (ELLT): hero interior, rebuilt from the campus floor plans (academic-core alt team, 7 Dec 2026).
+// Local frame of hotspots/elliott.js: x 0..58.6 NW -> SE, z 0..56.4 NE -> SW (the stage end, under the fly tower), the NE
+// annex on z < 0; the interior kit's toW (origin O, yaw TH) is elliott.js W(). A dry pass in elliott.js makes the colliders,
+// lights and nav eagerly; the meshes are built lazily (interior.build) in time slices.
+//   Entrance: an open porch cut into the annex front under the Hovde bridge connector -> glass vestibule (GH03) -> the
+//     ground lobby GH01 (rose marble walls, cream terrazzo with mauve bands and dark insets, white acoustic tile with two
+//     continuous light lines: photo-based) -> two imperial stair halls in the annex (side flights to a half landing, one
+//     wide central flight on to the first floor) -> the first-floor lobby 1H01 (marble / cream ashlar) and the bridge bay.
+//   House: six passages through the back wall to a rear cross aisle (floor 3.4) over a fan of curved rows raked down to
+//     the front (1.0); aisles, a mix position, a balcony set piece overhead (fascia, tan soffit with light coves, rising
+//     rows: not walkable), dark teal side walls with cream vertical fins over a dark panelled base with exit doors, a dark
+//     ceiling with transverse beams and blue lenses, a curved forestage with stairs, a wide black proscenium and a black
+//     stage house with a band set-up and stage-light beams.
+// Layout, sources and what is photo / plan / inferred: reference/hifi-v2/interiors/elliott/layout-spec.md.
 import { AdditiveBlending, DoubleSide, MeshBasicMaterial } from 'three';
-import { std, fillPoly } from './common.js';
-import { T, cv, ctex, hasDOM } from './g3-southwest-kit.js';
+import { std } from './common.js';
+import { ctex, cv, hasDOM, T } from './g3-southwest-kit.js';
 
 const D2R = Math.PI / 180;
-const DC = [29.1, 66.4];
-const arcP = (r, deg) => [DC[0] + r * Math.sin(deg * D2R), DC[1] + r * Math.cos(deg * D2R)];
-const arc = (r, step = 7.5) => { const p = []; for (let a = -90; a <= 90 + 1e-6; a += step) p.push(arcP(r, a)); return p; };
-const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-
-// elevations (local, module base 0)
+/** elevations and plan constants (local metres, module base 0) */
 export const EI = {
-  FOY: 0.76, FCEIL: 5.9, DRUM: 13.5, CORN: 12.9, DOME: 14.9, OCU: 1.8,
-  HALL0: 0.1, HCEIL: 16.4, STAGE: 1.2, BALC: 6.2,
-  PART: 56.15, DOORS: [17.0, 29.1, 41.2], DOOR_W: 2.4, DOOR_TOP: 3.36,
-  AISLES: [0.7, 19.0, 37.8, 56.1], SEAT_X0: 0.9, SEAT_X1: 57.7, SEAT_Z0: 20, SEAT_Z1: 46.6,
+  GY: 0.05, // ground floors (porch, vestibule, GH01, stair-hall foot)
+  GC: 3.0, // ground ceilings
+  F1: 3.4, // first floor (1H01, bridge bay, upper landings, passages, rear cross aisle)
+  C1: 6.3, // first-floor ceilings
+  LY: 1.715, // stair half landings
+  SC: 7.0, // stair-hall ceilings
+  HF: 1.0, // house front floor
+  SY: 2.1, // stage deck
+  BS: 6.6, // balcony soffit
+  HC: 15.8, // house ceiling
+  XC: 29.3, // house axis (the side walls mirror x' = 58.6 - x)
+  AX: 29.2, // annex axis (vestibule, porch)
+  C: [29.3, 72], // centre of the row arcs
+  ZB: 10.6, // house back wall
+  ZP: 54.2, // proscenium line
+  ZS: 62.0, // stage back wall
+  HALLS: [
+    [15.2, 25.4],
+    [33.0, 43.2],
+  ], // stair halls (x), z -7.0 .. 0.5
+  VX: [26.0, 32.4], // vestibule / porch / bridge bay (x)
+  ZO: -5.2, // vestibule outer doors
+  ZI: 0.25, // vestibule inner doors (in the hall's NE wall)
+  PASS: [8.7, 16.7, 24.7, 33.1, 41.1, 49.1], // house passages (centre x, 2.0 wide)
+  BOOTH: [25.9, 31.7, 11.7],
+  MIX: [24.0, 13.6, 34.6, 17.6],
 };
-// dome soffit height at distance d from the drum axis (quarter-ellipse 12.9 -> 14.9)
-const hD = (d) => EI.CORN + 2 * (1 - Math.min(1, (d / EI.DRUM) ** 2));
-/** hall interior outline (local), for interior boxes */
-export const HALL_POLY = [[0.5, 0.5], [58.1, 0.5], [58.1, 55.9], [49.6, 55.9], [49.6, 56.4], ...arc(20.5).reverse(), [8.6, 56.4], [8.6, 55.9], [0.5, 55.9]];
+const { GY, GC, F1, C1, LY, SC, HF, SY, BS, HC, XC, AX, ZB, ZP, ZS } = EI;
 
-function fluteTexture() {
-  const c = cv(128, 64), g = c.getContext('2d');
-  g.fillStyle = '#e9dfc8'; g.fillRect(0, 0, 128, 64);
-  for (let i = 0; i < 5; i++) {
-    const x = 9 + i * 23, gr = g.createLinearGradient(x, 0, x + 17, 0);
-    gr.addColorStop(0, '#b3a688'); gr.addColorStop(0.35, '#cfc3a6'); gr.addColorStop(0.8, '#f4ecd8'); gr.addColorStop(1, '#ddd2b8');
-    g.fillStyle = gr; g.fillRect(x, 0, 17, 64);
+/** NW side wall of the house (x rises towards the stage); the SE wall mirrors it */
+const SIDE = [
+  [3.1, 10.6],
+  [3.1, 21.7],
+  [3.5, 27.3],
+  [4.3, 32.8],
+  [5.4, 37.3],
+  [6.8, 41.7],
+  [9.4, 47.5],
+  [12.6, 52.9],
+  [13.5, ZP],
+];
+const mir = ([x, z]) => [58.6 - x, z];
+const xL = (z) => {
+  if (z <= SIDE[0][1]) return SIDE[0][0];
+  for (let i = 0; i + 1 < SIDE.length; i++) {
+    const [x0, z0] = SIDE[i],
+      [x1, z1] = SIDE[i + 1];
+    if (z <= z1) return x0 + ((x1 - x0) * (z - z0)) / (z1 - z0);
   }
-  g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(0, 0, 4, 64); g.fillRect(124, 0, 4, 64);
-  return ctex(c);
-}
-function exitTexture() {
-  const c = cv(128, 54), g = c.getContext('2d');
-  g.fillStyle = '#120808'; g.fillRect(0, 0, 128, 54);
-  g.strokeStyle = '#7a1010'; g.lineWidth = 3; g.strokeRect(3, 3, 122, 48);
-  g.fillStyle = '#ff2a1e'; g.font = 'bold 34px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('EXIT', 64, 29);
-  return ctex(c);
-}
-
-function beamTexture() { // stage-light beam: bright at the lamp (canvas top = v 1), fading to nothing, soft edges
-  const c = cv(32, 128), g = c.getContext('2d');
-  const v = g.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, '#ffffff'); v.addColorStop(0.25, '#9a9a9a'); v.addColorStop(1, '#000000');
-  g.fillStyle = v; g.fillRect(0, 0, 32, 128);
-  const h = g.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.3, 'rgba(0,0,0,0)'); h.addColorStop(0.7, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
-  g.fillStyle = h; g.fillRect(0, 0, 32, 128);
-  return ctex(c);
-}
-
-/** interior materials (lazy pass only: textures load on first approach) */
-export function elliottInteriorMats() {
-  const m = (color, roughness = 0.85, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
-  const mapped = (s, t, rx, ry = rx) => { if (t) { s.map = t; t.repeat.set(rx, ry); } return s; };
-  const emi = (color, i) => m(0xffffff, 0.5, { emissive: color, emissiveIntensity: i });
-  const exitT = hasDOM ? exitTexture() : null;
-  const exit = m(exitT ? 0xffffff : 0x3a0806, 0.6, exitT ? { emissive: 0xffffff, emissiveIntensity: 1.4, emissiveMap: exitT } : { emissive: 0xff2010, emissiveIntensity: 0.6 });
-  if (exitT) { exit.map = exitT; exitT.repeat.set(1 / 0.6, 1 / 0.25); }
-  const DIM = { envMapIntensity: 0.35 };
-  const beamT = hasDOM ? beamTexture() : null;
-  const beam = new MeshBasicMaterial({ color: 0x2c4cff, map: beamT, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
-  // (not flagged userData.interior: hifi/index.js would give it the interior env probe, and on a MeshBasicMaterial the
-  // envMap multiplies the colour to black)
-  return {
-    terrazzo: mapped(m(0xf4eee2, 0.4), T('hifi/elliott/terrazzo.jpg'), 0.25),
-    planks: mapped(m(0xb8a690, 0.6), T('hifi/elliott/stage-planks.jpg'), 0.35),
-    velour: mapped(m(0xd8d0d0, 0.95), T('hifi/elliott/velour.jpg'), 0.5),
-    plaster: m(0xeadfc8, 0.92), dome: m(0xe0d0ae, 0.9), panel: m(0x2b1a13, 0.8, DIM), wood: m(0x5a3a26, 0.55),
-    flute: mapped(m(hasDOM ? 0xffffff : 0xe2d6bc, 0.85), hasDOM ? fluteTexture() : null, 1.25, 0.5),
-    black: m(0x0d0d0e, 0.95), prosc: m(0x2a1812, 0.75, { envMapIntensity: 0.25 }), brass: m(0xb88f4c, 0.35, { metalness: 0.7 }), gilt: m(0xcfa95e, 0.45, { metalness: 0.45 }),
-    // polish (6 Dec): the house reads dark like the ref (concert photo): near-black walls/ceiling/beams, two seat tones on
-    // alternate rows, dark seat-back shells, cool blue house cove + ceiling lenses, amber aisle step lights (the warm cove)
-    // (the house's dark surfaces take a fraction of the interior env probe: the lit foyer/stage in the probe greyed them)
-    carpet: m(0x3c1c1b, 0.97, DIM), seat: m(0x7c2228, 0.9, DIM), seatB: m(0x56161b, 0.9, DIM), shell: m(0x1e0b0d, 0.9, DIM), frame: m(0x120708, 0.95, DIM), riser: m(0x261a19, 0.9, DIM), ceil: m(0x141316, 0.92), beam: m(0x24201e, 0.88),
-    light: emi(0xffe2b8, 2.2), cove: emi(0xffc47a, 1.6), coveH: emi(0x6a8cff, 0.9), blueLT: emi(0x6f9bff, 2.6), oculus: emi(0xffdcaa, 1.5), exit, beamB: beam,
-    inlay: m(0xc09450, 0.35, { metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-  };
-}
+  return SIDE[SIDE.length - 1][0];
+};
+const xR = (z) => 58.6 - xL(z);
+/** house floor: flat rear cross aisle, a rake of straight contours (a function of z only), flat front */
+const yR = (z) => (z <= 12.2 ? F1 : z >= 48.5 ? HF : HF + 2.4 * ((48.5 - z) / 36.3) ** 1.25);
+const rect = (x0, z0, x1, z1) => [
+  [Math.min(x0, x1), Math.min(z0, z1)],
+  [Math.max(x0, x1), Math.min(z0, z1)],
+  [Math.max(x0, x1), Math.max(z0, z1)],
+  [Math.min(x0, x1), Math.max(z0, z1)],
+];
+/** house + stage outline (local), for camera boxes */
+export const HALL_POLY = [
+  [3.1, 7.9],
+  ...SIDE,
+  [13.7, ZP],
+  [13.7, ZS],
+  [44.9, ZS],
+  [44.9, ZP],
+  ...SIDE.map(mir).reverse(),
+  [55.5, 7.9],
+];
+/** walkable rooms for elliott.js' camera boxes: [local polygon, y0, y1] */
+export const ELLIOTT_ROOMS = [
+  [HALL_POLY, -0.5, 17],
+  [rect(3.1, 0.5, 55.5, 10.6), -0.5, 7],
+  [rect(EI.HALLS[0][0], -7.0, EI.HALLS[0][1], 0.5), -0.5, 7.3],
+  [rect(EI.HALLS[1][0], -7.0, EI.HALLS[1][1], 0.5), -0.5, 7.3],
+  [rect(EI.VX[0], -7.0, EI.VX[1], 0.5), -0.5, 6.6],
+];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const rng = (seed) => {
+  let s = seed;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+};
 
+// ---------------------------------------------------------------------------------------------------------------------------
+// canvases (metric uvs: each tiles once per PER metres)
+const PER = { tile: 0.61 };
+function tileCanvas() {
+  // 12 in acoustic tiles, 2 x 2 per period: white, pinhole fissures, hairline joints (the GH01 photo)
+  const N = 256,
+    c = cv(N, N),
+    g = c.getContext('2d'),
+    r = rng(29),
+    h = N / 2;
+  g.fillStyle = '#eceae4';
+  g.fillRect(0, 0, N, N);
+  for (const [st, n] of [
+    ['rgba(120,116,108,0.28)', 1400],
+    ['rgba(255,255,255,0.5)', 700],
+  ]) {
+    g.fillStyle = st;
+    g.beginPath();
+    for (let k = 0; k < n; k++) g.rect(r() * N, r() * N, 1 + r() * 2, 1 + r() * 1.5);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(90,86,78,0.4)';
+  for (const p of [0, h]) {
+    g.fillRect(p, 0, 1, N);
+    g.fillRect(0, p, N, 1);
+  }
+  return c;
+}
+function beamCanvas() {
+  // stage-light beam: bright at the lamp (canvas top = v 1), fading to nothing, soft edges
+  const c = cv(32, 128),
+    g = c.getContext('2d');
+  const v = g.createLinearGradient(0, 0, 0, 128);
+  v.addColorStop(0, '#ffffff');
+  v.addColorStop(0.25, '#9a9a9a');
+  v.addColorStop(1, '#000000');
+  g.fillStyle = v;
+  g.fillRect(0, 0, 32, 128);
+  const hz = g.createLinearGradient(0, 0, 32, 0);
+  hz.addColorStop(0, 'rgba(0,0,0,1)');
+  hz.addColorStop(0.3, 'rgba(0,0,0,0)');
+  hz.addColorStop(0.7, 'rgba(0,0,0,0)');
+  hz.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = hz;
+  g.fillRect(0, 0, 32, 128);
+  return c;
+}
+
+// sign / poster atlas (512 x 256)
+const AW = 512,
+  AH = 256;
+export const ELLIOTT_ATLAS = {
+  exit: [0, 0, 128, 48],
+  orch: [0, 48, 256, 48],
+  balc: [256, 48, 256, 48],
+  posters: Array.from({ length: 4 }, (_, i) => [i * 128, 96, 128, 160]),
+};
+function atlasSteps() {
+  const c = cv(AW, AH),
+    g = c.getContext('2d');
+  g.fillStyle = '#16120f';
+  g.fillRect(0, 0, AW, AH);
+  // the first fillText in a font loads it (~4 ms each): one step per font on a scratch canvas first
+  const steps = ['bold 18px sans-serif', 'bold 24px serif', 'italic 15px serif'].map((f) => () => {
+    const p = cv(8, 8).getContext('2d');
+    p.font = f;
+    p.fillText('Ag', 0, 6);
+  });
+  // EXIT (red on black)
+  steps.push(() => {
+    const [x, y, w, h] = ELLIOTT_ATLAS.exit;
+    g.fillStyle = '#120808';
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = '#7a1010';
+    g.lineWidth = 3;
+    g.strokeRect(x + 3, y + 3, w - 6, h - 6);
+    g.fillStyle = '#ff2a1e';
+    g.font = 'bold 18px sans-serif';
+    g.save();
+    g.translate(x + w / 2, y + 34);
+    g.scale(1.9, 1.6);
+    g.textAlign = 'center';
+    g.fillText('EXIT', 0, 0);
+    g.restore();
+    g.textAlign = 'left';
+  });
+  // the lobby's hanging lit direction signs: white panel, black letters, an arrow
+  steps.push(() => {
+    for (const [k, t, dir] of [
+      ['orch', 'ORCHESTRA', 1],
+      ['balc', 'BALCONY', -1],
+    ]) {
+      const [x, y, w, h] = ELLIOTT_ATLAS[k];
+      g.fillStyle = '#f4f2ea';
+      g.fillRect(x + 2, y + 2, w - 4, h - 4);
+      g.fillStyle = '#1a1a1a';
+      g.font = 'bold 18px sans-serif';
+      g.save();
+      g.translate(x + w / 2 - 14 * dir, y + 33);
+      g.scale(1.45, 1.45);
+      g.textAlign = 'center';
+      g.fillText(t, 0, 0);
+      g.restore();
+      g.textAlign = 'left';
+      const ax = dir > 0 ? x + w - 40 : x + 40;
+      g.beginPath();
+      g.moveTo(ax + dir * 22, y + 24);
+      g.lineTo(ax, y + 10);
+      g.lineTo(ax, y + 18);
+      g.lineTo(ax - dir * 16, y + 18);
+      g.lineTo(ax - dir * 16, y + 30);
+      g.lineTo(ax, y + 30);
+      g.lineTo(ax, y + 38);
+      g.closePath();
+      g.fill();
+    }
+  });
+  // event posters for the lobby's end wall (generic programme titles)
+  const PO = [
+    ['#1d2a44', '#e8c46a', 'PURDUE', 'BANDS', 'Fall Concert'],
+    ['#6a1f24', '#f2e6cf', 'CONVO', 'CATIONS', '2026-27 Season'],
+    ['#24372b', '#d8e6c8', 'GLEE', 'CLUB', 'Holiday Show'],
+    ['#2c2c2c', '#ff9a3c', 'JAZZ', 'NIGHT', 'Big Band'],
+  ];
+  for (let i = 0; i < 4; i++)
+    steps.push(() => {
+      const [x, y, w, h] = ELLIOTT_ATLAS.posters[i],
+        [bg, fg, a, b, s] = PO[i],
+        r = rng(90 + i);
+      g.fillStyle = '#d8d2c4';
+      g.fillRect(x, y, w, h);
+      g.fillStyle = bg;
+      g.fillRect(x + 6, y + 6, w - 12, h - 12);
+      g.fillStyle = fg;
+      for (let k = 0; k < 6; k++) {
+        g.globalAlpha = 0.18 + r() * 0.2;
+        g.beginPath();
+        g.arc(x + 20 + r() * (w - 40), y + 30 + r() * 60, 6 + r() * 18, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      g.font = 'bold 24px serif';
+      g.textAlign = 'center';
+      g.fillText(a, x + w / 2, y + 108);
+      g.fillText(b, x + w / 2, y + 132);
+      g.font = 'italic 15px serif';
+      g.fillText(s, x + w / 2, y + 150);
+      g.textAlign = 'left';
+    });
+  return { c, steps };
+}
+
+// staged painters ({ c, steps }): interior.warm paints one step per item (elliottWarm), the material's first read finishes
+// the rest
+const staged = {};
+const stage = (k, mk) => {
+  staged[k] ??= mk();
+  return staged[k];
+};
+const finish = (k, mk) => () => {
+  const s = stage(k, mk);
+  while (s.steps.length) s.steps.shift()();
+  return s.c;
+};
+const STAGED = [['atlas', atlasSteps, 9]];
+/** interior.warm items ahead of the materials: one painter step each (<= ~3 ms), in order */
+export function elliottWarm() {
+  if (!hasDOM) return [];
+  const out = [];
+  for (const [k, mk, n] of STAGED)
+    for (let i = 0; i < n; i++)
+      out.push(() => {
+        stage(k, mk).steps.shift()?.();
+      });
+  return out;
+}
+const cache = {};
+const tex = (k, mk) => {
+  if (!cache[k]) {
+    cache[k] = ctex(mk());
+    if (PER[k]) cache[k].repeat.set(1 / PER[k], 1 / PER[k]);
+  }
+  return cache[k];
+};
+const lazyMats = (defs) => {
+  const o = {},
+    c = {};
+  for (const k of Object.keys(defs)) Object.defineProperty(o, k, { enumerable: true, get: () => (c[k] ??= defs[k]()) });
+  return o;
+};
+
+/** interior materials (lazy: each property builds its material, and its texture, on first read: interior.warm) */
+export function elliottInteriorMats() {
+  const m = (color, roughness = 0.85, o = {}) => {
+    const s = std({ color, roughness, ...o });
+    s.userData.interior = true;
+    s.userData.lampLit = true;
+    return s;
+  };
+  const emi = (color, i) => m(0xffffff, 0.5, { emissive: color, emissiveIntensity: i });
+  const img = (url, rep, color, rough, o = {}) => {
+    const t = hasDOM ? T(url) : null;
+    const s = m(color, rough, o);
+    if (t) {
+      s.map = t;
+      t.repeat.set(rep, rep);
+    }
+    return s;
+  };
+  const DIM = { envMapIntensity: 0.35 };
+  return lazyMats({
+    // lobbies (photo: rose-brown marble with horizontal veining, cream terrazzo, white tile)
+    marble: () => img('hifi/univ/marble.jpg', 1 / 1.8, 0xc49a8a, 0.3, { envMapIntensity: 0.6 }),
+    ashlar: () => img('hifi/univ/marble.jpg', 1 / 1.8, 0xe6dcc6, 0.6),
+    terrazzo: () => img('hifi/elliott/terrazzo.jpg', 0.25, 0xf6efe0, 0.35, { envMapIntensity: 0.5 }),
+    band: () => m(0x9a6670, 0.35, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    inset: () => m(0x4a4a4c, 0.4, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    tile: () => {
+      const t = hasDOM ? tex('tile', tileCanvas) : null;
+      const s = m(t ? 0xffffff : 0xeceae4, 0.95, { emissive: 0xfff6ea, emissiveIntensity: 0.08, envMapIntensity: 0.1 });
+      if (t) s.map = t;
+      return s;
+    },
+    plaster: () => m(0xe9e1cf, 0.9),
+    light: () => emi(0xfff4e2, 1.8),
+    bronze: () => m(0x6b5234, 0.35, { metalness: 0.7 }),
+    glass: () => m(0x9fb4b8, 0.08, { transparent: true, opacity: 0.28, metalness: 0.2, envMapIntensity: 1.0, depthWrite: false }),
+    tint: () => m(0x1e2a30, 0.1, { metalness: 0.4, envMapIntensity: 0.9 }),
+    wood: () => m(0x6a4228, 0.55),
+    // house (photos: dark teal upper walls with cream fins, dark panelled base, red seats, tan under-balcony soffit)
+    panel: () => m(0x2a2524, 0.8, DIM),
+    wallD: () => m(0x23383a, 0.85, DIM),
+    fin: () => m(0xd9cfb6, 0.8),
+    ceil: () => m(0x161517, 0.92),
+    beam: () => m(0x2a2522, 0.88),
+    soffit: () => m(0xb89a74, 0.9, { emissive: 0xffe2b8, emissiveIntensity: 0.05 }),
+    carpet: () => m(0x3a2224, 0.97, DIM),
+    seat: () => m(0x7a2228, 0.9, DIM),
+    shell: () => m(0x4a1418, 0.85, DIM),
+    black: () => m(0x0c0c0d, 0.95),
+    prosc: () => m(0x151314, 0.8, { envMapIntensity: 0.25 }),
+    planks: () => img('hifi/elliott/stage-planks.jpg', 0.35, 0xb8a690, 0.6),
+    cove: () => emi(0xffd49a, 1.6),
+    blueLT: () => emi(0x6f9bff, 2.6),
+    atlas: () => {
+      const t = hasDOM ? tex('atlas', finish('atlas', atlasSteps)) : null;
+      const s = m(t ? 0xffffff : 0x2a2e34, 0.6, t ? { emissive: 0xffffff, emissiveIntensity: 0.55, emissiveMap: t } : {});
+      if (t) s.map = t;
+      return s;
+    },
+    // (not flagged userData.interior: hifi/index.js would give it the interior env probe, and on a MeshBasicMaterial the
+    // envMap multiplies the colour to black)
+    beamB: () =>
+      new MeshBasicMaterial({
+        color: 0x8fa6ff,
+        map: hasDOM ? tex('beam', beamCanvas) : null,
+        transparent: true,
+        opacity: 0.4,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        side: DoubleSide,
+        fog: false,
+      }),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 /**
  * The whole interior on kit K (createInterior with origin O, yaw TH, base 0). dry: colliders, lights, nav only (the eager
- * pass in elliott.js); otherwise geometry only (the lazy build). Deterministic: both passes walk the same plan.
+ * pass in elliott.js); otherwise geometry only (the lazy build). Deterministic: both passes walk the same plan. A generator:
+ * it yields between parts and every few rows (run it with interior-kit runPlan).
  */
-export function* elliottPlan(K, dry = false) { // world: a generator (yields between sections; run it with interior-kit runPlan)
+export function* elliottPlan(K, dry = false) {
   const B = (k) => K.buf(k);
-  const Q = (Bf, a, b, c, d, n, uvs) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.q(a, b, c, d, 1, 1, uvs); else Bf.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]); };
-  const Tn = (Bf, a, b, c, n) => { const ua = [a[0], a[2]], ub = [b[0], b[2]], uc = [c[0], c[2]]; if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.tri(a, b, c, ua, ub, uc); else Bf.tri(a, c, b, ua, uc, ub); };
-  /** vertical quad p -> q (local [x,z]) from y0 to y1 facing n [nx,nz]; metre uvs */
-  const Vq = (Bf, p, q, y0, y1, n, u0 = 0) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); Q(Bf, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], [n[0], 0, n[1]], [[u0, y0], [u0 + L, y0], [u0 + L, y1], [u0, y1]]); };
-  /** horizontal quad over four [x,z] points at y facing up (1) or down (-1) */
-  const Hq = (Bf, a, b, c, d, y, up) => Q(Bf, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], [0, up, 0], [a, b, c, d]);
-  const bx = (Bf, x0, y0, z0, x1, y1, z1) => K.box(Bf, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
-  /** flat disc at y facing up (1) / down (-1) */
-  const disc = (Bf, x, z, y, r, seg = 10, up = -1) => { for (let i = 0; i < seg; i++) { const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2; Tn(Bf, [x, y, z], [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r], [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r], [0, up, 0]); } };
-  /** flat ring r0..r1 about DC at y facing up/down, deg range a0..a1 */
-  const ring = (Bf, r0, r1, y, a0, a1, step, up) => { for (let a = a0; a < a1 - 1e-6; a += step) { const b = Math.min(a1, a + step); Hq(Bf, arcP(r0, a), arcP(r0, b), arcP(r1, b), arcP(r1, a), y, up); } };
-  const inward = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let n = [-t[1], t[0]]; if (n[0] * (DC[0] - m[0]) + n[1] * (DC[1] - m[1]) < 0) n = [-n[0], -n[1]]; return n; };
-  const off = (p, n, d) => [p[0] + n[0] * d, p[1] + n[1] * d];
-  const PL = B('plaster'), WD = B('wood'), BR = B('brass'), GL = B('gilt'), LT = B('light');
-  const F = EI.FOY, FC = EI.FCEIL;
-
-  // ======================= foyer =======================
-  const D20 = [[8.6, 56.4], ...arc(20.5), [49.6, 56.4]];
-  if (!dry) fillPoly(B('terrazzo'), D20, F, 1);
-  K.collide(D20, -0.3, F, { noNav: true, noProxy: true });
-  if (!dry) { // brass inlay: two rings and an eight-point star under the rotunda
-    const IN = B('inlay');
-    for (const r of [4, 7.5]) ring(IN, r - 0.04, r + 0.04, F + 0.003, -180, 180, 7.5, 1);
-    const star = []; for (let i = 0; i < 16; i++) { const a = i * 22.5; star.push(arcP(i % 2 ? 1.5 : 3.5, a)); }
-    fillPoly(IN, star, F + 0.004, 1);
-  }
-  yield;
-  // threshold through the frontispiece (the exterior steps' landing is at 0.76) + plaster jambs and head
-  bx(B('terrazzo'), 28.1, F - 0.2, 86.8, 30.1, F + 0.005, 87.95);
-  K.collide(rect(28.1, 86.8, 30.1, 87.95), -0.3, F + 0.005, { noNav: true });
-  Vq(PL, [28.15, 86.83], [28.15, 87.5], F, 2.9, [1, 0]); Vq(PL, [30.05, 86.83], [30.05, 87.5], F, 2.9, [-1, 0]);
-  Hq(PL, [28.15, 86.83], [30.05, 86.83], [30.05, 87.5], [28.15, 87.5], 2.9, -1);
-  yield;
-  // perimeter lining (plaster over a walnut wainscot, brass cap and picture rail, cove light under the ceiling)
-  for (let i = 0; i + 1 < D20.length; i++) {
-    const a = D20[i], b = D20[i + 1], n = inward(a, b);
-    const cuts = [0, 1];
-    if ((a[1] + b[1]) / 2 > 80) for (const x of [28.15, 30.05]) { const t = (x - a[0]) / (b[0] - a[0]); if (t > 1e-4 && t < 1 - 1e-4) cuts.push(t); }
-    cuts.sort((p, q) => p - q);
-    for (let k = 0; k + 1 < cuts.length; k++) {
-      const p = [a[0] + (b[0] - a[0]) * cuts[k], a[1] + (b[1] - a[1]) * cuts[k]], q = [a[0] + (b[0] - a[0]) * cuts[k + 1], a[1] + (b[1] - a[1]) * cuts[k + 1]];
-      const mx = (p[0] + q[0]) / 2, door = (a[1] + b[1]) / 2 > 80 && mx > 28.15 && mx < 30.05;
-      Vq(PL, p, q, door ? 2.9 : F, FC, n);
-      Vq(BR, off(p, n, 0.02), off(q, n, 0.02), 4.6, 4.66, n);
-      if (door) continue;
-      Vq(WD, off(p, n, 0.03), off(q, n, 0.03), F, 1.95, n);
-      Vq(BR, off(p, n, 0.05), off(q, n, 0.05), 1.93, 2.0, n);
-      Hq(BR, p, q, off(q, n, 0.05), off(p, n, 0.05), 2.0, 1);
-    }
-    K.fixtureStrip(off(a, n, 0.3), off(b, n, 0.3), FC - 0.02, { w: 0.25, mat: 'cove', housing: false });
-  }
-  yield;
-  // box office counters at the two ends of the crossover (walnut, brass tops), dark panels with gilt frames behind
-  K.counter([9.35, 57.6], [9.35, 61.4], { h: F + 1.1, depth: 0.7, mat: 'wood', topMat: 'brass', kickMat: 'black' });
-  K.counter([48.85, 61.4], [48.85, 57.6], { h: F + 1.1, depth: 0.7, mat: 'wood', topMat: 'brass', kickMat: 'black' });
-  for (const [x, s] of [[8.62, 1], [49.58, -1]]) { Vq(B('panel'), [x + s * 0.04, 57.4], [x + s * 0.04, 61.6], 2.1, 3.9, [s, 0]); for (const [z0, z1, y0, y1] of [[57.3, 61.7, 3.9, 4.0], [57.3, 61.7, 2.0, 2.1], [57.3, 57.4, 2.0, 4.0], [61.6, 61.7, 2.0, 4.0]]) bx(GL, Math.min(x, x + s * 0.06), y0, z0, Math.max(x, x + s * 0.06), y1, z1); }
-  yield;
-  // twelve columns on R 13.6 (+ two at the drum's straight sides): brass bases, gilt capitals
-  const cols = [];
-  for (let a = -82.5; a <= 82.5 + 1e-6; a += 15) cols.push(arcP(13.6, a));
-  cols.push([15.5, 63.4], [42.7, 63.4]);
-  for (const [x, z] of cols) {
-    K.column(x, z, { r: 0.45, y0: F, y1: 5.4, mat: 'plaster', seg: 12 });
-    bx(BR, x - 0.5, F, z - 0.5, x + 0.5, F + 0.25, z + 0.5);
-    bx(GL, x - 0.55, 5.1, z - 0.55, x + 0.55, 5.4, z + 0.55);
-  }
-  yield;
-  // 5.9 m ceiling: crossover, the two ends, the annulus round the drum; round downlights
-  Hq(PL, [8.6, 56.4], [49.6, 56.4], [49.6, 62.4], [8.6, 62.4], FC, -1);
-  Hq(PL, [8.6, 62.4], [15.6, 62.4], [15.6, 66.4], [8.6, 66.4], FC, -1);
-  Hq(PL, [42.6, 62.4], [49.6, 62.4], [49.6, 66.4], [42.6, 66.4], FC, -1);
-  ring(PL, EI.DRUM, 20.5, FC, -90, 90, 7.5, -1);
-  if (!dry) {
-    for (let a = -82.5; a <= 82.5 + 1e-6; a += 15) { const p = arcP(17, a); disc(LT, p[0], p[1], FC - 0.015, 0.2, 8); }
-    for (let x = 11; x <= 47 + 1e-6; x += 4) disc(LT, x, 59.4, FC - 0.015, 0.2, 8);
-    for (let a = -75; a <= 75 + 1e-6; a += 30) { const p = arcP(17, a); K.lightPool(p[0], p[1], 2.6, { y: F + 0.012, color: 0xffe0b8, intensity: 0.22 }); }
-    for (const x of [13, 21, 29.1, 37.2, 45.2]) K.lightPool(x, 59.4, 2.4, { y: F + 0.012, color: 0xffe0b8, intensity: 0.2 });
-    K.lightPool(DC[0], DC[1] + 1, 5.5, { y: F + 0.013, color: 0xffd8a8, intensity: 0.28 });
-  }
-
-  yield;
-  // ======================= rotunda =======================
-  { // drum lining R 13.5 from the fascia (5.4) to the cornice; straight sides x 15.6 / 42.6
-    for (let a = -90; a < 90 - 1e-6; a += 6) { const p = arcP(EI.DRUM, a), q = arcP(EI.DRUM, a + 6); Vq(PL, p, q, 5.4, EI.CORN, inward(p, q)); }
-    Vq(PL, [15.6, 62.4], [15.6, 66.4], 5.4, EI.CORN, [1, 0]); Vq(PL, [42.6, 62.4], [42.6, 66.4], 5.4, EI.CORN, [-1, 0]);
-    const FL = B('flute');
-    for (let a = -84; a <= 84 + 1e-6; a += 12) {
-      const p = arcP(13.3, a), ry = a * D2R;
-      K.box(FL, p[0], (6.4 + 12.2) / 2, p[1], 0.8, 5.8, 0.2, ry);
-      K.box(PL, p[0], 6.15, p[1], 1.0, 0.5, 0.3, ry);
-      K.box(GL, p[0], 12.3, p[1], 1.0, 0.2, 0.32, ry);
-    }
-    for (let a = -90; a < 90 - 1e-6; a += 6) { // cornice: inner face, soffit, gilt line
-      const p = arcP(13.2, a), q = arcP(13.2, a + 6), n = inward(p, q);
-      Vq(PL, p, q, 12.4, EI.CORN, n);
-      Hq(PL, p, q, arcP(EI.DRUM, a + 6), arcP(EI.DRUM, a), 12.4, -1);
-      Vq(GL, off(p, n, 0.02), off(q, n, 0.02), 12.4, 12.46, n);
-    }
-    // back of the drum (the stage-house box face): plaster, 1.5 m strips up to the dome soffit
-    for (let x = 15.6; x < 42.6 - 1e-6; x += 1.5) { const x1 = Math.min(42.6, x + 1.5); Q(PL, [x, 5.4, 62.43], [x1, 5.4, 62.43], [x1, hD(Math.abs(x1 - DC[0])), 62.43], [x, hD(Math.abs(x - DC[0])), 62.43], [0, 0, 1]); }
-    // half-dome soffit (quarter-ellipse) + the barrel between z 62.4 and the drum centre line
-    const DM = B('dome'), RR = [EI.DRUM, 11.5, 9.5, 7.5, 5.5, 3.6, EI.OCU];
-    for (let i = 0; i + 1 < RR.length; i++) {
-      const r0 = RR[i], r1 = RR[i + 1], y0 = hD(r0), y1 = hD(r1);
-      for (let a = -90; a < 90 - 1e-6; a += 6) {
-        const p0 = arcP(r0, a), p1 = arcP(r0, a + 6), q1 = arcP(r1, a + 6), q0 = arcP(r1, a);
-        Q(DM, [p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [q1[0], y1, q1[1]], [q0[0], y1, q0[1]], [0, -1, 0]);
-      }
-      for (const s of [-1, 1]) { const xa = DC[0] + s * r0, xb = DC[0] + s * r1; Q(DM, [xa, y0, 62.4], [xa, y0, DC[1]], [xb, y1, DC[1]], [xb, y1, 62.4], [0, -1, 0]); }
-    }
-    { const y = hD(EI.OCU); Hq(DM, [DC[0] - EI.OCU, 62.4], [DC[0] + EI.OCU, 62.4], [DC[0] + EI.OCU, DC[1]], [DC[0] - EI.OCU, DC[1]], y, -1); }
-    disc(B('oculus'), DC[0], DC[1], hD(EI.OCU) - 0.015, EI.OCU, 20);
-    ring(GL, EI.OCU, EI.OCU + 0.2, hD(EI.OCU) - 0.02, -180, 180, 18, -1);
-    const RB = [13.3, 11.5, 9.5, 7.5, 5.5, 3.6, 2.0];
-    for (let a = -84; a <= 84 + 1e-6; a += 12) for (let i = 0; i + 1 < RB.length; i++) { const p = arcP(RB[i], a), q = arcP(RB[i + 1], a); K.beam(GL, [p[0], hD(RB[i]) - 0.06, p[1]], [q[0], hD(RB[i + 1]) - 0.06, q[1]], 0.12); }
-    // Art Deco lantern under the oculus
-    const [cx, cz] = DC;
-    K.beam(GL, [cx, hD(EI.OCU) - 0.02, cz], [cx, 9.5, cz], 0.04);
-    for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2; Vq(LT, [cx + Math.sin(a0) * 0.9, cz + Math.cos(a0) * 0.9], [cx + Math.sin(a1) * 0.9, cz + Math.cos(a1) * 0.9], 8.7, 9.5, [Math.sin((a0 + a1) / 2), Math.cos((a0 + a1) / 2)]); }
-    disc(LT, cx, cz, 8.7, 0.9, 8, -1);
-    disc(GL, cx, cz, 9.5, 1.0, 8, 1); disc(GL, cx, cz, 9.49, 1.0, 8, -1);
-    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; K.box(GL, cx + Math.sin(a) * 0.93, 9.05, cz + Math.cos(a) * 0.93, 0.05, 1.1, 0.22, a); }
-    K.box(GL, cx, 8.62, cz, 0.5, 0.16, 0.5);
-  }
-
-  yield;
-  // ======================= partition (crossover | house) =======================
-  const DW = EI.DOOR_W, DT = EI.DOOR_TOP, DX = EI.DOORS.map((x) => [x - DW / 2, x + DW / 2]);
-  K.wallWithOpenings([8.6, EI.PART], [49.6, EI.PART], { y0: F, y1: 6.4, thick: 0.5, mat: 'wood', revealMat: 'brass', doors: EI.DOORS.map((x) => ({ u: x - 8.6, width: DW, y1: DT })) });
-  for (const [x0, x1] of DX) { bx(B('terrazzo'), x0, F - 0.1, 55.9, x1, F + 0.003, 56.4); K.collide(rect(x0, 55.9, x1, 56.4), -0.3, F + 0.003, { noNav: true }); }
-  { // crossover face (z 56.5): plaster over wainscot, gilt architraves, brass returns
-    const xs = [8.6, ...DX.flat(), 49.6];
-    for (let i = 0; i + 1 < xs.length; i++) {
-      const door = i % 2 === 1, p = [xs[i], 56.5], q = [xs[i + 1], 56.5];
-      Vq(PL, p, q, door ? DT : F, FC, [0, 1]);
-      if (!door) { Vq(WD, [xs[i], 56.53], [xs[i + 1], 56.53], F, 1.95, [0, 1]); bx(BR, xs[i], 1.93, 56.5, xs[i + 1], 2.0, 56.55); }
-    }
-    Vq(BR, [8.6, 56.52], [49.6, 56.52], 4.6, 4.66, [0, 1]);
-    for (const [x0, x1] of DX) {
-      Vq(BR, [x0, 56.4], [x0, 56.5], F, DT, [1, 0]); Vq(BR, [x1, 56.4], [x1, 56.5], F, DT, [-1, 0]);
-      Hq(BR, [x0, 56.4], [x1, 56.4], [x1, 56.5], [x0, 56.5], DT, -1);
-      bx(GL, x0 - 0.15, F, 56.5, x0, DT + 0.15, 56.56); bx(GL, x1, F, 56.5, x1 + 0.15, DT + 0.15, 56.56); bx(GL, x0 - 0.15, DT, 56.5, x1 + 0.15, DT + 0.15, 56.56);
-    }
-  }
-  { // house face of the back wall (z 55.89): dark panel; EXIT signs over the doors
-    const PN = B('panel');
-    Vq(PN, [0.5, 55.89], [8.6, 55.89], F, EI.HCEIL, [0, -1]); Vq(PN, [49.6, 55.89], [58.1, 55.89], F, EI.HCEIL, [0, -1]);
-    Vq(PN, [8.6, 55.89], [49.6, 55.89], 6.4, EI.HCEIL, [0, -1]);
-    for (const x of EI.DOORS) K.box(B('exit'), x, DT + 0.3, 55.84, 0.6, 0.25, 0.08, Math.PI);
-  }
-
-  yield;
-  // ======================= house =======================
-  const H0 = EI.HALL0, HC = EI.HCEIL;
-  K.slab({ x0: 0.5, z0: EI.SEAT_Z1, x1: 58.1, z1: 55.9 }, F, { thick: 0.02, mat: 'carpet' }); // rear promenade
-  K.slab({ x0: 0.5, z0: 12.3, x1: 58.1, z1: 21 }, H0, { thick: 0.02, mat: 'carpet' }); // orchestra front (pit rail line)
-  /**
-   * Row definition over a lite seatRows block (geometry only, no colliders; mirrors seatRows' run/seat layout): a dark
-   * shell behind every run's backs (the rear view reads as rows, not one red field), the alternate rows' seat tops in the
-   * second tone, and an amber step light at both ends of every run (the aisle edges).
-   */
-  const rowDefs = (A, o) => {
-    const span = A.x1 - A.x0, aw = o.aisle, pitch = o.pitch, hw = (pitch - 0.06) / 2, SB = B('seatB'), SH = B('shell'), SL = B('cove');
-    const ais = o.aisles.map((c) => [c - aw / 2, c + aw / 2]).sort((a, b) => a[0] - b[0]);
-    const runs = []; let at = 0;
-    for (const [a0, a1] of ais) { if (a0 - at > pitch) runs.push([at, a0]); at = Math.max(at, a1); }
-    if (span - at > pitch) runs.push([at, span]);
-    for (let i = 0; i < o.rows; i++) {
-      const top = o.y0 + i * o.rise, zs = A.z0 + i * o.tread + o.tread * 0.55;
-      for (const [s0, s1] of runs) {
-        const n = Math.floor((s1 - s0) / pitch), xa = A.x0 + s0 + (s1 - s0 - n * pitch) / 2, xb = xa + n * pitch;
-        Vq(B('frame'), [xa, zs + 0.283], [xb, zs + 0.283], top + 0.46, top + 1.1, [0, 1]); // dark gaps between the shells
-        for (let k = 0; k < n; k++) {
-          const x = xa + (k + 0.5) * pitch, sw = hw - 0.02;
-          Vq(SH, [x - sw, zs + 0.29], [x + sw, zs + 0.29], top + 0.46, top + 1.1, [0, 1]);
-          Hq(SH, [x - sw, zs + 0.29], [x + sw, zs + 0.29], [x + sw, zs + 0.2], [x - sw, zs + 0.2], top + 1.1, 1);
-          if (i % 2) Hq(SB, [x - hw, zs - 0.25], [x + hw, zs - 0.25], [x + hw, zs + 0.21], [x - hw, zs + 0.21], top + 0.484, 1);
-        }
-        for (const x of [xa - 0.04, xb + 0.04]) K.box(SL, x, top + 0.14, zs + 0.05, 0.03, 0.05, 0.12);
+  const Q = (k, a, b, c, d, n, uvs) => {
+    if (dry) return;
+    const Bf = B(k);
+    if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.q(a, b, c, d, 1, 1, uvs);
+    else Bf.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]);
+  };
+  /** vertical quad p -> q ([x, z]) from y0 to y1 (or per-end [ya0, yb0] / [ya1, yb1]) facing n ([x, z]); metric uvs */
+  const Vq = (k, p, q, y0, y1, n) => {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]),
+      [a0, b0] = Array.isArray(y0) ? y0 : [y0, y0],
+      [a1, b1] = Array.isArray(y1) ? y1 : [y1, y1];
+    Q(k, [p[0], a0, p[1]], [q[0], b0, q[1]], [q[0], b1, q[1]], [p[0], a1, p[1]], [n[0], 0, n[1]], [
+      [0, a0],
+      [L, b0],
+      [L, b1],
+      [0, a1],
+    ]);
+  };
+  /** horizontal quad over four [x, z] points at y, facing up (1) or down (-1) */
+  const Hq = (k, a, b, c, d, y, up) =>
+    Q(k, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], [0, up, 0], [a, b, c, d]);
+  const Hr = (k, x0, z0, x1, z1, y, up) => Hq(k, [x0, z0], [x1, z0], [x1, z1], [x0, z1], y, up);
+  const bx = (k, x0, y0, z0, x1, y1, z1) => {
+    if (!dry)
+      K.box(B(k), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
+  };
+  const rb = (k, cx, cy, cz, sx, sy, sz, ry = 0) => {
+    if (!dry) K.box(B(k), cx, cy, cz, sx, sy, sz, ry);
+  };
+  const col = (x0, z0, x1, z1, y0, y1, o = {}) => K.collide(rect(x0, z0, x1, z1), y0, y1, o);
+  const floorC = (x0, z0, x1, z1, y) => col(x0, z0, x1, z1, y - 0.3, y, { noNav: true, noProxy: true });
+  const disc = (k, x, z, y, r, seg = 8, up = -1) => {
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2,
+        a1 = ((i + 1) / seg) * Math.PI * 2;
+      const p = [x + Math.sin(a0) * r, y, z + Math.cos(a0) * r],
+        q = [x + Math.sin(a1) * r, y, z + Math.cos(a1) * r];
+      if (!dry) {
+        const Bf = B(k),
+          c = [x, y, z];
+        if (dot(crs(sub(p, c), sub(q, c)), [0, up, 0]) >= 0) Bf.tri(c, p, q, [x, z], [p[0], p[2]], [q[0], q[2]]);
+        else Bf.tri(c, q, p, [x, z], [q[0], q[2]], [p[0], p[2]]);
       }
     }
   };
-  const ORCH = { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
-  if (!dry) {
-    K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { ...ORCH, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' });
-    yield; // world: the seats and the row shells in two slices
-    rowDefs({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1 }, ORCH);
-  } else { // the same tiers, colliders only (seatRows' tier + aisle half-step colliders: walkable 2.4 cm steps)
-    K.seatRows({ x0: EI.SEAT_X0, z0: EI.SEAT_Z0, x1: EI.SEAT_X1, z1: EI.SEAT_Z1 }, { dir: '+z', y0: H0, rise: 0.024, tread: 0.95, rows: 28, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4, lite: true, dividers: 4 });
-  }
-  yield;
-  // side walls: dark panel, walnut wainscot (collider), cream fluted pilasters with gilt capitals, exit doors
-  for (const [xw, s] of [[0.5, 1], [58.1, -1]]) {
-    const n = [s, 0], xi = xw + s * 0.4;
-    Vq(B('panel'), [xw, 12.3], [xw, 55.9], H0, HC, n);
-    bx(WD, Math.min(xw, xi), H0, 12.3, Math.max(xw, xi), 3.2, 55.9);
-    K.collide(rect(Math.min(xw, xi), 12.3, Math.max(xw, xi), 55.9), H0, 3.2);
-    bx(PL, Math.min(xw, xw + s * 0.45), 3.2, 12.3, Math.max(xw, xw + s * 0.45), 3.35, 55.9);
-    for (let k = 0; k < 16; k++) {
-      const z = 13.6 + 2.6 * k;
-      bx(B('flute'), Math.min(xw, xw + s * 0.35), 3.35, z - 0.4, Math.max(xw, xw + s * 0.35), 15.6, z + 0.4);
-      bx(GL, Math.min(xw, xw + s * 0.45), 15.6, z - 0.5, Math.max(xw, xw + s * 0.45), 16.0, z + 0.5);
+  /** convex polygon fill at y (fan from the centroid) */
+  const fan = (k, poly, y, up) => {
+    if (dry) return;
+    const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length,
+      cz = poly.reduce((s, p) => s + p[1], 0) / poly.length,
+      Bf = B(k);
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i],
+        q = poly[(i + 1) % poly.length],
+        a = [cx, y, cz],
+        b = [p[0], y, p[1]],
+        c = [q[0], y, q[1]];
+      if (dot(crs(sub(b, a), sub(c, a)), [0, up, 0]) >= 0) Bf.tri(a, b, c, [cx, cz], p, q);
+      else Bf.tri(a, c, b, [cx, cz], q, p);
     }
-    for (const z of [20, 32, 44]) {
-      if (s > 0 && z === 32) continue; // the balcony stair runs up the west side aisle past this bay
-      const y0 = H0 + Math.max(0, Math.floor((z - EI.SEAT_Z0) / 0.95)) * 0.024, xf = xi + s * 0.02;
-      bx(B('prosc'), Math.min(xi, xf), y0, z - 0.9, Math.max(xi, xf), y0 + 2.4, z + 0.9);
-      bx(GL, Math.min(xi, xf + s * 0.02), y0 + 2.4, z - 1.0, Math.max(xi, xf + s * 0.02), y0 + 2.5, z + 1.0);
-      for (const sz of [-1, 1]) bx(GL, Math.min(xi, xf + s * 0.02), y0, z + sz * 0.95 - 0.05, Math.max(xi, xf + s * 0.02), y0 + 2.5, z + sz * 0.95 + 0.05);
-      bx(BR, Math.min(xf, xf + s * 0.06), y0 + 1.0, z - 0.75, Math.max(xf, xf + s * 0.06), y0 + 1.06, z + 0.75);
-      K.box(B('exit'), xf + s * 0.05, y0 + 2.8, z, 0.6, 0.25, 0.08, s > 0 ? Math.PI / 2 : -Math.PI / 2);
+  };
+  // atlas quad centred at c ([x, y, z]), w x h, facing n ([x, z])
+  const cellUV = ([x, y, cw, ch]) => {
+    const u0 = x / AW,
+      u1 = (x + cw) / AW,
+      v1 = 1 - y / AH,
+      v0 = 1 - (y + ch) / AH;
+    return [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+    ];
+  };
+  const cell = (c, w, h, n, cl) => {
+    const r = [n[1], -n[0]],
+      hw = w / 2,
+      hh = h / 2,
+      P = (a, b) => [c[0] + r[0] * a, c[1] + b, c[2] + r[1] * a];
+    Q('atlas', P(-hw, -hh), P(hw, -hh), P(hw, hh), P(-hw, hh), [n[0], 0, n[1]], cellUV(cl));
+  };
+  const exitSign = (x, y, z, n) => {
+    rb('black', x - n[0] * 0.03, y, z - n[1] * 0.03, Math.abs(n[1]) * 0.66 + 0.06, 0.28, Math.abs(n[0]) * 0.66 + 0.06);
+    cell([x + n[0] * 0.01, y, z + n[1] * 0.01], 0.6, 0.24, n, ELLIOTT_ATLAS.exit);
+  };
+  /** wall runs along an axis line between openings: f(a, b) per solid run; a, b: [x, z]; cuts: [[c0, c1]] along the axis */
+  const runs = (a, b, cuts, f) => {
+    const ax = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? 0 : 1,
+      lo = Math.min(a[ax], b[ax]),
+      hi = Math.max(a[ax], b[ax]),
+      at = (s) => (ax === 0 ? [s, a[1]] : [a[0], s]);
+    let s = lo;
+    for (const [c0, c1] of [...cuts].sort((p, q) => p[0] - q[0])) {
+      if (c0 > s + 0.02) f(at(s), at(Math.min(c0, hi)));
+      s = Math.max(s, c1);
     }
-    K.fixtureStrip([xw + s * 0.6, 12.3], [xw + s * 0.6, 55.9], HC - 0.1, { w: 0.3, mat: 'coveH', housing: false });
-  }
-  yield;
-  // ceiling: near-black, transverse beams, round blue lenses (the ref's blue ceiling spots)
-  Hq(B('ceil'), [0.5, 12.3], [58.1, 12.3], [58.1, 55.9], [0.5, 55.9], HC, -1);
-  for (const z of [16, 24, 32, 40, 48]) bx(B('beam'), 0.5, 15.6, z - 0.3, 58.1, HC, z + 0.3);
-  if (!dry) for (let k = 0; k < 8; k++) for (const z of [20, 28, 36, 44, 52]) disc(B('blueLT'), 4.3 + 7 * k, z, HC - 0.02, 0.32, 10);
+    if (hi > s + 0.02) f(at(s), at(hi));
+  };
+  const WARM = 0xfff1dc;
 
+  // ======================= vestibule GH03 (porch -> GH01) =======================
+  const [vx0, vx1] = EI.VX;
+  {
+    Hr('terrazzo', vx0, EI.ZO, vx1, 0.5, GY, 1);
+    floorC(vx0, -9.7, vx1, 0.5, GY);
+    Hr('tile', vx0, EI.ZO, vx1, 0.0, GC, -1);
+    for (const x of [vx0, vx1]) {
+      const s = x < AX ? 1 : -1;
+      Vq('marble', [x, EI.ZO], [x, 0.0], GY, GC, [s, 0]);
+    }
+    for (let z = -4.2; z < 0; z += 1.6) K.fixtureStrip([vx0 + 1.2, z], [vx1 - 1.2, z], GC, { w: 0.14, mat: 'light', housing: false });
+    if (!dry) K.lightPool(AX, -2.4, 3.2, { y: GY + 0.012, color: WARM, intensity: 0.3, sx: 1.2 });
+    // mauve band and a dark inset square (the GH01 floor family)
+    Hr('band', vx0 + 0.5, EI.ZO + 0.6, vx1 - 0.5, EI.ZO + 0.9, GY + 0.002, 1);
+    Hr('band', vx0 + 0.5, -0.9, vx1 - 0.5, -0.6, GY + 0.002, 1);
+    Hr('inset', AX - 0.6, -3.0, AX + 0.6, -1.8, GY + 0.002, 1);
+    // outer doors (z -5.2): the glass and frames are the shell's (elliott.js); colliders for the closed side leaves
+    col(vx0, EI.ZO - 0.06, AX - 1.6, EI.ZO + 0.06, 0, GC);
+    col(AX + 1.6, EI.ZO - 0.06, vx1, EI.ZO + 0.06, 0, GC);
+    col(AX - 1.6, EI.ZO - 0.06, AX + 1.6, EI.ZO + 0.06, 2.45, GC, { noNav: true });
+    // inner doors (z 0.25): bronze frames, closed side leaves, two open centre leaves, a glass transom
+    const ZI = EI.ZI;
+    for (const x of [vx0, AX - 1.6, AX, AX + 1.6, vx1]) bx('bronze', x - 0.05, GY, ZI - 0.06, x + 0.05, 2.45, ZI + 0.06);
+    bx('bronze', vx0, 2.4, ZI - 0.07, vx1, 2.5, ZI + 0.07);
+    bx('bronze', vx0, GC - 0.06, ZI - 0.07, vx1, GC, ZI + 0.07);
+    for (const [a, b] of [
+      [vx0, AX - 1.6],
+      [AX + 1.6, vx1],
+    ]) {
+      Vq('glass', [a + 0.05, ZI], [b - 0.05, ZI], GY + 0.12, 2.4, [0, 1]);
+      bx('bronze', a + 0.05, GY, ZI - 0.03, b - 0.05, GY + 0.12, ZI + 0.03);
+      bx('bronze', (a + b) / 2 - 0.25, 1.0, ZI - 0.06, (a + b) / 2 + 0.25, 1.04, ZI + 0.06);
+    }
+    Vq('glass', [vx0, ZI], [vx1, ZI], 2.5, GC - 0.06, [0, 1]);
+    for (const [hx, s] of [
+      [AX - 1.6, 1],
+      [AX + 1.6, -1],
+    ]) {
+      // open leaves swung into GH01, against the frame
+      const p = [hx + s * 0.05, ZI + 0.06],
+        q = [hx + s * 0.08, ZI + 1.5];
+      Vq('glass', p, q, GY + 0.12, 2.4, [s, 0]);
+      bx('bronze', Math.min(p[0], q[0]) - 0.03, GY, p[1], Math.max(p[0], q[0]) + 0.03, GY + 0.12, q[1]);
+      bx('bronze', Math.min(p[0], q[0]) - 0.03, 2.36, p[1], Math.max(p[0], q[0]) + 0.03, 2.4, q[1]);
+    }
+    col(vx0, ZI - 0.06, AX - 1.6, ZI + 0.06, 0, GC);
+    col(AX + 1.6, ZI - 0.06, vx1, ZI + 0.06, 0, GC);
+    col(AX - 1.6, ZI - 0.06, AX + 1.6, ZI + 0.06, 2.45, GC, { noNav: true });
+    for (const [hx, s] of [
+      [AX - 1.6, 1],
+      [AX + 1.6, -1],
+    ])
+      col(hx + s * 0.02, ZI + 0.06, hx + s * 0.12, ZI + 1.5, 0, 2.4, { noNav: true });
+    // vestibule side walls (shared with the stair halls / bridge bay above)
+    col(EI.HALLS[0][1], -7.0, vx0, 0.5, 0, SC);
+    col(vx1, -7.0, EI.HALLS[1][0], 0.5, 0, SC);
+    // ceiling slab (the bridge bay floor)
+    col(vx0, -7.0, vx1, 0.5, GC, F1, { noNav: true, noProxy: true });
+  }
   yield;
-  // ======================= balcony (reached by the west side-aisle stair) =======================
-  K.slab({ x0: 0.5, z0: 38.5, x1: 58.1, z1: 55.9 }, EI.BALC, { thick: 0.5, mat: 'carpet', soffit: 'ceil', edge: 'frame' });
-  const BAL = { x0: EI.SEAT_X0, z0: 39.3, x1: EI.SEAT_X1, z1: 55.9 };
-  const BALO = { dir: '+z', y0: EI.BALC, rise: 0.35, tread: 0.92, rows: 18, pitch: 0.55, aisles: EI.AISLES, aisle: 1.4 };
-  if (!dry) { K.seatRows(BAL, { ...BALO, lite: true, dividers: 4, mat: 'carpet', riserMat: 'riser', seatMat: 'seat', frameMat: 'frame' }); yield; rowDefs(BAL, BALO); } // world: (yield) two slices
-  else { // seatRows' tiers + aisle half steps (walkable 0.175 m steps), all noNav / noProxy: the promenade runs underneath
-    const o = { noNav: true, noProxy: true };
-    for (let i = 1; i < BALO.rows; i++) K.collide(rect(BAL.x0, BAL.z0 + i * BALO.tread, BAL.x1, BAL.z0 + (i + 1) * BALO.tread), EI.BALC, EI.BALC + i * BALO.rise, o);
-    for (let i = 0; i + 1 < BALO.rows; i++) for (const c of BALO.aisles) {
-      const d1 = BAL.z0 + (i + 1) * BALO.tread;
-      K.collide(rect(BAL.x0 + Math.max(0, c - BALO.aisle / 2), d1 - BALO.tread / 2, Math.min(BAL.x1, BAL.x0 + c + BALO.aisle / 2), d1), EI.BALC, EI.BALC + (i + 0.5) * BALO.rise, o);
-    }
-  }
-  { // balcony stair: one straight flight up the west side aisle (x 0.95..2.15) from the orchestra (row 9, z 29.2) to a
-    // landing on the balcony front (z 38.2) at the foot of the balcony's own side aisle; open side guarded (collider per 3 steps)
-    const y0 = EI.HALL0 + 9 * 0.024, ST = K.stairs({ x: 1.55, z: 29.2, dir: 0, width: 1.2, y0, rise: EI.BALC - y0, tread: 0.3, mat: 'carpet', riserMat: 'riser', stringerMat: 'prosc', railMat: 'brass' });
-    for (let i = 0; i < ST.steps; i += 3) { const j = Math.min(ST.steps, i + 3); K.collide(rect(2.1, 29.2 + i * 0.3, 2.2, 29.2 + j * 0.3), y0, y0 + j * ST.stepH + 0.95, { noNav: true, noProxy: true, surface: 'metal' }); }
-    const zt = 29.2 + ST.length; // 38.2
-    if (!dry) { const CA = B('carpet'); Hq(CA, [0.5, zt], [2.3, zt], [2.3, 38.5], [0.5, 38.5], EI.BALC, 1); Hq(B('ceil'), [0.5, zt], [2.3, zt], [2.3, 38.5], [0.5, 38.5], EI.BALC - 0.5, -1); Vq(B('frame'), [0.5, zt], [0.95, zt], EI.BALC - 0.5, EI.BALC, [0, -1]); }
-    K.collide(rect(0.5, zt, 2.3, 38.5), EI.BALC - 0.5, EI.BALC, { noNav: true, noProxy: true });
-    if (!dry) for (const z of [31, 34, 37]) K.box(B('cove'), 0.94, y0 + ((z - 29.2) / 0.3) * ST.stepH + 0.3, z, 0.03, 0.05, 0.12); // wall step lights
-  }
-  { // fascia bowed towards the stage (ref): front face z = 38.3 - 1.8 (1 - u^2), 0.2 thick, 5.5..7.3, in 16 chords; the
-    // slab infill between the bow and the straight slab edge (z 38.5); brass cap, two gilt lines; a collider per chord
-    const FZ = (x) => 38.3 - 1.8 * (1 - ((x - 29.3) / 28.8) ** 2), N = 16, PR = B('prosc'), CE = B('ceil'), CA = B('carpet');
-    for (let i = 0; i < N; i++) {
-      const xa = i ? 0.5 + (57.6 * i) / N : 2.3, xb = 0.5 + (57.6 * (i + 1)) / N, p = [xa, FZ(xa)], q = [xb, FZ(xb)]; // (x < 2.3: the stair landing)
-      const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L]; // towards the stage
-      const pb = off(p, n, -0.2), qb = off(q, n, -0.2);
-      Vq(PR, p, q, 5.5, 7.3, n);
-      Vq(PR, pb, qb, EI.BALC, 7.3, [-n[0], -n[1]]);
-      Hq(PR, p, q, qb, pb, 5.5, -1);
-      Hq(BR, off(p, n, 0.03), off(q, n, 0.03), off(qb, n, -0.03), off(pb, n, -0.03), 7.36, 1);
-      Vq(BR, off(p, n, 0.03), off(q, n, 0.03), 7.3, 7.36, n);
-      for (const [y0, y1] of [[6.88, 6.94], [5.52, 5.56]]) Vq(GL, off(p, n, 0.015), off(q, n, 0.015), y0, y1, n);
-      Hq(CA, pb, qb, [xb, 38.5], [xa, 38.5], EI.BALC, 1);
-      Hq(CE, pb, qb, [xb, 38.5], [xa, 38.5], EI.BALC - 0.5, -1);
-      K.collide([p, q, qb, pb], 5.5, 7.3, { noNav: true, noProxy: true });
-      if (38.5 - Math.max(pb[1], qb[1]) > 0.02) K.collide([pb, qb, [xb, 38.5], [xa, 38.5]], EI.BALC - 0.5, EI.BALC, { noNav: true, noProxy: true });
-    }
-  }
-  if (!dry) for (let k = 0; k < 8; k++) for (const z of [41, 45, 49, 53]) disc(LT, 4.3 + 7 * k, z, EI.BALC - 0.51, 0.18, 8);
 
-  yield;
-  // ======================= stage =======================
-  const SY = EI.STAGE;
-  K.slab({ x0: 0.5, z0: 0.5, x1: 58.1, z1: 11.7 }, SY, { thick: 1.1, mat: 'planks', soffit: 'black', edge: 'black' });
-  K.slab({ x0: 12, z0: 11.7, x1: 46.6, z1: 14.5 }, SY, { thick: 1.1, mat: 'planks', soffit: 'black', edge: 'black' });
-  for (const x of [14.0, 44.6]) K.stairs({ x, z: 16.3, dir: Math.PI, width: 1.4, y0: H0, rise: SY - H0, tread: 0.3, mat: 'planks', riserMat: 'black', stringerMat: 'black', railMat: 'brass' });
-  K.wallWithOpenings([0.5, 12], [58.1, 12], { y0: H0, y1: HC, thick: 0.6, mat: 'prosc', revealMat: 'gilt', doors: [{ u0: 13.8, u1: 43.8, y0: SY - 0.01, y1: 13.5 }] });
-  bx(GL, 13.6, SY, 12.3, 14.3, 14.2, 12.45); bx(GL, 44.3, SY, 12.3, 45.0, 14.2, 12.45); bx(GL, 13.6, 13.5, 12.3, 45.0, 14.2, 12.45);
-  { // velour legs + valance (pleated zig-zag behind the proscenium)
-    const VL = B('velour');
-    const pleat = (x0, x1, y0, y1) => { let u = 0; for (let x = x0, k = 0; x < x1 - 1e-6; x += 0.25, k++) { const xb = Math.min(x1, x + 0.25), za = k % 2 ? 11.58 : 11.42, zb = k % 2 ? 11.42 : 11.58; Vq(VL, [x, za], [xb, zb], y0, y1, [0, 1], u); u += 0.27; } };
-    pleat(14.3, 17.3, SY, 13.5); pleat(41.3, 44.3, SY, 13.5); pleat(17.3, 41.3, 11.6, 13.5);
-  }
-  { // black stage house
-    const BK = B('black');
-    Vq(BK, [0.5, 0.5], [58.1, 0.5], SY, HC, [0, 1]);
-    Vq(BK, [0.5, 0.5], [0.5, 11.7], SY, HC, [1, 0]); Vq(BK, [58.1, 0.5], [58.1, 11.7], SY, HC, [-1, 0]);
-    Hq(BK, [0.5, 0.5], [58.1, 0.5], [58.1, 11.7], [0.5, 11.7], HC, -1);
-    for (const z of [3, 6, 9]) { bx(BK, 6, 12.0, z - 0.1, 52.6, 12.2, z + 0.1); if (!dry) for (let x = 9; x < 50.6; x += 2.6) disc(LT, x, z, 11.99, 0.12, 6); }
-  }
-  if (!dry) { // band set-up: chairs + music stands on four arcs facing the podium, the podium
-    const FR = B('frame'), cxB = 29.1, czB = 10.5;
-    for (const [r, n] of [[3, 7], [4.5, 11], [6, 14], [7.5, 18]]) for (let i = 0; i < n; i++) {
-      const th = (-70 + (140 * i) / (n - 1)) * D2R, x = cxB + r * Math.sin(th), z = czB - r * Math.cos(th), yaw = Math.atan2(Math.sin(th), -Math.cos(th));
-      const cs = Math.cos(yaw), sn = Math.sin(yaw), P = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs];
-      let p = P(0, 0); K.box(FR, p[0], SY + 0.45, p[1], 0.44, 0.05, 0.42, yaw);
-      p = P(0, 0.2); K.box(FR, p[0], SY + 0.72, p[1], 0.44, 0.42, 0.04, yaw);
-      for (const v of [-0.18, 0.18]) { p = P(0, v); K.box(FR, p[0], SY + 0.22, p[1], 0.4, 0.44, 0.03, yaw); }
-      const sx = x + Math.sin(th) * -0.55, sz = z - Math.cos(th) * -0.55; // stand, between the chair and the podium
-      K.beam(FR, [sx, SY, sz], [sx, SY + 1.05, sz], 0.025);
-      K.box(FR, sx, SY + 1.12, sz, 0.48, 0.34, 0.02, yaw + 0.35 * 0);
+  // ======================= ground lobby GH01 =======================
+  const G = { x0: 6.0, z0: 0.5, x1: 53.0, z1: 7.4 };
+  const NE_CUTS = [
+    [15.6, 25.0],
+    [vx0, vx1],
+    [33.4, 42.8],
+  ];
+  {
+    Hr('terrazzo', G.x0, G.z0, G.x1, G.z1, GY, 1);
+    floorC(G.x0, G.z0, G.x1, G.z1, GY);
+    if (!dry) {
+      // mauve bands along both long walls, two thin centre lines with dark square insets every 1.8 m (photo)
+      for (const z of [G.z0 + 0.5, G.z1 - 0.8]) Hr('band', G.x0 + 0.5, z, G.x1 - 0.5, z + 0.3, GY + 0.002, 1);
+      const zc = (G.z0 + G.z1) / 2;
+      for (const z of [zc - 0.75, zc + 0.69]) Hr('band', G.x0 + 1.2, z, G.x1 - 1.2, z + 0.06, GY + 0.002, 1);
+      for (let x = G.x0 + 1.5; x < G.x1 - 1.2; x += 1.8) Hr('inset', x - 0.25, zc - 0.25, x + 0.25, zc + 0.25, GY + 0.002, 1);
     }
-    bx(B('wood'), cxB - 0.5, SY, czB + 0.2, cxB + 0.5, SY + 0.2, czB + 1.2);
-    K.box(FR, cxB, SY + 1.25, czB + 0.45, 0.5, 0.3, 0.03, 0);
-    K.lightPool(cxB, 6, 7.5, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.3, sx: 1.6, sz: 0.9 });
-    K.lightPool(cxB, 13.2, 4, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.18, sx: 3.2, sz: 0.5 });
-    for (const x of [10, 22, 36.2, 48.2]) K.lightPool(x, 51.2, 3.2, { y: F + 0.012, color: 0xffdcb0, intensity: 0.18 });
-    // blue wash spill on the apron and the pit floor, a magenta-warm pool centre stage (ref)
-    K.lightPool(cxB, 13.4, 5, { y: SY + 0.014, color: 0x4a6cff, intensity: 0.3, sx: 2.6, sz: 0.45 });
-    K.lightPool(cxB, 17.5, 7, { y: H0 + 0.012, color: 0x3a5cff, intensity: 0.22, sx: 3.2, sz: 0.5 });
-    K.lightPool(cxB, 8.5, 4, { y: SY + 0.014, color: 0xff6ab0, intensity: 0.18, sx: 2.0, sz: 0.9 });
-    // stage-light beams (the ref's blue moving heads): additive tapered crossed quads from the proscenium truss line
-    // into the house air and down onto the stage; no fog needed
-    const BM = B('beamB');
-    const ray = (t, e, w0, w1) => {
-      const d = sub(e, t), L = Math.hypot(...d), u = d.map((q) => q / L);
-      for (const sd of [[0, 1, 0], [1, 0, 0]]) {
-        let s = crs(u, sd); const sl = Math.hypot(...s) || 1; s = s.map((q) => q / sl);
-        const a = [t[0] - s[0] * w0, t[1] - s[1] * w0, t[2] - s[2] * w0], b = [t[0] + s[0] * w0, t[1] + s[1] * w0, t[2] + s[2] * w0];
-        const c = [e[0] + s[0] * w1, e[1] + s[1] * w1, e[2] + s[2] * w1], dd = [e[0] - s[0] * w1, e[1] - s[1] * w1, e[2] - s[2] * w1];
-        BM.q(a, b, c, dd, 1, 1, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+    // acoustic tile ceiling with two continuous light lines
+    Hr('tile', G.x0, G.z0, G.x1, G.z1, GC, -1);
+    for (const z of [2.3, 5.6]) K.fixtureStrip([G.x0 + 0.5, z], [G.x1 - 0.5, z], GC, { w: 0.16, mat: 'light', housing: false });
+    // NE wall (z 0.5): marble between the stair-hall and vestibule openings; piers; dark base
+    runs([G.x0, G.z0], [G.x1, G.z0], NE_CUTS, (a, b) => {
+      Vq('marble', a, b, GY, GC, [0, 1]);
+      bx('inset', a[0], GY, G.z0, b[0], GY + 0.1, G.z0 + 0.012);
+    });
+    for (const [c0, c1] of NE_CUTS) {
+      for (const x of [c0, c1]) {
+        const s = x === c0 ? -1 : 1;
+        Vq('marble', [x, 0.0], [x, G.z0], GY, GC, [s, 0]);
       }
+      if (c0 !== vx0) Vq('marble', [c0, G.z0], [c1, G.z0], GC - 0.25, GC, [0, 1]); // the lintel below the landing soffit
+    }
+    col(G.x0, 0.0, 15.6, G.z0, 0, F1);
+    col(25.0, 0.0, vx0, G.z0, 0, F1);
+    col(vx1, 0.0, 33.4, G.z0, 0, F1);
+    col(42.8, 0.0, G.x1, G.z0, 0, F1);
+    // GH02 / GH04: closed glass doors to shallow lit side vestibules (plan)
+    for (const xc of [11.0, 47.9]) {
+      bx('tint', xc - 1.7, GY, G.z0 - 0.42, xc + 1.7, 2.45, G.z0 - 0.4);
+      Vq('light', [xc - 1.7, G.z0 - 0.41], [xc + 1.7, G.z0 - 0.41], GY + 0.3, 2.3, [0, 1]);
+      for (const x of [xc - 1.6, xc, xc + 1.6]) bx('bronze', x - 0.05, GY, G.z0 - 0.06, x + 0.05, 2.45, G.z0 + 0.04);
+      bx('bronze', xc - 1.65, 2.4, G.z0 - 0.06, xc + 1.65, 2.5, G.z0 + 0.04);
+      Vq('glass', [xc - 1.6, G.z0 - 0.01], [xc + 1.6, G.z0 - 0.01], GY, 2.4, [0, 1]);
+      for (const s of [-1, 1]) bx('bronze', xc + s * 0.15 - 0.02, 0.9, G.z0, xc + s * 0.15 + 0.02, 1.6, G.z0 + 0.06);
+      exitSign(xc, 2.75, G.z0 + 0.04, [0, 1]);
+    }
+    // SW wall (z 7.4): marble, paired wood doors (closed)
+    const SWD = [10.2, 21.0, 37.4, 48.4];
+    runs(
+      [G.x0, G.z1],
+      [G.x1, G.z1],
+      SWD.map((x) => [x - 0.95, x + 0.95]),
+      (a, b) => Vq('marble', a, b, GY, GC, [0, -1]),
+    );
+    for (const x of SWD) {
+      Vq('marble', [x - 0.95, G.z1], [x + 0.95, G.z1], 2.35, GC, [0, -1]);
+      bx('bronze', x - 0.95, GY, G.z1 - 0.06, x + 0.95, 2.45, G.z1);
+      bx('wood', x - 0.9, GY, G.z1 - 0.09, x - 0.02, 2.35, G.z1 - 0.04);
+      bx('wood', x + 0.02, GY, G.z1 - 0.09, x + 0.9, 2.35, G.z1 - 0.04);
+      for (const s of [-1, 1]) bx('bronze', x + s * 0.12 - 0.02, 0.95, G.z1 - 0.13, x + s * 0.12 + 0.02, 1.25, G.z1 - 0.09);
+    }
+    bx('inset', G.x0, GY, G.z1 - 0.012, G.x1, GY + 0.1, G.z1);
+    col(G.x0, G.z1, G.x1, G.z1 + 0.3, 0, F1);
+    // ends: closed stair doors; the NW end is the poster wall (photo)
+    for (const [x, s] of [
+      [G.x0, 1],
+      [G.x1, -1],
+    ]) {
+      Vq('marble', [x, G.z0], [x, G.z1], GY, GC, [s, 0]);
+      const zc = 5.6;
+      bx('wood', x + s * 0.02, GY, zc - 0.85, x + s * 0.06, 2.3, zc + 0.85);
+      bx('bronze', x + s * 0.02, 2.3, zc - 0.9, x + s * 0.07, 2.38, zc + 0.9);
+      exitSign(x + s * 0.06, 2.65, zc, [s, 0]);
+      col(x - (s > 0 ? 0.3 : 0), G.z0, x + (s > 0 ? 0 : 0.3), G.z1, 0, F1);
+    }
+    for (let i = 0; i < 4; i++) {
+      const z = 1.3 + i * 0.95;
+      bx('bronze', G.x0 + 0.01, 1.05, z - 0.4, G.x0 + 0.03, 2.07, z + 0.4);
+      cell([G.x0 + 0.035, 1.56, z], 0.72, 0.9, [1, 0], ELLIOTT_ATLAS.posters[i]);
+    }
+    // hanging lit direction signs
+    for (const [x, k] of [
+      [20.3, 'orch'],
+      [38.1, 'balc'],
+    ]) {
+      rb('bronze', x, 2.86, 3.9, 0.02, 0.28, 0.02);
+      rb('light', x, 2.55, 3.9, 1.5, 0.34, 0.1);
+      for (const s of [-1, 1]) cell([x, 2.55, 3.9 + s * 0.055], 1.42, 0.27, [0, s], ELLIOTT_ATLAS[k]);
+    }
+    if (!dry) for (let x = 9; x < 52; x += 5.5) K.lightPool(x, 4.0, 3.0, { y: GY + 0.012, color: WARM, intensity: 0.22, sx: 1.3 });
+  }
+  yield;
+
+  // ======================= imperial stair halls =======================
+  for (const [hx0, hx1] of EI.HALLS) {
+    const xc = (hx0 + hx1) / 2,
+      zl = -4.72,
+      zu = -2.2,
+      zb = -7.0;
+    // ground under the upper landing, the half landing (solid below), the upper landing slab
+    Hr('terrazzo', hx0, zu, hx1, 0.5, GY, 1);
+    floorC(hx0, zu, hx1, 0.5, GY);
+    Hr('terrazzo', hx0, zb, hx1, zl, LY, 1);
+    col(hx0, zb, hx1, zl, 0, LY, { noNav: true });
+    Hr('terrazzo', hx0, zu, hx1, 0.5, F1, 1);
+    Hr('plaster', hx0, zu, hx1, 0.5, F1 - 0.3, -1);
+    Vq('marble', [hx0, zu], [hx1, zu], F1 - 0.3, F1, [0, -1]);
+    col(hx0, zu, hx1, 0.5, F1 - 0.3, F1, { noNav: true, noProxy: true });
+    // side flights (up towards -z) and the central flight (up towards +z), terrazzo treads, dark risers, bronze rails
+    const SM = { mat: 'terrazzo', riserMat: 'inset', stringerMat: 'marble', railMat: 'bronze', surface: 'stone' };
+    for (const x of [hx0 + 0.7, hx1 - 0.7]) K.stairs({ x, z: zu, dir: Math.PI, width: 1.4, y0: GY, rise: LY - GY, tread: 0.28, ...SM });
+    K.stairs({ x: xc, z: zl, dir: 0, width: 6.6, y0: LY, rise: F1 - LY, tread: 0.28, ...SM });
+    Vq('marble', [xc - 3.3, zu], [xc + 3.3, zu], GY, LY, [0, 1]);
+    col(xc - 3.3, zl, xc + 3.3, zu, 0, LY, { noNav: true });
+    // knee walls between the flights (sloped tops), rails on the upper landing over the side-flight wells
+    for (const [a, b] of [
+      [hx0 + 1.4, xc - 3.3],
+      [xc + 3.3, hx1 - 1.4],
+    ]) {
+      const t0 = LY + 1.0,
+        t1 = F1 + 1.0;
+      for (const x of [a, b]) Vq('marble', [x, zl], [x, zu], [GY, GY], [t0, t1], [x === a ? -1 : 1, 0]);
+      Q('bronze', [a, t0, zl], [b, t0, zl], [b, t1, zu], [a, t1, zu], [0, 1, 0]);
+      Vq('marble', [a, zl], [b, zl], LY, t0, [0, -1]);
+      for (let i = 0; i < 3; i++) {
+        const z0 = zl + (i * (zu - zl)) / 3,
+          z1 = zl + ((i + 1) * (zu - zl)) / 3;
+        col(a, z0, b, z1, 0, t0 + ((i + 1) * (t1 - t0)) / 3);
+      }
+    }
+    for (const [a, b] of [
+      [hx0, hx0 + 1.4],
+      [hx1 - 1.4, hx1],
+    ])
+      K.railing([a, zu + 0.05], [b, zu + 0.05], { y0: F1, h: 1.0, mat: 'bronze', every: 0.7 });
+    // linings: marble to 4.0, cream plaster above; a bronze line; plaster ceiling with a lit panel
+    const lin = (p, q, n, y0 = GY) => {
+      Vq('marble', p, q, y0, 4.0, n);
+      Vq('bronze', p, q, 4.0, 4.06, n);
+      Vq('plaster', p, q, 4.06, SC, n);
     };
-    for (const [tx, ex, ez] of [[17, 8, 26], [21, 18, 30], [25, 27, 24], [33.2, 31, 24], [37.2, 40, 30], [41.2, 50, 26]]) ray([tx, 13.2, 12.6], [ex, H0 + 1.5, ez], 0.15, 1.6);
-    for (const [tx, ex] of [[20, 24], [38.2, 34]]) ray([tx, 11.8, 4], [ex, SY + 0.3, 9], 0.12, 1.2);
+    lin([hx0, zb], [hx0, 0.0], [1, 0]);
+    lin([hx1, zb], [hx1, 0.0], [-1, 0]);
+    lin([hx0, zb], [hx1, zb], [0, 1]);
+    Vq('plaster', [hx0, 0.0], [hx1, 0.0], C1, SC, [0, -1]);
+    Hr('plaster', hx0, zb, hx1, 0.0, SC, -1);
+    Hr('light', xc - 1.8, -4.6, xc + 1.8, -2.6, SC - 0.01, -1);
+    if (!dry) {
+      K.lightPool(xc, -5.9, 3.2, { y: LY + 0.012, color: WARM, intensity: 0.22, sx: 1.4 });
+      K.lightPool(xc, -0.9, 3.0, { y: F1 + 0.012, color: WARM, intensity: 0.2, sx: 1.4 });
+    }
+    // walls (colliders): outer side, back (the shell solids stand behind them)
+    if (hx0 < AX) col(hx0 - 0.3, zb, hx0, 0.0, 0, SC);
+    else col(hx1, zb, hx1 + 0.3, 0.0, 0, SC);
+    col(hx0, zb - 0.3, hx1, zb, 0, SC);
+    // the stair-hall opening into 1H01 at the upper landing (piers either side)
+    col(hx0, 0.0, hx0 + 0.4, 0.5, F1, C1);
+    col(hx1 - 0.4, 0.0, hx1, 0.5, F1, C1);
+    col(hx0, 0.0, hx1, 0.5, C1, SC, { noNav: true });
+    yield;
   }
 
+  // ======================= first-floor lobby 1H01 + bridge bay 1H06 =======================
+  const U = { x0: 5.3, z0: 0.5, x1: 53.3, z1: 7.7 };
+  {
+    Hr('terrazzo', U.x0, U.z0, U.x1, U.z1, F1, 1);
+    col(U.x0, U.z0, U.x1, U.z1, GC, F1, { noNav: true, noProxy: true });
+    if (!dry) {
+      for (const z of [U.z0 + 0.5, U.z1 - 0.8]) Hr('band', U.x0 + 0.5, z, U.x1 - 0.5, z + 0.3, F1 + 0.002, 1);
+      const zc = (U.z0 + U.z1) / 2;
+      for (let x = U.x0 + 1.6; x < U.x1 - 1.2; x += 2.4) Hr('inset', x - 0.3, zc - 0.3, x + 0.3, zc + 0.3, F1 + 0.002, 1);
+    }
+    Hr('tile', U.x0, U.z0, U.x1, U.z1, C1, -1);
+    for (const z of [2.4, 5.8]) K.fixtureStrip([U.x0 + 0.5, z], [U.x1 - 0.5, z], C1, { w: 0.16, mat: 'light', housing: false });
+    // NE wall: openings to the two upper landings and the bridge bay; marble dado, cream ashlar above
+    const UC = [
+      [EI.HALLS[0][0] + 0.4, EI.HALLS[0][1] - 0.4],
+      [vx0, vx1],
+      [EI.HALLS[1][0] + 0.4, EI.HALLS[1][1] - 0.4],
+    ];
+    const face = (a, b, n, y1 = C1) => {
+      Vq('marble', a, b, F1, F1 + 1.2, n);
+      Vq('bronze', a, b, F1 + 1.2, F1 + 1.25, n);
+      Vq('ashlar', a, b, F1 + 1.25, y1, n);
+    };
+    runs([U.x0, U.z0], [U.x1, U.z0], UC, (a, b) => face(a, b, [0, 1]));
+    for (const [c0, c1] of UC) {
+      Vq('ashlar', [c0, U.z0], [c1, U.z0], C1 - 0.3, C1, [0, 1]);
+      for (const x of [c0, c1]) Vq('marble', [x, 0.0], [x, U.z0], F1, C1 - 0.3, [x === c0 ? -1 : 1, 0]);
+    }
+    col(U.x0, 0.0, EI.HALLS[0][0], U.z0, F1, C1);
+    col(EI.HALLS[1][1], 0.0, U.x1, U.z0, F1, C1);
+    col(vx0, 0.0, vx1, U.z0, C1 - 0.3, BS, { noNav: true });
+    // ends: paired wood doors to the stairs (closed), ashlar (photo IMG_0449)
+    for (const [x, s] of [
+      [U.x0, 1],
+      [U.x1, -1],
+    ]) {
+      face([x, U.z0], [x, U.z1], [s, 0]);
+      const zc = (U.z0 + U.z1) / 2;
+      bx('bronze', x + s * 0.01, F1, zc - 1.0, x + s * 0.06, F1 + 2.5, zc + 1.0);
+      bx('wood', x + s * 0.03, F1, zc - 0.92, x + s * 0.08, F1 + 2.4, zc - 0.02);
+      bx('wood', x + s * 0.03, F1, zc + 0.02, x + s * 0.08, F1 + 2.4, zc + 0.92);
+      exitSign(x + s * 0.07, F1 + 2.75, zc, [s, 0]);
+      col(x - (s > 0 ? 0.3 : 0), U.z0, x + (s > 0 ? 0 : 0.3), U.z1, F1, C1);
+    }
+    // SW wall (z 7.7): the passages to the house (2.0 x 2.4), ashlar between
+    const PC = EI.PASS.map((x) => [x - 1.0, x + 1.0]);
+    runs([U.x0, U.z1], [U.x1, U.z1], PC, (a, b) => face(a, b, [0, -1]));
+    for (const [c0, c1] of PC) Vq('ashlar', [c0, U.z1], [c1, U.z1], F1 + 2.4, C1, [0, -1]);
+    for (const x of EI.PASS) {
+      cell([x, F1 + 2.62, U.z1 - 0.02], 1.5, 0.28, [0, -1], ELLIOTT_ATLAS.orch);
+      bx('bronze', x - 1.06, F1, U.z1 - 0.04, x - 1.0, F1 + 2.46, U.z1);
+      bx('bronze', x + 1.0, F1, U.z1 - 0.04, x + 1.06, F1 + 2.46, U.z1);
+      bx('bronze', x - 1.06, F1 + 2.4, U.z1 - 0.04, x + 1.06, F1 + 2.46, U.z1);
+    }
+    if (!dry) for (let x = 8.5; x < 52; x += 6) K.lightPool(x, 4.1, 3.2, { y: F1 + 0.012, color: WARM, intensity: 0.2, sx: 1.3 });
+    // bridge bay 1H06 (to the Hovde bridge: closed doors at z -7.0)
+    Hr('terrazzo', vx0, -7.0, vx1, U.z0, F1, 1);
+    Hr('tile', vx0, -7.0, vx1, 0.0, C1, -1);
+    Hr('plaster', vx0, -7.0, vx1, 0.0, GC, -1); // (vestibule side: the tile is drawn above; this is the slab's soffit edge)
+    for (const x of [vx0, vx1]) {
+      const s = x < AX ? 1 : -1;
+      face([x, -7.0], [x, 0.0], [s, 0]);
+    }
+    face([vx0, -7.0], [vx1, -7.0], [0, 1]);
+    for (const x of [AX - 1.0, AX + 1.0]) bx('tint', x - 0.95, F1, -6.99, x + 0.95, F1 + 2.4, -6.95);
+    for (const x of [AX - 1.95, AX, AX + 1.95]) bx('bronze', x - 0.05, F1, -6.99, x + 0.05, F1 + 2.45, -6.92);
+    bx('bronze', AX - 2.0, F1 + 2.4, -6.99, AX + 2.0, F1 + 2.5, -6.92);
+    exitSign(AX, F1 + 2.8, -6.94, [0, 1]);
+    K.fixtureStrip([AX, -6.2], [AX, -0.6], C1, { w: 0.16, mat: 'light', housing: false });
+    col(vx0, -7.3, vx1, -7.0, F1, BS);
+  }
   yield;
-  // ======================= lights (8: warm foyer, dim cool house, blue proscenium wash, warm-pink stage) + nav ==========
+
+  // ======================= back wall, passages, booth =======================
+  const zf = U.z1,
+    zh = ZB;
+  {
+    floorC(3.1, zf, 55.5, 12.2, F1);
+    const PC = EI.PASS.map((x) => [x - 1.0, x + 1.0]);
+    // solid blocks between the passages (z 7.7 .. 10.6, to the balcony soffit)
+    runs([3.1, zf], [55.5, zf], PC, (a, b) => col(a[0], zf, b[0], zh, F1, BS));
+    for (const [c0, c1] of PC) {
+      col(c0, zf, c1, zh, F1 + 2.4, BS, { noNav: true });
+      Hr('terrazzo', c0, zf, c1, zh, F1, 1);
+      Hr('plaster', c0, zf, c1, zh, F1 + 2.4, -1);
+      Vq('panel', [c0, zf], [c0, zh], F1, F1 + 2.4, [1, 0]);
+      Vq('panel', [c1, zf], [c1, zh], F1, F1 + 2.4, [-1, 0]);
+      exitSign((c0 + c1) / 2, F1 + 2.62, zh + 0.04, [0, 1]);
+    }
+    // house face of the back wall (dark panel), balcony soffit above
+    runs([3.1, zh], [55.5, zh], PC, (a, b) => Vq('panel', a, b, F1, BS, [0, 1]));
+    for (const [c0, c1] of PC) Vq('panel', [c0, zh], [c1, zh], F1 + 2.4, BS, [0, 1]);
+    // the sound / lighting booth, protruding into the house, a dark window
+    const [b0, b1, bz] = EI.BOOTH;
+    col(b0, zh, b1, bz, F1, BS);
+    Vq('panel', [b0, bz], [b1, bz], F1, F1 + 1.1, [0, 1]);
+    Vq('tint', [b0, bz], [b1, bz], F1 + 1.1, F1 + 2.4, [0, 1]);
+    Vq('panel', [b0, bz], [b1, bz], F1 + 2.4, BS, [0, 1]);
+    Vq('panel', [b0, zh], [b0, bz], F1, BS, [-1, 0]);
+    Vq('panel', [b1, zh], [b1, bz], F1, BS, [1, 0]);
+    bx('bronze', b0, F1 + 1.1, bz, b1, F1 + 1.16, bz + 0.12);
+  }
+  yield;
+
+  // ======================= house: floor, side walls, ceiling =======================
+  const HOUSE = [...SIDE, ...SIDE.map(mir).reverse()];
+  {
+    // rear cross aisle (flat), the rake in 0.95 m strips (smooth visual surface, stepped colliders), the flat front
+    Q('carpet', [3.1, F1, zh], [55.5, F1, zh], [xR(12.2), F1, 12.2], [xL(12.2), F1, 12.2], [0, 1, 0]);
+    const ZR = [];
+    for (let z = 12.2; z < 48.5 - 1e-6; z += 0.95) ZR.push(z);
+    ZR.push(48.5);
+    for (let i = 0; i + 1 < ZR.length; i++) {
+      const za = ZR[i],
+        zb = ZR[i + 1],
+        ya = yR(za),
+        yb = yR(zb);
+      Q('carpet', [xL(za), ya, za], [xR(za), ya, za], [xR(zb), yb, zb], [xL(zb), yb, zb], [0, 1, 0], [
+        [xL(za), za],
+        [xR(za), za],
+        [xR(zb), zb],
+        [xL(zb), zb],
+      ]);
+      const ym = yR((za + zb) / 2);
+      K.collide(
+        [
+          [xL(za) - 0.3, za],
+          [xR(za) + 0.3, za],
+          [xR(zb) + 0.3, zb],
+          [xL(zb) - 0.3, zb],
+        ],
+        ym - 0.3,
+        ym,
+        { noNav: true, noProxy: true },
+      );
+    }
+    const FR = [[xL(48.5), 48.5], ...SIDE.filter(([, z]) => z > 48.5), ...SIDE.filter(([, z]) => z > 48.5).map(mir).reverse(), [xR(48.5), 48.5]];
+    fan('carpet', FR, HF, 1);
+    K.collide(FR, HF - 0.3, HF, { noNav: true, noProxy: true });
+    yield;
+    // side walls: dark panelled base to floor + 3.2 with closed exit doors, dark teal above, cream fins (photo)
+    const yF = (z) => yR(z);
+    for (const s of [1, -1]) {
+      const P = s > 0 ? [[3.1, 7.9], ...SIDE] : [[3.1, 7.9], ...SIDE].map(mir);
+      let acc = 0;
+      for (let i = 0; i + 1 < P.length; i++) {
+        const a = P[i],
+          b = P[i + 1],
+          L = Math.hypot(b[0] - a[0], b[1] - a[1]),
+          t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+        let n = [-t[1], t[0]];
+        if (n[0] * (XC - a[0]) < 0) n = [-n[0], -n[1]];
+        const ta = a[1] < zh ? BS : yF(a[1]) + 3.2,
+          tb = b[1] < zh ? BS : yF(b[1]) + 3.2;
+        Vq('panel', a, b, 0.9, [ta, tb], n);
+        Vq('wallD', a, b, [ta, tb], HC, n);
+        K.collide(
+          [a, b, [b[0] - n[0] * 0.3, b[1] - n[1] * 0.3], [a[0] - n[0] * 0.3, a[1] - n[1] * 0.3]],
+          0.5,
+          HC,
+          { noProxy: true },
+        );
+        if (!dry) {
+          // fins every 2.4 m along the wall, from the base top to 15.0
+          for (let u = (2.4 - (acc % 2.4)) % 2.4; u < L - 0.3; u += 2.4) {
+            const p = [a[0] + t[0] * u, a[1] + t[1] * u],
+              y0 = p[1] < zh ? BS : yF(p[1]) + 3.2,
+              ry = Math.atan2(t[0], t[1]) - Math.PI / 2;
+            rb('fin', p[0] + n[0] * 0.12, (y0 + 15.0) / 2, p[1] + n[1] * 0.12, 0.9, 15.0 - y0, 0.25, ry);
+          }
+          // base panel joints (thin dark verticals every 1.2 m)
+          for (let u = 0.6; u < L - 0.2; u += 1.2) {
+            const p = [a[0] + t[0] * u, a[1] + t[1] * u];
+            if (p[1] < zh) continue;
+            const yb = yF(p[1]),
+              ry = Math.atan2(t[0], t[1]) - Math.PI / 2;
+            rb('black', p[0] + n[0] * 0.01, yb + 1.6, p[1] + n[1] * 0.01, 0.04, 3.2, 0.03, ry);
+          }
+        }
+        acc += L;
+      }
+      // closed exit doors with EXIT signs (z 22 and 39)
+      for (const z of [22, 39]) {
+        const x = s > 0 ? xL(z) : xR(z),
+          z0 = z - 0.95,
+          z1 = z + 0.95,
+          xa = s > 0 ? xL(z0) : xR(z0),
+          xb = s > 0 ? xL(z1) : xR(z1),
+          y0 = yF(z),
+          d = s * 0.05;
+        Q('wood', [xa + d, y0, z0], [xb + d, yF(z1), z1], [xb + d, y0 + 2.3, z1], [xa + d, y0 + 2.3, z0], [s, 0, 0]);
+        exitSign(x + s * 0.08, y0 + 2.7, z, [s, 0]);
+      }
+    }
+    yield;
+    // ceiling: near-black, transverse beams, round blue lenses (the concert photo)
+    fan('ceil', [[3.1, 7.9], ...HOUSE, [55.5, 7.9]], HC, -1);
+    Vq('wallD', [3.1, 7.9], [55.5, 7.9], BS, HC, [0, 1]);
+    if (!dry) {
+      for (const z of [14, 20, 26, 32, 38, 44, 50]) bx('beam', xL(z) + 0.1, HC - 0.6, z - 0.3, xR(z) - 0.1, HC, z + 0.3);
+      for (const z of [17, 23, 29, 35, 41, 47]) for (let x = xL(z) + 3; x < xR(z) - 2; x += 5.2) disc('blueLT', x, z, HC - 0.02, 0.3, 8);
+    }
+    // proscenium face above the opening, the black frame
+    Vq('wallD', [13.5, ZP], [45.1, ZP], 15.0, HC, [0, -1]);
+    bx('prosc', 13.3, SY, ZP - 0.3, 14.2, 15.0, ZP + 0.2);
+    bx('prosc', 44.4, SY, ZP - 0.3, 45.3, 15.0, ZP + 0.2);
+    bx('prosc', 13.3, 14.4, ZP - 0.3, 45.3, 15.0, ZP + 0.2);
+    col(0.5, ZP, 14.2, ZP + 0.6, 0, HC);
+    col(44.4, ZP, 58.1, ZP + 0.6, 0, HC);
+    col(14.2, ZP, 44.4, ZP + 0.6, 14.4, HC, { noNav: true });
+    if (!dry) {
+      for (const z of [13.0, 16.5, 20.0]) for (let x = 7; x < 52; x += 6) K.lightPool(x, z, 3.0, { y: yR(z) + 0.02, color: 0xffd8a8, intensity: 0.16 });
+    }
+  }
+  yield;
+
+  // ======================= house: seats, aisles, mix position =======================
+  const [CX, CZ] = EI.C;
+  const AIS = [-18, -6, 6, 18].map((a) => a * D2R);
+  const inSeat = (x, z) => {
+    if (z < 12.6 || z > 48.2) return false;
+    if (x < xL(z) + 1.2 || x > xR(z) - 1.2) return false;
+    const [m0, m1, m2, m3] = EI.MIX;
+    if (x > m0 - 0.4 && x < m2 + 0.4 && z > m1 - 0.4 && z < m3 + 0.6) return false;
+    return true;
+  };
+  /** seat runs of a row of radius r: [sec, th0, th1] between the aisles (angles from the axis, + towards SE) */
+  const rowRuns = (r) => {
+    const out = [],
+      dth = 0.1 / r;
+    let cur = null;
+    for (let th = -1.0; th <= 1.0; th += dth) {
+      const x = CX + r * Math.sin(th),
+        z = CZ - r * Math.cos(th);
+      const aisle = AIS.some((a) => Math.abs(th - a) * r < 0.65);
+      const ok = !aisle && inSeat(x, z);
+      if (ok && !cur) cur = [AIS.filter((a) => a < th).length, th, th];
+      else if (ok) cur[2] = th;
+      else if (cur) {
+        out.push(cur);
+        cur = null;
+      }
+    }
+    if (cur) out.push(cur);
+    return out.filter(([, a, b]) => (b - a) * r > 0.6);
+  };
+  const seat = (x, z, y, fx, fz) => {
+    const tx = fz,
+      tz = -fx,
+      hw = 0.24;
+    const P = (u, v, yy) => [x + tx * u + fx * v, yy, z + tz * u + fz * v];
+    Q('seat', P(-hw, -0.18, y + 0.45), P(hw, -0.18, y + 0.45), P(hw, 0.24, y + 0.45), P(-hw, 0.24, y + 0.45), [0, 1, 0]);
+    Q('seat', P(-hw, -0.2, y + 0.42), P(hw, -0.2, y + 0.42), P(hw, -0.25, y + 0.98), P(-hw, -0.25, y + 0.98), [fx, 0.1, fz]);
+    Q('shell', P(-hw, -0.28, y + 0.3), P(hw, -0.28, y + 0.3), P(hw, -0.31, y + 1.0), P(-hw, -0.31, y + 1.0), [-fx, 0, -fz]);
+    Q('seat', P(-hw, -0.31, y + 1.0), P(hw, -0.31, y + 1.0), P(hw, -0.25, y + 0.98), P(-hw, -0.25, y + 0.98), [0, 1, 0]);
+  };
+  const ROWS = [];
+  for (let r = 24.6; CZ - r >= 12.4; r += 0.95) ROWS.push(r);
+  const runsOf = ROWS.map(rowRuns);
+  if (!dry) {
+    for (let i = 0; i < ROWS.length; i++) {
+      const r = ROWS[i];
+      for (const [, a, b] of runsOf[i]) {
+        const n = Math.floor(((b - a) * r) / 0.55) || 1,
+          step = (b - a) / Math.max(1, n - 1);
+        for (let k = 0; k < n; k++) {
+          const th = n === 1 ? (a + b) / 2 : a + k * step,
+            x = CX + r * Math.sin(th),
+            z = CZ - r * Math.cos(th);
+          seat(x, z, yR(z), -Math.sin(th), Math.cos(th));
+        }
+        // aisle step lights at both ends of the run
+        for (const th of [a - 0.35 / r, b + 0.35 / r]) {
+          const x = CX + r * Math.sin(th),
+            z = CZ - r * Math.cos(th);
+          rb('cove', x, yR(z) + 0.12, z, 0.1, 0.05, 0.1);
+        }
+      }
+      if (i % 3 === 2) yield;
+    }
+  }
+  // row colliders: per section, bands of four rows (the walk uses the aisles)
+  {
+    const SEC = 5;
+    for (let i0 = 0; i0 < ROWS.length; i0 += 4) {
+      for (let s = 0; s < SEC; s++) {
+        const rs = [];
+        for (let i = i0; i < Math.min(ROWS.length, i0 + 4); i++) {
+          const ru = runsOf[i].filter(([sec]) => sec === s);
+          if (ru.length) rs.push([ROWS[i], Math.min(...ru.map((q) => q[1])), Math.max(...ru.map((q) => q[2]))]);
+        }
+        if (!rs.length) continue;
+        const [ri, ai, bi] = rs[0],
+          [ro, ao, bo] = rs[rs.length - 1],
+          pts = [];
+        const rIn = ri - 0.5,
+          rOut = ro + 0.42;
+        for (let k = 0; k <= 4; k++) {
+          const th = ai - 0.25 / ri + ((bi - ai + 0.5 / ri) * k) / 4;
+          pts.push([CX + rIn * Math.sin(th), CZ - rIn * Math.cos(th)]);
+        }
+        for (let k = 4; k >= 0; k--) {
+          const th = ao - 0.25 / ro + ((bo - ao + 0.5 / ro) * k) / 4;
+          pts.push([CX + rOut * Math.sin(th), CZ - rOut * Math.cos(th)]);
+        }
+        const zs = pts.map((p) => p[1]);
+        K.collide(pts, yR(Math.max(...zs)) - 0.2, yR(Math.min(...zs)) + 0.85, { noNav: true, noProxy: true, surface: 'wood' });
+      }
+    }
+  }
+  // mix position: a rail round the front and sides, a console
+  {
+    const [m0, m1, m2, m3] = EI.MIX,
+      ym = yR(m3);
+    for (const [a, b] of [
+      [
+        [m0, m3],
+        [m2, m3],
+      ],
+      [
+        [m0, m1],
+        [m0, m3],
+      ],
+      [
+        [m2, m1],
+        [m2, m3],
+      ],
+    ])
+      K.railing(a, b, { y0: ym, h: 1.0 + yR(Math.min(a[1], b[1])) - ym, mat: 'bronze', every: 1.6 });
+    Q('carpet', [m0, yR(m1) + 0.01, m1], [m2, yR(m1) + 0.01, m1], [m2, ym + 0.01, m3], [m0, ym + 0.01, m3], [0, 1, 0]);
+    const yc = yR(15.6);
+    bx('panel', m0 + 1.5, yc, 15.0, m2 - 1.5, yc + 0.9, 16.0);
+    Q('tint', [m0 + 1.5, yc + 0.92, 16.0], [m2 - 1.5, yc + 0.92, 16.0], [m2 - 1.5, yc + 1.05, 15.1], [m0 + 1.5, yc + 1.05, 15.1], [0, 1, -0.3]);
+    col(m0 + 1.5, 15.0, m2 - 1.5, 16.0, yc - 0.3, yc + 1.05);
+  }
+  yield;
+
+  // ======================= balcony (set piece: no colliders) =======================
+  {
+    const RF = 49.4,
+      zIn = (r, th) => CZ - r * Math.cos(th),
+      xIn = (r, th) => CX + r * Math.sin(th);
+    // angle where the arc r meets the side wall (inset d)
+    const thEdge = (r, d = 0) => {
+      let th = 0;
+      while (th < 1.2) {
+        const x = xIn(r, th),
+          z = zIn(r, th);
+        if (z < 7.9 || x > xR(z) - d) break;
+        th += 0.002;
+      }
+      return th;
+    };
+    // fascia (dark panel, 6.6 .. 7.7) with a bronze cap and a warm cove under its lip
+    const tf = thEdge(RF);
+    const NS = 24;
+    for (let k = 0; k < NS; k++) {
+      const a = -tf + (2 * tf * k) / NS,
+        b = -tf + (2 * tf * (k + 1)) / NS;
+      const p = [xIn(RF, a), zIn(RF, a)],
+        q = [xIn(RF, b), zIn(RF, b)],
+        pb = [xIn(RF + 0.25, a), zIn(RF + 0.25, a)],
+        qb = [xIn(RF + 0.25, b), zIn(RF + 0.25, b)],
+        nm = [-Math.sin((a + b) / 2), Math.cos((a + b) / 2)];
+      Vq('prosc', p, q, BS, 7.7, nm);
+      Hq('bronze', p, q, qb, pb, 7.7, 1);
+      Hq('prosc', p, q, qb, pb, BS, -1);
+      Vq('cove', [p[0] + nm[0] * 0.01, p[1] + nm[1] * 0.01], [q[0] + nm[0] * 0.01, q[1] + nm[1] * 0.01], BS + 0.04, BS + 0.16, nm);
+    }
+    // soffit (tan) in strips from the back wall to the fascia; concentric light coves (photo: under-balcony ceiling)
+    for (let z = zh; z < zIn(RF, tf) - 1e-3; z += 0.5) {
+      const z1 = Math.min(z + 0.5, zIn(RF, tf));
+      const dz0 = CZ - z,
+        dz1 = CZ - z1;
+      if (dz1 > RF) Hq('soffit', [xL(z), z], [xR(z), z], [xR(z1), z1], [xL(z1), z1], BS, -1);
+      else {
+        const h0 = dz0 > RF ? 0 : Math.sqrt(RF * RF - dz0 * dz0),
+          h1 = Math.sqrt(Math.max(0, RF * RF - dz1 * dz1));
+        Hq('soffit', [xL(z), z], [CX - h0, z], [CX - h1, z1], [xL(z1), z1], BS, -1);
+        Hq('soffit', [CX + h0, z], [xR(z), z], [xR(z1), z1], [CX + h1, z1], BS, -1);
+      }
+    }
+    for (const rc of [51.6, 54.6, 57.6]) {
+      const te = thEdge(rc, 0.4);
+      const N = 20;
+      for (let k = 0; k < N; k++) {
+        const a = -te + (2 * te * k) / N,
+          b = -te + (2 * te * (k + 1)) / N;
+        if (zIn(rc, a) < zh + 0.3 || zIn(rc, b) < zh + 0.3) continue;
+        Hq('cove', [xIn(rc, a), zIn(rc, a)], [xIn(rc, b), zIn(rc, b)], [xIn(rc + 0.35, b), zIn(rc + 0.35, b)], [xIn(rc + 0.35, a), zIn(rc + 0.35, a)], BS - 0.01, -1);
+      }
+    }
+    if (!dry) for (let x = 8; x < 52; x += 5.5) K.lightPool(x, 18.5, 2.6, { y: yR(18.5) + 0.02, color: 0xffd8a8, intensity: 0.2 });
+    yield;
+    // rising rows: tread + riser bands, seats on each tier
+    if (!dry) {
+      for (let j = 0; j < 16; j++) {
+        const r0 = RF + 0.25 + 0.95 * j,
+          r1 = r0 + 0.95,
+          y = 7.4 + 0.38 * j,
+          te = thEdge(r1, 0.2),
+          N = Math.max(8, Math.round((2 * te * r1) / 2.5));
+        if (te < 0.02) continue;
+        for (let k = 0; k < N; k++) {
+          const a = -te + (2 * te * k) / N,
+            b = -te + (2 * te * (k + 1)) / N;
+          const p0 = [xIn(r0, a), zIn(r0, a)],
+            q0 = [xIn(r0, b), zIn(r0, b)],
+            p1 = [xIn(r1, a), zIn(r1, a)],
+            q1 = [xIn(r1, b), zIn(r1, b)],
+            nm = [-Math.sin((a + b) / 2), Math.cos((a + b) / 2)];
+          Hq('carpet', p0, q0, q1, p1, y, 1);
+          Vq('carpet', p0, q0, y - 0.38, y, nm);
+        }
+        const rs = r0 + 0.55,
+          ns = Math.floor((2 * (te - 0.4 / rs) * rs) / 0.55);
+        for (let k = 0; k < ns; k++) {
+          const th = -te + 0.4 / rs + (k + 0.5) * (0.55 / rs);
+          if (AIS.some((a2) => Math.abs(th - a2) * rs < 0.6)) continue;
+          seat(xIn(rs, th), zIn(rs, th), y, -Math.sin(th), Math.cos(th));
+        }
+        if (j % 3 === 2) yield;
+      }
+    }
+  }
+  yield;
+
+  // ======================= forestage, proscenium opening, stage =======================
+  {
+    const zFront = (x) => 49.3 + 1.7 * ((x - XC) / 15.8) ** 2;
+    const FS = [];
+    for (let x = 13.5; x <= 45.1 + 1e-6; x += 31.6 / 16) FS.push([x, zFront(x)]);
+    // forestage deck, its curved dark face, the colliders
+    const deck = [...FS, [45.1, ZP + 0.6], [13.5, ZP + 0.6]];
+    fan('planks', deck, SY, 1);
+    for (let i = 0; i + 1 < FS.length; i++) {
+      const p = FS[i],
+        q = FS[i + 1],
+        L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      Vq('prosc', p, q, HF, SY, [(q[1] - p[1]) / L, -(q[0] - p[0]) / L]);
+      Vq('bronze', p, q, SY - 0.05, SY, [(q[1] - p[1]) / L, -(q[0] - p[0]) / L]);
+    }
+    K.collide(deck, HF, SY, { noNav: true, surface: 'wood' });
+    for (const x of [14.8, 43.8])
+      K.stairs({ x, z: 49.22, dir: 0, width: 1.4, y0: HF, rise: SY - HF, tread: 0.28, mat: 'planks', riserMat: 'black', stringerMat: 'prosc', railMat: 'bronze' });
+    // stage deck and the black stage house (x 13.7 .. 44.9, z 54.8 .. 62)
+    Hr('planks', 13.7, ZP + 0.6, 44.9, ZS, SY, 1);
+    col(13.7, ZP + 0.6, 44.9, ZS, HF, SY, { noNav: true, surface: 'wood' });
+    Vq('black', [13.7, ZP + 0.6], [13.7, ZS], SY, 15.0, [1, 0]);
+    Vq('black', [44.9, ZP + 0.6], [44.9, ZS], SY, 15.0, [-1, 0]);
+    Vq('black', [13.7, ZS], [44.9, ZS], SY, 15.0, [0, -1]);
+    Vq('black', [14.2, ZP + 0.6], [44.4, ZP + 0.6], 14.4, 15.0, [0, 1]);
+    Hr('black', 13.7, ZP + 0.6, 44.9, ZS, 15.0, -1);
+    col(13.4, ZP + 0.6, 13.7, ZS + 0.3, SY, 7.0);
+    col(44.9, ZP + 0.6, 45.2, ZS + 0.3, SY, 7.0);
+    col(13.7, ZS, 44.9, ZS + 0.3, SY, 7.0);
+    // legs (black velour, pleated), a border, two lighting trusses with lamps
+    if (!dry) {
+      const pleat = (x0, x1, z, y0, y1) => {
+        for (let x = x0, k = 0; x < x1 - 1e-6; x += 0.3, k++) {
+          const xb = Math.min(x1, x + 0.3),
+            za = z + (k % 2 ? 0.08 : -0.08),
+            zb = z + (k % 2 ? -0.08 : 0.08);
+          Vq('black', [x, za], [xb, zb], y0, y1, [0, -1]);
+        }
+      };
+      for (const z of [56.5, 59.5]) {
+        pleat(14.0, 16.4, z, SY, 13.0);
+        pleat(42.2, 44.6, z, SY, 13.0);
+      }
+      pleat(14.0, 44.6, 55.4, 12.2, 14.4);
+      for (const z of [56.0, 58.8]) {
+        for (const dy of [0, 0.5]) bx('bronze', 16.0, 10.0 + dy, z - 0.25, 42.6, 10.06 + dy, z - 0.19), bx('bronze', 16.0, 10.0 + dy, z + 0.19, 42.6, 10.06 + dy, z + 0.25);
+        for (let x = 16.5; x < 42.6; x += 2.2) {
+          K.beam(B('bronze'), [x, 10.0, z - 0.22], [x + 1.1, 10.5, z + 0.22], 0.03);
+          rb('black', x, 9.75, z, 0.3, 0.4, 0.3);
+          disc('light', x, z, 9.54, 0.11, 6);
+        }
+      }
+      for (const x of [16.0, 42.6]) for (const z of [56.0, 58.8]) K.beam(B('black'), [x, 10.5, z], [x, 15.0, z], 0.02);
+    }
+    yield;
+    // band set-up: chairs + music stands on four arcs facing the podium at the front
+    if (!dry) {
+      const FRM = 'black',
+        cxB = XC,
+        czB = 56.0;
+      for (const [r, n] of [
+        [2.4, 6],
+        [3.5, 9],
+        [4.6, 12],
+        [5.7, 15],
+      ])
+        for (let i = 0; i < n; i++) {
+          const th = (-70 + (140 * i) / (n - 1)) * D2R,
+            x = cxB + r * Math.sin(th),
+            z = czB + r * Math.cos(th),
+            yaw = th;
+          const cs = Math.cos(yaw),
+            sn = Math.sin(yaw),
+            P = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs];
+          let p = P(0, 0);
+          rb(FRM, p[0], SY + 0.45, p[1], 0.44, 0.05, 0.42, yaw);
+          p = P(0, 0.2);
+          rb(FRM, p[0], SY + 0.72, p[1], 0.44, 0.42, 0.04, yaw);
+          for (const v of [-0.18, 0.18]) {
+            p = P(0, v);
+            rb(FRM, p[0], SY + 0.22, p[1], 0.4, 0.44, 0.03, yaw);
+          }
+          const sx = x - Math.sin(th) * 0.55,
+            sz = z - Math.cos(th) * 0.55;
+          K.beam(B(FRM), [sx, SY, sz], [sx, SY + 1.05, sz], 0.025);
+          rb(FRM, sx, SY + 1.12, sz, 0.48, 0.34, 0.02, yaw);
+        }
+      bx('wood', cxB - 0.5, SY, czB - 1.2, cxB + 0.5, SY + 0.2, czB - 0.2);
+      rb(FRM, cxB, SY + 1.25, czB - 0.45, 0.5, 0.3, 0.03, 0);
+      K.lightPool(cxB, 58.0, 7.0, { y: SY + 0.012, color: 0xffe6c8, intensity: 0.32, sx: 1.6, sz: 0.7 });
+      K.lightPool(cxB, 52.0, 6.0, { y: SY + 0.014, color: 0x4a6cff, intensity: 0.26, sx: 2.2, sz: 0.4 });
+      K.lightPool(cxB, 49.6, 7.0, { y: HF + 0.012, color: 0x3a5cff, intensity: 0.2, sx: 2.6, sz: 0.4 });
+      // stage-light beams: additive tapered crossed quads from the trusses down onto the stage and out over the front rows
+      const BM = B('beamB');
+      const ray = (t, e, w0, w1) => {
+        const d = sub(e, t),
+          L = Math.hypot(...d),
+          u = d.map((q) => q / L);
+        for (const sd of [
+          [0, 1, 0],
+          [1, 0, 0],
+        ]) {
+          let s = crs(u, sd);
+          const sl = Math.hypot(...s) || 1;
+          s = s.map((q) => q / sl);
+          const a = [t[0] - s[0] * w0, t[1] - s[1] * w0, t[2] - s[2] * w0],
+            b = [t[0] + s[0] * w0, t[1] + s[1] * w0, t[2] + s[2] * w0];
+          const c = [e[0] + s[0] * w1, e[1] + s[1] * w1, e[2] + s[2] * w1],
+            dd = [e[0] - s[0] * w1, e[1] - s[1] * w1, e[2] - s[2] * w1];
+          BM.q(a, b, c, dd, 1, 1, [
+            [0, 1],
+            [1, 1],
+            [1, 0],
+            [0, 0],
+          ]);
+        }
+      };
+      for (const [tx, ex] of [
+        [18.7, 24],
+        [23.1, 20],
+        [27.5, 33],
+        [31.9, 26],
+        [36.3, 39],
+        [40.7, 35],
+      ])
+        ray([tx, 9.5, 56.0], [ex, SY + 0.1, 57.5], 0.12, 1.3);
+      for (const [tx, ex, ez] of [
+        [20.9, 16, 44],
+        [29.7, 29.3, 42],
+        [38.5, 43, 44],
+      ])
+        ray([tx, 9.5, 56.0], [ex, HF + 1.5, ez], 0.12, 1.8);
+    }
+  }
+  yield;
+
+  // ======================= lights (8) + nav =======================
   if (dry) {
-    const W = 0xffd6a4;
-    K.light(DC[0], 10.5, 72, { intensity: 22, distance: 26, color: W });
-    K.light(14, 4.6, 70, { intensity: 12, distance: 16, color: W });
-    K.light(44.2, 4.6, 70, { intensity: 12, distance: 16, color: W });
-    K.light(DC[0], 4.9, 59.4, { intensity: 12, distance: 18, color: W });
-    K.light(15, 13.5, 34, { intensity: 8, distance: 32, color: 0xb8c4ff });
-    K.light(43.2, 13.5, 34, { intensity: 8, distance: 32, color: 0xb8c4ff });
-    K.light(DC[0], 11, 6, { intensity: 34, distance: 30, color: 0xffc0b8 });
-    K.light(DC[0], 9.5, 21, { intensity: 90, distance: 26, color: 0x2f50ff }); // blue wash on the proscenium face
-    K.navDisc(DC[0], 72, 6); K.navDisc(DC[0], 59.4, 3);
-    const nw = (ax, az, bx2, bz, w) => { const a = K.toW(ax, az), b = K.toW(bx2, bz); K.navOpen.push([a[0], a[1], b[0], b[1], w]); };
-    for (const c of EI.AISLES) nw(EI.SEAT_X0 + c, EI.SEAT_Z0, EI.SEAT_X0 + c, EI.SEAT_Z1 + 1, 1.4);
-    nw(1.6, 51.2, 57, 51.2, 3); nw(1.6, 16.5, 57, 16.5, 3);
+    K.light(17.0, 2.7, 4.0, { intensity: 10, distance: 15, color: WARM });
+    K.light(41.5, 2.7, 4.0, { intensity: 10, distance: 15, color: WARM });
+    K.light(20.3, 6.2, -3.6, { intensity: 10, distance: 12, color: WARM });
+    K.light(38.1, 6.2, -3.6, { intensity: 10, distance: 12, color: WARM });
+    K.light(XC, 5.8, 3.0, { intensity: 14, distance: 24, color: WARM });
+    K.light(XC, 13.5, 28, { intensity: 10, distance: 42, color: 0xb8c4ff });
+    K.light(XC, 10.5, 58, { intensity: 30, distance: 22, color: 0xffd8b0 });
+    K.light(XC, 9.5, 47, { intensity: 70, distance: 22, color: 0x2f50ff }); // blue wash on the proscenium and the forestage
+    const nw = (ax, az, bx2, bz, w) => {
+      const a = K.toW(ax, az),
+        b = K.toW(bx2, bz);
+      K.navOpen.push([a[0], a[1], b[0], b[1], w]);
+    };
+    nw(AX, -12, AX, 3.5, 3); // porch -> vestibule -> GH01
+    nw(G.x0 + 1, 4, G.x1 - 1, 4, 4); // GH01
+    for (const [hx0, hx1] of EI.HALLS) {
+      const xc = (hx0 + hx1) / 2;
+      for (const x of [hx0 + 0.7, hx1 - 0.7]) nw(x, 3, x, -5.8, 1.3); // side flights to the half landing
+      nw(hx0 + 0.7, -5.8, hx1 - 0.7, -5.8, 2); // the half landing
+      nw(xc, -5.8, xc, 3.5, 5); // central flight -> upper landing -> 1H01
+    }
+    nw(U.x0 + 1, 4.2, U.x1 - 1, 4.2, 4); // 1H01
+    nw(AX, -6.0, AX, 2, 4); // bridge bay
+    for (const x of EI.PASS) nw(x, 4.2, x, 11.6, 1.8); // passages
+    nw(4.5, 11.4, 54.1, 11.4, 1.5); // rear cross aisle
+    for (const a of AIS) nw(CX + 26 * Math.sin(a), CZ - 26 * Math.cos(a), CX + 60 * Math.sin(a), CZ - 60 * Math.cos(a), 1.2);
+    for (const s of [1, -1]) for (let i = 0; i + 1 < SIDE.length - 2; i++) {
+      const a = s > 0 ? SIDE[i] : mir(SIDE[i]),
+        b = s > 0 ? SIDE[i + 1] : mir(SIDE[i + 1]);
+      nw(a[0] + s * 0.7, a[1], b[0] + s * 0.7, b[1], 1.1); // side aisles
+    }
+    nw(10.5, 48.9, 48.1, 48.9, 1.5); // front cross aisle
+    for (const x of [14.8, 43.8]) nw(x, 48.6, x, 51.4, 1.4); // forestage stairs
+    K.navDisc(XC, 58.0, 6);
   }
 }

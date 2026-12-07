@@ -28,11 +28,11 @@ const thL = (r) => Math.asin((XW - O[0]) / r), thR = (r) => Math.asin((XE - O[0]
 const arcPts2 = (r, t0, t1, n = 6) => Array.from({ length: n + 1 }, (_, i) => ap(t0 + ((t1 - t0) * i) / n, r));
 const arcPts = (r, n = NSEG) => Array.from({ length: n + 1 }, (_, i) => ap(thL(r) + ((thR(r) - thL(r)) * i) / n, r));
 const MAIN = [...arcPts(R), [XE, ZB], [XW, ZB]];
-const REAR = [[-97, 86.0], [-76, 86.0], [-76, ZB], [-97, ZB]];
+const REAR = [[-97, 86.0], [-69.6, 86.0], [-69.6, ZB], [-97, ZB]]; // stage house: Lecture Hall 224 is symmetric about x -83.6 (FMS plan CL50)
 const WING_W = [[-105.1, 86.3], [-97, 86.3], [-97, ZB], [-105.1, ZB]];
-const WING_E = [[-76, 85.7], [-63.3, 85.7], [-63.3, ZB], [-76, ZB]];
+const WING_E = [[-69.6, 85.7], [-63.3, 85.7], [-63.3, ZB], [-69.6, ZB]];
 const Y_WING = 5.4;
-const DOORS = [[-0.31, -0.19], [0.13, 0.25]]; // twin symmetrical recessed entrance vestibules
+const DOORS = [[-0.43, -0.30], [0.29, 0.43]]; // the two door banks at the plan's SW / SE vestibules (FMS plan CL50, floor 1)
 const INT = cl50Interior({ O, thA: thL(R - D_GF), thB: thR(R - D_GF), n: 30, doors: DOORS });
 
 function brickBorderTex() {
@@ -206,8 +206,8 @@ function nearKit(M, V) {
 
   // ---------------- Side & Rear Brick Walls, Bands, Roof, & Recessed East/West Side Entrances ----------------
   const zL = ap(thL(R))[1], zR = ap(thR(R))[1];
-  // (the N wall skips x -97..-76, where Lecture Hall 224 runs on into the rear block's stage house)
-  for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [-76, ZB]], [[-97, ZB], [XW, ZB]]]) vq(K, 'brick', a, b, 0, Y_COP0, 0, SB, SVB);
+  // (the N wall skips x -97..-69.6, where Lecture Hall 224 runs on into the rear block's stage house)
+  for (const [a, b] of [[[XW, ZB], [XW, zL]], [[XE, zR], [XE, ZB]], [[XE, ZB], [-69.6, ZB]], [[-97, ZB], [XW, ZB]]]) vq(K, 'brick', a, b, 0, Y_COP0, 0, SB, SVB);
   K.band('stone', MAIN, Y_ARC0, Y_ARC1, 0.07, { s: 0.5 });
   K.band('stone', MAIN, Y_COP0, Y_COP1, 0.11, { s: 0.5 });
   K.band('brick', MAIN, Y_ROOF, Y_COP1, -0.3, { top: true, bottom: false });

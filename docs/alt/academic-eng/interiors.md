@@ -102,57 +102,89 @@ before the plan layout) and `int-lawson-plan-*.jpg` (plan layout: entry, cafe, l
 Lib: `lib/alt-academic-eng-int-cl50.js`, called from `cl50.js` with the colonnade centre and door-bank angles. Anchor
 (-84, 104), radius 120, show 40. Ground floor y 0.34 above the module base, upper lobby 4.6, hall ceiling 9.4.
 
-Spaces
-- Curved U-concourse behind the recessed ground storefront. Two glass door banks (SW and SE) open into lobbies, with
-  navOpen through every leaf. Round columns sit on the colonnade's pier lines. Offices 121/125/129 are between the door
-  banks, and two side corridors run north along the hall to its lower front doors (dark wood pairs).
-- Lecture Hall 224: stage, lectern and demo bench at the north wall, chalkboards and a screen. 474 blue seats behind
-  long walnut desks, from kit `seatRows` (14 tiered rows in the centre block and 8 in each side block). Split-face tan
-  CMU walls carry the galaxy, Earth and Shuttle panels. There is a proscenium soffit and a coffered ceiling with
-  downlights.
-- Two stairs at the corridor ends (steps 0.2 m, one collider each) climb to the 2nd-floor lobby behind the curved
-  bronze curtain wall. That lobby opens into the top rear doors of the hall.
+Plan source (December 7): the official FMS floor plans for CL50, floors 1 and 2 (`reference/floorplans/CL50/`, local
+only, never committed; no occupant names are used, only room plaques). Before this pass the layout was inferred from
+photos and the exits sketch.
+- Transform, plan metres to world: X = x - 105.31, Z = 122.57 - y. Scale 1, no rotation, no mirror (plan north is world
+  -z). The hall's axis maps to x -83.6, the colonnade centre. The plan's floor-2 glazing arc lands on the module's curtain
+  glass to within about 0.3 m.
+- The plan is about 1 m narrower than the module (inner faces -104.0 / -63.2 against -105.0 / -62.5). Internal walls keep
+  their plan positions, and walls that meet the exterior are snapped to the module's inner faces.
+
+Spaces (plan room codes)
+- Floor 1: two vestibules (1H03 / 1H04) inside the glass door banks, each closed by a bronze and glass inner screen with
+  two door pairs. They open onto the straight concourse 1H02 (z 108.7 to 111.1) that runs across the building under the
+  hall's top rows. A column alcove (two round columns, the title sign) is set into the tiers' underside. Offices 121 /
+  125 / 129 sit behind its south wall as closed doors. Hanging STAIRS / HALL 224 signs.
+- Side corridors (arms) run north along the hall's splayed front walls to its lower front doors (dark wood pairs).
+  Rooms 113 / 115 (west) and 1U01 (east) are closed doors. The north row (restrooms, 1H05 and so on) is a closed mass.
+- Stairs 1S02 / 2S02 and 1S03 / 2S03 in the two corner wells: run 1 rises north along the outer wall to a landing, run 2
+  returns south to the upper lobby, with rails round the well. Run 2 is open: thin steps over a sloped plaster soffit,
+  dark steel stringers (a deep fascia on the open side) with mid-rails under the handrail, and a guard across the gap at
+  the landing. Under it is a cream-block store with a dark base and trim cap up to landing height. The arm wall is
+  block-faced on the well side, and the floor-2 slab edge over the well mouth has a dark fascia.
+- Lecture Hall 224 on the plan's polygon: stage wall at z 89.55, splayed front walls, straight sides, chamfered rear
+  corners and the rear wall at z 114.75. Stage, lectern, demo bench, boards, screen and slide, proscenium soffit,
+  coffered ceiling and the galaxy / Earth / Shuttle panels as before. 14 tiers on the plan's rake (tread 1.157, rise
+  0.304) from z 96.6, with a centre aisle and two side aisles that splay with the walls (half steps in each). 468 seats
+  in four blocks a row (kit `seatRows`, pitch 0.65; the real hall has 474) behind walnut tablet desks. A cross-aisle
+  behind the top row sits at the upper-lobby level.
+- Floor 2: the upper lobby 2H01 behind the curved bronze curtain wall, with side lobbies over the corridors (restroom
+  doors 216 / 232, benches). It reaches the cross-aisle through two rear alcoves with door pairs in their outer walls, on
+  either side of projection booth 224A (window onto the hall). The alcove and booth block is cream CMU like the hall,
+  with a closed booth door and 224A plaque on its lobby face and 224 plaques by the alcove door pairs. It and the
+  hall's lobby faces carry a dark base and a trim crown.
+
+What changed from the inferred layout
+- The door banks moved out to the plan's vestibules (`cl50.js` DOORS [[-0.43,-0.30],[0.29,0.43]]; they were
+  [[-0.31,-0.19],[0.13,0.25]]).
+- The concourse is a straight band under the hall's top rows, not a U round the hall. The hall now reaches under the
+  upper lobby (14 tiers instead of a short rake) and sits on the plan's polygon. It is wider, symmetric about x -83.6.
+- The corridors, the stairs (two runs with a landing instead of one) and the two upper entries (alcoves either side of
+  the booth instead of one wide opening) follow the plan.
+
+Colliders (the collision bake is stale for `cl50`; re-bake audit rect about x -106..-61, z 85..123)
+- `cl50.js`: REAR block is now x -97..-69.6 and WING_E x -69.6..-63.3 (were -97..-76 and -76..-63.3), so the wider hall
+  fits; the north wall skips x -97..-69.6. Door-bank step colliders follow the moved banks.
+- Interior (eager): 62 solids and 168 boxes. Vestibule screens (glass is solid, doors open), concourse walls, alcove back
+  wall and columns, office and arm doors closed, closed masses (north rows, west rooms, 1U01, under the runs), stairs and
+  rails (the open upper runs collide per step; the landing guard and a thin rail line keep the lower run off the store
+  top), floor-2 slabs and rails round the wells, hall walls with open front and rear doors, tier steps split where the
+  floor below changes (floor / alcove ceiling / concourse ceiling), aisle half steps, cross-aisle, booth window, stage,
+  lectern and demo bench. 14 interior boxes, 31 navOpen entries.
+- Capsule walk (`moveCapsule`, interior solids on flat ground): all four storefront doors into the vestibules, the
+  concourse and the alcove; the west arm to the stage and the east arm through its front door; both stairs to floor 2;
+  the upper lobby through both alcoves to the cross-aisle and down the centre aisle; a side aisle up from the front. Blocked
+  as expected: rails round the wells, under the upper run, office doors, the alcove back wall, the concourse north wall,
+  the booth window, the hall's rear chamfer wall and the arm into room 113.
 
 Exterior changes (`cl50.js`)
-- The curtain parallax glass, door panes, mullions and push bands moved into a `cl50-veil` group. It hides while the
+- The curtain parallax glass, door panes, mullions and push bands are in a `cl50-veil` group. It hides while the
   interior is shown (`update()`), so the real interior is seen through the clear door banks.
-- The old full prism was replaced by 10 piers, a curtain band, the colonnade roof (noNav), the two wing prisms,
-  door-bank step colliders and the interior's own walls, tiers and slabs. Collision changed, so the bake is stale for
-  `cl50`.
+- The old full prism was replaced by 10 piers, a curtain band, the colonnade roof (noNav), the two wing prisms, the rear
+  block, door-bank step colliders and the interior's own walls, tiers and slabs.
 - The ground floor sits at 0.34 because memorial-mall's 0.15 m pad lifts the terrain 0.28 m over cl50's module base in
-  the west half. Grass and terrain showed through the floor at 0.12. The plaza paving was raised by 0.15 to match
-  (`plzY` 0.34 west, 0.19 east).
+  the west half. The plaza paving was raised by 0.15 to match (`plzY` 0.34 west, 0.19 east).
 
-Polish pass (coordinator review, December 5)
-- Hall 224: a continuous walnut tablet desk per row (0.05 m slab plus a front lip, merged into the one `desk` mesh with
-  the kit's modesty panels) and darker navy seats.
-- The galaxy, Earth and Shuttle panels hang high on the front of the E wall (the photo's left wall), slightly emissive so
-  they read. A bigger lectern with monitor and mic, and a screen with a PHYS 17200 slide, stand at the front. The
-  lectern collider grew to match it (`cl50` colliders changed).
-- Floors are a smooth tan sealed-concrete canvas (hall) and a light taupe version (concourse, upper lobby). Terrazzo and
-  carpet are gone from cl50.
-- Rows of recessed cans: a 1.6 m grid in the coffer and round it, and a 1.8 m grid in the concourse and upper lobby.
-- Concourse: WALC brick (reused files) on the storefront, office front and corridor walls; a title plaque, hanging
-  double-sided wayfinding signs (STAIRS / HALL 224), office and hall plaques (canvas atlas); warm 3000 K lights, warm
-  floor pools and a warmer ceiling.
-- Interior meshes cast no sun shadows.
+Materials (from the December 5 polish pass, kept): continuous walnut tablet desks and navy seats, split-face tan CMU,
+tan sealed-concrete floors (light taupe in the concourse and upper lobby), WALC brick on the concourse walls, canvas
+sign atlas, recessed cans on a grid, warm 3000 K concourse lights and floor pools. Interior meshes cast no sun shadows.
 
-Numbers (`tools/hifi/interior-perf.mjs cl50`, after the polish)
-- Interior: 22 meshes, 25.9k tris, 8 lights, lazy.
-- Inside the hall: 1112 calls, 2.83M tris (whole scene), 74 fps.
-- Approach walk: worst frame 65 ms, 1 frame over 50 ms, 0 new shader programs (was 87.6 ms and 2 frames).
-- The remaining hitch is not the interior. It always fires at about (-83.9, 142), 41 m from the hall, with interiors on or
-  off (`?interiors=0`). At that frame the interior's built and shown state and the program count do not change, so it
-  is not cl50. Correction (world team profile, 6 Dec): I first put it down to the Stanley Coulter tree LOD, because a
-  teleport there toggles `stanley-coulter/campus_trees`. The real cause was `roads.js` areaFill tile builds for a large
-  plaza polygon. That is fixed on map-refine (the 47 ms frame is now about 31 ms).
-- Calls, shipped against `?interiors=0`: 20 m 1072/877, 50 m 1123/934, 100 m 1105/954, 200 m equal, 400 m 1196/1285.
-  The 100 m difference is not cl50: its interior is hidden there (checked in the page). `?interiors=0` changes what
-  other modules draw, so treat that baseline as noisy.
-- Far-pack: the 18 interior meshes are never in a pack (the only pack is `cl50-far`). At 110 m and 125 m the interior is
-  hidden and the veil is back.
+Numbers (`tools/hifi/interior-perf.mjs cl50`, after the stair and rear-wall finish)
+- Interior: 23 meshes, 27.8k tris, 8 lights, lazy (meshes build on approach, colliders eager), no shadow casters.
+- Approach walk on a loaded machine: 1556 frames, p95 34.1 ms, worst 52.3 ms, 2 frames over 50 ms, 0 new shader
+  programs (the no-interior baseline in the same run also hit 51.8 ms; the unloaded plan-pass run was 1826 frames, worst
+  34.9 ms, none over 50). Inside the hall: 1045 calls, 64 fps, p95 31.8 ms.
+- perf's interior budget gate (`interior-budget.mjs cl50`, M5): ok. 6 own textures (floor, CMU, and one 1024 x 1024
+  sign + space-panel atlas; brick, brick-n and walnut are shared), all at most 1024 px, about 22 MB own. Build slice
+  worst 6.6 ms (slices 4.2, 0.4, 5.5, 4.2, 6.6); the build runs in 3 ms runPlan slices and each canvas is
+  painted in stages (14 warm items, worst about 2 ms). The arrows on the signs are drawn paths, because arrow glyphs set
+  off a 30 ms font-fallback search.
+- Earlier (polish pass): 22 meshes, 25.9k tris. The approach hitch at about (-83.9, 142) is `roads.js` areaFill, not cl50
+  (fixed on map-refine).
 
 References
+- FMS floor plans CL50 floors 1-2 (local, not committed).
 - `reference/hifi-v2/interiors/cl50/lobby-notes.md`, `plan-cl50-exits.png`.
 - `reference/hifi-v2/interiors/cl50/local-cl50-lecture-hall-224.jpg` (the photo matched in `int-cl50-photo.jpg`).
 
@@ -160,13 +192,17 @@ Textures: walnut is reused from Lawson and brick-hifi / brick-n from WALC, so th
 CMU, sealed-concrete floor, sign atlas, slide and space panels are canvas generated.
 
 Gaps
-- The space panels are painted in code and are not copies of the real artwork.
-- The real hall's front area has loose tables. Ours has fixed rows down to the stage step.
-- The offices are closed doors with nothing behind them, and the basement is not modelled.
+- Side glazing on the floor-2 W/E walls (plan z 103 to 117) is not modelled; the module has brick there.
+- The vestibules follow the storefront arc instead of the plan's flat face at z 114.3. The alcove starts at z 107.0, not
+  106.85. Pier positions are the module's, not the plan's.
+- The west arm's north part is bounded by the wing prism at x -97, not the plan's -99.97.
+- North rooms, offices, 1U01 and the basement are closed; the custodial closet is omitted. Restroom door 216 sits at
+  x -99.6 because the plan's x -101.5 is over the stair well.
+- The rake is uniform; the plan's loose front tables are fixed rows here. The space panels are painted in code.
 - Plaza grass masking still depends on memorial-mall's pad height near the curb.
 
-Shots: `docs/alt/shots/academic-eng/int-cl50-*.jpg` (photo pair, hall from the rear, stage view, SW lobby, concourse,
-wayfinding sign, upper lobby, entry day, entry night).
+Shots: `docs/alt/shots/academic-eng/int-cl50-*.jpg` (pre-plan pass). Plan pass before/after pairs:
+`tools/shots/cl50-plan/{before,after}/` (gitignored).
 
 ## Neil Armstrong Hall, main atrium (`arms`)
 

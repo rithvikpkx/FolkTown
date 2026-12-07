@@ -9,7 +9,7 @@ touches: [packages/sim/src/saltline/player.ts, packages/sim/src/saltline/tuning.
 depends: []
 owner: ft-worker-2
 claimed_at: 2026-12-07T07:00:25Z
-heartbeat: 2026-12-07T07:13:17Z
+heartbeat: 2026-12-07T07:16:00Z
 attempts: 0
 branch: 
 sha: 

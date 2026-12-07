@@ -2,7 +2,7 @@
 // bhee.js is ours too). Lazy interior (hifi/hotspots.js "Lazy interiors": colliders eager, meshes lazy): bheeInterior() runs
 // plan() once on a DRY interior kit (colliders, interiorBoxes, navOpen, light descriptors) and returns build(), which re-runs
 // plan() on a MESH-ONLY kit with the real materials, sliced (plan is a function*, yields between rooms; the kit's runPlan builds
-// ~6 ms a frame) the first time the camera comes near; the canvases are painted one per slice in interior.warm. plan() is
+// ~4 ms a frame) the first time the camera comes near; the canvases are painted one per slice in interior.warm. plan() is
 // deterministic (seeded rng only).
 // Frame: bhee.js's (a, b) frame = kit origin O, yaw ROT, so local x = a (metres NE, the front is a = 57) and local z = b (metres
 // SE along the front); y above the mall grade (bhee.js is not terrain-aware).
@@ -25,7 +25,7 @@
 // LVT, white walls, grey base, 2x2 tile ceiling with LED slots, aluminium-framed lab glazing, grey 3D letters EMMETT KILGORE
 // UNDERGRADUATE WING, lit display cases), 3 (the teaming studio: green wall, white exposed ceiling and ducts, blue shell chairs,
 // round oak tables on white wire bases). No occupant names: room-number plaques only.
-import { Color, DoubleSide, MeshStandardMaterial } from 'three';
+import { CanvasTexture, Color, DoubleSide, LinearMipmapLinearFilter, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
@@ -225,9 +225,12 @@ function ceilTex() {
   });
 }
 // sign atlas: laid out in 2048 x 1024 px (rectangles in S), painted at half scale on a 1024 x 512 canvas (texture budget)
-function signTex() {
+// painted in two warm slices (rows 0..384, then 384..1024 of the 2048 x 1024 layout) on one canvas, so neither passes ~4 ms
+function signTop() {
   const R = rng(16);
-  return canvasTex(1024, 512, (g) => {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+  const g = cv.getContext('2d');
+  {
     g.scale(0.5, 0.5);
     const txt = (s, x, y, px, col, al = 'center', wt = 700, fam = 'Helvetica, Arial, sans-serif') => { g.fillStyle = col; g.font = `${wt} ${px}px ${fam}`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y); };
     // hall downstand: the school's name in brushed letters on white
@@ -250,6 +253,13 @@ function signTex() {
     // lounge TV: a black and gold slide
     g.fillStyle = '#101010'; g.fillRect(1536, 128, 512, 256); g.fillStyle = '#cfb991'; g.fillRect(1536, 128, 512, 14);
     txt('ELMORE FAMILY SCHOOL OF ECE', 1792, 190, 30, '#cfb991'); txt('Senior Design Showcase', 1792, 248, 36, '#ffffff', 'center', 400); txt('Thursday 4 PM  ·  BHEE 1st floor', 1792, 300, 22, '#c8c8c8', 'center', 400);
+  }
+  return cv;
+}
+function signTex() {
+  const cv = tx(signTop), g = cv.getContext('2d');
+  {
+    const txt = (s, x, y, px, col, al = 'center', wt = 700, fam = 'Helvetica, Arial, sans-serif') => { g.fillStyle = col; g.font = `${wt} ${px}px ${fam}`; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y); };
     // whiteboard: an op-amp circuit and equations
     g.fillStyle = '#fbfbfa'; g.fillRect(0, 384, 512, 256); g.strokeStyle = '#2a4aa8'; g.lineWidth = 3;
     g.beginPath(); g.moveTo(60, 470); g.lineTo(60, 560); g.lineTo(140, 515); g.closePath(); g.stroke(); g.beginPath(); g.moveTo(20, 490); g.lineTo(60, 490); g.moveTo(20, 540); g.lineTo(60, 540); g.moveTo(140, 515); g.lineTo(190, 515); g.moveTo(170, 515); g.lineTo(170, 440); g.lineTo(40, 440); g.lineTo(40, 490); g.stroke();
@@ -298,9 +308,12 @@ function signTex() {
     // room-number plaques: brushed grey, white number, label (no occupant names)
     PLQ.forEach((n, i) => { const x = i * 256; g.fillStyle = '#3a3d42'; g.fillRect(x, 896, 256, 128); g.fillStyle = '#cfb991'; g.fillRect(x, 896, 256, 6);
       txt(n, x + 128, 948, 52, '#ffffff'); txt(PLN[i], x + 128, 998, 20, '#d8d8d8', 'center', 400); });
-  }, { repeat: false });
+  }
+  const t = new CanvasTexture(cv);
+  t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter;
+  return t;
 }
-const TEXW = [terrTex, lvtTex, carpTex, herrTex, ceilTex, signTex];
+const TEXW = [terrTex, lvtTex, carpTex, herrTex, ceilTex, signTop, signTex];
 const TEXC = new Map(), tx = (f) => { if (!TEXC.has(f)) TEXC.set(f, f()); return TEXC.get(f); };
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
@@ -357,7 +370,7 @@ export function bheeInterior() {
     warm: [...TEXW.map((f) => () => tx(f)), () => { warmM ??= materials(); }],
     build: () => (building ??= (async () => {
       const K = createInterior({ ...o, meshOnly: true, materials: warmM ?? materials() });
-      warmM = null; await runPlan(plan(K, false), 6);
+      warmM = null; await runPlan(plan(K, false), 4);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // no sun shadow inside (collider-only shell)

@@ -606,7 +606,8 @@ Lib: `lib/alt-academic-eng-int-bhee.js` (`bheeInterior()`, `bheeNotch()`), calle
 plan rework). The kit frame is bhee's (a, b) frame: origin O (130, -168.3), U = (cos 50.6°, sin 50.6°), V = (sin 50.6°,
 -cos 50.6°), world = O + a·V + b·U, yaw π/2 - 50.6°, so local (x, z) = (a, b). bhee is not terrain aware: y 0 is grade.
 The centre door of the NE front (a 57, b 34.7) is at world (196.1, -177.7). The build is a sliced `function*` plan (yields
-between rooms, `runPlan(…, 6)`), the canvases and the materials are painted in `warm`; colliders, camera boxes, nav lanes
+between rooms, `runPlan(…, 4)`), the canvases and the materials are painted in `warm` (the sign atlas in two slices on one
+canvas, so no warm item passes about 6 ms on a loaded M5); colliders, camera boxes, nav lanes
 and light descriptors come from a dry run of the same plan at load. Lazy: meshes are built the first time the camera
 comes near (show 45 m).
 

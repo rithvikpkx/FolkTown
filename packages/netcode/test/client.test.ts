@@ -940,11 +940,13 @@ describe('NetClient against a fake server', () => {
     };
     const stall = run('stall');
     // The network's stall is measured: the pong it held raises the RTT, the burst the jitter and
-    // with it the interpolation delay, and the others are drawn further behind for a while.
+    // with it the interpolation delay, while bunched arrivals stay out of the offset so the
+    // others are only drawn moderately further behind and recover quickly (gaps 105, 106).
     expect(stall.soon.rtt).toBeGreaterThan(stall.before.rtt + 60);
     expect(stall.soon.jitter).toBeGreaterThan(20);
     expect(stall.soon.delay).toBeGreaterThan(stall.before.delay + 30);
-    expect(stall.maxLag).toBeGreaterThan(stall.normalLag + 40);
+    expect(stall.maxLag).toBeGreaterThan(stall.normalLag + 20);
+    expect(stall.maxLag).toBeLessThan(stall.normalLag + 80);
     for (const kind of ['hitch', 'hitch, update first'] as const) {
       const r = run(kind);
       expect(r.before, kind).toEqual(stall.before);
@@ -1054,6 +1056,24 @@ describe('NetClient against a fake server', () => {
     expect(rig.closes).toEqual([{ code: 4004, reason: 'refused', info: closeInfo(4004) }]);
     expect(rig.closes[0]?.info.action).toBe('quick-play');
     expect(rig.welcomes).toEqual([]);
+  });
+
+  it('keeps < 1 interpolation underrun/min at 30 ms jitter and recovers interpDelayMs within 1.5 s of a 400 ms stall (V-NET-024)', () => {
+    const rig = new Rig({ lag: { delayMs: 50, jitterMs: 30, seed: 41 }, mode: 'walk' });
+    const { client } = rig;
+    rig.run(2000);
+    const u0 = client.stats.underruns;
+    rig.run(60_000);
+    expect(client.stats.underruns - u0).toBeLessThan(1);
+
+    // 400 ms stall on a normal home Wi-Fi link recovers interpDelayMs within 1.5 s.
+    const stallRig = new Rig({ lag: rttLag(80, 20, 42), mode: 'still' });
+    stallRig.run(3000);
+    const steadyDelay = stallRig.client.stats.interpDelayMs;
+    stallRig.link.stall(400);
+    stallRig.run(400);
+    stallRig.run(1500);
+    expect(stallRig.client.stats.interpDelayMs).toBeLessThan(steadyDelay + 15);
   });
 });
 

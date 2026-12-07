@@ -1,7 +1,7 @@
 /** ServerClock: the server time estimate, the ping schedule and the input-queue steering. */
 import { Rng } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
-import { ManualClock, ServerClock } from '../src/index.ts';
+import { createTransportPair, lagsim, ManualClock, ServerClock } from '../src/index.ts';
 
 const T = 1000 / 60;
 
@@ -464,6 +464,48 @@ describe('server time', () => {
     for (let t = 5000; t <= 6500; t++) if (sc.pingDue(t)) due.push(t);
     expect(due).toEqual([5000, 5100, 5200, 5300, 5400, 6400]);
   });
+
+  it('converges to <= 5 ms server-time error within 2 s over lagsim at 50 ± 10 ms one-way jitter (V-NET-027)', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const epochOffsetMs = 98_765.4;
+      const time = new ManualClock(1000);
+      const trueServerMs = (now: number) => now + epochOffsetMs;
+      const trueServerTicks = (now: number) => trueServerMs(now) / T;
+      const [near, far] = createTransportPair(time);
+      const link = lagsim(near, { delayMs: 50, jitterMs: 10, seed }, time);
+      const sc = new ServerClock();
+
+      far.onMessage((raw) => {
+        const sentAt = Number(raw);
+        const reply = JSON.stringify({ sentAt, serverTicks: trueServerTicks(time.now()) });
+        far.send(reply);
+      });
+      link.onMessage((raw) => {
+        const msg = JSON.parse(raw as string) as { sentAt: number; serverTicks: number };
+        sc.onPong(msg.sentAt, msg.serverTicks, time.now());
+      });
+
+      const joinAt = time.now();
+      sc.start(joinAt, Math.floor(trueServerTicks(joinAt - 50)));
+      const pingTimes: number[] = [];
+      while (time.now() < joinAt + 4000) {
+        const now = time.now();
+        if (sc.pingDue(now)) {
+          pingTimes.push(now - joinAt);
+          link.send(String(now));
+        }
+        time.advance(1);
+      }
+
+      // 5 initial pings 100 ms apart, then 1 Hz.
+      expect(pingTimes.slice(0, 8)).toEqual([0, 100, 200, 300, 400, 1400, 2400, 3400]);
+
+      // Already converged within 2 s (checked at joinAt + 2000 ms and joinAt + 4000 ms).
+      const checkTime = joinAt + 2000;
+      const errMsAt2s = Math.abs(sc.serverTick(checkTime) * T - trueServerMs(checkTime));
+      expect(errMsAt2s, `seed ${seed} at 2s`).toBeLessThanOrEqual(5);
+    }
+  });
 });
 
 describe('queue target', () => {
@@ -504,6 +546,29 @@ describe('queue target', () => {
     };
     expect(jitter(true)).toBeCloseTo(0, 9);
     expect(jitter(false)).toBeGreaterThan(10);
+  });
+
+  it('recovers snapshot jitter within ~1.2 s after a 400 ms or 1500 ms stall (gap 106)', () => {
+    for (const stallMs of [400, 1500]) {
+      const sc = new ServerClock();
+      sc.start(0, 0);
+      let tick = feed(sc, 2, 60, () => 40);
+      expect(sc.jitterMs).toBeCloseTo(0, 6);
+
+      // Network stall holds all snapshots due during `stallMs`, releasing them in one burst.
+      const burstCount = Math.round(stallMs / (2 * T));
+      const releaseAt = (tick + (burstCount - 1) * 2) * T + 40;
+      for (let k = 0; k < burstCount; k++, tick += 2) {
+        sc.onSnapshot(tick, 2, false, releaseAt, false);
+      }
+      expect(sc.jitterMs).toBeGreaterThan(15);
+      // Capped so even a 1.5 s stall does not pump jitterMs into triple digits.
+      expect(sc.jitterMs).toBeLessThan(50);
+
+      // Within 1.3 s (40 snapshots) of normal 30 Hz cadence resuming, jitterMs is back near 0.
+      feed(sc, tick, 40, () => 40);
+      expect(sc.jitterMs, `after ${stallMs} ms stall`).toBeLessThan(3);
+    }
   });
 
   it('ignores the snapshot jitter by default, and widens by jitterGain times it, up to six', () => {

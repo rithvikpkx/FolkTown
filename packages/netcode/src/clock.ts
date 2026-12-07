@@ -91,6 +91,11 @@ const MAX_RTT_MS = 10_000;
 const JUMP_TICKS = 6;
 /** Pongs after the quick ones that still seed the smoothed RTT. */
 const SEED_EXTRA_PONGS = 2;
+/** Largest single interarrival gap fed into the snapshot jitter estimate, ms. */
+const MAX_JITTER_GAP_MS = 700;
+/** Consecutive calm snapshot intervals before post-stall jitter decays faster, and its divisor. */
+const JITTER_QUIET_RUN = 8;
+const JITTER_RECOVERY_DIV = 5;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
@@ -134,6 +139,7 @@ export class ServerClock {
   private skipUntil = Number.NEGATIVE_INFINITY;
   private lastSnapArrival = Number.NaN;
   private lastSnapTick = Number.NaN;
+  private quietSnaps = 0;
   /** See `rttSeedIsLate`. (tools/net reads it until it moves to the getter.) */
   private rttSeedLate = false;
   /** See `joinPongsDue`. (tools/net reads it until it moves to the getter.) */
@@ -206,6 +212,7 @@ export class ServerClock {
     this.skipUntil = Number.NEGATIVE_INFINITY;
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
+    this.quietSnaps = 0;
     this.rttSeedLate = false;
     this.joinPongsLeft = 0;
     this.seedPongsLeft = 0;
@@ -227,6 +234,7 @@ export class ServerClock {
     this.nextPingAt = nowMs;
     this.lastSnapArrival = Number.NaN;
     this.lastSnapTick = Number.NaN;
+    this.quietSnaps = 0;
     this.resetQueue(nowMs);
   }
 
@@ -306,14 +314,22 @@ export class ServerClock {
    */
   onSnapshot(tick: number, queue: number, starved: boolean, nowMs: number, late = false): void {
     if (!Number.isNaN(this.lastSnapArrival) && tick > this.lastSnapTick) {
+      const expectedMs = (tick - this.lastSnapTick) * this.tickMs;
+      const dtMs = nowMs - this.lastSnapArrival;
       if (!late) {
-        const d = nowMs - this.lastSnapArrival - (tick - this.lastSnapTick) * this.tickMs;
-        this.jitterMs += (Math.abs(d) - this.jitterMs) / 16;
+        const sample = Math.min(Math.abs(dtMs - expectedMs), MAX_JITTER_GAP_MS);
+        const bunched = dtMs < expectedMs * 0.25;
+        if (!bunched && sample < this.jitterMs * 0.5) {
+          this.quietSnaps++;
+        } else if (!bunched && sample < this.jitterMs) {
+          this.quietSnaps = Math.max(0, this.quietSnaps - 2);
+        } else {
+          this.quietSnaps = 0;
+        }
+        const div = this.quietSnaps >= JITTER_QUIET_RUN ? JITTER_RECOVERY_DIV : 16;
+        this.jitterMs += (sample - this.jitterMs) / div;
       }
-      this.starveBoost = Math.max(
-        0,
-        this.starveBoost - ((nowMs - this.lastSnapArrival) / 1000) * STARVE_DECAY_PER_S,
-      );
+      this.starveBoost = Math.max(0, this.starveBoost - (dtMs / 1000) * STARVE_DECAY_PER_S);
     }
     if (Number.isNaN(this.lastSnapTick) || tick > this.lastSnapTick) {
       this.lastSnapArrival = nowMs;

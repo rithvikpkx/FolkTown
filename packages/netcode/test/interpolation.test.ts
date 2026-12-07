@@ -1,7 +1,15 @@
 /** Interpolator: drawing the other players from buffered snapshots. */
 import { Rng } from '@folktown/sim/saltline';
 import { describe, expect, it } from 'vitest';
-import { Interpolator, type RemoteSample, ServerClock } from '../src/index.ts';
+import {
+  createTransportPair,
+  Interpolator,
+  interpolationDelayMs,
+  lagsim,
+  ManualClock,
+  type RemoteSample,
+  ServerClock,
+} from '../src/index.ts';
 
 const T = 1000 / 60;
 /** One-way delay of the steady link in the exact tests, ms. */
@@ -405,6 +413,93 @@ describe('Interpolator', () => {
     for (let tick = 1; tick <= 100; tick++) push(every, tick, [player(3, 0)]);
     every.sample(100 * T + LAG, 0);
     expect(every.delayMs).toBe(50);
+
+    // V-NET-024 explicit checks: ~67 ms at 0 jitter (30 Hz), <= 90 ms at 10 ms jitter, 200 ms at 100 ms.
+    expect(Math.round(interpolationDelayMs(2 * T, 0))).toBe(67);
+    expect(interpolationDelayMs(2 * T, 10)).toBeLessThanOrEqual(90);
+    expect(interpolationDelayMs(2 * T, 100)).toBe(200);
+    expect(interpolationDelayMs(T, 0)).toBe(50);
+  });
+
+  it('records < 1 underrun per minute at 30 ms jitter and never warps backwards (V-NET-024)', () => {
+    const rows = run(T, (sent, rng) => sent + LAG + rng.range(-30, 30), 62);
+    const warmupEnd = rows.find((r) => r.now >= 2000);
+    const endRow = rows[rows.length - 1];
+    expect(warmupEnd).toBeDefined();
+    expect(endRow).toBeDefined();
+    const underrunsInMinute = (endRow?.underruns ?? 0) - (warmupEnd?.underruns ?? 0);
+    expect(underrunsInMinute).toBeLessThan(1);
+
+    let prevX = Number.NEGATIVE_INFINITY;
+    for (const r of rows) {
+      if (!r.visible) continue;
+      expect(r.x).toBeGreaterThanOrEqual(prevX - 1e-9);
+      prevX = r.x;
+    }
+  });
+
+  it('recovers interpolation delay within 1.5 s after 400 ms and 1500 ms lagsim stalls without backward warps (V-NET-024, gaps 105 & 106)', () => {
+    for (const stallMs of [400, 1500]) {
+      const time = new ManualClock(0);
+      const [near, far] = createTransportPair(time);
+      const link = lagsim(near, { delayMs: 40, jitterMs: 5, seed: 17 }, time);
+      const clock = new ServerClock();
+      const ip = new Interpolator();
+      clock.start(0, 0);
+
+      link.onMessage((raw) => {
+        const { tick, x } = JSON.parse(raw as string) as { tick: number; x: number };
+        const now = time.now();
+        clock.onSnapshot(tick, 2, false, now);
+        ip.push(tick, [player(3, x)], 1, 0, now);
+      });
+
+      let serverTick = 0;
+      const sendNext = () => {
+        serverTick += 2;
+        far.send(JSON.stringify({ tick: serverTick, x: xAt(serverTick) }));
+        time.setTimeout(sendNext, 2 * T);
+      };
+      time.setTimeout(sendNext, 2 * T);
+
+      let prevX = Number.NEGATIVE_INFINITY;
+      let maxExtrapolatedGainM = 0;
+      let lastTrueNewestX = 0;
+      const stepFrames = (durationMs: number) => {
+        const until = time.now() + durationMs;
+        while (time.now() < until) {
+          time.advance(T);
+          ip.sample(time.now(), clock.jitterMs);
+          const v = ip.views[3];
+          if (v?.visible) {
+            expect(v.x, `monotonic x during ${stallMs} ms stall`).toBeGreaterThanOrEqual(
+              prevX - 1e-9,
+            );
+            prevX = v.x;
+            if (!Number.isNaN(ip.newestTick)) {
+              lastTrueNewestX = xAt(ip.newestTick);
+              maxExtrapolatedGainM = Math.max(maxExtrapolatedGainM, v.x - lastTrueNewestX);
+            }
+          }
+        }
+      };
+
+      stepFrames(3000);
+      const steadyDelay = ip.delayMs;
+      expect(steadyDelay).toBeLessThan(90);
+
+      // Trigger network stall.
+      link.stall(stallMs);
+      stepFrames(stallMs);
+      // Extrapolation never exceeded 100 ms (SPEED * 0.1 s = 0.5 m).
+      expect(maxExtrapolatedGainM).toBeLessThanOrEqual(SPEED * 0.1 + 1e-6);
+
+      // Within 1.5 s after the stall ends, delay recovers near steady-state and render lag is small.
+      stepFrames(1500);
+      expect(ip.delayMs, `delay recovery after ${stallMs} ms stall`).toBeLessThan(steadyDelay + 12);
+      const lagMs = (ip.newestTick - ip.renderTick) * T;
+      expect(lagMs, `render lag recovery after ${stallMs} ms stall`).toBeLessThan(steadyDelay + 45);
+    }
   });
 
   it('re-anchors on the next snapshot handled on time when the server tick jumps', () => {

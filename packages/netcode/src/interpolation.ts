@@ -35,8 +35,11 @@ const MAX_RATE = 0.1;
 const SNAP_TICKS = 15;
 /** The same once `reanchor` has replaced the arrival offset, ticks. */
 const REANCHOR_SNAP_TICKS = 1;
-/** Smoothing of the arrival offset, per snapshot. */
+/** Smoothing of the arrival offset, per snapshot, and faster catch-up after a stall dip. */
 const OFFSET_ALPHA = 0.05;
+const OFFSET_RECOVERY_ALPHA = 0.15;
+/** Largest downward offset pull accepted from a single delayed snapshot, ticks. */
+const MAX_STALL_OFFSET_DROP_TICKS = 25;
 
 const F_CROUCH = 1;
 const F_ADS = 2;
@@ -153,6 +156,19 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+/**
+ * Interpolation delay D = clamp(2 * snapshotIntervalMs + 2 * jitterMs, minDelayMs, maxDelayMs).
+ */
+export function interpolationDelayMs(
+  snapshotIntervalMs: number,
+  jitterMs: number,
+  minDelayMs = 50,
+  maxDelayMs = 200,
+): number {
+  const j = Number.isFinite(jitterMs) ? Math.max(0, jitterMs) : 0;
+  return clamp(snapshotIntervalMs * 2 + 2 * j, minDelayMs, maxDelayMs);
+}
+
 export class Interpolator {
   readonly tickMs: number;
   /** One view per slot, updated in place by `sample`. */
@@ -179,6 +195,7 @@ export class Interpolator {
   private render = Number.NaN;
   private lastRender = Number.NaN;
   private lastNow = Number.NaN;
+  private lastArrival = Number.NaN;
   private crossedTick = Number.NEGATIVE_INFINITY;
   private underrun = false;
   private readonly wasVisible = new Uint8Array(MAX_PLAYERS);
@@ -241,6 +258,7 @@ export class Interpolator {
     this.render = Number.NaN;
     this.lastRender = Number.NaN;
     this.lastNow = Number.NaN;
+    this.lastArrival = Number.NaN;
     this.crossedTick = Number.NEGATIVE_INFINITY;
     this.underrun = false;
     this.wasVisible.fill(0);
@@ -329,6 +347,11 @@ export class Interpolator {
       const gap = Math.min(tick - prev.tick, 8);
       this.intervalTicks += (gap - this.intervalTicks) * 0.1;
     }
+    const bunched =
+      prev !== null &&
+      !Number.isNaN(this.lastArrival) &&
+      arrivalMs - this.lastArrival < (tick - prev.tick) * this.tickMs * 0.25;
+    this.lastArrival = arrivalMs;
     const sample = tick - arrivalMs / this.tickMs;
     if (late) {
       if (Number.isNaN(this.offset) || this.offsetLate) {
@@ -340,8 +363,9 @@ export class Interpolator {
       this.offset = sample;
       this.offsetLate = false;
       this.reseed = false;
-    } else {
-      this.offset += (sample - this.offset) * OFFSET_ALPHA;
+    } else if (!bunched) {
+      const diff = Math.max(sample - this.offset, -MAX_STALL_OFFSET_DROP_TICKS);
+      this.offset += diff * (diff > 1 ? OFFSET_RECOVERY_ALPHA : OFFSET_ALPHA);
     }
     if (tick > this.render) this.underrun = false;
   }
@@ -364,16 +388,22 @@ export class Interpolator {
     this.delayMs = this.targetDelay(jitterMs);
     const target = nowMs / tickMs + this.offset - this.delayMs / tickMs;
     const dtTicks = Number.isNaN(this.lastNow) ? 0 : Math.max(0, nowMs - this.lastNow) / tickMs;
+    const prevRender = this.render;
     // The error against where R gets at normal speed: the frame's own time is not an error.
-    const err = target - (this.render + dtTicks);
+    const err = target - (prevRender + dtTicks);
     let jumped = false;
     if (!(Math.abs(err) <= (this.reseeded ? REANCHOR_SNAP_TICKS : SNAP_TICKS))) {
-      this.render = target;
-      jumped = true;
+      if (!Number.isNaN(prevRender) && !this.reseeded && target < prevRender) {
+        this.render = prevRender;
+      } else {
+        this.render = target;
+        jumped = true;
+      }
     } else {
-      // Run up to 10% fast or slow, but never past the target.
+      // Run up to 10% fast or slow, never past the target and never backwards.
       const ease = clamp(err * RATE_GAIN, -MAX_RATE, MAX_RATE) * dtTicks;
-      this.render += dtTicks + (Math.abs(ease) < Math.abs(err) ? ease : err);
+      const next = prevRender + dtTicks + (Math.abs(ease) < Math.abs(err) ? ease : err);
+      this.render = Number.isNaN(prevRender) ? next : Math.max(prevRender, next);
     }
     this.reseeded = false;
     this.lastNow = nowMs;
@@ -421,8 +451,12 @@ export class Interpolator {
 
   private targetDelay(jitterMs: number): number {
     const o = this.opts;
-    const j = Number.isFinite(jitterMs) ? jitterMs : 0;
-    return clamp(this.intervalTicks * this.tickMs * 2 + 2 * j, o.minDelayMs, o.maxDelayMs);
+    return interpolationDelayMs(
+      this.intervalTicks * this.tickMs,
+      jitterMs,
+      o.minDelayMs,
+      o.maxDelayMs,
+    );
   }
 
   private at(i: number): Frame {

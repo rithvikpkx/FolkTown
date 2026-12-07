@@ -223,7 +223,7 @@ export function roomkit(K, L, o = {}) {
             hu: len / 2,
             h: d.y1 - d.y0 - 0.02,
             n0: -1.5,
-            n1: d.s.din + 0.5,
+            n1: d.cut ?? Math.max(d.s.din + 0.5, 1.5),
           };
         });
         autoSt = { ...autoSt, exits: P.exits.length, ...cutApertures(h.group, aps) };

@@ -180,7 +180,9 @@ for (const id of IDS) {
     bad(`${id}: no room-kit stats (module not wired)`);
     continue;
   }
-  const { P, toW, baseY } = rk.prep,
+  // world y of module y 0: the kit modules pass it (terrain-aware); a lifted module (auto mode) gets the loader's lift
+  const { P, toW } = rk.prep,
+    baseY = rk.prep.baseY + (l.terrainAware ? 0 : (l.interior?.sh ?? l.base ?? 0)),
     FY = baseY + P.FY;
   check(
     l2 && sig(l) === sig(l2),
@@ -294,6 +296,10 @@ for (const id of IDS) {
     const pos = new THREE.Vector3(o[0], T.heightAt(o[0], o[1]) + 0.3, o[1]),
       vel = new THREE.Vector3();
     walk(pos, vel, [a]);
+    if (VERBOSE)
+      console.log(
+        `    entrance ${i + 1}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
+      );
     const res = walk(pos, vel, [b]);
     const got =
       Math.hypot(pos.x - b[0], pos.z - b[1]) < 0.3 && Math.abs(pos.y - FY) < 0.08 && res.onGround;

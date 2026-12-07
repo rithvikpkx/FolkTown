@@ -207,6 +207,15 @@ describe('roomkit auto integration', () => {
       for (const e of ex)
         expect(Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1])).toBeGreaterThanOrEqual(0.999);
     }
+    // per-exit grade and aperture depth pass through
+    const L0 = layouts[0],
+      L1 = {
+        ...L0,
+        ground: { ...L0.ground, exits: [{ c: [0, 0], w: 2, axis: 'x', g: 0.4, cut: 4.2 }] },
+      },
+      [e1] = exitsFromLayout(L1, frameOf(L1).toW, 0.1, 3.1);
+    expect(e1.g).toBe(0.4);
+    expect(e1.cut).toBe(4.2);
   });
   it('builds outside steps down from a raised floor to the grade', () => {
     // wall along local x, outside at o < 0; toW identity

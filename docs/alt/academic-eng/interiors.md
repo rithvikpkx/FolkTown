@@ -269,113 +269,112 @@ stair, L2 gallery, entry day, entry night).
 ## Krannert Building, Krannert Drawing Room (`krannert`)
 
 Lib: `lib/alt-academic-eng-int-krannert.js` (`krannertInterior()`), called from `krannert.js`. World coordinates, no
-module frame. Note: `krannert.js` is an academic-core hero module (cross-team ownership); the edits there are limited to
-the north-facade veil buckets, the slab solid split and the build hook-up described below.
+module frame. Note: `krannert.js` is an academic-core hero module (cross-team ownership). The edits there are limited
+to the facade openings, the veil buckets and the slab solid split described below, and each one is commented.
 
-Inferred plan and heights (no published floor plan exists; inferred from the six OfficeWorks photos and the north facade
-openings in `krannert.js`)
-- Ground floor behind the north facade, floor at 0.02 (FL), ceiling 3.7 (CE), ceiling board / plenum top 3.95 (CB).
-  Window wall at z 383.4, glass 383.55, door line 383.65, inner wall face 383.75.
-- West lounge: x 245.2 to 257.5, z 383.75 to 397.0, carpet with a blue runner. A blue wall stub at x 257.4 to 257.6,
-  z 383.75 to 388 and a circle-lattice screen at z 388.35 to 390.25; the lounge is entered south of 390.25.
-- Lobby: x 257.5 to 269.5, terrazzo, behind the main door (centre x 265.9, clear opening 2.0 × 2.4 m).
-- Stair hall: a double-height void x 259.6 to 266.6, z 389.8 (north edge an arc z = 389.8 + 0.1247(x − 263.4)²) to
-  398.6, ceiling 8.9. White helical stair centred (262.6, 393.8), radii 1.0 to 2.3, 26 risers of 0.207 m from θ 90° to
-  360°, up to a landing at 5.4 (L2, 0.35 slab): landing x 262.6 to 266.6, z 393.8 to 396.6, and a strip x 259.6 to
-  266.6, z 396.6 to 398.6 with two L2 doors at z 397.6 (decorative). Glass guards on the open edges.
-  Lift core x 266.6 to 269.5, z 389.8 to 396.6. Teal currency-symbol mural on the double-height wall.
-- East wing: x 269.7 to 297.5, z 383.75 to 398.6, carpet with a blue runner, maple-slat coffers. Team block x 273 to
-  288.5: four rooms of 3.875 m, fronts at z 394.45 / 394.7 with trapezoid glass openings and booth alcoves to z 396.1
-  under a blue LED fascia (alcove seats reachable; rooms not enterable). A free-standing maple-slat wedge pod
-  x 290.4 to 293.0 (both ends lean out, 3.1 m tall) with a quartz bar and 5 teal stools on its east face, after photo
-  4383. Service block x 288.5 to 293.0 south of the pod. Café tables, a credenza and a Purdue screen at the east end.
+Plan source
+- The layout follows the official Purdue FMS floor plan for building code KRAN: floor 1, which is the game ground floor
+  (FL 0.02), plus floor 2 for the landing. The plans were used only as a reference and are not committed. The game
+  shows no occupant names, only room-number plaques (105A, 105B, 116, 117). The names on the donor wall are donors,
+  not occupants.
+- Registration (scale 1, no rotation). Floor 1: world x = plan x + 234.87, world z = 424.89 − plan y. Floor 2:
+  x = plan x + 236.60, z = 423.13 − plan y.
+- The KRAN plan has an empty columns layer (S-COLS), so there are no columns. The maple pillars at the island ends come
+  from the photos.
 
-What is modelled
-- Hero: the white spiral stair in the double-height void with the teal mural behind it, seen through the lattice screen.
-- The lounge set (curved blue sectional, starburst tub chairs, high-back booths with lime cushions, a high-back chair,
-  club chairs), window counters with stools, east-wing club chairs, sectional, booths, pod and bar, posters.
-- Floor finishes: canvas terrazzo (cream with fine chips) in the lobby, canvas carpet with a blue runner elsewhere,
-  acoustic tile ceiling.
+Plan and heights
+- Ground floor, floor 0.02 (FL), ceiling 3.7 (CE), ceiling board / plenum top 3.95 (CB). The window wall is at z 383.4
+  and the inner face at 383.75. The south wall's inner face is at 404.8, with the window counters at 403.6.
+- Commons (the Drawing Room proper): x 261 to 296.92, z 383.75 to 404.8. The east wall bulges to x 296.25 for
+  z 387.24 to 401.15 (the 1S01 doors). Its plan curves are chamfered.
+- Vestibule 1H02: x 265.26 to 270.83, z 383.75 to 386.92, with an outer and an inner door pair (both pairs walkable).
+- Rooms 116 / 117: a block x 261 to 265.26, z to 391.32 / 392.4, with closed doors and room-number plaques. Room 117
+  keeps the facade grille.
+- Corridor stub to the west: x 257.6 to 261, z 395 to 398.6. It holds a lift (position inferred from photos), the
+  1S02 door, a poster, and the circle-lattice screen and blue wall at its mouth.
+- Block BK, x 266.54 to 269.59, z 393.43 to 394.94: its use is unknown from the plan; the donor wall ("THE KRANNERT
+  DRAWING ROOM", name rows, gold rails) is on its north face.
+- Island: x 273.61 to 291.8, z 391.47 to 396.92. Glass meeting rooms 105B (x 276.86 to 281.22) and 105A (284.18 to
+  288.53) have frosted bands, tables, displays and pendants. Three back-to-back booth-niche pairs face north and
+  south, and the island ends have maple pillars and counters with stools.
+- Stair hall in the SW corner: a double-height space x 261 to 268.15, z 396.4 to 404.8, ceiling 8.9. The white helical
+  stair is centred at (264.2, 401), radii 1.35 to 2.65, with 26 risers from 223° clockwise through 270° to the landing
+  at 5.4 (L2). The landing is a stub at z 396.4 to 398.3 with a quadrant over the stair foot. It has the Parrish
+  Library doors (closed, decorative), a PURDUE band and a Drawing Room poster, and glass guards on its open edges. The
+  teal currency-symbol mural is on the double-height wall, with a planter at the stair foot.
+- North and south lounges along the windows: sectionals, club and tub chairs, high-back booths, window counters with
+  stools, maple-slat coffers and linear pendants. The café end is at the east.
+- Lights: 8, all warm (vestibule / lobby, stair hall, north lounge ×2, south lounge ×2, island, east end). No interior
+  mesh casts shadows, and the meshes build lazily via `interior.build`.
+
+What changed vs the inferred layout
+- Removed: the west lounge (x 245.2 to 257.5; the plan has rooms and the corridor there), the lift core beside the
+  stair, the team-room block, the service block and the wedge pod.
+- The island (two glass rooms plus booth niches) replaces the five team rooms. The stair moved from the north void
+  behind the lattice to the plan's SW stair hall. The block with the donor wall is the plan's solid block east of the
+  stair hall.
+- The sign atlas gained room-number plaques. The fabric, carpet, terrazzo, tile, coffer and booth work from the earlier
+  polish passes is kept.
 
 Exterior changes (`krannert.js`)
-- The north facade ground-floor windows 247.9 to 290.8, both grilles, the door glass and frame and the narrow window moved
-  into a `krannert-veil` group that hides while the interior is shown.
-- Colliders changed: the footprint slab solid is split. Solid index 0 is now the west strip rect(XW, ZN, 245.2, ZL), and
-  13 slab pieces are appended after the walk-tree trunks (south and west parts, the tower, the north walls either side
-  of the door, a noNav lintel, the lift core, and noNav over-ceiling solids at 3.95 up, 8.9 up over the void). The
-  interior appends its own colliders (97 solids, 79 boxes after the polish, which added booth and club-chair boxes; 82 after the density pass: the display case and the tub pair).
-  There are no krannert entries in `collision-fixes.json`. No `krannert.js` collider change since the first pass.
-  The bake is stale for `krannert`.
-- Capsule walk (`moveCapsule`, krannert.js colliders): canopy → door → lobby → lounge (and the deep lounge) → window
-  counter blocks; lobby → east wing → pod/bar aisle; door side leaves block; stair foot → helix to 5.4 → landing →
-  strip; the guards and the window glass block.
+- North ground floor: windows at 242.5, 247.9 and 253.3 stay plain (rooms west of the commons). The windows at 280,
+  285.4 and 290.8 are veiled glass. The 117 grille (261.4 to 264.7) is plain. Two door pairs at the vestibule
+  (265.83 to 267.5 and 268.62 to 270.29, centre mullion) have veiled glass and frames. A veiled grille runs from
+  271.5 to 274.7. The narrow window is dropped.
+- South: a door at 265.4 to 267.4 (under the stair hall, closed); the three windows at 272.5, 287.1 and 294.4 are
+  veiled glass; the door at 279.2 to 282 stays closed, where the plan shows glazing.
+- Colliders: solid index 0 is now the west strip rect(XW, ZN, 257.6, ZL). `slabSolids()` is rewritten into 15 pieces,
+  appended after the walk-tree trunks:
+  - the corridor stub, with a noNav piece over it from 3.7
+  - the south and east parts, and the tower
+  - the north wall in three pieces, with two noNav lintels from 2.4
+  - noNav over-ceiling pieces from 3.95 over the commons
+  - a noNav piece from 8.9 over the stair hall
+- The interior appends its own colliders: in total 110 solids, 93 boxes, 4 interior boxes and 9 navOpen (the old
+  layout had 97 solids and 82 boxes). There are no krannert entries in `collision-fixes.json`. The bake is stale for
+  `krannert`, so the lander must re-bake it (audit rect about x 257.6 to 297.9, z 383.4 to 405.1, plus the unchanged
+  tower slab).
+- Capsule walk (`moveCapsule` on the real module colliders, module base −2.64). These routes all pass:
+  - outside → each door pair → vestibule → commons
+  - the loop round the island
+  - lobby → corridor stub (to x 258.2)
+  - stair foot → helix → landing at 5.4 → west end of the landing
 
-Polish pass (after photos 4351 / 4374)
-- Upholstery: the curved sectional, the club chairs and the lounge seats use a printed fabric canvas (grey diamond,
-  dot and fleck print on a 0.5 m tile, tinted blue / teal by vertex colour).
-- Carpet: light grey (#a7acb4) field with small dark curling swirls and speckle, with the blue runner kept.
-- Ceiling: a suspended maple-slat cloud over the lounge (x 248.0 to 255.6, z 391.4 to 395.6, at 3.42) with a black
-  backer and fascia, linear LED lines and cables; three maple-slat coffers in the east wing; the linear pendants now
-  run parallel to the windows (z 385.9, at 3.2), one per window bay, with a light strip.
-- Density: tall blue-backed booths in the lounge and two in the east wing, round side tables, more tub and club
-  chairs, a wood table with tubs; window counters with blue stools as before.
-- Stair room: the void's west and south upper walls are maple with black reveals every 1.2 m; a donor wall on the
-  south wall (maple backer, navy panel "THE KRANNERT DRAWING ROOM" with name rows, gold rails).
-- Light: all eight lights warm (0xffe2c0) and lifted; tile and terrazzo emissives warmed.
-
-Density pass (coordinator note after photo pair 4374)
-- Team rooms: the glass openings are taller and wider (about 1.9 x 2.65 m), each with a white door mullion and head rail,
-  a pair of steel pulls and a frosted manifestation band at 1.08 to 1.38 m, so the fronts read as glass at a grazing
-  angle instead of a grey wall. The rooms behind are bright (a `vcE` bucket: vertex colour with a stronger emissive, the
-  same shader program as `vc`), the alcoves have room-side faces, and the chairs are blue / teal.
-- The closed service block (x 288.5 to 293.0) is now a fifth glass meeting room with a maple table, six orange chairs
-  and a screen. On its east face, towards the cafe, there is a lit display case (maple plinth, glass box, two shelves,
-  gold awards and books) under a Drawing Room poster.
-- Foreground: a tub-chair pair and a side table on the runner edge in front of the east sectional (photo 4374).
-- Upholstery print: a heathered weave of long horizontal light and dark dashes with channel seams every 0.125 m, over
-  smaller diamonds, so the sectionals and club chairs still read as patterned fabric at 10 m or more.
-- The team-room light moved to (283, 2.7, 396.6), distance 12, to cover all five rooms. There are still 8 lights.
-
-Third polish (coordinator notes after the density pass)
-- Alcove blotch: the booth alcoves (walls and ceiling) moved from `vc` to the brighter `vcE` bucket (same program). The
-  dark patch was the screen-space AO in a small deep box on a mid green; that AO fades on bright pixels, so the green
-  and blue alcoves now read evenly lit. No new light (still 8).
-- Booth backs: no longer one 1.45 m slab. The body stops at 1.36, with two top rolls split at mid (stepped for a rounded
-  read), vertical channel seams at the quarters and a horizontal seam just above the lime cushion, on both faces, all
-  as thin proud strips in a darker blue on the existing `fab` bucket.
-- Rooms read occupied from the corridor: each team room has a wall display (black bezel, glowing team-project screen,
-  y 1.30 to 2.05) on the alcove's room-side face, just inside the glass, and a white drum pendant with a lit underside on
-  a cable over the table. The fifth room has a display on its east wall and two pendants. The displays sit above the
-  frosted band, so they show through the clear upper glass at a grazing angle.
-- Draws unchanged (all on existing buckets); colliders unchanged.
+  These hold as blocks: north windows and the 117 grille (z 383.08), the 116 / 117 fronts (x 265.58), the south wall
+  and its door, the south counters, the block BK, the east wall (x 295.93), the stub end (x 257.92) and the landing
+  guards (east x 267.83, south z 397.98).
 
 Numbers
-- Interior: 22 meshes, 14.7k tris (density pass), 8 lights (K.light), lazy, no interior mesh casts shadows.
-- Near module: 19 module draws plus the 22 interior meshes, about 50k tris (4 of the module draws are the veil meshes);
-  far: 3 draws.
-- Approach walk (`tools/hifi/interior-perf.mjs krannert`, after the density pass, uncapped): 1990 frames, mean 13.1 ms
-  (76 fps), p95 14.9 ms, worst 30.7 ms, 0 frames over 50 ms, 0 new shader programs. Inside: 686 calls (whole scene), mean
-  12.2 ms (82 fps), p95 13.8 ms.
-- Capsule walk after the density pass, fixes ON and OFF identical (0 krannert fixes, 0 stale): every route passes, door
-  lanes x 265.2 / 265.9 / 266.6 reach the lobby, and the new display case, the tub pair and the room-5 glass block.
-- Far-pack: interior meshes are never packed. At (410, 372) the interior is hidden and the veil is back.
+- Interior: 22 meshes, 14.1k tris, 8 lights (K.light), lazy, no interior mesh casts shadows (budget ≤40 draws,
+  ≤150k tris, ≤8 lights).
+- Approach walk (`tools/hifi/interior-perf.mjs krannert`, uncapped): 2707 frames, 97.9 fps, p95 12.5 ms, worst
+  29.1 ms, 0 frames over 50 ms, 0 new shader programs. Inside: 614 calls (whole scene), 98.4 fps, p95 11.8 ms, worst
+  45.8 ms. Shipped vs no interior at 20 m: 675 vs 650 calls, p95 12.7 vs 10.9 ms.
+- Whole scene, inside (uncapped headless, about 60 fps): entry 619 calls / 1.97M tris, lobby 821 / 2.32M, stair
+  991 / 2.49M, island 780 / 2.35M, west 1073 / 2.54M, landing 573 / 1.88M.
+- `saltline-check` on `?at=krannert` and on `?at=krannert&interiors=eager&tod=night`: 0 console errors.
+- Far-pack: interior meshes are never packed; away from the building the interior is hidden and the veil is back.
 
 References: `reference/alt/krannert/interior/` (six OfficeWorks project photos, needs-clearance; list in
-`sources.txt`).
+`sources.txt`), and the FMS KRAN floor plans (local only).
 
-Textures: maple reuses `maple.jpg`; terrazzo, swirl carpet, runner, tile, mural, fabrics, print upholstery, donor wall,
-lattice and signs are canvas generated.
+Textures: maple reuses `maple.jpg`. Terrazzo, swirl carpet, runner, tile, mural, fabrics, print upholstery, donor
+wall, lattice and signs (with the room plaques) are generated on canvas.
 
 Gaps
-- The stair position, void size and L2 are inferred; L2 is a landing stub only.
-- Team rooms (now five, including the former service block) are not enterable; the pod was moved to match photo 4383.
-- The lounge depth (to z 397) is inferred.
+- The facade glazing is the module's windows, not the plan's near-continuous glazing (academic-core owns the facade).
+- The south doors are closed and not walkable; the module's door at 279.2 to 282 sits where the plan shows glazing.
+- Rooms 105A / 105B and 116 / 117 cannot be entered.
+- Floor 2 is a landing stub with closed doors only.
+- The block's use is unknown, and the lift position is inferred from photos.
+- The east-wall curves are chamfered.
 
 Not interior: the hitch near Stanley Coulter (see the CL50 section) came from `roads.js` areaFill tile builds, not from
 the trees and not from any interior here. It is fixed on map-refine.
 
-Shots: `docs/alt/shots/academic-eng/int-krannert-*.jpg` (photo pairs 4351, 4374, 4383, 4400; stair, landing, entry day,
-entry night, wide, far; density pass: rooms, case; third polish: rooms re-shot, plus booths and pod).
+Shots: plan pass, `tools/shots/krannert-plan/{before,after}/` (gitignored; entry, door, vest, lobby, stair, island,
+east, west, south, corridor, landing, landing2). The earlier shots `docs/alt/shots/academic-eng/int-krannert-*.jpg`
+show the old inferred layout and are kept for history.
 
 ## ME Gatewood Wing, Dr. Milton B. Hollander Atrium (`me`)
 

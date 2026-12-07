@@ -1782,6 +1782,20 @@ interior/i03-lily1105-seating-chart.jpg	https://www.purdue.edu/registrar/wp-cont
 interior/i04-lily-g126-seating-chart.jpg	(Purdue Registrar seating chart image)	https://www.purdue.edu/registrar/faculty-staff/scheduling/seating-charts/lily-g126/ (Purdue Registrar)	unknown (needs-clearance)	LILY G126 seating chart (secondary reference)
 ```
 
+### lilly interior (W2, Dec 2026): `reference/hifi-v2/interiors/lilly/` and `packages/saltline/public/campus/hifi/lilly/int-*`
+
+```text
+file	source URL	author	licence	what
+reference/hifi-v2/interiors/lilly/ow-lobby-0.jpg	https://hmdp-officeworks.nyc3.cdn.digitaloceanspaces.com/production/primaryImages/_1200x630_crop_center-center_82_none/PULilly-primary.jpg (page https://officeworks.net/projects/purdue-lilly-hall)	OfficeWorks	unknown (needs-clearance)	lobby south wall: walnut, Wolter mural, marble dado, benches (the matched pose)
+reference/hifi-v2/interiors/lilly/ow-lobby-1.jpg	https://hmdp-officeworks.nyc3.cdn.digitaloceanspaces.com/production/primaryImages/_1600x1067_crop_center-center_82_line/PULilly-1.jpg (same page)	OfficeWorks	unknown (needs-clearance)	lobby along the storefront, cove, downlights
+reference/hifi-v2/interiors/lilly/ow-lobby-2.jpg	https://hmdp-officeworks.nyc3.cdn.digitaloceanspaces.com/production/primaryImages/_1600x1067_crop_center-center_82_line/PULilly-2.jpg (same page)	OfficeWorks	unknown (needs-clearance)	lobby end: stair-hall glass screen, frieze, ELEVATOR sign, verde columns
+reference/hifi-v2/interiors/lilly/ow-lobby-3.jpg	https://hmdp-officeworks.nyc3.cdn.digitaloceanspaces.com/production/primaryImages/_1600x1067_crop_center-center_82_line/PULilly-3.jpg (same page)	OfficeWorks	unknown (needs-clearance)	bench units, tile grid with brass strips
+reference/hifi-v2/interiors/lilly/i01..i04	copies of reference/alt/lilly/interior/i01..i04 (above)	see above	see above	lecture hall, corridor, seating charts
+packages/saltline/public/campus/hifi/lilly/int-marble.jpg	https://ambientcg.com/view?id=Marble009 (retoned dark verde, 512 px)	ambientCG (Lennart Demes)	CC0	lobby columns, dado, pilasters
+packages/saltline/public/campus/hifi/lilly/int-walnut.jpg	https://ambientcg.com/view?id=Wood066 (retoned walnut, 512 px)	ambientCG (Lennart Demes)	CC0	the lobby's south wall panelling
+packages/saltline/public/campus/hifi/lilly/int-mural.png	traced from ow-lobby-0.jpg by reference/hifi-v2/interiors/lilly/make-mural.py (1024 x 192 alpha decal)	derived from an OfficeWorks photo; artwork by Adolph Wolter	needs-clearance	the aluminium relief mural over the dado
+```
+
 ### lynn (8 files, 7 needs-clearance)
 
 ```text

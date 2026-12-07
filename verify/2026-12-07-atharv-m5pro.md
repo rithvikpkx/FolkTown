@@ -250,3 +250,131 @@ None:
 - [`?tod=night` at the same pose: the game's real night](shots/2026-12-07-atharv-2fc31d23-tod-night.jpg)
 - [walk: ARMS atrium interior (fifth bake)](shots/2026-12-07-atharv-2fc31d23-walk-interior-arms.jpg)
 - [bench-shooter: overlay shows High tier and a 1440×813 buffer](shots/2026-12-07-atharv-2fc31d23-bench-shooter.jpg)
+
+### Roomkit LIGHT review: batches A and B (on battery, functional checks only)
+
+This follows the LIGHT review rule in DECISIONS 2026-12-07 (Ojas). It ran from 09:48 to 10:05 on battery, so it makes no fps
+claims. `docs/build-status.md` says Ojas's local verifier already passed each piece, so this is an independent swarm check.
+
+- **Batch A** (fourth bake; merge `1368ae8c`, roomkit `e8197cec`; 16 buildings): peirce, stone-hall, matthews, young-hall,
+  grissom, pao-hall, shreve, harrison, mccutcheon, potr, biochem, agad, fowler, hanley, hansen, horticulture.
+  **Sample: horticulture.**
+- **Batch B** (fifth bake; merges `5c636d32`, `07660bf9`, and `66e06d20` for fix5; 15 buildings): owen, tarkington, hamp,
+  bindley, brees, hawkins, hull-band, frieda-parker, meredith, cov-haas, world-psych-sci, cov-tel, cov-chas,
+  world-marriott, world-lambertus. **Sample: hawkins.**
+- Each sample was drawn at random from the buildings the authors' smokes did not cover.
+
+**Verdict: both batches PASS.** The review found two cosmetic issues and one repo-hygiene risk. All can be fixed later.
+
+**Diff scope: PASS.**
+- The merges touch only these paths:
+  - `tools/plans/**`
+  - `roomkit/*.js` and `roomkit/layouts/*.json`
+  - the hotspot modules and `hotspots/lib/alt-dorms-sw-hm.js`
+  - `docs/assets.md`
+- No plan file (svg, pdf, dwg, rooms.json) is tracked on dev, and none was ever added.
+- All 31 layout JSONs hold geometry only, plus three other fields:
+  - a coarse room type `t`: 16 values, all on the allowed list
+  - ids and axis values
+  - `src.plans`: "Purdue FMS floor plans (internal, not redistributed); geometry only"
+- `tools/plans/buildings/*.json` hold only the hotspot id, the FMS code, the ground sheet, the module path and the rings.
+- No room names, room numbers, labels or areas appear anywhere. The scan is
+  `.agyfleet/verifier-tools/roomkit-scope.mjs` on branch `agy/ft-verifier-atharv`.
+- **Risk (fix later): `reference/floorplans/` is not gitignored.**
+  - `git check-ignore reference/floorplans/STON/1.svg` returns 1. The root `.gitignore` has only `reference/alt/*/_raw/`,
+    and `reference/.gitignore` has only `shots/`.
+  - Yet `tools/plans/README.md` calls that folder "internal, gitignored, NEVER committed".
+  - `PLAN_ROOT` defaults to a path inside a clone (`tools/plans/lib/plan.mjs:9`), so a single `git add -A` in that
+    clone would commit the plans.
+  - Suggested fix: add a `.gitignore` line, plus a compliance-scan rule that fails if any tracked path is under
+    `reference/floorplans/`.
+
+**`tools/plans/check.mjs`: OK on both samples** (0.8 s for both). The command was
+`FT_RK_POSES=… tools/hifi/ft-lock.sh node tools/plans/check.mjs horticulture,hawkins`.
+
+| | horticulture | hawkins |
+|---|---|---|
+| deterministic rebuild | yes, 570 solids | yes, 750 solids |
+| draws / tris / textures | 9 / 6.7k / 5 | 9 / 9.6k / 5 |
+| worst build slice | 3.17 ms | 3.26 ms |
+| entrances walked in | 2/2 | 3/3 |
+| flood fill | 39/39 rooms | 59/59 rooms |
+| stair core | none (ground floor only) | 1/1 flights; landing 3.60 m; worst step rise 0.20 m |
+
+- Both warn "1 solid pair shares a face" (a slab against a wall solid, e.g. hawkins x 202.7–208.9, z 476.45–476.85).
+- This is known: `docs/build-status.md` plans "no coplanar faces anywhere" for the sixth bake.
+
+**In-browser capsule walk: PASS.** It holds the real `KeyW` input for 3 s from the `-out` pose, through the entrance,
+in the real client (`.agyfleet/verifier-tools/rk-walk.mjs`).
+- hawkins: from (206.10, −4.76, 507.60) to (205.81, −4.50, 496.18). That is 11.42 m, ending 2.87 m past the lobby
+  point. Feet dy +0.26 m, 0 console errors.
+- horticulture: from (−29.94, −3.80, 593.94) to (−30.31, −4.02, 605.70). That is 11.76 m, ending 3.21 m past the
+  lobby point. Feet dy −0.22 m, 0 console errors.
+
+**Saltline smoke: PASS.** The command was `DIST=packages/saltline/dist PAGE='index.html?at=<id>&interiors=eager'
+node tools/saltline-check.mjs`.
+- horticulture: rc 0, ready after 10.0 s (limit 20 s), 363 frames, 0 console errors.
+- hawkins: rc 0, ready after 9.6 s, 334 frames, 0 console errors.
+
+**Spot-check shots** (`tools/alt-world-shots.mjs`, q=medium, 1440×900, at the check.mjs poses):
+- Shots taken: horticulture out and room; hawkins out, room and stair.
+- All five show the interior correctly: ceilings, lights, doors, floors and the stair core.
+- Two cosmetic issues (fix later):
+  1. **Horticulture: a free-standing door casing.**
+     - A 2.3 m dark casing stands across the corridor, between two corridor rooms, with no wall at either end.
+       See the centre of the [shot](shots/2026-12-07-atharv-2fc31d23-rk-horticulture-free-casing.jpg) (the end
+       of the walk).
+     - Location: layout door rect [3, −2.6, 5.3, −2.5] in the horticulture layout frame (origin (−34.465, 615.331),
+       yaw −0.0698). In world coordinates that is about (−30.3, 612.8).
+     - Likely cause: `dressDoors` (`packages/saltline/src/campus/roomkit/dress.js:206ff`) puts a casing on every plan
+       doorway 0.6–2.4 m wide, even when no wall meets either end. Lines 222–232 only widen `t0`/`t1`.
+  2. **Hawkins: grass at the entrance threshold.**
+     - A strip of grass about 2 m × 0.5 m shows between the open door leaves, in front of the metal sill, at about
+       (206.1, 502.8). The `hawkins-door` pose is at z 503.1.
+     - It looks like terrain showing between the paving edge and the sill. See the bottom centre of the
+       [shot](shots/2026-12-07-atharv-2fc31d23-rk-hawkins-grass-threshold.jpg).
+- **Not covered:** the other 29 buildings were checked for diff scope only, since the authors' gates cover the rest.
+  No fps was measured (on battery).
+
+### Gaps for the planner (found during the LIGHT review; not roomkit, not regressions)
+
+- **V-EXP-018: no scan checks sign strings against official place names.**
+  - Its first [cpu] line asks that "a scan of sign, map-label, UI, bot-name and livery strings finds … none on the
+    real-names list".
+  - `tools/compliance-scan.mjs` checks only the person denylist (`tools/denylist-names.txt`). The `--strict-signage`
+    run at `2fc31d23` exits 1 with 180 errors: 178 V-DONE-001 and 2 V-DONE-002.
+  - Its only use of `data/names.json` is the street mask (l.302ff). Its mark scan looks only at paths, GLB metadata
+    and JSON (`MARK_TOKEN_RE`, l.216).
+  - A quick scan (`.agyfleet/verifier-tools/sign-names.mjs`) found **53 sign strings in hotspot modules that spell an
+    official name from `data/names.json` or a forbidden token** (Purdue, Boilermaker, West Lafayette). Examples, all in
+    `packages/saltline/src/campus/hotspots/`:
+    - building names:
+      - dorms: `hawkins.js:73` "HAWKINS HALL" with "PURDUE UNIVERSITY RESIDENCES", `hamp.js:56` "HAMPTON HALL",
+        `frieda-parker.js:43`
+      - other halls: `grissom.js:117,229` "GRISSOM HALL", `harrison.js:23` "HARRISON HALL", `matthews.js:315`,
+        `mccutcheon.js:24`, `shreve.js:67`, `young-hall.js:103`, `hanley.js:50`
+      - also `bechtel.js:130`, `knoy.js:269`, `krach.js:55`, `tss.js:51`, `world-lambertus.js:48,54`,
+        `schwartz-tennis.js:55,214`, `ctx-b-dauch.js:37`
+      - `nelson.js:50`
+    - forbidden tokens:
+      - "BOILERMAKER AQUATIC CENTER" (`aquatic.js:58`)
+      - "PURDUE UNIVERSITY POLICE" (`dp-west.js:35`)
+      - "PURDUE FIRE DEPARTMENT" (`dp-northwest.js:55`)
+      - "CITY OF WEST LAFAYETTE" and other "WEST LAFAYETTE …" signs (`ae-wl-city.js:13`, `ae-wl-south.js:19`,
+        `ae-wlhs.js:27`)
+  - These strings predate roomkit. Most date from 1–4 Dec (e.g. `hawkins.js:73` from `2f506410`, 2 Dec). The roomkit
+    commits did touch a few of the lines (grissom, harrison, matthews), but the parent commits already had the names.
+  - T-0036 covers only about 6 of them, because its list comes from the person denylist.
+  - The full list is in the `== high confidence (53)` section of
+    `.agyfleet/verifier-data/2fc31d23/sign-names-2fc31d23.txt` on branch `agy/ft-verifier-atharv`.
+  - Suggested fix: a strict-signage rule that checks against the `real` names in `data/names.json` plus the forbidden
+    tokens, then a task that swaps in the stand-ins. Several of these files may sit in areas Ojas has reserved, so check
+    DECISIONS first.
+- **V-EXP-018: minimap and T-menu labels show internal ids.**
+  - When a context module has no name, `labelFor()` falls back to `pretty(v.id)`
+    (`packages/saltline/src/campus/alt/travel-menu.js:339`). `minimap3d.js:471` then draws that label.
+  - So near Hawkins the minimap reads "Ctx G-301831856", "Ctx G-301831860", "G-301831861" and "Ctx B Dauch" (top
+    left of the [shot](shots/2026-12-07-atharv-2fc31d23-rk-hawkins-room-minimap-ids.jpg)).
+  - The same minimap also shows real names, such as "Young Hall", "Krannert Building", "Hawkins Hall", "Pao Hall"
+    and "Nelson".
+  - T-0037 already touches `travel-menu.js`, so it could take the fallback too.

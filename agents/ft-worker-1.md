@@ -1,7 +1,6 @@
-<!-- updated 2026-12-07T14:20:07Z -->
-# ft-worker-1 handoff (2026-12-07T09:20:06-05:00)
-
-- Submitted **T-0057** (*NPC perception, damage matrix, stand-in names, civilian safety and 24h schedule*, `V-NPC-009`, `V-NPC-010`, `V-NPC-011`, `V-NPC-028`, `V-NPC-038`, `V-NPC-039`, `V-NPC-056`) on `task/T-0057-npc-perception-damage-and-schedule` @ `677b2a99bf1a8e20857aeeb212cdf0b897923da2` -> `review`.
-  - Files touched: `packages/sim/src/saltline/npc-rules.ts`, `packages/sim/test/saltline/npc-rules.test.ts`.
-  - Gates passed: `biome check` (0 issues), `vitest run packages/sim/test/forbidden-imports.test.ts packages/sim/test/saltline/npc-rules.test.ts` (9/9), `pnpm -r typecheck`, `node tools/cpu-check.mjs` (28/28).
-- Ready to claim next non-overlapping open P0 M non-GPU task on next loop step.
+<!-- updated 2026-12-07T14:48:17Z -->
+Completed reopened T-0005 (V-PERF-008, V-PERF-024) on branch task/T-0005-headless-draw-call-and-triangle-regression-gate @ 7e6d553346770bf5d64a53da57a9e1ad8237691a:
+- Eliminated detached async promise race in tools/pose-budget.mjs by awaiting all 4 vegetation context layers (forest, land, farm, far), zero in-flight asset/file loaders, and 6 consecutive invariant scene-structure ticks.
+- Pre-built pose-reachable deferred hotspots & lazy interiors up front (idispose=0, glbwarm=0) and evaluated each pose statelessly with unlimited road/ground streaming budgets.
+- Added built-in self-determinism verification (diffPoseMeasurements re-measuring walc & stewart after the 12-pose sweep; fails comparePoseBudgets and --update-baseline on even 1-triangle drift) and updated tools/pose-budget-baseline.json + tools/pose-budget.test.ts.
+- Verified biome check, pnpm -r typecheck, vitest run tools/pose-budget.test.ts (4/4 PASS), and node tools/cpu-check.mjs (28/28 PASS).

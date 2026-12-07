@@ -3,7 +3,9 @@
 // colliders) and a meshOnly kit (geometry: the lazy pass). Local metres in the layout frame, y above the module base.
 //
 // Draws (one merged buffer each): wall, floor (vinyl tile), floor (wood), floor (carpet), ceiling, furniture, light panels,
-// clear glass, light pools, chairs and tablet-arm desks (an InstancedMesh each) = 11 per building at most.
+// clear glass, light pools, chairs, tablet-arm desks and pews (an InstancedMesh each) = 12 per building at most.
+// A hall (prep HALL: a church nave) has no ground ceiling: its paint runs up to a pitched timber ceiling in the furniture
+// buffer.
 // Dress (dress.js): walls painted per room (warm corridors, an accent wall), a dark base band on every wall (the wall map),
 // steel corner guards on corridor corners, door sets in the plan doorways (frames, open leaves, blank plaques), shaped
 // furniture. Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a
@@ -18,7 +20,11 @@ import {
   FRAME,
   lin,
   NY,
+  NX,
+  NZ,
+  PX,
   PY,
+  PZ,
   paintAt,
   rectIndex,
   WALL_DEFAULT,
@@ -37,7 +43,9 @@ const OAKLEAF = lin(0xa47448),
 const FLOOR = { stair: lin(0xbdb8ae), shell: lin(0xd8cdb8) };
 const FSCALE = { vct: 1 / 1.22, wood: 1 / 1.2, carpet: 1 };
 const LIT = new Set(['corridor', 'lobby', 'lounge']);
-const NOTROFFER = new Set(['stair', 'lift', 'mechanical']);
+const NOTROFFER = new Set(['stair', 'lift', 'mechanical', 'worship', 'chancel']);
+const TIMBER = lin(0x6b4a32),
+  BEAM = lin(0x4a3222);
 
 /**
  * @param K   interior-kit (createInterior)
@@ -404,13 +412,113 @@ export function* plan(K, P, o = {}) {
     K.collide(ring, bot, FY, NN);
     if (!dry) fill(FL, ring, FY - 0.006, FSCALE.vct, FLOOR.shell);
   }
-  // the ceiling pieces come from prep (flats: the plan mass clipped to the shell, the shaft open)
+  // the ceiling pieces come from prep (flats: the plan mass clipped to the shell, the shaft and the halls open)
   if (!dry)
     for (let i = 0; i < P.ceil.length; i++) {
       fill(CE, P.ceil[i], CY, 1 / 1.2, undefined, true);
       if (i % 24 === 23) yield;
     }
   yield;
+
+  // ------------------------------------------------------------------ halls (prep rm.hall): open to a pitched ceiling
+  // the room's paint runs up from CY on the union's edges (bands; over an open arch they are the wall above it) to a
+  // timber ceiling HY at the sides rising to a ridge down the long middle; tie beams across with a king post to the
+  // ridge, and pendants hung between them over a pool of light each
+  const halls = rooms.filter((rm) => rm.hall);
+  if (!dry)
+    for (const rm of halls) {
+      const { rects, edges, HY, ax, vr, half, rise } = rm.hall,
+        lo = 1 - ax,
+        yAt = (v) => HY + rise * Math.max(0, 1 - Math.abs(v - vr) / half),
+        brk = [vr - half, vr, vr + half],
+        f = rm.fit,
+        R2 = (a0, a1, b0, b1) => (ax === 0 ? [a0, b0, a1, b1] : [b0, a0, b1, a1]),
+        pt = (v, l, y) => (ax === 0 ? [v, y, l] : [l, y, v]),
+        eAx = (e) => (e.u[0] ? 0 : 1); // the axis an edge runs along
+      // split [a, b] (along axis ax) at the ridge breakpoints
+      const spans = (a, b) => {
+        const vs = [a, ...brk.filter((v) => v > a + 1e-3 && v < b - 1e-3), b];
+        return vs.slice(1).map((v, i) => [vs[i], v]);
+      };
+      for (const e of edges) {
+        const a0 = e.a[eAx(e)],
+          b0 = a0 + e.len,
+          n = [e.n[0], 0, e.n[1]];
+        if (eAx(e) === ax)
+          for (const [a, b] of spans(a0, b0)) {
+            const l = e.a[lo];
+            qn(W, pt(a, l, CY), pt(b, l, CY), pt(b, l, yAt(b)), pt(a, l, yAt(a)), n, rm.paint);
+          }
+        else {
+          const v = e.a[ax],
+            y = yAt(v);
+          qn(W, pt(v, a0, CY), pt(v, b0, CY), pt(v, b0, y), pt(v, a0, y), n, rm.paint);
+        }
+      }
+      for (const r of rects)
+        for (const [a, b] of spans(r[ax], r[ax + 2])) {
+          const l0 = r[lo],
+            l1 = r[lo + 2];
+          qn(
+            FU,
+            pt(a, l0, yAt(a)),
+            pt(b, l0, yAt(b)),
+            pt(b, l1, yAt(b)),
+            pt(a, l1, yAt(a)),
+            [0, -1, 0],
+            TIMBER,
+          );
+        }
+      // tie beams: nb across the long run of the fit rect, each spanning the hall rects at its line (none where an edge
+      // crosses the hall nearby, so no beam face lies in a band's plane), a king post up to the ridge
+      const L0 = f[lo],
+        L1 = f[lo + 2],
+        nb = Math.max(1, Math.round((L1 - L0) / 3.6)),
+        sp = (L1 - L0) / nb,
+        longF = ax === 0 ? PZ | NZ : PX | NX,
+        endF = ax === 0 ? PX | NX : PZ | NZ,
+        beams = [];
+      for (let i = 0; i < nb; i++) {
+        const l = L0 + (i + 0.5) * sp;
+        if (edges.some((e) => eAx(e) === ax && Math.abs(e.a[lo] - l) < 0.2)) continue;
+        const on = rects.filter(
+          (r) =>
+            r[lo] < l - 0.12 && r[lo + 2] > l + 0.12 && r[ax + 2] > vr - half && r[ax] < vr + half,
+        );
+        if (!on.length) continue;
+        const v0 = Math.min(...on.map((r) => r[ax])),
+          v1 = Math.max(...on.map((r) => r[ax + 2]));
+        aab(FU, R2(v0, v1, l - 0.12, l + 0.12), HY - 0.4, HY, BEAM, longF | NY);
+        if (rise > 0.3)
+          aab(FU, R2(vr - 0.09, vr + 0.09, l - 0.09, l + 0.09), HY, HY + rise, BEAM, longF | endF);
+        beams.push(l);
+      }
+      // pendants: two rows between the beams, a glowing drum at 4 m on a rod up to the ceiling
+      for (let i = 0; i + 1 < beams.length; i++) {
+        const l = (beams[i] + beams[i + 1]) / 2;
+        for (const v of [vr - half / 2, vr + half / 2]) {
+          aab(
+            LI,
+            R2(v - 0.22, v + 0.22, l - 0.22, l + 0.22),
+            FY + 4.0,
+            FY + 4.5,
+            undefined,
+            ALL & ~PY,
+          );
+          aab(
+            FU,
+            R2(v - 0.015, v + 0.015, l - 0.015, l + 0.015),
+            FY + 4.5,
+            yAt(v),
+            RAIL,
+            longF | endF,
+          );
+          const [x, , z] = pt(v, l, 0);
+          K.lightPool(x, z, 2.2, { y: FY + 0.012, intensity: 0.2, seg: 8, color: 0xffe2bc });
+        }
+      }
+      yield;
+    }
 
   // ------------------------------------------------------------------ interior walls (plan), lintels over doorways
   // pilaster bumps and corner specks (under 0.45 m both ways) are drawn but get no collider: no gap they leave admits a
@@ -505,6 +613,28 @@ export function* plan(K, P, o = {}) {
             troffers++;
           }
       }
+      // a chancel: four downlights over its platform and a pool of light on it (no troffer grid in a sanctuary)
+      const dais = rm.t === 'chancel' && rm.furn?.find((p) => p.y0 === 0 && p.y1 === 0.18);
+      if (dais) {
+        const q = dais.b,
+          cx = (q[0] + q[2]) / 2,
+          cz = (q[1] + q[3]) / 2,
+          hx = (q[2] - q[0]) / 4,
+          hz = (q[3] - q[1]) / 4;
+        for (const [x, z] of [
+          [cx - hx, cz - hz],
+          [cx + hx, cz - hz],
+          [cx - hx, cz + hz],
+          [cx + hx, cz + hz],
+        ])
+          quadUp(LI, [x - 0.15, z - 0.15, x + 0.15, z + 0.15], CY - 0.012, undefined, 1, -1);
+        K.lightPool(cx, cz, Math.min(3, Math.max(hx, hz) * 1.6), {
+          y: FY + 0.192,
+          intensity: 0.22,
+          seg: 12,
+          color: 0xffe2bc,
+        });
+      }
       if (LIT.has(rm.t) && pools < 40) {
         const long = Math.max(w, d),
           n = Math.min(6, Math.max(1, Math.round(long / 4)));
@@ -538,16 +668,50 @@ export function* plan(K, P, o = {}) {
   // ------------------------------------------------------------------ eager-only data: upper storeys, camera boxes, nav
   if (dry) {
     const BY = K.baseY;
-    for (const [x0, z0, x1, z1, top] of P.L.upper) {
-      if (!(top > CY + 0.05)) continue;
+    // over a hall the storey above starts at its ceiling (the highest point of it over each piece), not at CY
+    const holes = halls.flatMap((rm) =>
+      rm.hall.rects
+        .filter((r) => Math.min(r[2] - r[0], r[3] - r[1]) >= 0.5)
+        .map((r) => {
+          const { HY, ax, vr, half, rise } = rm.hall,
+            v = Math.max(r[ax], Math.min(r[ax + 2], vr));
+          return { r, y: HY + rise * Math.max(0, 1 - Math.abs(v - vr) / half) };
+        }),
+    );
+    const solid = (r, y0, top) => {
+      if (r[2] - r[0] < 0.005 || r[3] - r[1] < 0.005 || !(top > y0 + 0.05)) return;
       K.solids.push({
-        poly: rpoly([x0, z0, x1, z1]).map(([x, z]) => K.toW(x, z)),
-        baseY: BY + CY,
+        poly: rpoly(r).map(([x, z]) => K.toW(x, z)),
+        baseY: BY + y0,
         topY: BY + top,
         surface: 'concrete',
         noNav: true,
         proxyFrom: BY,
       });
+    };
+    for (const [x0, z0, x1, z1, top] of P.L.upper) {
+      if (!(top > CY + 0.05)) continue;
+      const r = [x0, z0, x1, z1],
+        hit = holes.filter((h) => rhit(r, h.r));
+      if (!hit.length) {
+        solid(r, CY, top);
+        continue;
+      }
+      for (const q of rsubAll(
+        [r],
+        hit.map((h) => h.r),
+        0.005,
+      ))
+        solid(q, CY, top);
+      for (const h of hit) {
+        const q = [
+          Math.max(r[0], h.r[0]),
+          Math.max(r[1], h.r[1]),
+          Math.min(r[2], h.r[2]),
+          Math.min(r[3], h.r[3]),
+        ];
+        if ((q[2] - q[0]) * (q[3] - q[1]) >= 0.5) solid(q, h.y, top);
+      }
     }
     if (core) {
       const ctop = Math.max(
@@ -578,6 +742,10 @@ export function* plan(K, P, o = {}) {
       );
     }
     for (const m of P.L.mass) K.interior({ x0: m[0], z0: m[1], x1: m[2], z1: m[3] }, FY - 0.2, CY);
+    for (const rm of halls) {
+      const f = rm.fit;
+      K.interior({ x0: f[0], z0: f[1], x1: f[2], z1: f[3] }, CY, rm.hall.HY + rm.hall.rise);
+    }
     for (const d of exits) {
       const s = d.s,
         c = (d.u0 + d.u1) / 2,

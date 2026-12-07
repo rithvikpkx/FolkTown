@@ -31,6 +31,8 @@ const TYPES = new Set([
   'office',
   'lounge',
   'gym',
+  'worship',
+  'chancel',
 ]);
 
 describe('room-kit layouts (committed plan derivatives)', () => {

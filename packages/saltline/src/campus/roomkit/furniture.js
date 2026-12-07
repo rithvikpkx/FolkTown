@@ -8,7 +8,7 @@
 // stands behind them (ctx.backed). A room holds at most MAXP pieces. No text anywhere: boards and signs are blank.
 
 import { lin } from './dress.js';
-import { rhit } from './geom.js';
+import { rarea, rhit, rsubAll } from './geom.js';
 
 const MAXP = 56;
 const C = {
@@ -42,6 +42,9 @@ const C = {
   bedwood: lin(0x8a6a4c),
   ward: lin(0xb08a62),
   ward2: lin(0xc8c2b4),
+  pew: lin(0x6a4428),
+  dais: lin(0x6b2f34),
+  altar: lin(0xe8e1d2),
 };
 const BLANKETS = [0x2f4466, 0xb08d3e, 0x6e7378, 0x6b2f34, 0x3f5a45, 0x5a4a6e].map(lin);
 
@@ -51,7 +54,8 @@ const BLANKETS = [0x2f4466, 0xb08d3e, 0x6e7378, 0x6b2f34, 0x3f5a45, 0x5a4a6e].ma
  * @param R     seeded rng
  * @param keep  keep-out rects
  * @param ctx   { backed(b, f): a wall stands right behind footprint b facing f; fountain: false = no drinking fountain;
- *                ch: ceiling height above the floor (wall clocks, projector screens) }
+ *                ch: ceiling height above the floor (wall clocks, projector screens); back: [x, z] the entrance (worship,
+ *                chancel: the front is the end away from it) }
  */
 export function furnish(r, type, R, keep, ctx = {}) {
   const out = [],
@@ -78,6 +82,7 @@ export function furnish(r, type, R, keep, ctx = {}) {
     if (o.f) p.f = o.f;
     if (o.k !== undefined && o.k !== 1) p.k = o.k;
     if (o.g) p.g = o.g;
+    if (o.on) p.on = true;
     out.push(p);
     return true;
   };
@@ -181,6 +186,17 @@ export function furnish(r, type, R, keep, ctx = {}) {
   const clock = (side, u) =>
     ch >= 2.6 &&
     onWall(side, u - 0.16, u + 0.16, 0.05, 2.18, 2.5, C.clock, 'clock', false, { k: 2 });
+  /** worship / chancel: frame u from the entrance (ctx.back) to the far end, along the axis it lies off the room (not
+   *  the long side: a square apse); returns 1 when the front (the end away from the entrance) is u = L, else 0 */
+  const front = () => {
+    const b = ctx.back;
+    if (!b) return 0;
+    const ox = Math.abs(b[0] - (r[0] + r[2]) / 2) / W,
+      oz = Math.abs(b[1] - (r[1] + r[3]) / 2) / D;
+    frame(ox >= oz, false);
+    const c = alongX ? b[0] : b[1];
+    return Math.abs(c - (alongX ? r[0] : r[1])) < Math.abs(c - (alongX ? r[2] : r[3])) ? 1 : 0;
+  };
 
   switch (type) {
     case 'office': {
@@ -214,7 +230,7 @@ export function furnish(r, type, R, keep, ctx = {}) {
       const lab = type === 'complab',
         ax0 = alongX;
       let uc = -1;
-      front: for (const [ax, fl] of [
+      boardWall: for (const [ax, fl] of [
         [ax0, false],
         [ax0, true],
         [!ax0, false],
@@ -228,7 +244,7 @@ export function furnish(r, type, R, keep, ctx = {}) {
             if (c - hw < 0.15 || c + hw > L - 0.15) continue;
             if (onWall(0, c - hw, c + hw, 0.05, 0.9, 2.1, C.board, 'wboard', false, { k: 0 })) {
               uc = c;
-              break front;
+              break boardWall;
             }
           }
       }
@@ -328,23 +344,31 @@ export function furnish(r, type, R, keep, ctx = {}) {
       break;
     }
     case 'meeting': {
-      // the longest table that clears the door lanes (shorter ones, then off-centre, before giving up)
+      // the longest table that clears the door lanes (shorter ones, then off-centre, before giving up); a table is at
+      // most 6 m, so a long room gets two of them end to end with a 1.2 m gap
       const td = Math.max(0.9, Math.min(1.4, S - 2.2)),
-        g = group();
-      let tw = 0,
-        tu = L / 2;
-      fit: for (const w of [Math.max(1.2, L - 2.4), Math.max(1.2, L - 3.6), 1.2])
-        for (const c of [L / 2, L / 2 - 0.9, L / 2 + 0.9])
+        g = group(),
+        tabs = [];
+      const run = (c, w) => {
+        const n = w > 7.2 ? 2 : 1,
+          tw = Math.min(6, (w - (n - 1) * 1.2) / n),
+          span = n * tw + (n - 1) * 1.2,
+          us = Array.from({ length: n }, (_, i) => c - span / 2 + tw / 2 + i * (tw + 1.2));
+        if (c - span / 2 < 0.6 - 1e-6 || c + span / 2 > L - 0.6 + 1e-6) return false;
+        const n0 = out.length;
+        for (const u of us)
           if (
-            c - w / 2 >= 0.6 - 1e-6 &&
-            c + w / 2 <= L - 0.6 + 1e-6 &&
-            table(c - w / 2, S / 2 - td / 2, c + w / 2, S / 2 + td / 2, C.wood, 1, { k: 0, g })
+            !table(u - tw / 2, S / 2 - td / 2, u + tw / 2, S / 2 + td / 2, C.wood, 1, { k: 0, g })
           ) {
-            tw = w;
-            tu = c;
-            break fit;
+            out.length = n0;
+            return false;
           }
-      if (tw)
+        for (const u of us) tabs.push([u, tw]);
+        return true;
+      };
+      fit: for (const w of [Math.max(1.2, L - 2.4), Math.max(1.2, L - 3.6), 1.2])
+        for (const c of [L / 2, L / 2 - 0.9, L / 2 + 0.9]) if (run(c, w)) break fit;
+      for (const [tu, tw] of tabs)
         for (let u = tu - tw / 2 + 0.4; u < tu + tw / 2 - 0.2; u += 0.8) {
           chair(u, S / 2 - td / 2 - 0.35, -1, C.chair2, { g });
           chair(u, S / 2 + td / 2 + 0.35, 1, C.chair2, { g });
@@ -527,6 +551,50 @@ export function furnish(r, type, R, keep, ctx = {}) {
           ],
           2,
         );
+      break;
+    }
+    case 'worship': {
+      // pews in two banks either side of a 1.6 m centre aisle (side aisles along the walls), rows 0.95 m apart from 2.5 m
+      // off the front (the end away from the entrance: the chancel) to 2 m short of the back, all facing the front
+      const fr = front(),
+        f = dirU(fr ? 1 : -1),
+        pl = Math.min(5, (S - 3.4) / 2);
+      if (pl < 1.2) break;
+      const banks = [
+        [S / 2 - 0.8 - pl, S / 2 - 0.8],
+        [S / 2 + 0.8, S / 2 + 0.8 + pl],
+      ];
+      for (let d = 2.5; d + 0.6 <= L - 2 + 1e-6; d += 0.95) {
+        const u0 = fr ? L - d - 0.6 : d;
+        for (const [v0, v1] of banks)
+          at(u0, v0, u0 + 0.6, v1, 0, 0.95, C.pew, { c: true, s: 'pew', f, k: 0 });
+      }
+      break;
+    }
+    case 'chancel': {
+      // a carpeted platform one 0.18 m step up over the room (clear of the doorways), the altar 0.85 m off the end away
+      // from the entrance, a lectern toward the nave, a standing cross behind the altar
+      const fr = front(),
+        uA = (u) => (fr ? L - u : u),
+        pr = rsubAll([[r[0] + 0.02, r[1] + 0.02, r[2] - 0.02, r[3] - 0.02]], keep)
+          .filter((q) => rarea(q) >= 4)
+          .sort((a, b) => rarea(b) - rarea(a))[0];
+      if (!pr || !put(...pr, 0, 0.18, C.dais, { c: true, k: 0 })) break;
+      const onP = (u0, v0, u1, v1, y1, col, y0 = 0.18, o = {}) => {
+        const a = uA(u0),
+          b = uA(u1),
+          q = alongX
+            ? [r[0] + Math.min(a, b), r[1] + v0, r[0] + Math.max(a, b), r[1] + v1]
+            : [r[0] + v0, r[1] + Math.min(a, b), r[0] + v1, r[1] + Math.max(a, b)];
+        if (q[0] < pr[0] || q[1] < pr[1] || q[2] > pr[2] || q[3] > pr[3]) return false;
+        return put(...q, y0, y1, col, { c: true, on: y0 === 0.18, k: 0, ...o });
+      };
+      onP(0.85, S / 2 - 1.0, 1.75, S / 2 + 1.0, 1.0, C.altar);
+      if (S > 3.6) onP(2.9, S / 2 - 1.75, 3.35, S / 2 - 1.2, 1.25, C.wood);
+      // a standing cross between the end wall (clear of the deepest skin) and the altar: its bar 1 cm inside the post's
+      // front and back faces (no shared planes)
+      if (ch >= 3.4 && onP(0.4, S / 2 - 0.05, 0.5, S / 2 + 0.05, 3.2, C.gold))
+        onP(0.41, S / 2 - 0.5, 0.49, S / 2 + 0.5, 2.62, C.gold, 2.5, { c: false });
       break;
     }
     default:

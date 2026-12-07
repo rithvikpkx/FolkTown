@@ -20,7 +20,8 @@ budget, determinism, capsule walks through every entrance, flood reachability, s
 
 The plans carry occupant names, room numbers and department labels. Only these leave `extract.mjs`:
 wall rectangles, doorways, stair/lift rooms, exits and one coarse **type** per room (`stair lift restroom corridor
-lobby service storage kitchen dorm meeting lecture classroom complab lab office lounge gym`, from `lib/plan.mjs roomType()`),
+lobby service storage kitchen dorm meeting lecture classroom complab lab office lounge gym`, from `lib/plan.mjs roomType()`,
+plus `worship chancel`, set only by a building's `retype`),
 all in metres in the layout frame. No names, numbers, labels or areas. `roomkit.test.ts` fails if a layout gains any
 other room field or type.
 
@@ -158,6 +159,15 @@ each way through the plan's walls.
 `"exitSeeds": true` makes the connectivity pass also flood from the rooms the exits open into, not only from the largest
 circulation room. Use it where an outdoor breezeway splits the plan into blocks that the main flood can't reach
 (frieda-parker). It is off by default, so turning it on is the only way it changes a layout.
+`"retype": [{ "at": [x, z], "t": "worship" }]` overrides the type of the smallest room containing the world point `at`
+(it throws if no room does). It is for the rooms no FMS use code describes: a church nave is `worship` (pews facing
+away from the entrance, a hall with no ground ceiling, open to a pitched timber ceiling under the roof: roomkit prep
+`HALL`), and its apse is `chancel` (a 0.18 m carpeted platform with an altar, lectern and standing cross)
+(world-univ-church). Nothing else changes type.
+
+`"fill": [[[x, z], ...]]` turns the room cells inside each world ring into plan wall, after the rooms grow over wall
+thickness. It is for a sliver of a room that the registration pushes through the module's wall into a neighbouring
+wing, where that wing's roof would show inside the room (the church nave's NE corner, under the cross-wing eave).
 Where the module already draws entrance steps, give the exit `"stoop": { "land", "run", "rise", "pad", "mesh": false }`
 (landing depth, tread run, riser, half-width beyond the door): colliders matching the drawn steps, no mesh (players
 could not climb drawn steps before: they had no colliders). `"stoop": false` builds none.

@@ -45,6 +45,7 @@ const SHAPES = new Set([
   'bed',
   'ddesk',
   'wardrobe',
+  'pew',
 ]);
 const isRect = (r: unknown) =>
   Array.isArray(r) && r.length === 4 && r.every((v) => Number.isFinite(v));
@@ -118,7 +119,7 @@ describe('room-kit dress pass', () => {
           expect(['vct', 'wood', 'carpet']).toContain(rm.floor.m);
           for (const p of rm.furn) {
             for (const k of Object.keys(p))
-              expect(['b', 'y0', 'y1', 'col', 'c', 's', 'f', 'k', 'g']).toContain(k);
+              expect(['b', 'y0', 'y1', 'col', 'c', 's', 'f', 'k', 'g', 'on']).toContain(k);
             expect(isRect(p.b)).toBe(true);
             expect(p.y1).toBeGreaterThan(p.y0);
             if (p.col) expect(isCol(p.col)).toBe(true);
@@ -154,10 +155,10 @@ describe('room-kit dress pass', () => {
         for (const rm of P.rooms)
           for (const p of rm.furn) {
             drawPiece(B, p, 0, chairs);
-            if (p.s !== 'chair' && p.s !== 'tablet') est += pieceTris(p);
+            if (p.s !== 'chair' && p.s !== 'tablet' && p.s !== 'pew') est += pieceTris(p);
           }
         expect(B.tris).toBe(est);
-        for (const kind of ['chair', 'tablet']) {
+        for (const kind of ['chair', 'tablet', 'pew']) {
           const some = (chairs as { kind?: string }[]).filter((c) => (c.kind || 'chair') === kind);
           if (!some.length) continue;
           const g = chairMesh(mat, some, kind).geometry;

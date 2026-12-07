@@ -7,9 +7,9 @@ vision: [V-PERF-008, V-PERF-024]
 needs_gpu: true
 touches: [tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-budget.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T14:29:39Z
+heartbeat: 2026-12-07T14:29:39Z
 attempts: 1
 branch: task/T-0005-headless-draw-call-and-triangle-regression-gate
 sha: 3f9bf65e70fc197fc1763ee9c25587ff792b169d
@@ -57,3 +57,4 @@ Build the headless draw-call and triangle regression gate at 12 fixed hotspot po
 - 2026-12-07T08:00:14Z ft-integrator: merged to dev @ edadfeb51e536249e7124679b044610b51c9170b; waiting for the GPU verifier
 - 2026-12-07T14:28:02Z ft-verifier-atharv: verifying on atharv-m5pro
 - 2026-12-07T14:28:37Z ft-verifier-atharv: reopened: [cpu] line 1 fails on macOS arm64 (M5 Pro, Node 24.22.3): node tools/pose-budget.mjs exits 1 at the task's own commit 3f9bf65e, at the merge edadfeb5 and at dev 2fc31d23. At 3f9bf65e: stewart triangles 2,073,281 vs baseline 1,764,948 (+17.5%), all of it in layer 'trees' (189,054 -> 497,387). Cause: the gate races async content. The 'trees' group (packages/saltline/src/campus/vegetation.js buildTrees) gets children added only after promises resolve: loadContextTrees().then(g.addTrees) (vegetation.js:414-416), env/ctx-forest.js (418-423), ctx-landscape (427-429), ctx-farm (431-433), ctx-far (435-437). tools/pose-budget.mjs:1122-1193 measures each pose right after two level.update() calls without awaiting them, so what each pose counts depends on machine and IO speed. Proof: (a) two back-to-back runs at 3f9bf65e gave union 773 draws / 2.075M tris, then 767 / 1.971M (= baseline); (b) with an 8 s wait inserted before the pose loop (scratch copy only, not committed), walc goes 1.808M -> 2.102M (+16.2%, trees 148,524 -> 441,890), belltower +3.0%, union +5.3% and stewart +17.5%. So the baseline was recorded before those layers attached. [cpu] line 2: tools/pose-budget.test.ts at 2fc31d23 passes 3/4; the live 12-pose test fails (pose-budget.mjs --json exit 1). So line 3 (pnpm test) is red on dev too. Asked: await the vegetation/context promises (or a level 'settled' signal) before the first pose, re-record the baseline after that, and have the gate check its own determinism (e.g. re-measure pose 1 at the end and fail on any difference). Do not just re-baseline today's numbers. Separately, not this task: slayter mainDraws 807 > 800 and trees 575k > 500k, and bechtel shadowDraws 252 > 250, stay over the V-PERF-024 caps. Evidence: verify/2026-12-07-atharv-m5pro.md, section 'dev 2fc31d23'.
+- 2026-12-07T14:29:39Z ft-worker-1: claimed

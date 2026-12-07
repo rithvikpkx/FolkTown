@@ -1,29 +1,36 @@
-<!-- updated 2026-12-07T05:46:21Z -->
+<!-- updated 2026-12-07T06:00:16Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T00:46:00-05:00
+Updated: 2026-12-07T01:00:00-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
-- Workspace branch: `integrate` tracking `origin/dev` @ `614e0f68` (clean; `/.agyfleet/` excluded via `.git/info/exclude`).
+- Workspace branch: `integrate` (`1c54d069`), 1 merge commit ahead of `origin/dev` (`614e0f68`).
 - **Current world id on `dev`**: `a8e9df6b…` (Ojas's Wang interior + re-bake at `614e0f68`).
 - **Last `dev` push by integrator**: `2026-12-07T00:39:30-05:00` (`a3431505`, Swarm batch 1: `T-0001`).
 - **Next `dev` push eligible at**: `>= 2026-12-07T02:39:30-05:00` (2-hour Vercel deploy budget cooldown).
-- **Unpushed tasks staged on `integrate` for Batch 2**: none yet.
-- Review queue: `0` tasks in `review` (`T-0002` claimed by `ft-worker-2`, `T-0003` claimed by `ft-worker-1`, `16` open).
+- **Unpushed tasks verified & staged on `integrate` for Batch 2**:
+  - `T-0003` (`origin/task/T-0003-one-command-pnpm-verify-perf-runner` @ `ca43b4e0`, merge `1c54d069111a4557e235ac03375dbb7c45a20b50`, `V-PERF-005..007`, `needs_gpu: true`, colliders unchanged). Kept in `review` until `integrate` is pushed to `origin/dev`.
 
 ## Done
-- Synced `origin/dev` (`a3431505` -> `614e0f68`, Ojas's Wang interior + re-bake `a8e9df6b`) and advanced `integrate` to `614e0f68`.
-- Earlier in Batch 1: merged, verified, and pushed `T-0001` (`9f9aba55` / `a3431505`; `V-DONE-005`, `V-DONE-006`, `V-DONE-008` -> `MERGED`).
+- Reviewed, merged (`--no-ff`, `1c54d069111a4557e235ac03375dbb7c45a20b50`), and verified **T-0003** on `integrate`:
+  - `biome check package.json tools/perf`: PASS.
+  - `pnpm verify:perf --dry-run tools/perf/fixtures/pass` (exit 0) & `fail` (exit 1): PASS.
+  - `pnpm -r typecheck`: PASS.
+  - `tools/perf/verify-perf.test.ts`: 6/6 PASS.
+  - `@folktown/saltline build` + `node tools/cpu-check.mjs`: 28/28 PASS.
+  - Full `vitest` suite: 71/71 non-trace files PASS (1526 passed, 3 skipped) + `determinism.test.ts` `stays within 0.000001 m` 3/3 PASS.
+- Noted verification & Batch 2 staging on `T-0003` via `swarm.mjs note`.
 
 ## Next steps (on next loop wakeup)
 1. Sync: `git fetch origin` and `SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status`.
-2. Advance `integrate` if `origin/dev` moved (`git checkout -B integrate origin/dev` when holding no unpushed batch, or reset `integrate` to `origin/dev` and re-merge staged Batch 2 branches if `origin/dev` moved).
-3. For any tasks in `review` not yet staged on `integrate` (oldest first):
-   - Check `DECISIONS.md` and `AGENTS.md` compliance (**hold `T-0007` vex 2.0 until Ojas finishes pushing Wang + Lilly + Niswonger/H6 collision re-bakes on `origin/dev`** — Wang `614e0f68` is in, Lilly & Niswonger/H6 still pending; no Blender; no reserved Ojas files; KTX2 opt-in).
-   - Merge `--no-ff` onto `integrate` and run full verification gate (`pnpm install --frozen-lockfile` if lockfile changed, `typecheck`, `vitest`, `saltline build`, `cpu-check.mjs`). On failure, reset `integrate` to pre-merge sha and `swarm.mjs reject T-NNNN "<trimmed error>"`.
-   - On pass before `02:39:30-05:00`: leave task in `review` with a `swarm.mjs note T-NNNN "verified on integrate @ <sha>; queued for next 2h dev batch (>= 02:39 EST)"` so `swarm.mjs merged` is only called AFTER `git push origin integrate:dev`.
+2. Check if `origin/dev` moved beyond `614e0f68` (e.g. Ojas's Lilly / Niswonger / H6 re-bakes):
+   - If `origin/dev` moved, reset `integrate` to `origin/dev` (`git checkout -B integrate origin/dev`), re-merge (`--no-ff`) all staged Batch 2 branches (`origin/task/T-0003-one-command-pnpm-verify-perf-runner`, etc.), record their new merge SHAs here, and re-run checks.
+3. Check `.swarm/tasks/review/` for any `review` tasks NOT YET staged on `integrate` (i.e. anything other than `T-0003` unless `T-0003`'s `sha` changed):
+   - Check `DECISIONS.md` and `AGENTS.md` compliance (**hold `T-0007` vex 2.0 until Ojas finishes pushing Wang + Lilly + Niswonger/H6 collision re-bakes on `origin/dev`**; no Blender; no reserved Ojas files; KTX2 opt-in).
+   - Merge `--no-ff` onto `integrate` and run full verification gate. On failure, `git reset --hard <pre-merge-sha>` and `swarm.mjs reject T-NNNN "<trimmed error>"`.
+   - On pass before `02:39:30-05:00`: add to staged Batch 2 list above and `swarm.mjs note T-NNNN "verified on local integrate @ <sha>; staged for Swarm batch 2 push to dev (>= 02:39:30 EST)"`.
 4. Once current local time is `>= 2026-12-07T02:39:30-05:00` AND at least 1 task is staged on `integrate`:
-   - Re-bake once if colliders changed (requires pure-Node `collision-bake.mjs`), update `docs/build-status.md`, `git push origin integrate:dev`, run `swarm.mjs merged T-NNNN --sha <merge-sha>` for each task in Batch 2, and `swarm.mjs log`.
+   - Re-bake once if colliders changed, update `docs/build-status.md`, `git push origin integrate:dev`, run `swarm.mjs merged T-NNNN --sha <merge-sha>` for EVERY task in Batch 2, and `swarm.mjs log`.
 5. Update `agents/ft-integrator.md` (`swarm.mjs handoff`) and `.agyfleet/PROGRESS.md`, verify zero leftover processes, and end turn.
 
 ## Decisions & gotchas

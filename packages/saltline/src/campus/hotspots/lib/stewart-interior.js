@@ -34,6 +34,8 @@ const ax = (z) => AX + (AB - AX) * (1 - ((z - HZM) / ((HZ1 - HZ0) / 2)) ** 2);
 // west lobby
 const LX = 56.5, VEST = [[242.0, 245.8], [248.7, 252.5], [255.4, 259.2]], SMALL = [236.1, 237.75, 239.4, 261.7, 263.35, 265.0];
 const SEATS = [[275.8, 281.05], [282.45, 287.7]];
+// render.js volumetric air in the camera boxes (1 = outdoors; unset = the 7x dusty-shed default, which veiled the stage)
+const AIR = 0.5, HALL_AIR = 0.35;
 
 // ---------------------------------------------------------------- canvas textures (drawn once per page; warm draws them ahead)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -71,7 +73,7 @@ function panelTex() { // 1.2 m: vertical wood boards 0.15 m wide, warm mid-brown
   }
   return tex(c, 1 / 1.2, 1 / 1.2);
 }
-function booksTex() { // 1.2 m x 1.0 m: two shelf rows of book spines (cloth reds, blues, greens, tans), dark shelf back above them
+function booksCanvas() { // 1.2 m x 1.0 m: two shelf rows of book spines (cloth reds, blues, greens, tans), dark shelf back above them
   const r = rng(37), c = cv(256, 256), g = c.getContext('2d'), pal = ['#7a2a22', '#24406b', '#2f5a34', '#b49a5a', '#4a3424', '#9a948a', '#1c1c20', '#6a4a7a'];
   g.fillStyle = '#1e1712'; g.fillRect(0, 0, 256, 256);
   for (const y1 of [128, 256]) for (let x = 2; x < 254;) {
@@ -82,10 +84,11 @@ function booksTex() { // 1.2 m x 1.0 m: two shelf rows of book spines (cloth red
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w - 1.6, y1 - hh, 0.8, hh);
     x += w;
   }
-  const t = tex(c, 1 / 1.2, 1); t.offset.set(0, -0.05); return t; // shelf boards at y 0.05 + 0.5 k
+  return c; // drawn into the atlas (BOOKS region); shelf boards at y 0.05 + 0.5 k
 }
-// atlas 1024 x 256: signs (public venue names only), EXIT, the blue LED strip, the cove-light wash gradient
-const AW = 1024, AH = 256, auv = (x0, y0, x1, y1) => { const u0 = (x0 + 1) / AW, u1 = (x1 - 1) / AW, v1 = 1 - (y0 + 1) / AH, v0 = 1 - (y1 - 1) / AH; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
+// atlas 1024 x 512: signs (public venue names only), EXIT, the blue LED strip, the cove-light wash gradient (y 0..256); the
+//   library book-spine tile (x 0..256, y 264..512: BOOKS, uv u 0..0.25, v 0..BV; shelf faces are cut into 1.2 m x 1 m quads)
+const AW = 1024, AH = 512, BU = 256 / AW, BV = 248 / AH, auv = (x0, y0, x1, y1) => { const u0 = (x0 + 1) / AW, u1 = (x1 - 1) / AW, v1 = 1 - (y0 + 1) / AH, v0 = 1 - (y1 - 1) / AH; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; };
 const UV = {
   name: auv(0, 0, 1024, 80), fowler: auv(0, 80, 512, 144), loeb: auv(512, 80, 1024, 144), hsse: auv(0, 144, 768, 208),
   exit: auv(768, 144, 896, 208), led: auv(896, 144, 1024, 208), hicks: auv(0, 208, 512, 256), wash: auv(512, 208, 1024, 256),
@@ -103,9 +106,10 @@ function atlasTex() {
   g.fillStyle = led; g.fillRect(896, 144, 128, 64);
   const wash = g.createLinearGradient(0, 256, 0, 208); wash.addColorStop(0, 'rgba(255,176,100,1)'); wash.addColorStop(0.35, 'rgba(150,92,46,1)'); wash.addColorStop(1, 'rgba(0,0,0,1)');
   g.fillStyle = wash; g.fillRect(512, 208, 512, 48);
+  g.fillStyle = '#1e1712'; g.fillRect(0, 256, 264, 256); g.drawImage(booksCanvas(), 0, 264, 256, 248);
   const t = tex(c); t.wrapS = t.wrapT = ClampToEdgeWrapping; t.anisotropy = 4; return t;
 }
-const TEXF = { terra: terraTex, hcarpet: hcarpetTex, panel: panelTex, books: booksTex, at: atlasTex };
+const TEXF = { terra: terraTex, hcarpet: hcarpetTex, panel: panelTex, at: atlasTex };
 const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
 /** materials, keyed for the kit (only called in build() or its warm-up) */
 function materials() {
@@ -116,15 +120,17 @@ function materials() {
     // stewart.js's palette (unchanged)
     wall: std(0xe6dfd2, 0.9), floor: std(0xb9b2a6, 0.35), trim: std(0xd8cbb0, 0.7), wood: std(0x6b4a32, 0.55), ceiling: std(0xf1ede4, 0.95),
     carpet: std(0x6a3b33, 0.97), fabric: std(0x2f3e55, 0.95), gold: std(0xcfb991, 0.5, 0.3), dark: std(0x2a2724, 0.8),
-    books: std(0xffffff, 0.85, 0, { map: tx('books') }), // library stacks: one textured face per shelf run
+    books: std(0xffffff, 0.85, 0, { map: at }), // library stacks: book-spine quads from the atlas
     // lobby and Fowler Hall
     terra: std(0xffffff, 0.3, 0, { map: tx('terra') }), hcarpet: std(0xffffff, 1, 0, { map: tx('hcarpet') }), panel: std(0xffffff, 0.6, 0, { map: tx('panel') }),
     plaster: std(0xd9c0a5, 0.92), navy: std(0x1c2a5a, 0.95), black: std(0x141416, 0.85), stage: std(0x2b211b, 0.6), seat: std(0x5b2229, 0.95),
     cove: glow(0xffc98a, null, 1.4), ctrl: std(0x1a2230, 0.1, 0.3, { emissive: 0x1a2a40, emissiveIntensity: 0.4 }),
     sign: std(0xffffff, 0.5, 0, { map: at }), signGlow: glow(0xffffff, at, 1.3),
     wash: new MeshBasicMaterial({ map: at, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
-    mural: mats('stewart', { mural: { map: 'mural-1k.jpg', fb: 0x8a7a5a, rough: 0.85 } }).mural,
+    // the Eugene Savage mural; veined travertine on the lobby walls (photo; ambientCG Travertine009, 1.8 m tile, slab joints 0.9 m)
+    ...mats('stewart', { mural: { map: 'mural-1k.jpg', fb: 0x8a7a5a, rough: 0.85 }, trav: { map: 'travertine-1k.jpg', fb: 0xd8cbb0, rough: 0.45 } }),
   };
+  M.trav.map.repeat.set(1 / 1.8, 1 / 1.8);
   M.signGlow.color.set(0x111111); M.signGlow.map = at;
   for (const [k, m] of Object.entries(M)) { m.name = `stew_${k}`; m.userData.interior = true; }
   return M;
@@ -171,7 +177,14 @@ function* plan(K, ctx) {
     K.box(WD, c[0], h / 2, c[1], Ln, h, 0.02, ry);
     for (const u of [0.01, Ln - 0.01]) { const q = at(u, dep / 2); K.box(WD, q[0], h / 2, q[1], 0.02, h, dep, ry); }
     for (let k = 0; k <= nS; k++) K.box(WD, cm[0], 0.05 + k * ((h - 0.1) / nS), cm[1], Ln, 0.025, dep, ry);
-    vq('books', at(0.02, dep * 0.8), at(Ln - 0.02, dep * 0.8), 0.06, 0.05 + nS * ((h - 0.1) / nS) - 0.012, [nx, 0, nz]);
+    const yT = 0.05 + nS * ((h - 0.1) / nS) - 0.012, BK = B('books'), n = [nx, 0, nz];
+    for (let u = 0.02; u < Ln - 0.03; u += 1.2) { // book-spine tile 1.2 m x 1.0 m (rows on the shelf boards at y 0.05 + 0.5 k)
+      const u1 = Math.min(u + 1.2, Ln - 0.02), f = ((u1 - u) / 1.2) * BU, p0 = at(u, dep * 0.8), p1 = at(u1, dep * 0.8);
+      for (let y = 0.05; y < yT; y += 1.0) {
+        const ya = Math.max(y, 0.06), yb = Math.min(y + 1.0, yT), g0 = (ya - y) * BV, g1 = (yb - y) * BV;
+        qn(BK, p3(p0, ya), p3(p1, ya), p3(p1, yb), p3(p0, yb), n, [[0, g0], [f, g0], [f, g1], [0, g1]]);
+      }
+    }
     K.collide([at(0, 0), at(Ln, 0), at(Ln, dep), at(0, dep)], 0, h, { surface: 'wood' });
   };
 
@@ -196,31 +209,31 @@ function* plan(K, ctx) {
     const xl = (z) => xw(z) + 0.75, LA = [xl(234.75), 234.75], LB = [xl(274.5), 274.5], pu = (zc) => zc - 234.75;
     // west lining behind the portals: open double glass doors under clear transoms, small windows (blinds behind) (photo)
     K.wallWithOpenings(LA, LB, {
-      y0: 0, y1: 2.15, thick: 0.16, mat: 'trim',
+      y0: 0, y1: 2.15, thick: 0.16, mat: 'trav',
       doors: VEST.map(([a, b]) => (a + b) / 2).map((zc) => ({ u0: pu(zc) - 1.8, u1: pu(zc) + 1.8, y1: 2.15, glass: true })),
       windows: SMALL.map((zc) => ({ u0: pu(zc) - 0.5, u1: pu(zc) + 0.5, y0: 0.4, y1: 1.8 })),
     });
-    K.wallWithOpenings(LA, LB, { y0: 2.15, y1: 7.15, thick: 0.16, mat: 'trim', windows: VEST.map(([a, b]) => (a + b) / 2).map((zc) => ({ u0: pu(zc) - 1.8, u1: pu(zc) + 1.8, y0: 2.15, y1: 5.85 })) });
+    K.wallWithOpenings(LA, LB, { y0: 2.15, y1: 7.15, thick: 0.16, mat: 'trav', windows: VEST.map(([a, b]) => (a + b) / 2).map((zc) => ({ u0: pu(zc) - 1.8, u1: pu(zc) + 1.8, y0: 2.15, y1: 5.85 })) });
     for (const zc of SMALL) vq('ceiling', [xl(zc) + 0.14, zc - 0.5], [xl(zc) + 0.14, zc + 0.5], 0.4, 1.8, [-1, 0, 0]); // blinds
     // inner screen wall: a glazed vestibule behind each portal (plan), transom glass over the doors; the pockets between are closed
     K.wallWithOpenings([LX, 268.0], [LX, 234.75], {
-      y1: 7.15, thick: 0.2, mat: 'trim',
+      y1: 7.15, thick: 0.2, mat: 'trav',
       doors: VEST.map(([a, b]) => { const zc = (a + b) / 2; return { u0: 268 - (zc + 1.6), u1: 268 - (zc - 1.6), y1: 2.4, glass: true }; }),
       windows: VEST.map(([a, b]) => { const zc = (a + b) / 2; return { u0: 268 - (zc + 1.6), u1: 268 - (zc - 1.6), y0: 2.55, y1: 5.85 }; }),
     });
-    K.wallWithOpenings([LX, 274.5], [LX, 268.0], { y1: 7.15, thick: 0.2, mat: 'trim' });
+    K.wallWithOpenings([LX, 274.5], [LX, 268.0], { y1: 7.15, thick: 0.2, mat: 'trav' });
     for (const [a, b] of VEST) {
-      for (const z of [a, b]) K.wallWithOpenings([xl(z) + 0.08, z], [LX - 0.1, z], { y1: 7.15, thick: 0.16, mat: 'trim' });
+      for (const z of [a, b]) K.wallWithOpenings([xl(z) + 0.08, z], [LX - 0.1, z], { y1: 7.15, thick: 0.16, mat: 'trav' });
       hq('dark', xl(a) + 0.25, a + 0.15, LX - 0.25, b - 0.15, 0.006); // walk-off mat
     }
     hq('ceiling', 51.0, 234.75, 66.0, 268.0, 7.15, true); hq('ceiling', 51.0, 268.0, LX, 274.5, 7.15, true);
-    K.interior({ x0: 51.0, z0: 234.4, x1: 66.0, z1: 268.0 }, 0, 7.15);
+    K.interior({ x0: 51.0, z0: 234.4, x1: 66.0, z1: 268.0 }, 0, 7.15, { fog: AIR });
   }
   yield;
   // ================================================================ west lobby: north (Loeb Playhouse), east (mural, library), ceiling
   {
     const WD = B('wood'), GD = B('gold'), TR = B('trim');
-    K.wallWithOpenings([66.0, 234.6], [xw(234.6) + 0.05, 234.6], { y1: 7.15, thick: 0.3 });
+    K.wallWithOpenings([66.0, 234.6], [xw(234.6) + 0.05, 234.6], { y1: 7.15, thick: 0.3, mat: 'trav' });
     for (const xc of [60.75, 64.0]) { // walnut door pairs in travertine frames (plan positions; photo finishes)
       K.box(TR, xc, 1.3, 234.79, 2.3, 2.6, 0.06);
       for (const s of [-1, 1]) K.box(WD, xc + s * 0.48, 1.24, 234.84, 0.94, 2.44, 0.05);
@@ -230,13 +243,13 @@ function* plan(K, ctx) {
     sbx('steel', 62.1, 0.72, 234.75, 62.6, 0.95, 235.12); bx('dark', 62.12, 0.95, 234.75, 62.58, 1.25, 234.8); // drinking fountain
     solid(62.1, 234.75, 62.6, 235.12, 0, 0.72);
     // east: one 0.6 m wall shared with the library (two glass doors), the Eugene Savage mural over a travertine wall (photo)
-    K.wallWithOpenings([66.0, 268.0], [66.0, 234.75], { y1: 7.15, thick: 0.6, doors: [{ u0: 8.7, u1: 10.7, y1: 2.2, glass: true }, { u0: 22.3, u1: 24.5, y1: 2.4, glass: true }] });
+    K.wallWithOpenings([66.0, 268.0], [66.0, 234.75], { y1: 7.15, thick: 0.6, mat: 'trav', doors: [{ u0: 8.7, u1: 10.7, y1: 2.2, glass: true }, { u0: 22.3, u1: 24.5, y1: 2.4, glass: true }] });
     pnl('sign', 65.56, 258.3, -1, 0, 2.4, 2.24, 2.44, UV.hsse);
     for (const [z0, z1] of [[262.3, 264.3], [238.8, 240.7]]) { bx('wood', 65.66, 0, z0, 65.7, 2.3, z1); bx('trim', 65.64, 2.3, z0 - 0.08, 65.7, 2.38, z1 + 0.08); } // closed doors
     qn(B('mural'), [65.69, 2.65, 240.5], [65.69, 2.65, 258.0], [65.69, 6.95, 258.0], [65.69, 6.95, 240.5], [-1, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     K.box(TR, 65.64, 2.5, 249.25, 0.12, 0.3, 17.9); K.box(TR, 65.64, 7.08, 249.25, 0.12, 0.26, 17.9); // travertine frame
     K.box(TR, 65.64, 4.8, 240.35, 0.12, 4.6, 0.3); K.box(TR, 65.64, 4.8, 258.15, 0.12, 4.6, 0.3);
-    bx('trim', 65.62, 0, 246.2, 65.7, 2.45, 256.8); pnl('sign', 65.605, 251.25, -1, 0, 6.4, 1.45, 1.95, UV.name); // travertine wall + name
+    bx('trav', 65.62, 0, 246.2, 65.7, 2.45, 256.8); pnl('sign', 65.605, 251.25, -1, 0, 6.4, 1.45, 1.95, UV.name); // travertine wall + name
     for (const z of [247.4, 255.6]) bx('dark', 65.6, 0.95, z - 0.3, 65.62, 1.45, z + 0.3); // plaques
     // coffered ceiling, gold pendants
     for (const x of [59.0, 61.5, 64.0]) K.box(TR, x, 6.97, 251.4, 0.22, 0.36, 33.2);
@@ -278,7 +291,7 @@ function* plan(K, ctx) {
     for (const y of [0.6, 1.3, 2.0]) K.box(TR, 139, y, 275.3, 13.8, 0.04, 0.5);
     for (let k = 0; k < 18; k++) { const x = 132.6 + k * 0.75, y = [0.62, 1.32, 2.02][k % 3]; K.box(k % 2 ? GD : DK, x, y + 0.2, 275.25, 0.42, 0.36 + (k % 3) * 0.04, 0.3); }
     K.box(GD, 139, 3.15, 274.47, 6, 0.3, 0.04); // TEAM STORE sign
-    K.interior({ x0: LX, z0: 268.0, x1: 175.8, z1: 274.8 }, 0, 4.2);
+    K.interior({ x0: LX, z0: 268.0, x1: 175.8, z1: 274.8 }, 0, 4.2, { fog: AIR });
   }
 
   yield;
@@ -288,7 +301,7 @@ function* plan(K, ctx) {
   K.wallWithOpenings([181.75, 274.8], [181.75, 268.0], { y0: D, y1: 4.2, thick: 0.3, doors: [{ u0: 0.8, u1: 4.8, y1: 2.25, glass: true }] });
   K.ceilingGrid({ x0: 175.8, z0: 268.35, x1: 181.6, z1: 274.5 }, 4.2, { lights: false });
   K.lightPool(178.8, 271.4, 2.6, { y: DG + 0.008, intensity: 0.2 });
-  K.interior({ x0: 175.8, z0: 268.0, x1: 182.0, z1: 274.8 }, D, 4.2);
+  K.interior({ x0: 175.8, z0: 268.0, x1: 182.0, z1: 274.8 }, D, 4.2, { fog: AIR });
   for (const [xa, xb, zL, xc] of [[82.45, 89.55, 290.85, 86], [150.45, 157.55, 290.6, 154]]) {
     // the west passage's wall carries Fowler Hall's east door (upper level, floor 0)
     K.wallWithOpenings([xa, 274.8], [xa, zL - 0.15], { y0: D, y1: 4.2, thick: 0.3, doors: xa < 100 ? [{ u0: 2.6, u1: 4.4, y0: 0, y1: 2.4 }] : [] });
@@ -297,7 +310,7 @@ function* plan(K, ctx) {
     K.ceilingGrid({ x0: xa + 0.15, z0: 274.8, x1: xb - 0.15, z1: zL - 0.15 }, 4.2, { lights: false });
     bx('gold', xc - 1.6, 2.92, 274.95, xc + 1.6, 3.28, 274.99); pnl('sign', xc, 274.94, 0, -1, 3.0, 2.96, 3.24, UV.hicks);
     K.lightPool(xc, 277.6, 2.4, { y: 0.008, intensity: 0.18 }); K.lightPool(xc, 286.0, 2.6, { y: DG + 0.008, intensity: 0.18 });
-    K.interior({ x0: xa - 0.15, z0: 274.8, x1: xb + 0.15, z1: zL + 0.15 }, D, 4.2);
+    K.interior({ x0: xa - 0.15, z0: 274.8, x1: xb + 0.15, z1: zL + 0.15 }, D, 4.2, { fog: AIR });
   }
 
   yield;
@@ -321,7 +334,7 @@ function* plan(K, ctx) {
     K.collide(R4(164.7, 284.9, 168.3, 285.9), 0, 1.1, { surface: 'wood' });
     K.loungeSeating(177.5, 283.5, { yaw: PI, n: 2 });
     L(cx, 3.7, cz, 11, 15);
-    K.interior({ x0: 162.0, z0: 274.8, x1: 181.9, z1: 287.3 }, 0, 4.2);
+    K.interior({ x0: 162.0, z0: 274.8, x1: 181.9, z1: 287.3 }, 0, 4.2, { fog: AIR });
   }
 
   yield;
@@ -367,7 +380,7 @@ function* plan(K, ctx) {
     K.box(B('gold'), 100.5, 3.6, 267.88, 5.0, 0.3, 0.04); // HSSE LIBRARY sign over the corridor door
     L(rx, 4.9, rz, 14, 16);
     for (const [x, z] of [[72.5, 246.0], [85.2, 248.5], [76.0, 262.0]]) K.lightPool(x, z, 3.2, { y: 0.008, intensity: 0.2 });
-    K.interior({ x0: 66.0, z0: 237.9, x1: 112.1, z1: 268.0 }, 0, DH);
+    K.interior({ x0: 66.0, z0: 237.9, x1: 112.1, z1: 268.0 }, 0, DH, { fog: AIR });
   }
 
   yield;
@@ -394,8 +407,8 @@ function* plan(K, ctx) {
     }
     // side stairs up to the apron ends (photo: at the extreme ends along the side walls)
     for (const z of [HZ0 + 0.7, HZ1 - 0.7]) K.stairs({ x: 64.5, z, dir: [-1, 0], width: 1.3, y0: HF, rise: SY - HF, maxStep: 0.16, tread: 0.3, mat: 'hcarpet', riserMat: 'black', stringerMat: 'panel', railMat: 'metal' });
-    K.interior({ x0: HX0, z0: HZ0, x1: HX1, z1: HZ1 }, HF, HC);
-    K.interior({ x0: SX0, z0: HZ0, x1: HX0, z1: HZ1 }, HF, SC);
+    K.interior({ x0: HX0, z0: HZ0, x1: HX1, z1: HZ1 }, HF, HC, { fog: HALL_AIR });
+    K.interior({ x0: SX0, z0: HZ0, x1: HX0, z1: HZ1 }, HF, SC, { fog: HALL_AIR });
   }
 
   yield;

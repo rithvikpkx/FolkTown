@@ -58,10 +58,11 @@ x 50.5 … 51.25, the pier fills between the portals) predate this interior; the
 
 ## Budget
 
-STRICT gate (interior-budget.mjs, STRICT=1, 7 Dec 2026): ok, 29 draws, 0 shadow, 31,204 tris, 8 lights, own textures 6/8
-(~5 MB), geometry 2.8 MB, slice 2.5-4.5 ms over two runs (4x throttle), build 84 ms, lazy meshes, no breaches. In words: about 31k interior triangles,
-29 draws, no shadow casters, 8 lights (lobby 2, corridor 2, Welcome Center 1, library 1, hall 1, stage 1), 6 own textures
-(terrazzo, theatre carpet, wood panel, book spines, sign atlas: canvases; the mural at 1024 × 256), built in 2 ms plan steps.
+STRICT gate (interior-budget.mjs, STRICT=1, 7 Dec 2026): ok, 30 draws, 0 shadow, 31,354 tris, 8 lights, own textures 6/8
+(~11.3 MB), geometry 2.9 MB, worst slice 3.8 ms (4x throttle), build 103 ms, lazy meshes, no breaches. In words: about 31k interior triangles,
+30 draws, no shadow casters, 8 lights (lobby 2, corridor 2, Welcome Center 1, library 1, hall 1, stage 1), 6 own textures
+(terrazzo, theatre carpet, wood panel, sign atlas with the book-spine tile: canvases; the mural at 1024 × 256; the lobby
+walls' veined travertine, a photo texture, ambientCG Travertine009, CC0), built in 2 ms plan steps.
 
 ## Simplifications and deviations
 

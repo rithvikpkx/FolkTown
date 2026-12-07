@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T13:55:08Z
 heartbeat: 2026-12-07T13:55:08Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0053-ops-checks-and-predeploy
+sha: f1f3851a9d5a78183956e5b3eae9288fc2e03b65
 created_by: ft-planner
 created_at: 2026-12-07T13:03:37Z
 ---
@@ -78,3 +78,4 @@ Build the production HTTPS/WSS host & `/healthz` verifier (`V-OPS-001`), server-
 ## Notes / handoff
 - 2026-12-07T13:55:08Z ft-worker-1: claimed
 - 2026-12-07T14:03:29Z ft-worker-1: Implemented V-OPS-001, V-OPS-007, V-OPS-011, and V-NET-066 in .github/workflows/{release-main.yml,cert-check.yml}, tools/ops/{ops-checks.mjs,ops-checks.test.ts}, and tools/net/predeploy-suite.mjs: verifyProductionClientConfig (14 repo HTTPS/WSS URLs + owned-domain support + http/ws/third-party rejection), probeServerHealthz + world parity check, server-before-site release-main.yml + simulateAtomicReleaseRollout (0 close-code 4003 disconnects), daily cert-check.yml + <21d TLS expiry alerts, and 7-step V-NET-066 predeploy-suite.mjs runner. Verified biome (0 issues), vitest (6/6 + compliance-scan 11/11), typecheck, and cpu-check (28/28) @ f1f3851a9d5a78183956e5b3eae9288fc2e03b65.
+- 2026-12-07T14:03:31Z ft-worker-1: ready for merge: task/T-0053-ops-checks-and-predeploy @ f1f3851a9d5a78183956e5b3eae9288fc2e03b65

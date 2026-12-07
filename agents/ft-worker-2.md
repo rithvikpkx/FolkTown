@@ -1,30 +1,30 @@
-<!-- updated 2026-12-07T05:13:34Z -->
+<!-- updated 2026-12-07T06:18:41Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T00:12:35-05:00
+Updated: 2026-12-07T01:05:30-05:00
 
 ## Current task & branch
-- Claimed task: none (`swarm.mjs next` returned `nothing claimable`; waiting for `ft-planner` to create initial tasks).
-- Workspace branch: `dev` at `a7f98513` (clean, fast-forwarded to `origin/dev`; `.agyfleet/` excluded via `.git/info/exclude` so switching to/from `task/T-NNNN-*` never deletes `.agyfleet/` or stages it into task branches).
+- Claimed task: none (`T-0002` completed and submitted to `review` on `task/T-0002-compliance-scanners` @ `0f045e7e785d2431c7b391e1a53c828a0f55794a`).
+- Workspace branch: `task/T-0002-compliance-scanners` (clean, pushed to `origin`).
 
 ## Done
-- Installed Node `v22.23.5` and `pnpm@12.18.0` into `~/.local` (`~/.local/bin/{node,npm,npx,corepack,pnpm,pnpx}`).
-- Initialized `.swarm` worktree (`SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs init`) and read `.swarm/README.md`, `.swarm/roles/worker.md`, `.swarm/DECISIONS.md`, `AGENTS.md`, `docs/hifi-map.md`, `docs/names.md`, and `docs/final-vision.md`.
-- Installed workspace dependencies (`pnpm install --frozen-lockfile`), fast-forwarded `dev` to `a7f98513`, and verified zero leftover processes (`ps -u $USER`).
+- **T-0002 (`[V-DONE-001, V-DONE-002, V-OPS-012, V-EXP-016]`)** — pushed `task/T-0002-compliance-scanners` @ `0f045e7e` and marked `ready`:
+  - Created `tools/denylist-names.txt` (347 distinct real Purdue presidents, provosts, deans, trustees, athletic directors, head coaches, astronauts, laureates, benefactors, and notable alumni/figures).
+  - Created `tools/allowed-hosts.txt` (`folktown.vercel.app`, `*.vercel.app`, `folktown.duckdns.org`, `folktown-dev.duckdns.org`, `localhost`, `127.0.0.1`, `::1`).
+  - Built `tools/compliance-scan.mjs` + `tools/compliance-scan.test.ts` (10/10 passing) covering `V-DONE-001` real-people scan, `V-DONE-002` Purdue marks scan (`motion-p`, `seal`, `pete`, `wordmark`), `V-OPS-012` secrets scan (tracked files, git history, and built bundle), and `V-EXP-016` / `V-DONE-003` monetization/analytics/tracker SDK & host allowlist checks.
+  - Replaced non-free Purdue University seal image (`packages/saltline/public/campus/hotspots/academic-eng/dsai-seal.jpg`) with a procedural `canvasTex` Folk University floor medallion in `packages/saltline/src/campus/hotspots/lib/alt-academic-eng-int-dsai.js` (noted on `T-0002`).
 
 ## Next steps
 1. Run `git fetch origin` and `SWARM_AGENT=ft-worker-2 SWARM_ROLE=worker node tools/swarm/swarm.mjs status` + `next`.
-2. Inspect claimable tasks with `show` and claim one (`claim` or `claim T-NNNN`).
-3. Cut `task/T-NNNN-<slug>` from `origin/dev`, implement, verify (`pnpm test`, `pnpm -r typecheck`, `pnpm verify:cpu`), push `task/*` branch, mark `ready`, and write handoff.
+2. Inspect top claimable tasks with `show` and claim the next P0 task (`swarm.mjs claim T-NNNN`).
+3. Cut `task/T-NNNN-<slug>` from `origin/dev`, implement, verify, push, mark `ready`, and write handoff.
 
 ## Decisions & gotchas
-- **Owner decision (2026-12-07, Ojas)**: Do NOT use Blender at all in FolkTown (no Blender models, scenes, scripts, bakes, MCP connectors, or installation). Build geometry in code (three.js hotspot modules) or use downloaded assets processed with node tools (`gltf-transform`, `ktx`, etc.).
+- **Owner decision (2026-12-07, Ojas)**: Do NOT use Blender at all in FolkTown.
 - **Push policy (`.swarm/README.md`)**: Push ONLY `task/*` branches and `swarm` (via `swarm.mjs`). Never push `dev`, `main`, or `agy/*`. Never commit collision bakes, golden traces, or terrain packs on a task branch.
-- **Resource limits on `data.cs.purdue.edu`**: `ulimit -u` is `512` across all 4 sessions of `rpravee` (agyfleet pauses loop nudges above 380 threads), and `ulimit -d` is `4194304` KB (4 GB). Always bound thread pools and V8/malloc memory on build/test commands:
-  `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2048"`
+- **Resource limits on `data.cs.purdue.edu`**: Always prefix build/test commands with `MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 TOKIO_WORKER_THREADS=2 NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2048"`.
 - **Pre-existing baseline failures on `origin/dev` (Linux x86_64)** (do not touch unless assigned):
-  1. `packages/sim/test/saltline/determinism.test.ts:759`: `matches the original bit for bit` has 1 ULP (`~1e-16`) float diffs on Linux x64 vs the macOS arm64 golden trace (`stays within 0.000001 m` and `replays identically` pass).
-  2. `packages/server/test/runtime.test.ts`: `os.cpus()[0]` dynamic `cpuMHz` race on Xeon.
-  3. `node tools/cpu-check.mjs`: fails on `cary-quad` and `ford-dining` (`ImageData is not defined` in mock DOM) and reports 50 `hotspots/*.js` files (`ae-*`, `airport-*`, `ctx-*`, `dn-signage`, `dp-*`, `hilltop`) exporting `build()` that are not loaded.
+  1. `packages/sim/test/saltline/determinism.test.ts:759`: 1 ULP (`~1e-16`) float diffs on Linux x64 vs macOS arm64 golden trace (`stays within 0.000001 m` passes).
+  2. `node tools/cpu-check.mjs`: fails on `cary-quad` and `ford-dining` (`ImageData is not defined` in mock DOM) and reports 50 unloaded `hotspots/*.js` files.
 
 ## How to build / run / test
 ```sh

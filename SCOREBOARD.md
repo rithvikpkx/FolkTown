@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**3 / 880 VERIFIED** · 23 merged · 113 in progress · 0 regressed · 741 open
+**4 / 880 VERIFIED** · 22 merged · 113 in progress · 0 regressed · 741 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -110,7 +110,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-GAME-004 | P0 | Ground speeds | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-005 | P0 | Acceleration and air control | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): 6.4 m/s from rest within 0.2 s, stop from 6.4 m/s within 0.25 s, 200 m drop never > 40 m/s; test values = DEFAULT_MOVE_TUNING used at runtime; T-0004 done; verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-006 | P0 | Sprinting rules | MERGED | T-0004 | 2026-12-07 |  |
-| V-GAME-007 | P0 | Jumping, coyote time and input buffer | MERGED | T-0004 | 2026-12-07 |  |
+| V-GAME-007 | P0 | Jumping, coyote time and input buffer | VERIFIED | T-0004 | 2026-12-07 | packages/sim/test/saltline/vision-movement.test.ts 21/21 pass at dev 2fc31d23 (atharv-m5pro): standing jump apex within 0.98-1.02 m; 0.11 s coyote and 0.12 s buffer jumps fire, 0.14 s refused, no jump crouched under a low ceiling; T-0004 done; verify/2026-12-07-atharv-m5pro.md |
 | V-GAME-008 | P0 | Crouching | MERGED | T-0004 | 2026-12-07 |  |
 | V-GAME-009 | P2 | Sliding | OPEN |  | 2026-12-07 |  |
 | V-GAME-010 | P1 | Vaulting and mantling | OPEN |  | 2026-12-07 |  |

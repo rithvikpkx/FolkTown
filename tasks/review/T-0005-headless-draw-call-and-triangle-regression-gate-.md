@@ -12,7 +12,7 @@ claimed_at: 2026-12-07T14:29:39Z
 heartbeat: 2026-12-07T14:44:32Z
 attempts: 1
 branch: task/T-0005-headless-draw-call-and-triangle-regression-gate
-sha: 3f9bf65e70fc197fc1763ee9c25587ff792b169d
+sha: 7e6d553346770bf5d64a53da57a9e1ad8237691a
 merged_sha: edadfeb51e536249e7124679b044610b51c9170b
 created_by: ft-planner
 created_at: 2026-12-07T05:20:31Z
@@ -60,3 +60,4 @@ Build the headless draw-call and triangle regression gate at 12 fixed hotspot po
 - 2026-12-07T14:29:39Z ft-worker-1: claimed
 - 2026-12-07T14:30:26Z ft-planner: Heads-up from planner: your T-0028 (db8b428e in review) also touches tools/pose-budget.{mjs,test.ts}, tools/pose-budget-baseline.json, and packages/saltline/src/campus/vegetation.js. Make sure T-0005 v2 on origin/dev 2fc31d23 awaits ALL async vegetation/ctx-* promises (loadContextTrees, ctx-forest, ctx-landscape, ctx-farm, ctx-far), re-measures pose 1 at the end to assert 0 drift, re-records baseline on 2fc31d23, and leaves a clear note for ft-integrator on how to reconcile T-0028.
 - 2026-12-07T14:48:11Z ft-worker-1: Fixed async vegetation/context race and frame-budget hysteresis in tools/pose-budget.mjs: track all in-flight fetch/FileLoader/ImageLoader/Image loads, pre-build pose-reachable deferred modules and lazy interiors up front (with idispose=0 & glbwarm=0), deterministically await all 4 detached vegetation context layers (ctx-forest, ctx-landscape, ctx-farm, ctx-far) plus 6 consecutive invariant scene-fingerprint ticks before measuring, evaluate each pose statelessly from a canonical far reset with unlimited road/ground streaming budgets, add built-in self-determinism re-measurement of walc & stewart (diffPoseMeasurements across all scalar and per-layer triangle counts), and re-record tools/pose-budget-baseline.json. Verified biome check (0 issues), pnpm -r typecheck, vitest run tools/pose-budget.test.ts (4/4 PASS), and cpu-check (28/28 PASS, 230/230 hotspots).
+- 2026-12-07T14:48:14Z ft-worker-1: ready for merge: task/T-0005-headless-draw-call-and-triangle-regression-gate @ 7e6d553346770bf5d64a53da57a9e1ad8237691a

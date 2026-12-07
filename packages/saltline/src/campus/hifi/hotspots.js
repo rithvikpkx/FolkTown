@@ -333,14 +333,14 @@ async function uploadTextures(gl, group, budget = 4) {
 /** the GPU-backed objects under `root`: geometries, materials, textures (material slots + uniforms), instanced meshes */
 const gpuSets = () => ({ geo: new Set(), mat: new Set(), tex: new Set(), inst: new Set() });
 function gpuAdd(o, s) {
-  if (o.geometry && o.geometry.isBufferGeometry) s.geo.add(o.geometry);
+  if (o.geometry?.isBufferGeometry) s.geo.add(o.geometry);
   if (o.isInstancedMesh) s.inst.add(o);
   const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
   for (const m of ms) {
     if (!m || s.mat.has(m)) continue;
     s.mat.add(m);
-    for (const k in m) { const v = m[k]; if (v && v.isTexture) s.tex.add(v); }
-    if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) s.tex.add(v); }
+    for (const k in m) { const v = m[k]; if (v?.isTexture) s.tex.add(v); }
+    if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k]?.value; if (v?.isTexture) s.tex.add(v); }
   }
 }
 function gpuOf(root, s = gpuSets()) {
@@ -350,8 +350,8 @@ function gpuOf(root, s = gpuSets()) {
 // a disposed texture is uploaded again the next time it is drawn, from its image: only when that image is still there
 // (not a render target / video, not a canvas or bitmap someone emptied after the upload, compressed mips kept)
 const canReupload = (t) => !t.isRenderTargetTexture && !t.isVideoTexture && !t.isFramebufferTexture && !t.isDepthTexture &&
-  (t.isCompressedTexture ? !!(t.mipmaps && t.mipmaps.length && t.mipmaps[0] && t.mipmaps[0].data)
-    : t.isDataTexture || t.isData3DTexture || t.isDataArrayTexture ? !!(t.image && t.image.data)
+  (t.isCompressedTexture ? !!t.mipmaps?.[0]?.data
+    : t.isDataTexture || t.isData3DTexture || t.isDataArrayTexture ? !!t.image?.data
       : !!(t.image && (t.image.width || t.image.videoWidth || t.image.length)));
 /** V-INT-025: free the GPU side of a detached interior group: dispose its geometries, materials and textures that nothing
  * in `scene` still uses (three re-creates a disposed object's buffers / programs / GL texture the next time it is drawn,
@@ -819,7 +819,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
   // compile + upload a hidden group under its parent (l.group unless given), so its first sight does not hitch
   const warmGroup = async (l, group, parent = l.group) => {
     const gl = G.renderer;
-    if (!(gl && gl.compileAsync && G.camera && G.scene)) return;
+    if (!(gl?.compileAsync && G.camera && G.scene)) return;
     group.visible = false; if (group.parent !== parent) parent.add(group);
     try { group.updateMatrixWorld(true); await Promise.all([compileForWorld(gl, group, G.camera, G.scene), compileShadowDepth(gl, group, shadowCams(G), G.scene)]); } catch { /* not fatal */ }
     try { await uploadTextures(gl, group); } catch { /* not fatal */ } // (spread over frames, while hidden)
@@ -837,7 +837,7 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
     try { n = await freeInteriorGpuSliced(g, G.scene); } catch (e) { console.warn('[hotspots] interior free', l.name, e); }
     it.state = 'freed'; IN.frees++;
     IN.freeMs[l.name] = Math.max(IN.freeMs[l.name] || 0, n ? n.slice : 0); // (worst synchronous step of a free, ms)
-    if (ITRACE) console.log('[hotspots] interior freed', l.name, Math.round(performance.now() - t0) + ' ms', n);
+    if (ITRACE) console.log('[hotspots] interior freed', l.name, `${Math.round(performance.now() - t0)} ms`, n);
     intStatus();
   };
   const restoreInterior = async (l) => {
@@ -848,9 +848,9 @@ export function installHotspots(G, root, hot, { physics = true, hide = HIDE, onL
       if (!g.parent) (it.parent || l.group).add(g);
       try { if (onInterior) onInterior(l, g); } catch (e) { console.warn('[hotspots] onInterior', l.name, e); }
       g.visible = false; it.shown = false;
-    } catch (e) { console.warn('[hotspots]', l.name, 'interior restore failed:', (e && e.message) || e); }
+    } catch (e) { console.warn('[hotspots]', l.name, 'interior restore failed:', e?.message || e); }
     it.state = 'built'; IN.restores++;
-    IN.ms[l.name + ':restore'] = Math.round(performance.now() - ts);
+    IN.ms[`${l.name}:restore`] = Math.round(performance.now() - ts);
     intStatus();
     return g;
   };

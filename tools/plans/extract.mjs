@@ -271,7 +271,7 @@ function skinSegments(G, rings, TOP) {
 }
 
 /** the stair room that holds the switchback core: { rect, axis ('x' | 'z' long side), near (-1 | 1: arrival end), floors } */
-function pickCore(G, rooms, floors, TOP, R) {
+function pickCore(G, rooms, floors, TOP, R, exits = []) {
   let best = null;
   rooms.forEach((room, ri) => {
     if (room.t !== 'stair') return;
@@ -305,7 +305,35 @@ function pickCore(G, rooms, floors, TOP, R) {
       }
     const mid = axis === 'x' ? (rect[0] + rect[2]) / 2 : (rect[1] + rect[3]) / 2,
       near = cnt && sum / cnt > mid ? 1 : -1;
-    const score = W * L * (W >= 2.4 ? 1.2 : 1);
+    // openings (doors, or another room's floor) in the 0.5 m strip beyond each end of the long side
+    const openEnd = (sgn) => {
+      let n = 0;
+      for (let k = 1; k <= 5; k++)
+        for (let t = axis === 'x' ? c.j0 : c.i0; t <= (axis === 'x' ? c.j1 : c.i1); t++) {
+          const e = axis === 'x' ? (sgn < 0 ? c.i0 - k : c.i1 + k) : sgn < 0 ? c.j0 - k : c.j1 + k,
+            v = axis === 'x' ? G.get(e, t) : G.get(t, e);
+          if (v === DOOR || (v >= 0 && v !== ri)) n++;
+        }
+      if (n >= 5) return true;
+      // or an entrance within 3 m beyond that end (vestibules sit between the facade and the hall)
+      return exits.some((e) => {
+        const [a, b] = axis === 'x' ? [e.c[0], e.c[1]] : [e.c[1], e.c[0]],
+          [p0, p1, q0, q1] =
+            axis === 'x'
+              ? [rect[0], rect[2], rect[1], rect[3]]
+              : [rect[1], rect[3], rect[0], rect[2]];
+        return (
+          b > q0 - 1 &&
+          b < q1 + 1 &&
+          (sgn < 0 ? a > p0 - 3 && a < p0 + 1 : a < p1 + 3 && a > p1 - 1)
+        );
+      });
+    };
+    const lo = openEnd(-1),
+      hi = openEnd(1);
+    // a through room (doors at both ends of the long side, e.g. an entrance stair hall between the front door and the
+    // corridor): the switchback's mid-landing would block the far end, so any other stair room wins
+    const score = W * L * (W >= 2.4 ? 1.2 : 1) * (lo && hi ? 0.05 : 1);
     if (!best || score > best.score) best = { score, core: { rect, axis, near, floors: n } };
   });
   return best ? best.core : null;
@@ -735,7 +763,7 @@ function extract(B) {
   const mass = byTop((i, j) => G.get(i, j) !== OUT_);
   const skin = skinSegments(G, [...footL, ...exclL], TOP);
   // stair core: the roomiest stair room that fits a switchback (>= 2.0 x 4.6 m) under the roof, flights to every floor
-  const core = pickCore(G, rooms, B.floors, TOP, R);
+  const core = pickCore(G, rooms, B.floors, TOP, R, exits);
   const inCore = core
     ? (i, j) => {
         const x = G.cx(i),

@@ -230,7 +230,7 @@ export function furnish(r, type, R, keep, ctx = {}) {
       const lab = type === 'complab',
         ax0 = alongX;
       let uc = -1;
-      front: for (const [ax, fl] of [
+      boardWall: for (const [ax, fl] of [
         [ax0, false],
         [ax0, true],
         [!ax0, false],
@@ -244,7 +244,7 @@ export function furnish(r, type, R, keep, ctx = {}) {
             if (c - hw < 0.15 || c + hw > L - 0.15) continue;
             if (onWall(0, c - hw, c + hw, 0.05, 0.9, 2.1, C.board, 'wboard', false, { k: 0 })) {
               uc = c;
-              break front;
+              break boardWall;
             }
           }
       }

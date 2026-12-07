@@ -9,7 +9,7 @@ touches: [packages/sim/src/saltline/bots.ts, packages/sim/test/saltline/bots.tes
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T10:48:35Z
-heartbeat: 2026-12-07T10:48:35Z
+heartbeat: 2026-12-07T10:58:09Z
 attempts: 0
 branch: 
 sha: 

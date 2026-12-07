@@ -10,12 +10,33 @@ import {
   LinearMipmapLinearFilter,
   MeshStandardMaterial,
   RepeatWrapping,
+  ShaderChunk,
   SRGBColorSpace,
 } from 'three';
 import { clearArchGlassMaterial } from '../hotspots/lib/glass.js';
 import { rng } from './geom.js';
 
 let MATS = null;
+
+/** the scene's directional light (the sun) inside: no shadows there, so it reached every face turned toward it (one
+ * wall of each room read sunlit, the other three dark, whatever the windows). Each face takes it as a flat fill instead
+ * (as if it met the face head on), scaled per material (sun: the share kept), so no wall reads darker by its bearing */
+const DIR = 'getDirectionalLightInfo( directionalLight, directLight );';
+const sunFill = (m, sun) => {
+  m.onBeforeCompile = (s) => {
+    const ch = ShaderChunk.lights_fragment_begin;
+    if (!ch.includes(DIR)) return;
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      ch.replace(
+        DIR,
+        `${DIR}\n\t\tdirectLight.direction = geometryNormal;\n\t\tdirectLight.color *= ${sun.toFixed(3)};`,
+      ),
+    );
+  };
+  m.customProgramCacheKey = () => `roomkit-sun-${sun.toFixed(3)}`;
+  return m;
+};
 
 function dataTex(w, h, fill) {
   const d = new Uint8Array(w * h * 4);
@@ -109,15 +130,15 @@ export function roomkitMaterials() {
   if (MATS) return MATS;
   // env weight per material, kept against render.js' default (keepEnvIntensity): the interior probe is often captured
   // before a lazy interior exists, so it sees lawn through the empty shell, and a glossy dark floor mirrored it green
-  const tag = (m, env) => {
+  const tag = (m, env, sun = 0.45) => {
     m.userData.interior = true;
     m.userData.keepEnvIntensity = true;
     m.envMapIntensity = env;
-    return m;
+    return sunFill(m, sun);
   };
   const ceilTex = tiles();
   const floor = (name, map, roughness, env) =>
-    tag(new MeshStandardMaterial({ name, vertexColors: true, map, roughness }), env);
+    tag(new MeshStandardMaterial({ name, vertexColors: true, map, roughness }), env, 0.35);
   MATS = {
     wall: tag(
       // a fill glow: with ≤2 lights a building most rooms only see the sky through the windows; warm, so the paint reads
@@ -147,6 +168,7 @@ export function roomkitMaterials() {
         side: DoubleSide,
       }),
       0.05,
+      0.12,
     ),
     furn: tag(
       new MeshStandardMaterial({ name: 'roomkit_furniture', vertexColors: true, roughness: 0.68 }),

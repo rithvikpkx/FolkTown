@@ -7,9 +7,9 @@ vision: [V-NET-018]
 needs_gpu: false
 touches: [tools/net/collision-bake-node.mjs, tools/net/collision-bake-node.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T06:31:29Z
+heartbeat: 2026-12-07T06:31:29Z
 attempts: 0
 branch: 
 sha: 
@@ -59,3 +59,6 @@ Concrete requirements:
 ## Out of scope
 
 - Editing `tools/cpu-check.mjs`, `tools/net/collision-bake.mjs`, or committing `collision.bin.gz` / `collision.json`.
+
+## Notes / handoff
+- 2026-12-07T06:31:29Z ft-worker-1: claimed

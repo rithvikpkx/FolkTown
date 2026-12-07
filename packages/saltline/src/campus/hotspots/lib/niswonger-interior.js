@@ -22,11 +22,14 @@
 //   fgdata models, GPL-2.0; the Purdue P livery needs-clearance; reference/alt/airport-models.md).
 //
 // Lazy (hifi/hotspots.js "Lazy interiors") and SLICED: plan() is a generator with a yield between sections. It runs
-// whole on a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~6 ms slices on a meshOnly kit on the
+// whole on a dry kit at load (colliders, lights, interiorBoxes, navOpen) and in ~3 ms slices on a meshOnly kit on the
 // first approach; interior.warm paints the canvases and makes the materials (and starts the aircraft fetch) ahead of
 // it, and build() returns one memoised promise. Deterministic (seeded rng). Frame: world x/z; y above the kit floor
 // baseY = tb + FY (airport-niswonger.js is terrainAware; tb is its slab datum, Y(v) = tb + v there, E(v) = v - FY here).
-import { Box3, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import {
+  Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, MeshStandardMaterial,
+  RepeatWrapping, SRGBColorSpace, Sphere, Vector3,
+} from 'three';
 import { createInterior, runPlan } from './interior-kit.js';
 import { currentTod } from '../../env/sky.js';
 import { canvasTex } from './g7-extras-kit.js';
@@ -82,10 +85,11 @@ const PLANES = [['seminole-purdue.glb', -1304, 1222 + SEM_DZ], ['cirrus-sr20.glb
 export const NISWONGER_INT = { FY, LGX, LX1, LZ0, LZ1, DZ0, DZ1, AWX, AEX, ANZ, ASZ, BA, BG, BH, HX0, HX1, HZ0, HZ1, HZX, DX0, DX1, DH };
 
 // ---------------------------------------------------------------- canvas textures (warm / mesh pass only)
+// A / FLAGR / GBLOCK are source pixels (the 2048 x 1024 sign canvas, the 256 x 832 glass-block canvas); perf: both are copied,
+// scaled, into one 1024 x 1024 atlas (PACK, below) and UV() maps a source rect through it
 const AW = 2048, AH = 1024;
-const UV = (r) => { const u0 = r[0] / AW, u1 = r[2] / AW, v0 = 1 - r[1] / AH, v1 = 1 - r[3] / AH; return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]; };
 const A = {
-  letters: [0, 0, 2048, 128], donor: [0, 128, 768, 608], honor: [768, 128, 1024, 608], hdr: [1024, 128, 2048, 224],
+  lettersL: [0, 0, 1024, 128], lettersR: [1024, 0, 2048, 128], donor: [0, 128, 768, 608], honor: [768, 128, 1024, 608], hdr: [1024, 128, 2048, 224],
   dir: [1024, 224, 1280, 608], office: [1280, 224, 1536, 320], exit: [1536, 224, 1664, 288], nosmoke: [1664, 224, 1920, 352],
   fireS: [1920, 224, 2048, 352], safety: [1280, 352, 1536, 560], fod: [1536, 352, 2048, 557], peg: [1024, 640, 1792, 896],
 };
@@ -94,8 +98,16 @@ const FLAGS = ['us', 'ca', 'ie', 'cn', 'gb', 'de', 'jp', 'in', 'mx', 'fr', 'it',
 const FONT = (w, s, f = '"Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif') => `${w} ${s}px ${f}`;
 const SERIF = 'Georgia, "Times New Roman", serif';
 function txt(g, s, x, y, font, fill, align = 'center') { g.font = font; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = fill; g.fillText(s, x, y); }
+// perf: the two colours parsed once, the alpha as globalAlpha (was an rgba() string built and parsed per speck); the
+// same rng sequence
 const speckle = (g, w, h, R, n, dark, light, a = 0.25, sz = 1.6) => {
-  for (let k = 0; k < n; k++) { g.fillStyle = R() < 0.5 ? `rgba(${dark},${a * R()})` : `rgba(${light},${a * R()})`; g.fillRect(R() * w, R() * h, 0.8 + R() * sz, 0.8 + R() * sz); }
+  const D = `rgb(${dark})`, L = `rgb(${light})`, ga = g.globalAlpha;
+  let cur = null;
+  for (let k = 0; k < n; k++) {
+    const c = R() < 0.5 ? D : L; if (c !== cur) { g.fillStyle = c; cur = c; }
+    g.globalAlpha = ga * a * R(); g.fillRect(R() * w, R() * h, 0.8 + R() * sz, 0.8 + R() * sz);
+  }
+  g.globalAlpha = ga;
 };
 
 /** running-bond brick, 512 px = 1.2 m: 18 courses of 0.0667 m, 6 bricks of 0.2 m, odd canvas rows offset half a brick
@@ -242,7 +254,7 @@ function flag(g, code) {
   }
 }
 
-function atlasPaint(g) {
+function* atlasPaint(g) { // perf: a generator, one section a step (warm), the same rng sequence
   g.clearRect(0, 0, AW, AH);
   const R = rng(91);
   const box = (r) => [r[0], r[1], r[2] - r[0], r[3] - r[1]];
@@ -266,6 +278,7 @@ function atlasPaint(g) {
     for (let j = 0; j < 13; j++) { const off = (23 - j) % 2 === 0 ? bw / 2 : 0; for (let x = off; x < 2048; x += bw) g.fillRect(x - 1, j * ch, 2, ch); }
     g.restore();
   }
+  yield;
   // --- donor print: sepia, an aircraft silhouette, the title, columns of names
   {
     const [x, y, w, h] = box(A.donor);
@@ -284,6 +297,7 @@ function atlasPaint(g) {
     g.fillStyle = 'rgba(70,50,30,0.6)'; g.fillRect(x + 120, y + 258, w - 240, 2);
     for (let c = 0; c < 3; c++) for (let r = 0; r < 12; r++) { g.fillStyle = 'rgba(58,40,24,0.78)'; g.fillRect(x + 46 + c * 236, y + 280 + r * 15, 80 + R() * 110, 6); }
   }
+  yield;
   // --- "In Honor" screen: navy, glowing edge, compass rose
   {
     const [x, y, w, h] = box(A.honor);
@@ -301,8 +315,10 @@ function atlasPaint(g) {
     txt(g, 'taught us to fly', cx, y + 336, FONT('italic 400', 20, SERIF), '#c9c3b0');
     for (let r = 0; r < 6; r++) { g.fillStyle = 'rgba(210,205,190,0.55)'; g.fillRect(cx - 70 + R() * 20, y + 372 + r * 14, 100 + R() * 30, 4); }
   }
+  yield;
   // --- header: gold serif "PURDUE UNIVERSITY" (transparent)
   { const [x, y, w, h] = box(A.hdr); txt(g, 'PURDUE UNIVERSITY', x + w / 2, y + h / 2 + 3, FONT('600', 64, SERIF), '#c9a85a'); }
+  yield;
   // --- directory
   {
     const [x, y, w, h] = box(A.dir);
@@ -311,10 +327,13 @@ function atlasPaint(g) {
     const L = [['Atrium', '100'], ['Hangar Lab', '150'], ['Offices', '110-128'], ['Simulators', '140'], ['Classrooms', '2nd Fl'], ['Advising', '118'], ['Restrooms', '>']];
     L.forEach(([a, b], i) => { txt(g, a, x + 16, y + 92 + i * 40, FONT('500', 20), '#f0f0f0', 'left'); txt(g, b, x + w - 16, y + 92 + i * 40, FONT('500', 20), '#c9a85a', 'right'); });
   }
+  yield;
   // --- office plate
   { const [x, y, w, h] = box(A.office); g.fillStyle = '#5b5f63'; g.fillRect(x, y, w, h); txt(g, '112', x + w / 2, y + 30, FONT('700', 30), '#ffffff'); txt(g, 'AVIATION TECHNOLOGY', x + w / 2, y + 66, FONT('500', 18), '#e2e2e2'); }
+  yield;
   // --- exit sign (lit)
   { const [x, y, w, h] = box(A.exit); g.fillStyle = '#f4f1ea'; g.fillRect(x, y, w, h); txt(g, 'EXIT', x + w / 2, y + h / 2 + 2, FONT('800', 44, '"Helvetica Neue", Arial, sans-serif'), '#c8102e'); }
+  yield;
   // --- no smoking
   {
     const [x, y, w, h] = box(A.nosmoke);
@@ -324,6 +343,7 @@ function atlasPaint(g) {
     g.beginPath(); g.moveTo(x + 30, y + 30); g.lineTo(x + 98, y + 98); g.stroke();
     txt(g, 'NO', x + 178, y + 46, FONT('800', 36), '#111111'); txt(g, 'SMOKING', x + 178, y + 86, FONT('800', 30), '#111111');
   }
+  yield;
   // --- fire extinguisher
   {
     const [x, y, w, h] = box(A.fireS);
@@ -331,6 +351,7 @@ function atlasPaint(g) {
     txt(g, 'FIRE', x + w / 2, y + 26, FONT('800', 26), '#ffffff'); txt(g, 'EXTINGUISHER', x + w / 2, y + 52, FONT('700', 15), '#ffffff');
     g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x + 44, y + 72); g.lineTo(x + 84, y + 72); g.lineTo(x + 84, y + 92); g.lineTo(x + 98, y + 92); g.lineTo(x + 64, y + 122); g.lineTo(x + 30, y + 92); g.lineTo(x + 44, y + 92); g.closePath(); g.fill();
   }
+  yield;
   // --- safety sign
   {
     const [x, y, w, h] = box(A.safety);
@@ -339,6 +360,7 @@ function atlasPaint(g) {
     ['EYE PROTECTION REQUIRED', 'KEEP AISLES CLEAR', 'CHOCK ALL AIRCRAFT', 'REPORT ALL INCIDENTS'].forEach((s, i) => txt(g, s, x + w / 2, y + 86 + i * 32, FONT('700', 17), '#111111'));
     g.strokeStyle = '#1b7d3a'; g.lineWidth = 4; g.strokeRect(x + 2, y + 2, w - 4, h - 4);
   }
+  yield;
   // --- FOD sign
   {
     const [x, y, w, h] = box(A.fod);
@@ -347,6 +369,7 @@ function atlasPaint(g) {
     txt(g, 'FOREIGN OBJECT', x + 360, y + 62, FONT('800', 34), '#111111'); txt(g, 'DEBRIS', x + 360, y + 102, FONT('800', 34), '#111111');
     txt(g, 'PICK IT UP!', x + 360, y + 150, FONT('900', 36), '#b00000');
   }
+  yield;
   // --- pegboard with outlined tools
   {
     const [x, y, w, h] = box(A.peg);
@@ -392,11 +415,14 @@ function atlasPaint(g) {
     for (let i = 0, sx = 72; i < 12; i++) { const r = 6 + i * 0.7; if (R() > 0.15) { g.fillStyle = '#b8bec4'; g.beginPath(); g.arc(x + sx, y + 26 - r, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#2a2d30'; g.lineWidth = 2; g.stroke(); } sx += 2 * r + 4; }
     for (let i = 0; i < 6; i++) hook(420 + i * (40 + R() * 30), 26 + R() * 10);
   }
+  yield;
   // --- flags: portrait cells, hoist along the top, canton top-left (as they hang from the battens)
-  FLAGS.forEach((code, i) => {
+  for (let i = 0; i < FLAGS.length; i++) {
+    const code = FLAGS[i];
+    if (i % 4 === 0) yield;
     const [x, y] = FLAGR(i);
     g.save(); g.translate(x, y); g.transform(0, 1, 1, 0, 0, 0); g.beginPath(); g.rect(0, 0, 192, 128); g.clip(); flag(g, code); g.restore();
-  });
+  }
 }
 
 // lobby night fill (no light left in the 6-light budget): a baked lightmap look, emissive at a low level.
@@ -424,38 +450,194 @@ function washPaint(g, w, h) {
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 }
 
+// perf (V-INT-023: at most 6 interior textures, none over 1024 px; there were 12, the atlas 2048 x 1024): brick, one
+// 1024 x 1024 atlas, two 512 x 512 'mono' textures and the two aircraft maps.
+// atlas: the signs are painted on the 2048 x 1024 canvas as before (same painter, same rng sequence) and the glass block on its
+// own canvas, then each item is copied scaled into the atlas: [source rect, atlas x, y, scale], a 2 px gap between items
+// (filled with one pixel of the item's own source neighbourhood, as on the old atlas where the items touched)
+const PS = 1024, GBLOCK = Object.assign([0, 0, 256, 832], { src: 'gblock' });
+const PACK = [
+  [A.safety, 0, 0, 0.75], [A.lettersL, 194, 0, 0.75], [A.donor, 194, 98, 0.75], [A.exit, 772, 98, 0.75], [A.fireS, 772, 148, 0.75],
+  [GBLOCK, 870, 98, 0.5], [A.dir, 0, 158, 0.75], [A.peg, 0, 460, 0.5], [A.fod, 386, 460, 0.75], [A.honor, 772, 516, 0.75],
+  [A.hdr, 0, 616, 0.75], [A.lettersR, 0, 690, 0.75], [[0, 640, 1024, 1024], 0, 788, 0.5] /* flags */, [A.office, 514, 788, 0.75],
+  [A.nosmoke, 514, 862, 0.75],
+];
+/** atlas uvs (BL, BR, TR, TL) of a source rect: through the PACK item that holds it */
+const UV = (r) => {
+  const [s, x, y, k] = PACK.find(([q]) => (q.src || '') === (r.src || '') && r[0] >= q[0] && r[1] >= q[1] && r[2] <= q[2] && r[3] <= q[3]);
+  const u0 = (x + (r[0] - s[0]) * k) / PS, u1 = (x + (r[2] - s[0]) * k) / PS, v0 = 1 - (y + (r[1] - s[1]) * k) / PS, v1 = 1 - (y + (r[3] - s[1]) * k) / PS;
+  return [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+};
+const SRC = {}, cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+/** perf: rasterise a canvas's pending (deferred) drawing now, in this warm step, not in whichever later step first reads
+ *  it (a 1 x 1 copy forces the flush) */
+let FL = null;
+export const flushCanvas = (c) => {
+  FL ??= cnv(1, 1).getContext('2d');
+  FL.drawImage(c, 0, 0, 1, 1);
+};
+let atlasGen = null;
+/** one section of the sign canvas (warm: one a step; flushed, so each part is rasterised in its own step) */
+const atlasStep = () => {
+  if (SRC.atlas || TEXC.atlas) return;
+  if (!atlasGen) { const c = cnv(AW, AH); atlasGen = { c, it: atlasPaint(c.getContext('2d')) }; }
+  const done = atlasGen.it.next().done; flushCanvas(atlasGen.c);
+  if (done) { SRC.atlas = atlasGen.c; atlasGen = null; }
+};
+const atlasSrc = () => { while (!SRC.atlas) atlasStep(); return SRC.atlas; };
+const gblockSrc = () => { if (!SRC.gblock && !TEXC.atlas) { const c = cnv(256, 832); gblockPaint(c.getContext('2d'), 256, 832); flushCanvas(c); SRC.gblock = c; } return SRC.gblock; };
+/**
+ * perf: copy pack items ([source rect (its .src names the source, default ''), x, y, scale], each with a 1 px gutter of
+ * its own source neighbourhood) into a w x h canvas, `n` items a warm step (each step flushed), so no one step pays the
+ * whole scaled copy. srcs() gives { key: canvas } (or one canvas) and is called at the first step. canvas() finishes and
+ * returns it; tex(opts) wraps it as canvasTex() would (no extra copy); redo() recomposes all (a source changed). dest()
+ * (optional) gives the canvas to compose into (already painted elsewhere) instead of a new one.
+ */
+export function composer(w, h, items, srcs, n = 4, dest = null) {
+  let c = null, g = null, S = null, i = 0;
+  const step = () => {
+    if (i >= items.length) return;
+    if (!c) { c = dest ? dest() : cnv(w, h); g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; }
+    if (!S) { const s = srcs(); S = s.getContext ? { '': s } : s; }
+    for (const end = Math.min(items.length, i + n); i < end; i++) {
+      const [s, x, y, k] = items[i], e = 1 / k, sw = s[2] - s[0], sh = s[3] - s[1];
+      g.drawImage(S[s.src || ''], s[0] - e, s[1] - e, sw + 2 * e, sh + 2 * e, x - 1, y - 1, sw * k + 2, sh * k + 2);
+    }
+    flushCanvas(c);
+    if (i >= items.length) S = null;
+  };
+  const canvas = () => { while (i < items.length) step(); return c; };
+  const tex = ({ repeat = false, srgb = true, aniso = 8 } = {}) => {
+    const t = new CanvasTexture(canvas());
+    if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
+    if (srgb) t.colorSpace = SRGBColorSpace;
+    t.anisotropy = aniso; t.minFilter = LinearMipmapLinearFilter;
+    return t;
+  };
+  const redo = () => { i = 0; if (c && !dest) g.clearRect(0, 0, w, h); return canvas(); };
+  return { step, canvas, tex, redo, steps: Math.ceil(items.length / n) };
+}
+const ATLAS_C = composer(PS, PS, PACK, () => { const r = { '': atlasSrc(), gblock: gblockSrc() }; delete SRC.atlas; delete SRC.gblock; return r; }, 4);
+
+// mono: the near-monochrome repeating surfaces, one per channel of an RGBA DataTexture (each painted at its old size,
+// scaled to the texture): the channel holds the luminance, the material colour gets the image's mean colour over its
+// mean luminance (so each keeps its average colour and its pattern; the hue no longer varies within one). Alpha is not
+// sRGB-decoded, so it holds the brightest linearly. monoSet is shared with simcenter-interior.js.
+const S2L = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const L2S = Uint8Array.from({ length: 4096 }, (_, i) => { const l = i / 4095; return Math.round(255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055)); });
+/** defs: { key: { size: [w, h], ch: [[paint(g, w, h), w, h, steps = 1], ...up to 4] } } (a generator painter runs over
+ *  `steps` warm steps, a part a step); returns { steps (warm: each channel's painting, then its channel, then the
+ *  texture), tex(key), mat(material, key, channel, metres or [mu, mv] (or [mu, 0, v]: the channel's row at v, a pattern
+ *  that varies along u only), emissive) } */
+export function monoSet(defs, tag) {
+  const D = {}, T = {}, TX = {};
+  let cv = null, held = '', run = null;
+  const ctx = () => cv.getContext('2d', { willReadFrequently: true });
+  function paint(key, ch, all = false) {
+    if (TX[key] || T[key]?.[ch] || held === key + ch) return;
+    if (run?.id !== key + ch) {
+      const [W, H] = defs[key].size, [p, w, h] = defs[key].ch[ch];
+      if (!cv || cv.width !== W || cv.height !== H) cv = cnv(W, H);
+      const g = ctx();
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(W / w, 0, 0, H / h, 0, 0);
+      const r = p(g, w, h);
+      run = { id: key + ch, it: r?.next ? r : null };
+    }
+    while (run.it) { if (run.it.next().done) run.it = null; else if (!all) break; }
+    ctx().getImageData(0, 0, 1, 1); // perf: rasterise this step's drawing now (not all at once in the channel's read-back)
+    if (!run.it) { ctx().setTransform(1, 0, 0, 1, 0, 0); held = key + ch; run = null; }
+  }
+  // the channel in two warm steps (half the rows each; part 0 reads the canvas back), or all of it (part undefined)
+  let cs = null;
+  function channel(key, ch, part) {
+    if (TX[key] || T[key]?.[ch]) return;
+    const [W, H] = defs[key].size;
+    if (cs?.id !== key + ch) {
+      paint(key, ch, true);
+      D[key] ??= new Uint8Array(W * H * 4).fill(255);
+      cs = { id: key + ch, px: ctx().getImageData(0, 0, W, H).data, y: 0, sr: 0, sg: 0, sb: 0, sl: 0 };
+      held = '';
+    }
+    const d = D[key], px = cs.px, y1 = part === 0 ? H >> 1 : H;
+    let { sr, sg, sb, sl } = cs, y = cs.y;
+    for (; y < y1; y++) {
+      let i = y * W * 4, o = (H - 1 - y) * W * 4 + ch; // canvas top row = v 1 (data rows run bottom up, no flipY)
+      for (let x = 0; x < W; x++, i += 4, o += 4) {
+        const r = S2L[px[i]], gg = S2L[px[i + 1]], b = S2L[px[i + 2]], l = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        sr += r; sg += gg; sb += b; sl += l;
+        d[o] = ch === 3 ? Math.round(l * 255) : L2S[Math.round(l * 4095)];
+      }
+    }
+    Object.assign(cs, { sr, sg, sb, sl, y });
+    if (y < H) return;
+    cs = null;
+    T[key] ??= [];
+    T[key][ch] = [sr / sl, sg / sl, sb / sl];
+  }
+  function tex(key) {
+    if (TX[key]) return TX[key];
+    for (let ch = 0; ch < defs[key].ch.length; ch++) channel(key, ch);
+    const [W, H] = defs[key].size, t = new DataTexture(D[key], W, H);
+    t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
+    t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    delete D[key];
+    if (Object.keys(defs).every((k) => TX[k] || k === key)) cv = null;
+    TX[key] = t;
+    return t;
+  }
+  const steps = Object.keys(defs).flatMap((k) => [...defs[k].ch.flatMap((c, ch) => [...Array.from({ length: c[3] || 1 }, () => () => paint(k, ch)), () => channel(k, ch, 0), () => channel(k, ch, 1)]), () => tex(k)]);
+  /** channel ch of a mono texture as the map (and the emissive map), repeat every m metres (or [mu, mv]): colour (and
+   *  emissive) times the channel's tint; chains any onBeforeCompile already on the material (greyEnv) */
+  function mat(m, key, ch, rm, emissive = false) {
+    const src = tex(key), ver = src.source.version, t = src.clone(); t.source.version = ver; // (clone bumps the shared source)
+    const [mu, mv, ov] = Array.isArray(rm) ? rm : [rm, rm];
+    t.repeat.set(1 / mu, mv ? 1 / mv : 0); if (ov != null) t.offset.y = ov; // [mu, 0, v]: one row band (v), along u only
+    m.map = t; if (emissive) m.emissiveMap = t;
+    const tint = new Color().setRGB(...T[key][ch]);
+    m.color.multiply(tint); if (emissive) m.emissive.multiply(tint);
+    const c = 'rgba'[ch], prev = m.onBeforeCompile, pk = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : '';
+    m.onBeforeCompile = (s, r) => {
+      prev.call(m, s, r);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <map_fragment>', `#ifdef USE_MAP\n  diffuseColor.rgb *= texture2D(map, vMapUv).${c};\n#endif`)
+        .replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP\n  totalEmissiveRadiance *= texture2D(emissiveMap, vEmissiveMapUv).${c};\n#endif`);
+    };
+    m.customProgramCacheKey = () => `${pk}${tag}Mono${c}`;
+    return m;
+  }
+  return { steps, tex, mat };
+}
+const MONO = monoSet({
+  mono1: { size: [512, 512], ch: [[tilePaint, 512, 512], [epoxyPaint, 512, 512], [brickPaint(true), 512, 512], [deckPaint, 512, 512]] }, // deck: 512 px = 2.4 m
+  mono2: { size: [512, 512], ch: [[woodPaint, 512, 512], [washPaint, 128, 256], [lobCeilPaint, 256, 512]] },
+}, 'Nis');
+const monoMat = MONO.mat;
 const rep = (t, m) => { t.repeat.set(1 / m, 1 / m); return t; };
 const TEXF = {
   brick: () => rep(canvasTex(512, 512, brickPaint(false)), 1.2),
-  wbrick: () => rep(canvasTex(512, 512, brickPaint(true)), 1.2),
-  tile: () => rep(canvasTex(512, 512, tilePaint), 1.2),
-  epoxy: () => rep(canvasTex(512, 512, epoxyPaint), 4),
-  wood: () => rep(canvasTex(512, 512, woodPaint), 1),
-  deck: () => rep(canvasTex(128, 128, deckPaint), 0.6),
-  gblock: () => canvasTex(256, 832, gblockPaint, { repeat: false }), // w3: glass block again (photo), one per 1.6 x 5.2 m strip
-  atlas: () => canvasTex(AW, AH, atlasPaint, { repeat: false }),
-  lobceil: () => canvasTex(256, 512, lobCeilPaint, { repeat: false }),
-  wash: () => canvasTex(128, 256, washPaint),
+  atlas: () => ATLAS_C.tex(),
 };
 const TEXC = {}, tx = (k) => (TEXC[k] ??= TEXF[k]());
+// warm: one canvas per step (each mono channel its own step), then the textures
+const TEXW = [() => tx('brick'), ...Array.from({ length: 18 }, () => atlasStep), gblockSrc, ...Array.from({ length: ATLAS_C.steps }, () => ATLAS_C.step), () => tx('atlas'), ...MONO.steps];
 
 // glass is eager: airport-niswonger.js puts it on hidden copies of its lobby / curtain-wall glazing at load
 const GLASS = clearArchGlassMaterial({ name: 'niswonger_clear_glass' });
 const GLASS_BLUE = clearArchGlassMaterial({ tint: 0x9fc8ea, edge: new Vector3(0.45, 0.66, 0.86), name: 'niswonger_blue_clear_glass' });
 function mats() {
   return lazyMats({
-    floor: () => S({ name: 'niswonger_floor', map: tx('tile'), roughness: 0.3 }),
+    floor: () => monoMat(S({ name: 'niswonger_floor', roughness: 0.3 }), 'mono1', 0, 1.2),
     // polish: glossy white epoxy that mirrors the room (interior probe, colour dropped, full weight kept)
-    epoxy: () => greyEnv(S({ name: 'niswonger_epoxy', map: tx('epoxy'), roughness: 0.32, envMapIntensity: 1.0 }), 'nisEpoxy'), // polish: 0.32, at 0.2 the lamps left hot specular blobs
+    epoxy: () => monoMat(greyEnv(S({ name: 'niswonger_epoxy', roughness: 0.32, envMapIntensity: 1.0 }), 'nisEpoxy'), 'mono1', 1, 4), // polish: 0.32, at 0.2 the lamps left hot specular blobs
     brick: () => S({ name: 'niswonger_brick', map: tx('brick'), roughness: 0.88 }),
     brickD: () => S({ name: 'niswonger_brick_soldier', map: tx('brick'), color: 0x8f7a74, roughness: 0.88 }),
-    wbrick: () => S({ name: 'niswonger_white_brick', map: tx('wbrick'), roughness: 0.8, emissive: 0xfff0dc, emissiveIntensity: 0.05 }), // polish: faint warm self-light
+    wbrick: () => monoMat(S({ name: 'niswonger_white_brick', roughness: 0.8, emissive: 0xfff0dc, emissiveIntensity: 0.05 }), 'mono1', 2, 1.2), // polish: faint warm self-light
     cream: () => S({ name: 'niswonger_cream', color: 0xe7e0cf, roughness: 0.9 }),
-    lobceil: () => { const t = tx('lobceil'); return S({ name: 'niswonger_lobby_ceiling', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.92 }); },
-    lobwall: () => { const t = tx('wash'); return S({ name: 'niswonger_lobby_wash', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.9 }); },
+    lobceil: () => monoMat(S({ name: 'niswonger_lobby_ceiling', emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.92 }), 'mono2', 2, 1, true),
+    lobwall: () => monoMat(S({ name: 'niswonger_lobby_wash', emissive: 0xffffff, emissiveIntensity: 0.14, roughness: 0.9 }), 'mono2', 1, 1, true),
     // polish: the deck read dark grey (it only sees the lights from below at a grazing angle); a warm self-light on the ribs
-    ceil: () => { const t = tx('deck'); return S({ name: 'niswonger_deck', map: t, color: 0xf1f0ec, emissiveMap: t, emissive: 0xfff4e6, emissiveIntensity: 0.3, roughness: 0.8 }); },
-    wood: () => S({ name: 'niswonger_cherry', map: tx('wood'), roughness: 0.45 }),
+    ceil: () => monoMat(S({ name: 'niswonger_deck', color: 0xf1f0ec, emissive: 0xfff4e6, emissiveIntensity: 0.3, roughness: 0.8 }), 'mono1', 3, 2.4, true),
+    wood: () => monoMat(S({ name: 'niswonger_cherry', roughness: 0.45 }), 'mono2', 0, 1),
     fabric: () => S({ name: 'niswonger_fabric', color: 0x8d9094, roughness: 0.95 }),
     paint: () => S({ name: 'niswonger_paint', vertexColors: true, roughness: 0.62 }),
     metal: () => S({ name: 'niswonger_metal', vertexColors: true, roughness: 0.35, metalness: 0.7 }),
@@ -464,7 +646,7 @@ function mats() {
     screen: function () { const a = this.atlas.map; return S({ name: 'niswonger_screen', map: a, emissiveMap: a, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }); },
     // the glass-block strips' daylight by time of day (todPump), 'light' in the name keeps it off the interior probe;
     // front side only (faces into the bay): it sits outside the module's exterior glass block and would hide it from outside
-    gblock: () => { const t = tx('gblock'); return S({ name: 'niswonger_glass_block_light', side: FrontSide, map: t, emissiveMap: t, emissive: 0xdfe9f2, emissiveIntensity: 0.9, roughness: 0.3, envMapIntensity: 0.3 }); },
+    gblock: () => { const t = tx('atlas'); return S({ name: 'niswonger_glass_block_light', side: FrontSide, map: t, emissiveMap: t, emissive: 0xdfe9f2, emissiveIntensity: 0.9, roughness: 0.3, envMapIntensity: 0.3 }); },
     glass: () => GLASS,
     glassBlue: () => GLASS_BLUE,
   });
@@ -617,7 +799,8 @@ function* plan(K, live) {
       box('paint', a, 0, BA - 0.02, b, 0.42, BA, C.tan);
       vq('brickD', 'x', BA - 0.004, -1, a, b, 0.62, 0.70); vq('brickD', 'x', BA - 0.004, -1, a, b, 1.62, 1.70);
     }
-    panel('x', BA - 0.006, -1, -1310.4, -1296.6, 0.7333, 1.6, A.letters);
+    // (perf: two halves, each its own atlas item; the image's left half is at the +x end, read from -z)
+    panel('x', BA - 0.006, -1, -1303.5, -1296.6, 0.7333, 1.6, A.lettersL); panel('x', BA - 0.006, -1, -1310.4, -1303.5, 0.7333, 1.6, A.lettersR);
     box('metal', -1316.5, BT, BA - 0.12, AEX, E(8.7), BH, C.silver);
     // doorway: grey frame on the atrium side, exit signs over it on both faces
     wb('paint', 'x', BA, BA - 0.05, DX0 - 0.07, DX0, 0, DH + 0.07, C.grey); wb('paint', 'x', BA, BA - 0.05, DX1, DX1 + 0.07, 0, DH + 0.07, C.grey); wb('paint', 'x', BA, BA - 0.05, DX0 - 0.07, DX1 + 0.07, DH, DH + 0.07, C.grey);
@@ -734,7 +917,7 @@ function* plan(K, live) {
     const WH = [[1236.5, 1238.1], [1231, 1232.6], [1225.5, 1227.1], [1220, 1221.6], [1214.5, 1216.1]].map(([a, b]) => ({ u0: a, u1: b, y0: GY0, y1: GY1 }));
     face('wbrick', 'z', HX0, 1, HZ0, HZ1, 0, HD, WH); face('wbrick', 'x', HZ1, -1, HX0, HX1, 0, HD); vq('wbrick', 'z', HX1, -1, HZ0, HZ1, 0, HD);
     vq('paint', 'z', HX0 + 0.006, 1, HZ0, HZ1, 0, 0.3, 1, C.base); vq('paint', 'x', HZ1 - 0.006, -1, HX0, HX1, 0, 0.3, 1, C.base); vq('paint', 'z', HX1 - 0.006, -1, HZ0, HZ1, 0, 0.3, 1, C.base);
-    const gblock = (ax, cg, cr, h) => img('gblock', ax, cg, cr > cg ? 1 : -1, h.u0, h.u1, h.y0, h.y1, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const gblock = (ax, cg, cr, h) => img('gblock', ax, cg, cr > cg ? 1 : -1, h.u0, h.u1, h.y0, h.y1, UV(GBLOCK));
     for (const h of WH) { jambs('wbrick', 'z', HX0, HX0 - 0.16, h); gblock('z', HX0 - 0.16, HX0 - 0.11, h); box('paint', HX0 - 0.16, h.y0 - 0.06, h.u0 - 0.04, HX0 + 0.05, h.y0, h.u1 + 0.04, C.tan); }
     // white deck, light trusses along x, purlins along z
     hq('ceil', HX0, HZ0, HX1, HZ1, HD, true);
@@ -940,22 +1123,27 @@ function* plan(K, live) {
 // ---------------------------------------------------------------- the training aircraft (GLB, mesh pass only)
 /** both aircraft as meshes in the kit frame: textured primitives keep their material; the rest merge into one
  *  vertex-colour mesh. gltfpack-quantized: node matrices carry the dequantization, so positions are read through
- *  fromBufferAttribute (normalized ints come back as floats) and baked with placement x matrixWorld. */
-async function loadPlanes() {
+ *  fromBufferAttribute (normalized ints come back as floats) and baked with placement x matrixWorld.
+ *  perf: loadScenes() only fetches and parses (warm); planeMeshes() is a generator (runPlan / sliced) that does the
+ *  per-vertex baking a chunk at a time (it ran in one block when the GLBs landed). */
+async function loadScenes() {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
     import('three/examples/jsm/libs/meshopt_decoder.module.js'),
   ]);
   const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
-  const scenes = await Promise.all(PLANES.map(([f]) => ld.loadAsync(BASE + 'hifi/airport-aircraft/' + f).then((g) => g.scene)));
+  return Promise.all(PLANES.map(([f]) => ld.loadAsync(BASE + 'hifi/airport-aircraft/' + f).then((g) => g.scene)));
+}
+function* planeMeshes(scenes) {
+  const CH = 6000; // vertices per step
   const out = [], vp = [], vn = [], vc = [], vi = [], v = new Vector3(), Nm = new Matrix3();
   let base = 0, noNormals = false;
-  scenes.forEach((root, pi) => {
-    const [file, px, pz] = PLANES[pi];
+  for (let pi = 0; pi < scenes.length; pi++) {
+    const root = scenes[pi], [file, px, pz] = PLANES[pi];
     root.updateMatrixWorld(true);
     const meshes = []; root.traverse((o) => { if (o.isMesh && o.geometry?.attributes?.position) meshes.push(o); });
     const bb = new Box3();
-    for (const o of meshes) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) bb.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); }
+    for (const o of meshes) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { bb.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); if (i % CH === CH - 1) yield; } yield; }
     const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
     // nose (model -x) to world -z: Ry(-90deg), wheels on the floor, centred on (px, pz)
     const P = new Matrix4().makeRotationY(-Math.PI / 2).setPosition(px, 0, pz).multiply(new Matrix4().makeTranslation(-cx, -bb.min.y, -cz));
@@ -966,7 +1154,9 @@ async function loadPlanes() {
       for (let i = 0; i < n; i++) {
         v.fromBufferAttribute(pa, i).applyMatrix4(Mw); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
         if (nor) { v.fromBufferAttribute(na, i).applyMatrix3(Nm).normalize(); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
+        if (i % CH === CH - 1) yield;
       }
+      yield;
       const idx = g0.index ? Array.from(g0.index.array) : Array.from({ length: n }, (_, i) => i);
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (m && m.map && ua) {
@@ -978,24 +1168,85 @@ async function loadPlanes() {
         if (!nor) g.computeVertexNormals();
         g.computeBoundingSphere();
         const mesh = new Mesh(g, m); mesh.name = 'niswonger_aircraft_' + file.replace(/\.glb$/, ''); out.push(mesh);
+        yield;
       } else {
         const c = m?.color ?? { r: 0.6, g: 0.6, b: 0.6 };
         if (!nor) noNormals = true;
-        for (let i = 0; i < n; i++) { vp.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); if (nor) vn.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); else vn.push(0, 1, 0); vc.push(c.r, c.g, c.b); }
+        for (let i = 0; i < n; i++) { vp.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); if (nor) vn.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); else vn.push(0, 1, 0); vc.push(c.r, c.g, c.b); if (i % CH === CH - 1) yield; }
         for (const k of idx) vi.push(k + base);
         base += n;
+        yield;
       }
     }
-  });
+  }
   if (vi.length) {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(vp), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(vn), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(vc), 3)); g.setIndex(new BufferAttribute(new Uint32Array(vi), 1));
+    yield;
     if (noNormals) g.computeVertexNormals();
     g.computeBoundingSphere();
     const mesh = new Mesh(g, S({ name: 'niswonger_aircraft_parts', vertexColors: true, roughness: 0.45, metalness: 0.15 })); mesh.name = 'niswonger_aircraft_parts'; out.push(mesh);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- sliced finish (perf, V-INT-022; also simcenter / terminal)
+/** record every merged bucket a plan fills through K.buf (for premesh); call before the plan runs */
+export function trackBufs(K) {
+  const set = new Set(), buf = K.buf;
+  K.buf = (k, c) => { const B = buf(k, c); if (B?.p) set.add(B); return B; };
+  return set;
+}
+/**
+ * Generator steps (run them in the plan's runPlan, after the plan) that turn each recorded bucket's JS arrays into typed
+ * arrays, a BufferGeometry with its bounding sphere and a Mesh, a chunk at a time, then hand that mesh back from B.mesh(),
+ * so K.finish() only adds ready meshes. K.finish() did all of it in one go (Buf.mesh: Float32BufferAttribute copies +
+ * computeBoundingSphere: 57 ms on the Niswonger plan). Same arrays, same sphere (three's: box centre, max distance).
+ */
+export function* premesh(set, chunk = 18000) {
+  for (const B of set) {
+    const p = B.p, n = p.length;
+    if (!n || B.premeshed) continue;
+    const P = new Float32Array(n), N = new Float32Array(n), U = new Float32Array(B.uv.length), C = B.c ? new Float32Array(B.c.length) : null;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < n; i += chunk) { // chunk: a multiple of 6 (xyz triples, uv pairs)
+      const e = Math.min(n, i + chunk);
+      for (let j = i; j < e; j += 3) {
+        P[j] = p[j]; P[j + 1] = p[j + 1]; P[j + 2] = p[j + 2];
+        const x = P[j], y = P[j + 1], z = P[j + 2];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      N.set(B.n.slice(i, e), i);
+      if (C) C.set(B.c.slice(i, e), i);
+      U.set(B.uv.slice((i / 3) * 2, (e / 3) * 2), (i / 3) * 2);
+      yield;
+    }
+    const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5, cz = (z0 + z1) * 0.5;
+    let r2 = 0;
+    for (let i = 0; i < n; i += chunk * 4) {
+      const e = Math.min(n, i + chunk * 4);
+      for (let j = i; j < e; j += 3) { const dx = P[j] - cx, dy = P[j + 1] - cy, dz = P[j + 2] - cz, d = dx * dx + dy * dy + dz * dz; if (d > r2) r2 = d; }
+      yield;
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3)); g.setAttribute('uv', new BufferAttribute(U, 2));
+    if (C) g.setAttribute('color', new BufferAttribute(C, 3));
+    g.boundingSphere = new Sphere(new Vector3(cx, cy, cz), Math.sqrt(r2));
+    const m = new Mesh(g, B.mat); m.castShadow = m.receiveShadow = true;
+    B.mesh = () => m; B.premeshed = true;
+    yield;
+  }
+  set.clear();
+}
+/** run a generator to the end in `ms` slices a frame, off the loader's diagnostics (runPlan's) */
+function sliced(g, ms = 4) {
+  const frame = () => new Promise((ok) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => ok()) : setTimeout(ok, 16)));
+  return (async () => {
+    let t0 = performance.now(), r = g.next();
+    while (!r.done) { if (performance.now() - t0 > ms) { await frame(); t0 = performance.now(); } r = g.next(); }
+    return r.value;
+  })();
 }
 
 // ---------------------------------------------------------------- module hook (airport-niswonger.js)
@@ -1037,8 +1288,8 @@ export function niswongerInterior(tb = 0) {
   ];
 
   const out = { solids, boxes, interiorBoxes, lights, navOpen, shell, glass: GLASS, glassBlue: GLASS_BLUE, group: null, tris: 0, draws: 0 };
-  let building = null, planesP = null;
-  const startPlanes = () => (planesP ??= loadPlanes().catch((e) => { console.warn('[niswonger-interior] aircraft:', e); return []; }));
+  let building = null, scenesP = null;
+  const startPlanes = () => (scenesP ??= loadScenes().catch((e) => { console.warn('[niswonger-interior] aircraft:', e); return []; }));
   const NOPROBE = new Set([GLASS, GLASS_BLUE]);
   const mark = (m) => {
     if (!m.isMesh) return;
@@ -1052,13 +1303,17 @@ export function niswongerInterior(tb = 0) {
     anchor: [-1305, 1222], radius: 120, show: 8, see: 70,
     entrances: [[-1331, 1194.5, baseY + 1.5], [-1329.5, 1207.5, T + 4], [-1323, 1212, T + 4], [-1301, 1212, T + 10]],
     // warm (hotspots.js): start the aircraft fetch, paint the canvases one per slice, then make the materials
-    warm: [startPlanes, ...Object.keys(TEXF).map((k) => () => tx(k)), M],
-    // sliced build: ~6 ms a frame; one build only (re-entry gets the same promise). The aircraft join the group when
-    // their GLBs are in (usually during the slices; at most 5 s is waited, after that they are added when they land).
+    warm: [startPlanes, ...TEXW, () => Object.values(M)],
+    // sliced build: ~3 ms a frame (+ one step); one build only (re-entry gets the same promise). perf: the merged buffers become meshes
+    // in the slices too (premesh), and the aircraft are baked in slices once their GLBs are in (usually during the plan;
+    // at most 5 s is waited, after that they are baked off the build, 4 ms a frame, and added when done).
     build: () => (building ??= (async () => {
-      const pp = startPlanes();
+      const sp = startPlanes();
       const K = createInterior({ baseY, materials: M, meshOnly: true, name });
-      await runPlan(plan(K, true), 6);
+      const bufs = trackBufs(K);
+      await runPlan((function* () { yield* plan(K, true); yield* premesh(bufs); })(), 3);
+      const scenes = await Promise.race([sp, new Promise((ok) => setTimeout(() => ok(null), 5000))]);
+      const planes = scenes ? await runPlan(planeMeshes(scenes), 3) : null;
       const { tris } = K.finish();
       K.group.traverse(mark);
       out.group = K.group; out.tris = tris; out.draws = K.group.children.length; K.group.userData.tris = tris;
@@ -1068,10 +1323,8 @@ export function niswongerInterior(tb = 0) {
         for (const m of ms) { mark(m); K.group.add(m); t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }
         out.tris = tris + Math.round(t); out.draws = K.group.children.length; K.group.userData.tris = out.tris;
       };
-      try {
-        const ms = await Promise.race([pp, new Promise((ok) => setTimeout(() => ok(null), 5000))]);
-        if (ms) addPlanes(ms); else pp.then(addPlanes);
-      } catch (e) { console.warn('[niswonger-interior] aircraft:', e); }
+      if (planes) addPlanes(planes);
+      else sp.then((sc) => sliced(planeMeshes(sc), 4)).then(addPlanes).catch((e) => console.warn('[niswonger-interior] aircraft:', e));
       return { group: K.group };
     })()),
   };

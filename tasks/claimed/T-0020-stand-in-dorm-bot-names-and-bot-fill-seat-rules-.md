@@ -9,7 +9,7 @@ touches: [packages/server/src/bots.ts, packages/server/test/bots.test.ts]
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T08:56:25Z
-heartbeat: 2026-12-07T08:56:25Z
+heartbeat: 2026-12-07T09:10:42Z
 attempts: 0
 branch: 
 sha: 

@@ -567,15 +567,15 @@ function* plan(K, W) {
   { const f = frame([NX0, NZ0], [NX0, NZ1], [1, 0]); [53.0, 55.4, 57.8].forEach((z, i) => { const s = z - NZ0; fob('frame', f, s - 0.31, s + 0.31, 0.06, 0.1, 2.74, 3.5); fpanel('screens', f, s - 0.28, s + 0.28, 2.77, 3.47, 0.101, UV.menu[i]); }); }
 
   yield; // (build slices: interior.build runs the plan a section a frame)
-  // ================================================================ lights (8) and fake pools
+  // ================================================================ lights (6 here + 2 in the Vawter lobby = 8, V-INT-022) and fake pools
   const L = [
-    [-592, 4.0, 55.4, 22, 18, 0xffdcb0], [-584, 4.5, ZM, 24, 20, 0xffdcb0], [-576.5, 4.5, ZM, 24, 20, 0xffdcb0], [-569.5, 3.0, ZM, 16, 13, 0xffe2bc],
-    [-577, 2.2, 43, 18, 16, 0xffe0b8], [-577, 2.2, 67.8, 18, 16, 0xffe0b8], [-600.5, 2.0, 50, 16, 13, 0xfff0dc], [-600.5, 2.0, 60.8, 16, 13, 0xfff0dc],
+    [-592, 4.0, 55.4, 22, 18, 0xffdcb0], [-584, 4.5, ZM, 24, 20, 0xffdcb0], [-575.5, 4.5, ZM, 28, 22, 0xffdcb0],
+    [-577, 2.2, 43, 18, 16, 0xffe0b8], [-577, 2.2, 67.8, 18, 16, 0xffe0b8], [-600.5, 2.0, 55.4, 22, 16, 0xfff0dc],
   ];
   for (const [x, y, z, intensity, distance, color] of L) K.light(x, y, z, { intensity, distance, color });
   for (const x of [-590, -584, -578.3, -572.6]) K.lightPool(x, ZM, 3.0, { y: F + 0.012, color: 0xffd8a8, intensity: 0.12 });
-  K.lightPool(-569.3, ZM, 2.4, { y: F + 0.012, color: 0xffd09a, intensity: 0.14 });
-  for (const z of [50.5, 55.4, 60.3]) K.lightPool(-601.0, z, 2.2, { y: F + 0.012, color: 0xfff0dc, intensity: 0.12 });
+  K.lightPool(-569.3, ZM, 2.4, { y: F + 0.012, color: 0xffd09a, intensity: 0.22 });
+  for (const z of [50.5, 55.4, 60.3]) K.lightPool(-601.0, z, 2.2, { y: F + 0.012, color: 0xfff0dc, intensity: 0.16 });
 
   yield; // (build slices: interior.build runs the plan a section a frame)
   // ================================================================ Vawter apex lobby (behind the 3rd Street entry; floor LF, ceiling LC)
@@ -689,9 +689,9 @@ function* plan(K, W) {
     rtable(-561.2, 22.4, 0.36, 0.6); wingback(-562.0, 22.4, 1, 0, BURG); wingback(-560.4, 22.4, -1, 0, SAGE);
     { const x = -559.3, z = 21.5; cyl('brass', [x, LF, z], [x, LF + 0.03, z], 0.16, 12); cyl('brass', [x, LF, z], [x, LF + 1.5, z], 0.015, 6); cone('amber', x, z, LF + 1.38, 0.22, LF + 1.68, 0.14, 12); }
     plant(-568.95, 13.95); plant(-559.05, 13.95); plant(-559.05, 25.35);
-    // chandeliers and fake pools, three lights (the module's light pool keeps the nearest 8 live)
-    for (const z of [17.6, 22.0]) { chand(-564, z); K.lightPool(-564, z, 2.6, { y: LF + 0.012, color: 0xffd8a8, intensity: 0.12 }); }
-    for (const [x, y, z, intensity, distance, color] of [[-566.3, 3.6, FZ, 9, 10, 0xffd6a0], [-561.3, 3.7, 19.0, 8, 10, 0xffdcb0], [-563.5, 3.6, 23.6, 8, 10, 0xffd6a0]]) K.light(x, y, z, { intensity, distance, color });
+    // chandeliers and fake pools, two lights (module total 8, V-INT-022)
+    for (const z of [17.6, 22.0]) { chand(-564, z); K.lightPool(-564, z, 2.6, { y: LF + 0.012, color: 0xffd8a8, intensity: 0.16 }); }
+    for (const [x, y, z, intensity, distance, color] of [[-565.4, 3.6, 17.9, 12, 11, 0xffd6a0], [-562.6, 3.7, 22.3, 12, 11, 0xffdcb0]]) K.light(x, y, z, { intensity, distance, color });
     // colliders: floor, entry platform, the courtyard door's reveal floor; the hall's exterior entry steps (the g5 shell has none),
     // broad street flights (5 risers to the 1.35 sill from a 0.6 landing 6.5 m long, 4 risers to the walk) and the 5 courtyard steps
     solid(LX0, LZ0, LX1, LZ1, -2, LF, { surface: 'wood' }); solid(-565.04, 12.9, -562.64, 14.3, -2, 1.35, { surface: 'stone' }); solid(LDS[0], LZ1, LDS[1], 26.32, -2, 0.95, { surface: 'stone' });
@@ -737,7 +737,7 @@ function* plan(K, W) {
     K.beam(B('frame'), [x, VC, z], [x, 2.25, z], 0.02); bx('amber', x - 0.13, 1.86, z - 0.13, x + 0.13, 2.2, z + 0.13); bx('frame', x - 0.16, 1.8, z - 0.16, x + 0.16, 1.86, z + 0.16);
     for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.beam(B('frame'), [x + dx * 0.14, 1.84, z + dz * 0.14], [x + dx * 0.14, 2.22, z + dz * 0.14], 0.025);
     cone('frame', x, z, 2.2, 0.22, 2.32, 0.04, 4);
-    K.light(x, 2.3, z, { intensity: 5, distance: 7, color: 0xffd6a0 }); K.lightPool(x, z, 1.6, { y: F + 0.012, color: 0xffd8a8, intensity: 0.12 });
+    K.lightPool(x, z, 1.6, { y: F + 0.012, color: 0xffd8a8, intensity: 0.2 }); // (the lantern's amber glass is the light; no real light here)
     // colliders: vestibule floor, the door threshold, the porch floor (the walls and roof are vawterShell's)
     K.collide(qpoly(VU0, VO0, VU1, VO1), -2, F, { surface: 'stone' }); K.collide(qpoly(VU1, DO0, -1.1, DO1), -2, 0.06, { surface: 'stone' }); K.collide(qpoly(-1.1, 0.75, 0, PW - 0.75), -2, 0.03, { surface: 'stone' });
     { const a = Wp(1.5, PW / 2), b = Wp(-3.2, PW / 2); K.navOpen.push([a[0], a[1], b[0], b[1], 1.4]); }

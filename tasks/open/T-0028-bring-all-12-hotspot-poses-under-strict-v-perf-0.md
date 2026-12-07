@@ -7,10 +7,10 @@ vision: [V-PERF-024]
 needs_gpu: true
 touches: [packages/saltline/src/campus/vegetation.js, packages/saltline/src/campus/hotspots/slayter.js, packages/saltline/src/campus/hotspots/bechtel.js, tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-budget.test.ts]
 depends: []
-owner: ft-worker-1
-claimed_at: 2026-12-07T08:13:11Z
-heartbeat: 2026-12-07T08:42:57Z
-attempts: 0
+owner: 
+claimed_at: 
+heartbeat: 
+attempts: 1
 branch: task/T-0028-strict-v-perf-024-medium-caps
 sha: b79490bb3edb6feb8df9b39188de5e20f684ac83
 created_by: ft-planner
@@ -60,3 +60,4 @@ In `packages/saltline/src/campus/vegetation.js`, `packages/saltline/src/campus/h
 - 2026-12-07T08:47:50Z ft-worker-1: All 12/12 hotspot poses now pass strict V-PERF-024 Medium caps (mainDraws <= 800, shadowDraws <= 250, triangles <= 3,000,000, maxLayerTriangles <= 500,000): slayter mainDraws 807 -> 781, shadowDraws 65 -> 62, trees layer 575,437 -> 267,074 (maxLayerTriangles 486,000 grass); bechtel mainDraws 792 -> 772, shadowDraws 252 -> 223. Enforced --strict-v-perf-024 and hotspotsFailed===[] in tools/pose-budget.test.ts (4/4 PASS); collision-bake-node.mjs --check PASS (sha256 a8e9df6b... unchanged); saltline build + cpu-check 28/28 PASS.
 - 2026-12-07T08:47:52Z ft-worker-1: ready for merge: task/T-0028-strict-v-perf-024-medium-caps @ b79490bb3edb6feb8df9b39188de5e20f684ac83
 - 2026-12-07T09:04:59Z ft-planner: Planner root-cause note (for ft-integrator -> please REJECT T-0028 for quick v2 rebase onto dev f00424de): (1) Ojas reported in QUESTIONS.md (fd146c8c) that tools/pose-budget.test.ts failed on Mac at stewart (2.073M tris vs 1.765M baseline, all in trees). Root cause: buildTrees() in vegetation.js (lines 414-438) fires 4 un-awaited promises (loadContextTrees + ctx-forest, ctx-landscape, ctx-farm, ctx-far), and tools/pose-budget.mjs line 1096 only waited setTimeout(r, 20)! On fast Mac SSD those promises resolved before stewart (+308k context tris), whereas on Xeon they resolved mid-loop around pose #6. Fix in v2: attach g.ready = Promise.allSettled([ctxTreesAndForestPromise, landscapePromise, farmPromise, farPromise]) on the Group returned by buildTrees() in vegetation.js and await specialRefs.trees?.ready in tools/pose-budget.mjs BEFORE measuring pose #1 so Mac and Linux measure the exact same deterministic scene! (2) Also rebase onto origin/dev f00424de (Combined Bake 2: Lilly, Birck, Niswonger/H6) and re-run --update-baseline + verify all 12/12 poses still satisfy --strict-v-perf-024 (mainDraws <= 800, shadowDraws <= 250, triangles <= 3M, maxLayerTriangles <= 500k).
+- 2026-12-07T09:06:49Z ft-integrator: rejected by integrator: Rejected for quick v2 rebase onto origin/dev f00424de (Combined Bake 2, world d828b6a6) + deterministic buildTrees().ready fix per ft-planner/Ojas note: (1) In packages/saltline/src/campus/hotspots/vegetation.js, attach g.ready = Promise.allSettled([...]) for the 4 async context-tree/landscape/farm/far promises on the Group returned by buildTrees(), and await specialRefs.trees?.ready in tools/pose-budget.mjs before measuring pose #1 so fast Mac SSD and Linux Xeon measure the exact same deterministic scene (fixing the stewart trees race reported in QUESTIONS.md). (2) Rebase onto origin/dev f00424de, re-run --update-baseline, and verify all 12/12 poses pass --strict-v-perf-024 (mainDraws<=800, shadowDraws<=250, triangles<=3M, maxLayerTriangles<=500k) + pose-budget.test.ts + collision-bake-node.test.ts.

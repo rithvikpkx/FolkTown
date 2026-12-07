@@ -1,0 +1,55 @@
+---
+id: T-0002
+title: Compliance scanners for real names, secrets, marks and SDKs
+priority: P0
+size: M
+vision: [V-DONE-001, V-DONE-002, V-OPS-012, V-EXP-016]
+needs_gpu: false
+touches: [tools/compliance-scan.mjs, tools/compliance-scan.test.ts, tools/denylist-names.txt, tools/allowed-hosts.txt]
+depends: []
+owner: 
+claimed_at: 
+heartbeat: 
+attempts: 0
+branch: 
+sha: 
+created_by: ft-planner
+created_at: 2026-12-07T05:15:05Z
+---
+
+# T-0002 · Compliance scanners for real names, secrets, marks and SDKs
+
+## What to build
+
+Create the automated compliance and safety scanners required by `V-DONE-001`, `V-DONE-002`, `V-OPS-012`, and `V-EXP-016` (plus the host allowlist file for `V-DONE-003`):
+
+1. **`tools/denylist-names.txt` (`V-DONE-001`)**:
+   - At least 200 entries (one full name per line, comments `#` ignored) of real current and past Purdue presidents (e.g., Mung Chiang, Mitchell Daniels, France Córdova, Martin Jischke, Steven Beering, Arthur Hansen, Frederick Hovde, Edward Elliott, Winthrop Stone, James Smart,erson/etc.), deans, head coaches (e.g., Matt Painter, Gene Keady, Jeff Brohm, Ryan Walters, Barry Odom, Sharon Versyp, Katie Gearlds, Mackey/Keady full names), and notable alumni/figures.
+   - Note: match full person names (e.g., `"Mung Chiang"`, `"Gene Keady"`, `"Purdue Pete"`), not common standalone words or street geography names kept by owner decision; ignore `docs/`, `tools/denylist-names.txt`, `data/names.json` (`"real"` mapping column), `reference/`, and test fixtures.
+2. **`tools/allowed-hosts.txt` (`V-DONE-003` / `V-EXP-016`)**:
+   - Canonical allowlist of hostnames the client may contact (one pattern/host per line: `folktown.vercel.app`, `*.vercel.app`, `folktown.duckdns.org`, `folktown-dev.duckdns.org`, `localhost`, `127.0.0.1`).
+3. **`tools/compliance-scan.mjs` + `tools/compliance-scan.test.ts`**:
+   - **Real-people scan (`V-DONE-001`)**: scans player-facing strings in `packages/saltline/src/`, `packages/shared/src/`, `packages/sim/src/`, world/quest JSON data, and `packages/saltline/dist/` (if built) against `tools/denylist-names.txt`.
+   - **Purdue marks asset scan (`V-DONE-002`)**: scans all shipped asset filenames and JSON/GLTF metadata under `packages/saltline/public/` and `packages/saltline/src/` for `motion-p`, `seal`, `pete`, or `wordmark` (word-boundary / token match so unrelated words like `repeater` or `sealed` do not false-positive).
+   - **Secrets scan (`V-OPS-012`)**: scans tracked files (`git ls-files`), recent/full git history (`--git-history` flag + fast tracked-tree + bundle check in Vitest), and `packages/saltline/dist/` (when present) for private keys (`BEGIN .* PRIVATE KEY`), GitHub/AWS/Slack/Stripe/Bearer tokens, `.env` credential leaks, and DanBot panel API keys.
+   - **Zero monetization / third-party tracker SDK scan (`V-EXP-016`)**: scans `package.json` files, `packages/saltline/src/`, and `packages/saltline/dist/` (when present) for ad, payment, analytics, or donation SDKs/domains (Stripe, PayPal, AdSense, DoubleClick, Google Analytics / gtag, Ko-fi, Patreon, BuyMeACoffee, etc.).
+
+If the scan reveals an existing real-person full name in player-facing game strings, document it clearly in task notes (and only edit outside `touches` if trivial and noted on the task per `.swarm/roles/worker.md`).
+
+## Read first
+
+- `docs/final-vision.md` §1.4 (`V-EXP-014`, `V-EXP-016`, `V-EXP-018`), §14.2 (`V-OPS-012`), §15 (`V-DONE-001`, `V-DONE-002`, `V-DONE-003`)
+- `data/names.json`
+- `tools/cpu-check.mjs`
+
+## Acceptance
+
+- [cpu] `tools/denylist-names.txt` contains ≥ 200 distinct real Purdue person names.
+- [cpu] `node tools/compliance-scan.mjs` exits `0` on the repository (and scans `packages/saltline/dist` when built).
+- [cpu] `tools/compliance-scan.test.ts` (run automatically by `vitest run` and `pnpm verify:cpu`) tests positive and negative fixtures for: denylisted real-person names (`V-DONE-001`), `motion-p`/`seal`/`pete`/`wordmark` filenames (`V-DONE-002`), private keys / API tokens (`V-OPS-012`), and ad/payment/donation domains (`V-EXP-016`), plus runs the live repo scan.
+- [cpu] `pnpm test`, `pnpm -r typecheck`, and `pnpm verify:cpu` pass.
+
+## Out of scope
+
+- Replacing building signs across all hotspot modules (that is tracked under `V-EXP-018` / `V-MAP-*` signage tasks).
+- Modifying `docs/final-vision.md`.

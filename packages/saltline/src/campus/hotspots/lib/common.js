@@ -5,8 +5,42 @@ import { loadTex } from '../../hifi/ktx2.js';
 export const BASE = (import.meta.env?.BASE_URL ?? '/') + 'campus/';
 export const rng = (seed) => () => ((seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0), ((seed ^ (seed >>> 14)) >>> 0) / 4294967296);
 
+// One load per file: every tex(url) is a clone of one private texture, so all of them share its Source (one fetch, one
+// decode, one GL texture per sampler state: three r180 keys GL textures by Source + sampler params; repeat/offset are
+// uniforms). Before this, the kit jpgs (oak, maple, terrazzo, marble...) were a separate 1-21 MB upload per call.
+// Clones are separate Textures because callers set repeat/offset/wrap on what they get.
+// shareTex(key, load) is the same for a kit with its own loader (load() = a TextureLoader-style texture, called once per key).
+const texCache = new Map(); // key -> { base, waiting: clones made before the image landed (jpg path) }
+export function shareTex(key, load) {
+  let e = texCache.get(key);
+  if (!e) {
+    const base = load();
+    // TextureLoader's onLoad sets the image then `needsUpdate = true`: bump the clones' own versions there (not their
+    // needsUpdate, which would bump the shared Source and upload it once per clone). The KTX2 path (KtxTexture) already
+    // fills every clone made before its transcode lands.
+    e = { base, waiting: !base.version && !base.isCompressedTexture ? [] : null };
+    texCache.set(key, e);
+    if (e.waiting) {
+      Object.defineProperty(base, 'needsUpdate', {
+        configurable: true,
+        set(v) {
+          if (!v) return;
+          delete this.needsUpdate; // back to Texture's setter
+          this.needsUpdate = true;
+          for (const c of e.waiting) c.version++;
+          e.waiting = null;
+        },
+      });
+    }
+  }
+  const { base } = e, sv = base.source.version;
+  const c = base.clone(); // Texture.copy shares the Source and sets needsUpdate: undo the Source half (no re-upload)
+  base.source.version = sv;
+  if (!base.version) { c.version = 0; if (e.waiting) e.waiting.push(c); } // not loaded yet: three skips it until then
+  return c;
+}
 export function tex(url, { srgb = true, aniso = 8 } = {}) {
-  const t = loadTex(BASE + url); // (?ktx2=1: KTX2 copy, team world trial)
+  const t = shareTex(url, () => loadTex(BASE + url)); // (?ktx2=1: KTX2 copy, team world trial)
   t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = SRGBColorSpace;
   return t;
 }

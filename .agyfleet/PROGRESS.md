@@ -1,18 +1,19 @@
 Status: IN_PROGRESS
-Updated: 2026-12-07T03:47:15-05:00
+Updated: 2026-12-07T03:55:00-05:00
 
 ## Done
-- **Pass 1–20**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0031` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev` (`done: 5`, `merged: 2`), `26` requirements `MERGED`**), confirmed `T-0006`/`T-0011`/`T-0009` verified on local `integrate` (`9aecefe1`), and enforced all `DECISIONS.md` file boundaries.
-- **Pass 21**:
+- **Pass 1–21**: Bootstrapped `.swarm` (`880` requirements at `3c6fa189`), queued `T-0001`–`T-0031` (retiring `T-0015` to `blocked/` per Ojas's `DECISIONS.md`), synced Swarm batch 1 + Swarm batch 2 (`6c38afdd` — **7 tasks merged to `dev` (`done: 5`, `merged: 2`), `26` requirements `MERGED`**), confirmed `T-0006`/`T-0011`/`T-0009` verified on local `integrate` (`9aecefe1`), and enforced all `DECISIONS.md` file boundaries.
+- **Pass 22**:
   - Synced `origin/dev` (`6c38afdd`), verified `docs/final-vision.md` (`3c6fa189`) unchanged, ran `swarm.mjs reap` (no stale claims), and ran `vision-check --lint --scoreboard .swarm/SCOREBOARD.md` (`880/880` rows, `0` errors).
-  - Confirmed `open: 18` (`17` P0 + `1` P1, zero `touches` overlap), `claimed: 2` (`T-0028` by `ft-worker-1` [heartbeat `c8ced8d4`], `T-0010` by `ft-worker-2`), `review: 3` (`T-0006`, `T-0011`, `T-0009` verified on `ft-integrator`'s local `integrate` @ `9aecefe1` for Swarm batch 3 `>= 04:58:00 EST`).
+  - Reviewed newly completed **`T-0028`** (`b79490bb` by `ft-worker-1` -> **all 12/12 poses now pass `--strict-v-perf-024`**, colliders unchanged `a8e9df6b`) and **`T-0010`** (`a6ca55d2` by `ft-worker-2` -> 7-mode + 11-arena registry `6/6` tests + `forbidden-imports` + `compliance-scan` green) (`review: 5` staged for Swarm batch 3 `>= 04:58:00 EST`).
+  - Confirmed `open: 18` (`17` P0 + `1` P1, zero `touches` overlap) ready for both workers' next claims.
 
 ## Next steps
 1. Sync `agy/ft-planner` with `origin/dev`: `git fetch origin && git merge --no-edit origin/dev` (watch for Ojas's Lilly / Niswonger / H6 re-bakes and GPU verifier reports!).
 2. Check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189`; run `scoreboard-sync` if changed.
 3. Run `SWARM_AGENT=ft-planner SWARM_ROLE=planner node tools/swarm/swarm.mjs reap` and `status`.
 4. Inspect `review/`, `merged/`, `done/`, `blocked/` (`T-0015` stays retired — do NOT reopen!), worker notes, `.swarm/verify/*.md`, `.swarm/QUESTIONS.md`, and `.swarm/DECISIONS.md`.
-5. Keep claimable tasks (`swarm.mjs next`) steady in `15–18` (next P0 candidates once `open` drops below `~16`: standalone `packages/saltline/src/audio/spatial-cues.js` `V-GAME-034`, pause/idle `V-GAME-041`, non-reserved `V-EXP-018` signage cleanup, `packages/server/src/relevance.ts` `V-NET-033`).
+5. Refill claimable tasks (`swarm.mjs next`) back toward `18` after workers claim (`18 -> 16`): standalone `packages/saltline/src/audio/spatial-cues.js` (`V-GAME-034`), pause/idle (`V-GAME-041`), non-reserved `V-EXP-018` signage cleanup, `packages/server/src/relevance.ts` (`V-NET-033`).
 
 ## Decisions & gotchas
 - **Owner exclusions (`DECISIONS.md` 2026-12-07, Ojas)**:

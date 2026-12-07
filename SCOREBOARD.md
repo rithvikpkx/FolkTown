@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 53 in progress · 0 regressed · 801 open
+**0 / 880 VERIFIED** · 26 merged · 55 in progress · 0 regressed · 799 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -538,13 +538,13 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-067 | P0 | Client network performance | OPEN |  | 2026-12-07 |  |
 | V-NET-068 | P1 | Sixteen-person playtest | OPEN |  | 2026-12-07 |  |
 | V-NET-069 | P0 | Terrain exaggeration comes from the server | OPEN |  | 2026-12-07 |  |
-| V-NPC-001 | P0 | One NPC system and its type roster | OPEN |  | 2026-12-07 |  |
+| V-NPC-001 | P0 | One NPC system and its type roster | IN_PROGRESS | T-0039 | 2026-12-07 |  |
 | V-NPC-002 | P0 | Navigation over the whole campus | OPEN |  | 2026-12-07 |  |
 | V-NPC-003 | P0 | Doorways, stairs and floors | OPEN |  | 2026-12-07 |  |
 | V-NPC-004 | P0 | One map for single-player and online | OPEN |  | 2026-12-07 |  |
 | V-NPC-005 | P1 | Navigation that follows a changing world | OPEN |  | 2026-12-07 |  |
 | V-NPC-006 | P0 | Simulation in a worker | OPEN |  | 2026-12-07 |  |
-| V-NPC-007 | P0 | Deterministic, headless NPCs | OPEN |  | 2026-12-07 |  |
+| V-NPC-007 | P0 | Deterministic, headless NPCs | IN_PROGRESS | T-0039 | 2026-12-07 |  |
 | V-NPC-008 | P0 | Simulation tiers by distance | OPEN |  | 2026-12-07 |  |
 | V-NPC-009 | P0 | Senses: sight, hearing, darkness and weather | OPEN |  | 2026-12-07 |  |
 | V-NPC-010 | P0 | Who can be hurt | OPEN |  | 2026-12-07 |  |

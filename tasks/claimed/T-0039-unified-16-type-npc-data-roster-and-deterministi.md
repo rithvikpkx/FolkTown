@@ -7,9 +7,9 @@ vision: [V-NPC-001, V-NPC-007]
 needs_gpu: false
 touches: [packages/sim/src/saltline/npc.ts, packages/sim/test/saltline/npc.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T12:03:16Z
+heartbeat: 2026-12-07T12:03:16Z
 attempts: 0
 branch: 
 sha: 
@@ -68,3 +68,6 @@ Follow the strict `packages/sim/src/saltline/` portability & determinism rules (
 
 - Editing `packages/sim/src/saltline/index.ts` or `packages/sim/src/saltline/bots.ts` (`T-0026`).
 - Wiring the browser single-player Web Worker (`T-0008`, `V-NPC-006`) or deleting `enemies.js` (requires owner `[human]` feel sign-off per `V-NPC-001`).
+
+## Notes / handoff
+- 2026-12-07T12:03:16Z ft-worker-2: claimed

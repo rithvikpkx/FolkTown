@@ -373,6 +373,7 @@ function site(K) {
   PAVED = trackPaving(K, ['walk']); // grass tufts stay off the paving
   // entrance forecourt and the link passage (concrete walks), hedged mulch beds along the arcade
   K.box('walk', TC - 7.2, 0, ZS, TC + 7.2, 0.045, 99.0, { s: 0.25, skip: ['bottom'] });
+  K.box('walk', TC - 1.12, 0, ZS - 1.42, TC + 1.12, 0.045, ZS, { s: 0.25, skip: ['bottom'] }); // main door recess floor
   K.box('walk', LX0, 0, LZ1, LX1 + 0.01, 0.045, 99.0, { s: 0.25, skip: ['bottom'] });
   K.box('walk', LXP, 0, LZ0, LX1, 0.045, LZ1, { s: 0.25, skip: ['bottom'] });
   K.box('walk', LX0 + 0.6, 0, 57.5, XW - 0.3, 0.045, LZ0, { s: 0.25, skip: ['bottom'] });

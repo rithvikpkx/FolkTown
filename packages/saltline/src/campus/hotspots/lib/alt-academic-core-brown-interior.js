@@ -956,6 +956,9 @@ export function* brownPlan(K, dry) {
     hq('rubber', x0, ZH, x1, rz1, FY, true);
     col(x0, ZH, x1, rz1, 0, FY);
   }
+  // floor under the two aisle stairs (row H's gaps), so no ground shows past the stringers
+  for (const s of BI.ST)
+    if (!dry) hq('rubber', s - 0.46, TZ[4] - 0.01, s + 0.46, ZH + 0.01, FY - 0.002, true);
   // closet 1154A between the landings (walls to the cloud), its door on the east landing
   bx('paint', 189.0, FY, 75.3, 192.95, CL, rz1);
   col(189.0, 75.3, 192.95, rz1, 0, CL);
@@ -1056,9 +1059,9 @@ export function* brownPlan(K, dry) {
           vq('rubber', [x0, zb], [x1, zb], FY, top, [0, 1]);
           K.railing([x0 + 0.05, zb - 0.04], [x1 - 0.05, zb - 0.04], { y0: top, h: 0.9 });
         }
-        // the stair gaps' side faces
-        if (x0 > rx0) vq('rubber', [x0, z0], [x0, z1], FY, top, [1, 0]);
-        if (x1 < rx1) vq('rubber', [x1, z0], [x1, z1], FY, top, [-1, 0]);
+        // the stair gaps' side faces (facing out of the piece, into the gap)
+        if (x0 > rx0) vq('rubber', [x0, z0], [x0, z1], FY, top, [-1, 0]);
+        if (x1 < rx1) vq('rubber', [x1, z0], [x1, z1], FY, top, [1, 0]);
       }
     }
     const sz = z0 + 0.45;

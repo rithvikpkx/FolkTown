@@ -7,9 +7,9 @@ vision: [V-DONE-005, V-DONE-006, V-DONE-008]
 needs_gpu: false
 touches: [tools/vision-check.mjs, tools/vision-check.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T05:15:48Z
+heartbeat: 2026-12-07T05:15:48Z
 attempts: 0
 branch: 
 sha: 
@@ -54,3 +54,6 @@ Specifically:
 
 - Editing `docs/final-vision.md` or `.swarm/SCOREBOARD.md`.
 - Modifying `package.json` (`vitest.config.ts` already picks up `tools/**/*.test.ts`).
+
+## Notes / handoff
+- 2026-12-07T05:15:48Z ft-worker-1: claimed

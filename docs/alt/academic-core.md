@@ -320,7 +320,7 @@ R7 (windows, porch): windows enlarged (ground floor 1.35 to 4.0 m, second 5.4 to
 
 ### Recitation (Schleman Hall) ground-floor interior (7 Dec, lazy)
 
-The ground floor can be walked into through both east porch doors. The plan is in `hotspots/lib/alt-academic-core-recitation-interior.js` (`recPlan`, `recInteriorMats`, `recShellSolids`, `REC`); the layout spec, with photo / plan / inferred tags and the deviations, is `reference/hifi-v2/interiors/recitation/layout-spec.md`. A dry pass gives the colliders, 8 lights, the nav carves and the interior boxes at load. The meshes are built on first approach (meshOnly kit in about 6 ms slices, castShadow false): 21 draws, 31,040 tris, 6 own canvas textures plus the shared University Hall oak.
+The ground floor can be walked into through both east porch doors. The plan is in `hotspots/lib/alt-academic-core-recitation-interior.js` (`recPlan`, `recInteriorMats`, `recShellSolids`, `REC`); the layout spec, with photo / plan / inferred tags and the deviations, is `reference/hifi-v2/interiors/recitation/layout-spec.md`. A dry pass gives the colliders, 8 lights, the nav carves and the interior boxes at load. The meshes are built on first approach (meshOnly kit in about 3 ms slices, per-room yields, castShadow false; the canvases are painted in five per-texture `interior.warm` steps): 21 draws, 31,040 tris, 6 own canvas textures plus the shared University Hall oak.
 
 What is built:
 - the vestibules behind the porch doors, with bronze glazed screens into the cross corridors;
@@ -338,7 +338,7 @@ Exterior changes:
 
 Checks:
 - Capsule walks (real physics) pass: in through each porch door, across both screens and corridors, into all four classrooms, up both stairs to F2 (y +4.65) and back down, and out the other door. The 108/spine wall holds.
-- STRICT interior-budget gate: ok (slice 6.3 ms, build 76 ms, first show worst 34 ms).
+- STRICT interior-budget gate: ok (slice 6.3 ms, build 76 ms, first show worst 34 ms). After the slicing follow-up: slices sync 3.2 / later 3.1 / tail 3.0 / warm 1.5 ms (were 6.3 / 2.5 / 2.7 / 4.3), build 92 ms.
 - The raw collision audit over -115,135..-75,195 flags no recitation collider.
 
 Shots: `shots/academic-core/recitation-int-*.jpg`.

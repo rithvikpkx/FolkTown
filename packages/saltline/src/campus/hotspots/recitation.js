@@ -23,7 +23,7 @@ import { tileRing, prismX } from './lib/alt-academic-core-recitation-roof.js';
 import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { createInterior, runPlan } from './lib/interior-kit.js';
 import { clearArchGlassMaterial } from './lib/glass.js';
-import { recPlan, recInteriorMats, recShellSolids, REC } from './lib/alt-academic-core-recitation-interior.js';
+import { recPlan, recInteriorWarm, recShellSolids, REC } from './lib/alt-academic-core-recitation-interior.js';
 
 const ID = 'recitation';
 const OSM = 'way/117147167';
@@ -513,12 +513,13 @@ export async function build(G, zone) {
   runPlan(recPlan(DK, true)); // world: unsliced (colliders now)
   const dk = DK.finish();
   solids.push(...dk.solids);
-  // world: the materials (canvas textures) ahead of the build (hotspots.js warmList), then the build in ~6 ms slices, once
-  let warmM = null, building = null, built = null;
-  const iwarm = () => { warmM ??= recInteriorMats(); };
+  // world: the materials (one canvas texture a warm step) ahead of the build (hotspots.js warmList), then the build in ~3 ms
+  // slices, once
+  let building = null, built = null;
+  const RW = recInteriorWarm();
   const ibuild = () => (building ??= (async () => {
-    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: warmM ?? recInteriorMats(), name: ID + '-interior' });
-    warmM = null; await runPlan(recPlan(IK, false), 6);
+    const IK = createInterior({ baseY: 0, origin: [C0, C1], yaw: TH, meshOnly: true, materials: RW.mats(), name: ID + '-interior' });
+    await runPlan(recPlan(IK, false), 3);
     const { tris } = IK.finish();
     IK.group.userData.tris = tris;
     IK.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -527,7 +528,7 @@ export async function build(G, zone) {
   })());
   const ey = REC.FL + 1.5;
   const entrances = [[XC, -EP[1]], [XC, EP[1]], [XC, -4], [XC, 6.4], [0, -ZN], [0, ZN], [XWS, -13.35], [XWS, 13.35]].map(([x, z]) => [...W(x, z), ey]);
-  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances, warm: iwarm, build: ibuild };
+  const interior = { anchor: W(0, 0), radius: 90, show: 10, see: 50, entrances, warm: RW.warm, build: ibuild };
   // exterior swap while the interior is shown: E buckets (the closed east door leaves) hide, the G/T glass goes clear
   let swap = null, swapped = false;
   const update = () => {

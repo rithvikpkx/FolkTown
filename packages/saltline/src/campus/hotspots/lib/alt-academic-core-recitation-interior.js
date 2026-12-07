@@ -188,22 +188,34 @@ function exitTexture() {
   return ctex(c);
 }
 
-/** interior materials (lazy pass only): six own textures (terrazzo, VCT, oak, slate, sign atlas, EXIT) */
-export function recInteriorMats() {
+/**
+ * world: the lazy materials as warm steps (hotspots.js warmList: one item at a time, ~4 ms a frame). Each canvas texture is
+ * its own step, then the materials; mats() returns them (made now if the warm never ran).
+ */
+export function recInteriorWarm() {
+  const tx = {}, mk = { terr: terrazzoTexture, vct: vctTexture, board: boardTexture, sign: signAtlas, exit: exitTexture };
+  let mats = null;
+  const steps = hasDOM ? Object.keys(mk).map((k) => () => { tx[k] ??= mk[k](); }) : [];
+  const make = () => (mats ??= recInteriorMats(tx));
+  return { warm: [...steps, make], mats: make };
+}
+
+/** interior materials (lazy pass only): six own textures (terrazzo, VCT, oak, slate, sign atlas, EXIT); tx: textures made ahead */
+export function recInteriorMats(tx = {}) {
   const m = (color, roughness = 0.85, o = {}) => { const s = std({ color, roughness, ...o }); s.userData.interior = true; s.userData.lampLit = true; return s; };
   const mapped = (s, t, rx, ry = rx) => { if (t) { s.map = t; t.repeat.set(rx, ry); } return s; };
   const emi = (color, i) => m(0xffffff, 0.5, { emissive: color, emissiveIntensity: i });
-  const exitT = hasDOM ? exitTexture() : null;
+  const exitT = hasDOM ? (tx.exit ?? exitTexture()) : null;
   const exit = m(exitT ? 0xffffff : 0x5a0806, 0.6, exitT ? { emissive: 0xffffff, emissiveIntensity: 0.9, emissiveMap: exitT } : { emissive: 0x5a0806, emissiveIntensity: 0.5 });
   if (exitT) exit.map = exitT;
   const glass = clearArchGlassMaterial({ name: 'rc_int_glass', minAlpha: 0.08, maxAlpha: 0.6 });
   glass.userData.interior = true;
   return {
-    terr: mapped(m(hasDOM ? 0xffffff : 0xc9c0ae, 0.35), hasDOM ? terrazzoTexture() : null, 1 / 2.4),
-    vct: mapped(m(hasDOM ? 0xffffff : 0xcfc7b6, 0.55), hasDOM ? vctTexture() : null, 1 / 1.22),
+    terr: mapped(m(hasDOM ? 0xffffff : 0xc9c0ae, 0.35), hasDOM ? (tx.terr ?? terrazzoTexture()) : null, 1 / 2.4),
+    vct: mapped(m(hasDOM ? 0xffffff : 0xcfc7b6, 0.55), hasDOM ? (tx.vct ?? vctTexture()) : null, 1 / 1.22),
     oak: mapped(m(0xe2bf98, 0.55), T('hifi/univ/oak.jpg'), 1 / 1.2),
-    board: mapped(m(hasDOM ? 0xffffff : 0x2e3833, 0.9), hasDOM ? boardTexture() : null, 1),
-    sign: mapped(m(hasDOM ? 0xffffff : 0x6a5a44, 0.6), hasDOM ? signAtlas() : null, 1),
+    board: mapped(m(hasDOM ? 0xffffff : 0x2e3833, 0.9), hasDOM ? (tx.board ?? boardTexture()) : null, 1),
+    sign: mapped(m(hasDOM ? 0xffffff : 0x6a5a44, 0.6), hasDOM ? (tx.sign ?? signAtlas()) : null, 1),
     exit,
     plaster: m(0xeee6d6, 0.9), wains: m(0xb9a888, 0.8), ceil: m(0xf4f1ea, 0.95),
     frame: m(0x948e74, 0.6, { metalness: 0.1 }), bronze: m(0x6b5a3e, 0.45, { metalness: 0.6 }), steel: m(0x9a9ea2, 0.4, { metalness: 0.6 }),
@@ -220,7 +232,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * The whole interior on kit K (createInterior with origin (C0, C1), yaw TH, base 0). dry: colliders, lights, nav only (the
  * eager pass in recitation.js); otherwise geometry only (the lazy build). Deterministic: both passes walk one plan.
  */
-export function* recPlan(K, dry = false) { // world: a generator (yields between sections: the lazy build runs in ~6 ms slices)
+export function* recPlan(K, dry = false) { // world: a generator (yields between small steps: the lazy build runs in ~3 ms slices)
   const B = (k) => K.buf(k);
   const Q = (Bf, a, b, c, d, n, uvs) => { if (dot(crs(sub(b, a), sub(c, a)), n) >= 0) Bf.q(a, b, c, d, 1, 1, uvs); else Bf.q(a, d, c, b, 1, 1, uvs && [uvs[0], uvs[3], uvs[2], uvs[1]]); };
   /** vertical quad p -> q (local [x,z]) from y0 to y1 facing n [nx,nz]; metre uvs */
@@ -343,6 +355,7 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
   for (const r of ROOMS) {
     if (r.door || r.ext) continue;
     for (const side of ['W', 'E', 'N', 'S']) face(r, side);
+    yield; // world: a room's four faces a step (the build runs ~3 ms slices)
   }
   yield;
 
@@ -361,6 +374,7 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
     for (const [c0, c1] of [[C0 - 0.02, C0], [C1, C1 + 0.02]]) {
       cb(A0 - 0.08, A0, r.y0, r.y1 + 0.08, c0, c1); cb(A1, A1 + 0.08, r.y0, r.y1 + 0.08, c0, c1); cb(A0 - 0.08, A1 + 0.08, r.y1, r.y1 + 0.08, c0, c1);
     }
+    yield;
   }
   yield;
 
@@ -399,6 +413,7 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
     };
     for (const sg of [-1, 1]) glassLeaf([8.88, Z(12.69 + sg * 1.155)], [1, 0], 1.2, FL, 2.68);
     glassLeaf([6.52, Z(13.27)], [1, 0], 0.8, FL, FL + 2.3); glassLeaf([6.52, Z(14.83)], [1, 0], 0.8, FL, FL + 2.3);
+    yield;
   }
   if (!dry) { // oak leaves of the open classroom doors (into the rooms)
     const oakLeaf = (h, dir) => {
@@ -426,6 +441,7 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
     const [c0, c1] = zr(9.72, 11.28);
     K.collide(rect(-5.13, c0, -2.05, c1), FL, 2.52, { noNav: true, noProxy: true });
     Vq(PL, [-5.13, Z(11.28)], [-2.05, Z(11.28)], FL, 2.52, [0, sz]);
+    yield;
   }
   yield;
 
@@ -461,13 +477,12 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
   };
   if (!dry) {
     board('z', -10.1, 1, 3.0, 7.6);
-    for (let z = -7.2; z <= 1.35 + 1e-6; z += 0.95) for (const x of [3.0, 3.8, 4.6, 6.0, 6.8, 7.6]) chair(x, z, 0);
+    for (let z = -7.2; z <= 1.35 + 1e-6; z += 0.95) { for (const x of [3.0, 3.8, 4.6, 6.0, 6.8, 7.6]) chair(x, z, 0); yield; }
     board('z', 10.1, -1, 3.0, 7.6);
-    for (let z = 7.9; z >= 3.15 - 1e-6; z -= 0.95) for (const x of [3.0, 3.8, 4.6, 6.0, 6.8, 7.6]) chair(x, z, Math.PI);
-    yield;
+    for (let z = 7.9; z >= 3.15 - 1e-6; z -= 0.95) { for (const x of [3.0, 3.8, 4.6, 6.0, 6.8, 7.6]) chair(x, z, Math.PI); yield; }
     for (const sz of [1, -1]) {
       board('x', -4.76, 1, sz > 0 ? 20.6 : -24.9, sz > 0 ? 24.9 : -20.6);
-      for (let x = -3.0; x <= 3.65 + 1e-6; x += 0.95) for (const z of [21.1, 21.9, 22.7, 23.9, 24.7]) chair(x, sz * z, Math.PI / 2);
+      for (let x = -3.0; x <= 3.65 + 1e-6; x += 0.95) { for (const z of [21.1, 21.9, 22.7, 23.9, 24.7]) chair(x, sz * z, Math.PI / 2); yield; }
     }
   }
   tdesk(5.3, -8.9, false); tdesk(5.3, 8.9, false); tdesk(-4.0, 22.7, true); tdesk(-4.0, -22.7, true);
@@ -504,6 +519,7 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
     const FX = { w: 0.16, mat: 'light', housingMat: 'steel' };
     const strip = (x, z, y, alongX = false) => K.fixtureStrip(alongX ? [x - 0.6, z] : [x, z - 0.6], alongX ? [x + 0.6, z] : [x, z + 0.6], y - 0.06, FX);
     for (let z = -12; z <= 12 + 1e-6; z += 3) { strip(0, z, CL); strip(0, z, CL2); }
+    yield;
     for (const sz of [1, -1]) {
       for (const x of [-6, -3, 3]) strip(x, sz * 14.73, CL, true);
       for (const x of [-2.4, 2.4]) strip(x, sz * 17.95, CL, true);
@@ -513,6 +529,7 @@ export function* recPlan(K, dry = false) { // world: a generator (yields between
     strip(2.85, 11.6, CL);
     for (const z of [-8.5, -5.5, -2.5, 0.5]) for (const x of [3.8, 6.8]) strip(x, z, CL);
     for (const z of [4.4, 7.4]) for (const x of [3.8, 6.8]) strip(x, z, CL);
+    yield;
     const P1 = { y: FL + 0.012, color: 0xfff0dc, intensity: 0.14 }, P2 = { ...P1, y: F2 + 0.012 };
     for (let z = -12; z <= 12 + 1e-6; z += 3) { K.lightPool(0, z, 1.8, P1); K.lightPool(0, z, 1.8, P2); }
     for (const sz of [1, -1]) {

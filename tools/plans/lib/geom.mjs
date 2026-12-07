@@ -364,3 +364,173 @@ export function components(G, pred) {
 
 export const round = (v, q = 0.05) => Math.round(Math.round(v / q) * q * 1000) / 1000;
 export const r2 = (v) => Math.round(v * 100) / 100;
+
+/** Douglas-Peucker on an open polyline (endpoints kept) */
+export function simplify(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop();
+    let best = -1,
+      dm = eps;
+    for (let k = a + 1; k < b; k++) {
+      const d = segDist(pts[k][0], pts[k][1], pts[a][0], pts[a][1], pts[b][0], pts[b][1]);
+      if (d > dm) {
+        dm = d;
+        best = k;
+      }
+    }
+    if (best >= 0) {
+      keep[best] = 1;
+      st.push([a, best], [best, b]);
+    }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+
+/**
+ * Visible outline of the wall cells: the cell sides between a wall cell and a space cell, chained into polylines with
+ * the wall on the LEFT of travel (local [x, z]: left of direction u is [-u[1], u[0]], the face normal into the space is
+ * [u[1], -u[0]]) and simplified (Douglas-Peucker, eps m). Raster stair-steps on diagonal walls collapse into one
+ * straight face. Closed loops repeat their first point at the end; open chains end where a wall meets a non-space cell
+ * (the exterior skin band). Metres, rounded to 0.01.
+ */
+export function wallOutlines(G, isWall, isSpace, eps = 0.09) {
+  const key = (i, j) => j * (G.nx + 1) + i;
+  const out = new Map(); // start vertex -> [end vertex ...]
+  const indeg = new Map();
+  const add = (a, b) => {
+    const ka = key(...a);
+    if (!out.has(ka)) out.set(ka, []);
+    out.get(ka).push(b);
+    const kb = key(...b);
+    indeg.set(kb, (indeg.get(kb) || 0) + 1);
+  };
+  let n = 0;
+  for (let j = 0; j < G.ny; j++)
+    for (let i = 0; i < G.nx; i++) {
+      if (!isWall(i, j)) continue;
+      if (G.ok(i + 1, j) && isSpace(i + 1, j)) {
+        add([i + 1, j], [i + 1, j + 1]);
+        n++;
+      }
+      if (G.ok(i - 1, j) && isSpace(i - 1, j)) {
+        add([i, j + 1], [i, j]);
+        n++;
+      }
+      if (G.ok(i, j + 1) && isSpace(i, j + 1)) {
+        add([i + 1, j + 1], [i, j + 1]);
+        n++;
+      }
+      if (G.ok(i, j - 1) && isSpace(i, j - 1)) {
+        add([i, j], [i + 1, j]);
+        n++;
+      }
+    }
+  const take = (k) => {
+    const l = out.get(k);
+    if (!l?.length) return null;
+    return l.pop();
+  };
+  const P = (v) => [
+    Math.round((G.x0 + v[0] * G.res) * 100) / 100,
+    Math.round((G.y0 + v[1] * G.res) * 100) / 100,
+  ];
+  const walk = (start) => {
+    const chain = [start];
+    let v = start;
+    for (;;) {
+      const w = take(key(...v));
+      if (!w) break;
+      chain.push(w);
+      v = w;
+      if (w[0] === start[0] && w[1] === start[1] && !out.get(key(...w))?.length) break;
+    }
+    return chain;
+  };
+  const lines = [];
+  // open chains first (start where more sides leave a vertex than arrive), then the closed loops
+  for (const [k, l] of out) {
+    const d = l.length - (indeg.get(k) || 0);
+    for (let c = 0; c < d; c++) {
+      const i = k % (G.nx + 1),
+        j = (k / (G.nx + 1)) | 0;
+      const ch = walk([i, j]);
+      if (ch.length > 1) lines.push(ch);
+    }
+  }
+  for (const [k, l] of out)
+    while (l.length) {
+      const i = k % (G.nx + 1),
+        j = (k / (G.nx + 1)) | 0;
+      const ch = walk([i, j]);
+      if (ch.length > 1) lines.push(ch);
+    }
+  // corners only (direction changes); a corner next to a straight run of LONG+ cells is an anchor: Douglas-Peucker works
+  // between anchors, so real walls keep their exact corners and only the short raster steps of slanted walls collapse
+  const corners = (ch) => {
+    const c = [ch[0]];
+    for (let k = 1; k + 1 < ch.length; k++) {
+      const d0 = [ch[k][0] - ch[k - 1][0], ch[k][1] - ch[k - 1][1]],
+        d1 = [ch[k + 1][0] - ch[k][0], ch[k + 1][1] - ch[k][1]];
+      if (d0[0] !== d1[0] || d0[1] !== d1[1]) c.push(ch[k]);
+    }
+    c.push(ch[ch.length - 1]);
+    return c;
+  };
+  const LONG = 6;
+  const run = (a, b) => Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+  const res = [];
+  for (const raw of lines) {
+    const closed =
+      raw.length > 2 &&
+      raw[0][0] === raw[raw.length - 1][0] &&
+      raw[0][1] === raw[raw.length - 1][1];
+    let ch = corners(raw);
+    const n = ch.length;
+    const anchor = ch.map(
+      (v, k) =>
+        (!closed && (k === 0 || k === n - 1)) ||
+        (k > 0 && run(ch[k - 1], v) >= LONG) ||
+        (k + 1 < n && run(v, ch[k + 1]) >= LONG) ||
+        (closed &&
+          (k === 0 || k === n - 1) &&
+          (run(ch[0], ch[1]) >= LONG || run(ch[n - 2], ch[n - 1]) >= LONG)),
+    );
+    if (closed && anchor.some(Boolean) && !anchor[0]) {
+      // rotate the loop to start on an anchor
+      const f = anchor.indexOf(true);
+      ch = [...ch.slice(f, n - 1), ...ch.slice(0, f + 1)];
+      anchor.splice(0, n, ...ch.map((_, k) => k === 0 || k === n - 1 || anchor[(k + f) % (n - 1)]));
+    }
+    const pts = ch.map(P);
+    let s;
+    if (anchor.some(Boolean) && (anchor[0] || !closed)) {
+      s = [pts[0]];
+      let a = 0;
+      for (let k = 1; k < n; k++)
+        if (anchor[k] || k === n - 1) {
+          s.push(...simplify(pts.slice(a, k + 1), eps).slice(1));
+          a = k;
+        }
+      if (closed && s.length < 4) continue;
+    } else if (closed) {
+      // split at the vertex farthest from the first, simplify both halves
+      let f = 0,
+        dm = -1;
+      for (let k = 1; k < pts.length - 1; k++) {
+        const d = (pts[k][0] - pts[0][0]) ** 2 + (pts[k][1] - pts[0][1]) ** 2;
+        if (d > dm) {
+          dm = d;
+          f = k;
+        }
+      }
+      s = [...simplify(pts.slice(0, f + 1), eps).slice(0, -1), ...simplify(pts.slice(f), eps)];
+      if (s.length < 4) continue; // a speck: three points or fewer around a loop
+    } else s = simplify(pts, eps);
+    res.push(s);
+  }
+  return { lines: res, sides: n };
+}

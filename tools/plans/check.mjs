@@ -8,7 +8,7 @@
 //     passage; from the ground landing up every flight of the stair core to every landing (V-INT-013)
 //   - flood fill at the capsule's radius from the entrances over the ground floor: the share of plan rooms reached
 // Usage: node tools/plans/check.mjs [id,id,...] [-v]  (default: every layout)      exit 1 on a failure
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadShim } from './lib/shim.mjs';
@@ -330,7 +330,7 @@ for (const id of IDS) {
     walk(pos, vel, [...ap.slice(1), a]);
     if (VERBOSE)
       console.log(
-        `    entrance ${i + 1}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
+        `    entrance ${i + 1} at ${f2(a[0])},${f2(a[1])}: terrain ${f2(T.heightAt(o[0], o[1]))} at 4 m out, ${f2(T.heightAt(a[0], a[1]))} at the door; floor ${f2(FY)}; at the door feet ${f2(pos.y)} (${f2(Math.hypot(pos.x - a[0], pos.z - a[1]))} m off)`,
       );
     const res = walk(pos, vel, [b]);
     const got =

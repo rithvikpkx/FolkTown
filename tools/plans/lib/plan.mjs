@@ -239,6 +239,8 @@ export function roomType(r) {
   )
     return 'storage';
   if (/kitchen|kitchenette|break/.test(n)) return 'kitchen';
+  // FICM 910/920 sleep-study rooms (residence-hall "Resident Room"s), and 950 apartments
+  if (/^9[125]\d$/.test(u) || /resident room|bedroom|dorm room|sleep/.test(n)) return 'dorm';
   if (/conference|meeting|seminar/.test(n) || u === '350' || u === '680') return 'meeting';
   if (/lecture|auditorium/.test(n)) return 'lecture';
   if (/^1\d\d$/.test(u) || /classroom|class room/.test(n)) return 'classroom';

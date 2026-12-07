@@ -6,6 +6,8 @@
 import data from './data/alt-dorms-north.json';
 import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
 import { hall, rectRing } from './lib/alt-dorms-north-hall.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/owen.json';
 
 export const ID = 'owen';
 const VIEW = { x: -560, z: -470 };
@@ -87,5 +89,8 @@ export async function build(G = {}) {
     for (const off of [5.6, 4.8, 4.0]) { const p = L.f.P(L.c + sd * off, 0, L.out - 0.6); if (!H.inVol(p[0], p[2], 2.0)) { trees.push([p[0], p[2], 'spruce', 0.62]); break; } }
   }
 
-  return { ...H.finish({ trees, view: VIEW, replaces: [], clear: [rectRing(-588.5, -612, -537.5, -583.6)] }), noGrass };
+  // room-kit ground floor from the plan (auto mode): the two north lobby doors open (the stair-bay
+  // doors stay shut: their landings are reached by side flights); the hall's drawn steps keep their own boxes
+  const h = { ...H.finish({ trees, view: VIEW, replaces: [], clear: [rectRing(-588.5, -612, -537.5, -583.6)] }), noGrass };
+  return roomkit(null, LAYOUT, { baseY: H.baseY }).finish(h, { auto: true, stoops: false });
 }

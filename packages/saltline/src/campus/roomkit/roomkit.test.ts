@@ -22,6 +22,7 @@ const TYPES = new Set([
   'service',
   'storage',
   'kitchen',
+  'dorm',
   'meeting',
   'lecture',
   'classroom',

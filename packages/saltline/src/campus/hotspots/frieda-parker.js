@@ -13,6 +13,8 @@
 import { std } from './lib/common.js';
 import { farTex, pbr } from './lib/g5-farwest-kit.js';
 import { glassT, hallKit, panelTex, pgGlass, signTex } from './lib/alt-fields-corec-halls.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/frieda-parker.json';
 
 const G1 = 4.7, ST = 3.1, FLs = [4.7, 7.8, 10.9, 14.0, 17.1], ROOF = 20.2, TOP = 20.9, TT = 23.3; // m: photos (6 levels, tall shop floor)
 const FASC = [4.0, 4.7]; // m: plenary photo: white precast fascia over the shopfronts
@@ -30,6 +32,8 @@ const SOL_N = [[-457.6, -115.1], [-448.9, -115.0], [-444.3, -113.9], [-442.4, -1
   [-462.7, -148.9], [-462.7, -133.0], [-503.2, -133.1], [-503.1, -113.2], [-492.7, -113.1], [-492.7, -115.2]];
 const SB = [1 / 1.9, 1 / 0.95];
 const C = [-470, -112];
+// ground-floor storefronts look into the room-kit interior: no fake room box behind the glass (furn 'none' keeps the rng draws)
+const GI = { floor: false, ceilQ: false, back: false, ends: [false, false], furn: 'none' };
 
 export async function build(G, zone) {
   const K = hallKit('frieda-parker', {
@@ -52,7 +56,7 @@ export async function build(G, zone) {
   const F_PW = fid(-463.2, -99.95), F_PN = fid(-460.4, -105.55), F_BW = fid(-457.6, -110.35), F_WS = fid(-475.15, -115.15), F_WS2 = fid(-497.9, -113.15);
   const F_WW = fid(-503.15, -123.15), F_WN = fid(-482.95, -133.05), F_NW = fid(-462.7, -140.95), F_NW2 = fid(-464.7, -154.2), F_N = fid(-455, -159.4);
   const win = { reveal: B.precast, frame: B.white, fw: 0.06, fd: 0.05, dep: 0.2, sill: { h: 0.12, o: 0.07, ext: 0.08 }, lintel: null, blinds: 0.55 };
-  const storeO = { dep: 0.35, bay: 1.6, rows: [3.0], mw: 0.07, md: 0.1, frame: B.white, kick: 0.25, ceil: FASC[0] - 0.05, dI: 6 };
+  const storeO = { dep: 0.35, bay: 1.6, rows: [3.0], mw: 0.07, md: 0.1, frame: B.white, kick: 0.25, ceil: FASC[0] - 0.05, dI: 6, ...GI };
   const layout = (s0, s1, pitch) => { const n = Math.max(1, Math.floor((s1 - s0) / pitch + 0.01)), st = (s0 + s1) / 2 - ((n - 1) * pitch) / 2; return Array.from({ length: n }, (_, i) => st + i * pitch); };
   const farQ = (f, buf = F.farW, y0 = 0, y1 = TOP) => K.quad(buf, f, 0, y0, f.L, y1, 0, 1 / 3.3, 1 / ST);
 
@@ -102,7 +106,7 @@ export async function build(G, zone) {
   const curtain = (f, s0, s1, lv, p, o = {}) => {
     const n = Math.max(1, Math.round((s1 - s0) / p)), xs = Array.from({ length: n + 1 }, (_, i) => s0 + ((s1 - s0) * i) / n);
     const sv = B.glassT; B.glassT = B.blueG;
-    try { for (let k = 0; k + 1 < lv.length; k++) { const a = lv[k], b = lv[k + 1]; K.store(o.face ?? f, s0, s1, a + 0.05, b - 0.12, { dep: o.dep ?? 0.15, dI: o.dI ?? 5, frame: B.white, xs, rows: o.rows ? [a + o.rows] : [], kick: 0.08, tex: o.tex ?? 'lounge', furn: k === 0, reveal: false, ends: o.ends ?? [true, true], ceil: b - 0.12, mw: 0.08, md: 0.12 }); } } finally { B.glassT = sv; }
+    try { for (let k = 0; k + 1 < lv.length; k++) { const a = lv[k], b = lv[k + 1]; K.store(o.face ?? f, s0, s1, a + 0.05, b - 0.12, { dep: o.dep ?? 0.15, dI: o.dI ?? 5, frame: B.white, xs, rows: o.rows ? [a + o.rows] : [], kick: 0.08, tex: o.tex ?? 'lounge', furn: k === 0, reveal: false, ends: o.ends ?? [true, true], ceil: b - 0.12, mw: 0.08, md: 0.12, ...(a < 1 ? GI : {}) }); } } finally { B.glassT = sv; }
     for (const y of lv) K.blk(B.white, o.face ?? f, s0, y - 0.14, s1, y + 0.06, -(o.dep ?? 0.15) - 0.05, 0.08); // white floor transoms
   };
 
@@ -192,5 +196,6 @@ export async function build(G, zone) {
     [-441.6, -96, 'pear', 0.42], [-441.6, -131, 'pear', 0.42], [-441.6, -146, 'linden', 0.45], [-441.6, -70, 'linden', 0.45], [-468, -138, 'maple', 0.55]];
   const out = K.finishH({ solids: [SOL_S, SOL_N, ...[[-451.2, -107.6], [-449.9, -113.3], [-456.9, -107.6], [-456.9, -113.3]].map(([x, z]) => [[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]])], centre: C, trees, stats: {} });
   out.view = { x: -420, z: -112, yaw: Math.atan2(-(-446 + 420), -(-118 + 112)) };
-  return out;
+  // room-kit ground floor from the plan (auto mode): the tower entrance and the two breezeway lobbies open
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish(out, { auto: true, stoops: false });
 }

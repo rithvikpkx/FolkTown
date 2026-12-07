@@ -6,6 +6,8 @@
 import data from './data/alt-dorms-north.json';
 import { walkNoGrass } from './lib/alt-academic-core-nograss.js';
 import { hall, rectRing, TW_PAD } from './lib/alt-dorms-north-hall.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/tarkington.json';
 
 export const ID = 'tarkington';
 const VIEW = { x: -563, z: -455 };
@@ -78,5 +80,8 @@ export async function build(G = {}) {
   }
   for (const L of SITE.lobbyFeet) for (const sd of [-5.6, 5.6]) { const p = L.f.P(L.c + sd, 0, L.out - 0.6); trees.push([p[0], p[2], 'spruce', 0.62]); }
 
-  return { ...H.finish({ trees, view: VIEW, clear: [LOT] }), noGrass };
+  // room-kit ground floor from the plan (auto mode): the two south lobby doors open (the stair-bay doors stay shut: their
+  // landings are reached by side flights); the hall's drawn steps keep their own boxes
+  const h = { ...H.finish({ trees, view: VIEW, clear: [LOT] }), noGrass };
+  return roomkit(null, LAYOUT, { baseY: H.baseY }).finish(h, { auto: true, stoops: false });
 }

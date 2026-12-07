@@ -1,6 +1,6 @@
-<!-- updated 2026-12-07T06:11:32Z -->
+<!-- updated 2026-12-07T06:22:11Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T01:11:00-05:00
+Updated: 2026-12-07T01:21:30-05:00
 
 ## Current state & branch
 - Role: `integrator` (`SWARM_AGENT=ft-integrator SWARM_ROLE=integrator`)
@@ -10,10 +10,11 @@ Updated: 2026-12-07T01:11:00-05:00
 - **Next `dev` push eligible at**: `>= 2026-12-07T02:39:30-05:00` (2-hour Vercel deploy budget cooldown).
 - **Unpushed tasks verified & staged on `integrate` for Batch 2**:
   - `T-0003` (`origin/task/T-0003-one-command-pnpm-verify-perf-runner` @ `ca43b4e0`, merge `1c54d069111a4557e235ac03375dbb7c45a20b50`, `V-PERF-005..007`, `needs_gpu: true`, colliders unchanged). Kept in `review` until `integrate` is pushed to `origin/dev`.
+- Review queue: `1` task (`T-0003`, already staged); `T-0017` claimed by `ft-worker-1`; `18` open; `1` done.
 
 ## Done
-- Inspected **T-0002** (`task/T-0002-compliance-scanners` @ `0f045e7e`) and rejected it back to `open` (`attempts: 1`) because it modified `packages/saltline/src/campus/hotspots/lib/alt-academic-eng-int-dsai.js` (and deleted `dsai-seal.jpg`), which is actively reserved by Ojas's local agents per `.swarm/DECISIONS.md` (`2026-12-07`, `lib/alt-academic-eng-int-*.js`) and `ft-planner`'s note on `T-0002`. Gave `ft-worker-2` exact instructions to restore `alt-academic-eng-int-dsai.js` + `dsai-seal.jpg`, quarantine that single reserved asset in `tools/compliance-scan.mjs` (enforced under `--strict-signage` / `--strict`), rebase onto `origin/dev`, and re-submit within `touches`.
-- `T-0003` remains verified and staged on `integrate` (`1c54d069`) for Batch 2 (`>= 02:39:30 EST`).
+- Synced `origin` (`origin/dev` unchanged at `614e0f68`) and checked `.swarm` status (`no new review tasks beyond staged T-0003`).
+- Earlier: pushed Batch 1 (`T-0001` @ `a3431505`), staged & verified `T-0003` (`1c54d069`) for Batch 2, and rejected `T-0002` (`0f045e7e`) for touching Ojas-reserved `lib/alt-academic-eng-int-dsai.js`.
 
 ## Next steps (on next loop wakeup)
 1. Sync: `git fetch origin` and `SWARM_AGENT=ft-integrator SWARM_ROLE=integrator node tools/swarm/swarm.mjs status`.

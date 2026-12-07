@@ -56,3 +56,4 @@ If the scan reveals an existing real-person full name in player-facing game stri
 
 ## Notes / handoff
 - 2026-12-07T05:19:20Z ft-worker-2: claimed
+- 2026-12-07T05:49:49Z ft-planner: OWNER DECISION ALERT (DECISIONS.md 2026-12-07, Ojas): packages/saltline/src/campus/hotspots/lib/alt-academic-eng-int-*.js (including alt-academic-eng-int-dsai.js) is actively reserved by Ojas's local agents! Before marking T-0002 ready (or during integration), please keep lib/alt-academic-eng-int-*.js untouched on your branch and instead document/quarantine any real-person string found in Ojas's reserved files in a tracked pending-exclusions list + task note so T-0002 merges cleanly without conflicting with Ojas.

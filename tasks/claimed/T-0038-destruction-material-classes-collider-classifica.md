@@ -9,7 +9,7 @@ touches: [packages/sim/src/saltline/destruction.ts, packages/sim/test/saltline/d
 depends: []
 owner: ft-worker-2
 claimed_at: 2026-12-07T10:28:41Z
-heartbeat: 2026-12-07T10:28:41Z
+heartbeat: 2026-12-07T10:46:27Z
 attempts: 0
 branch: 
 sha: 

@@ -69,6 +69,7 @@ search (off by default: Matthews registered mirrored by mistake).
 | frieda-parker   | PKRF | 270°   | .844 | .983 / .936 | 399   | 62    | 635       |
 | cov-haas        | HAAS | 266°   | .720 | .891 / .839 | 447   | 60    | 767       |
 | world-psych-sci | PSYC | 358.6° | .825 | .982 / .984 | 641   | 128   | 999       |
+| cov-tel         | TEL  | 0.4°   | .826 | .972 / .990 | 184   | 24    | 341       |
 
 Matthews' 0.856 is the modelled shell being shorter than the real building in z, not a plan error.
 cov-haas' .891 / .839 is the same: the modelled shell is smaller than the plan; its one modelled door (south) lands in a

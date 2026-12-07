@@ -136,16 +136,22 @@ function terrCanvas() {
     '90,86,82',
     '220,206,178',
   ];
-  // batched: one path (one fill) per colour x opacity bucket, so the 9000 chips paint in a few ms (warm-item budget)
+  // batched: one path (one fill) per colour x opacity bucket; the small chips are rects and only the big ones (1 in 10) are
+  // ellipses, so the canvas paints within the warm-item budget
   for (let b = 0; b < cols.length * 3; b++) {
     g.fillStyle = `rgba(${cols[b % cols.length]},${(0.45 + 0.2 * Math.floor(b / cols.length)).toFixed(2)})`;
     g.beginPath();
-    for (let k = 0; k < 500; k++) {
-      const s = 1 + r() * (r() < 0.1 ? 6 : 3),
-        x = r() * N,
+    for (let k = 0; k < 420; k++) {
+      const x = r() * N,
         y = r() * N;
-      g.moveTo(x + s, y);
-      g.ellipse(x, y, s, s * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2);
+      if (r() < 0.1) {
+        const s = 2.5 + r() * 4.5;
+        g.moveTo(x + s, y);
+        g.ellipse(x, y, s, s * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2);
+      } else {
+        const s = 1 + r() * 3;
+        g.rect(x, y, s, s * (0.5 + r() * 0.5));
+      }
     }
     g.fill();
   }

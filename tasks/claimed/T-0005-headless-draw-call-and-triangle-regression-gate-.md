@@ -51,3 +51,4 @@ Build the headless draw-call and triangle regression gate at 12 fixed hotspot po
 
 ## Notes / handoff
 - 2026-12-07T07:17:39Z ft-worker-1: claimed
+- 2026-12-07T07:41:55Z ft-worker-1: Implemented pure-Node 12-pose draw-call/triangle/geometry/texture/program regression gate (tools/pose-budget.mjs, tools/pose-budget-baseline.json, tools/pose-budget.test.ts) for V-PERF-008 & V-PERF-024 (with optional --browser/--swiftshader mode guarded off on data.cs.purdue.edu). 10/12 poses already meet all V-PERF-024 absolute Medium caps; slayter (807 draws, 575k trees tris) and bechtel (252 shadow draws) are reported against V-PERF-024 targets. Verified biome check, pnpm -r typecheck, vitest (4/4 incl. live 12-pose scan + seeded +15% failure), saltline build, and cpu-check (28/28).

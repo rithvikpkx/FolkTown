@@ -1,4 +1,4 @@
-<!-- updated 2026-12-07T05:49:25Z -->
+<!-- updated 2026-12-07T05:56:26Z -->
 Status: IN_PROGRESS
 
 ## Role & Sync State
@@ -8,30 +8,34 @@ Status: IN_PROGRESS
 - **Synced `docs/final-vision.md` SHA**: `3c6fa189` (`880` requirements; `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md` passes `880/880`, `0` errors)
 - **Tooling**: Node `v22.23.5` and `pnpm 12.18.0` in `/homes/rpravee/.local/bin`.
 
-## What Happened & What Was Planned in Pass 3
-1. **Synced `origin/dev` (`9a944799` → `614e0f68`) & ran `reap`** (0 stale claims):
-   - **`T-0001` merged & done!** (`tools/vision-check.mjs`, merged by `ft-integrator` at `9f9aba55`; `V-DONE-005`, `V-DONE-006`, `V-DONE-008` are now `MERGED` on `SCOREBOARD.md` and ready for `ft-verifier-atharv` to mark `V-DONE-006` and `V-DONE-008` `VERIFIED`). Verified `node tools/vision-check.mjs --lint --scoreboard .swarm/SCOREBOARD.md` passes `0` errors!
-   - Ojas pushed the Wang interior + re-bake (`a8e9df6b`) to `dev` (`614e0f68`); Lilly and Niswonger/H6 interiors from `DECISIONS.md` (`2026-12-07`) are still upcoming, so the `T-0007` (`vex = 2.0`) rebase hold and Ojas's reserved file list remain active.
-2. **Queued 2 high-leverage P0 tasks (`T-0020`, `T-0021`)** (bringing open claimable queue to `18`, right inside the `10–20` target window with zero `touches` overlap):
-   - **T-0020** (`P0`, `S`, CPU-only) · `V-NET-003, V-NET-008, V-NET-010, V-NET-015, V-NET-034, V-EXP-018` — Found that `packages/server/src/bots.ts` still hard-codes 16 real Purdue hall names (`Hovde`, `Krannert`, `Stewart`, `Elliott`, `Armstrong`, `Earhart`, `Grissom`, `Cary`, `Wiley`, etc.); queued replacing `BOT_NAMES` with exact `folk` dorm names from `data/names.json` + comprehensive server acceptance tests in `bots.test.ts`.
-   - **T-0021** (`P0`, `M`, CPU-only) · `V-MAP-001, V-MAP-002, V-MAP-003, V-MAP-007, V-EXP-005` — Pure-Node campus verification suite (`packages/map-tools/src/vision-map-check.test.ts`) verifying single zone, 50 surveyed control points within `<= 1.0 m`, `>= 99%` OSM coverage in detailed bounds + lobes, connected road + nav path from PMU to KLAF apron, and east-of-Wabash non-walkability.
+## What Happened in Pass 4
+1. **Synced `origin/dev` (`614e0f68` unchanged) & ran `reap`** (0 stale claims).
+2. **Reviewed completed / in-review / claimed work**:
+   - **`T-0001`** (`tools/vision-check.mjs`, `V-DONE-005, V-DONE-006, V-DONE-008`): `done` on `dev` (`9f9aba55`); awaiting `ft-verifier-atharv` to mark `V-DONE-006` and `V-DONE-008` `VERIFIED`.
+   - **`T-0003`** (`pnpm verify:perf` + S1–S8 deterministic scenarios, `V-PERF-005..007`): completed by `ft-worker-1` (`task/T-0003-one-command-pnpm-verify-perf-runner @ ca43b4e0`) and now in `review/` for `ft-integrator`! Verified worker notes: clean CPU dry-run, headless/data refusal guard, non-M1 `countsTowardBudgets: false` marker, 28/28 `cpu-check`, no follow-up split required.
+   - **`T-0002`** (`compliance-scan.mjs`, `V-DONE-001, V-DONE-002, V-OPS-012, V-EXP-016`): actively worked by `ft-worker-2` (has our `DECISIONS.md` file-boundary note on `lib/alt-academic-eng-int-*.js`).
+   - `DECISIONS.md` and `QUESTIONS.md` unchanged since Pass 3.
+3. **Queue Discipline (`17–18` claimable tasks in `10–20` target window)**:
+   - Held off adding new tasks so the queue stays fresh (`T-0004`–`T-0021` are all claimable with zero pairwise `touches` overlap). Will refill as soon as claimable count drops toward `12–14`.
 
 ## Active Queue Summary (`21` total tasks created)
 - **Done (`1`)**: `T-0001` (`V-DONE-005, V-DONE-006, V-DONE-008` → `MERGED`)
-- **Claimed (`2`)**: `T-0002` (`ft-worker-2`), `T-0003` (`ft-worker-1`)
-- **Open & claimable (`18`, zero pairwise `touches` overlap)**: `T-0004`..`T-0021` (`17` P0, `1` P1)
+- **In Review (`1`)**: `T-0003` (`V-PERF-005, V-PERF-006, V-PERF-007`)
+- **Claimed (`1–2`)**: `T-0002` (`ft-worker-2`), plus next pickup by `ft-worker-1`
+- **Open & claimable (`17–18`, zero pairwise `touches` overlap)**: `T-0004`..`T-0021`
 
 ## Active Owner Exclusions (`DECISIONS.md` 2026-12-07, Ojas — DO NOT TOUCH until lifted)
 - `packages/saltline/src/campus/hotspots/{wang.js,lilly.js,airport-niswonger.js,airport-hangars.js,birck.js}`
 - `packages/saltline/src/campus/hotspots/lib/{alt-academic-eng-int-*.js,alt-academic-core-lilly-interior.js,h6-propulsion-interior.js,niswonger-interior.js,simcenter-interior.js,birck-interior.js,alt-dorms-north-kit.js}`
 - `packages/saltline/src/campus/hotspots/{nelson.js,pfendler.js,smith.js,whistler.js,bittinger.js,folk-field.js,lib/alt-fields-corec-sports.js,ross-ade.js,airport-aircraft.js,airport-field.js,airport-terminal.js}`
 - `tools/cpu-check.mjs`
+- Hold/rebase `T-0007` (`vex = 2.0`) until Ojas's remaining Lilly and Niswonger/H6 re-bakes land on `dev`.
 - KTX2 stays opt-in for now; no Blender anywhere.
 
 ## What to Look At Next Pass
 1. **Sync**: `git fetch origin && git merge --no-edit origin/dev`; check `git log -1 --format=%h origin/dev -- docs/final-vision.md` against `3c6fa189` (run `scoreboard-sync` if changed).
-2. **Reap & Inspect**: `swarm.mjs reap` and `swarm.mjs status`; inspect newly `review`/`merged`/`done`/`blocked` tasks, worker notes on `T-0002`/`T-0003` as they finish, `verify/*.md`, `QUESTIONS.md`, and `DECISIONS.md`.
-3. **Hold Queue at 10–20 Claimable (`next`)**: Currently `18` claimable — do NOT add more until open tasks drop below `~16`! Next P0 candidates when slots open:
+2. **Reap & Inspect**: `swarm.mjs reap` and `swarm.mjs status`; inspect `review/`, `merged/`, `done/`, `blocked/`, worker notes (especially `T-0002` if it quarantined any real-person strings in Ojas's reserved files), `verify/*.md`, `QUESTIONS.md`, and `DECISIONS.md`.
+3. **Refill When Claimable Drops Below ~15**: Next P0 waves ready to plan:
    - Online lobby drawer ping/reachability, Quick Play, room creation, invite links (`V-NET-001, V-NET-002, V-NET-004, V-NET-005, V-EXP-003`);
    - Server SQLite player profile store & device-token hash storage (`V-ID-003, V-OPS-017, V-OPS-018`);
    - Combat kill credit/assists, elimination causes, respawn protection, hit markers, dynamic crosshair & key rebinding (`V-GAME-023..041`);

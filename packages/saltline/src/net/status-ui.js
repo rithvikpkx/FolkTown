@@ -28,8 +28,85 @@ export function durationText(ms) {
   return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 
+/** Allowed action button labels on a close-code card (V-NET-041). */
+export const ALLOWED_CARD_ACTIONS = Object.freeze([
+  'Quick Play',
+  'Rejoin',
+  'Try again',
+  'Reload',
+  'Back to title',
+]);
+
+/** Minimum interval between automatic or card-triggered page reloads, ms (at most once a minute, V-NET-041). */
+export const RELOAD_GUARD_MS = 60_000;
+
 /**
- * The line under the card's headline, by close code; the headline is closeInfo()'s message.
+ * Creates a rate-limiter allowing at most one reload per `windowMs` (default 60,000 ms).
+ * @param {{ windowMs?: number, now?: () => number }} [options]
+ */
+export function createReloadGuard(options = {}) {
+  const windowMs = options.windowMs ?? RELOAD_GUARD_MS;
+  const now = options.now ?? (() => Date.now());
+  let lastReloadAt = -Infinity;
+  return {
+    canReload() {
+      return now() - lastReloadAt >= windowMs;
+    },
+    tryReload(reloadFn = () => location.reload()) {
+      const t = now();
+      if (t - lastReloadAt < windowMs) return false;
+      lastReloadAt = t;
+      reloadFn();
+      return true;
+    },
+    reset() {
+      lastReloadAt = -Infinity;
+    },
+  };
+}
+
+const defaultReloadGuard = createReloadGuard();
+
+/** Resets the module-level reload guard (for tests). */
+export function resetReloadGuard() {
+  defaultReloadGuard.reset();
+}
+
+/** One-sentence fallback reason for unknown or future close codes. */
+const DEFAULT_CLOSE_DETAIL = 'The connection to the game server closed unexpectedly.';
+
+/**
+ * Single-sentence plain-language reason per close code (V-NET-041).
+ * @type {ReadonlyMap<number, string>}
+ */
+const CARD_REASON = new Map([
+  [CloseCode.NORMAL, 'The server ended the session.'],
+  [CloseCode.PROTOCOL_ERROR, 'The server closed the connection after an invalid message.'],
+  [CloseCode.MESSAGE_TOO_BIG, 'The server closed the connection after an oversized message.'],
+  [CloseCode.INTERNAL_ERROR, 'The room hit an unexpected server error, so try joining again.'],
+  [CloseCode.SERVER_RESTART, 'The game server is restarting and will be back in a moment.'],
+  [CloseCode.BAD_HELLO, 'The server refused the join request, so check your name and try again.'],
+  [CloseCode.TAKEOVER, 'Your seat is now playing in another tab or window.'],
+  [CloseCode.VERSION_MISMATCH, 'Reload the page to load the newest game version.'],
+  [CloseCode.WORLD_MISMATCH, 'Reload the page to load the updated campus map.'],
+  [
+    CloseCode.ROOM_FULL,
+    `All ${MAX_PLAYERS} seats in that room are taken, so use Quick Play to find space.`,
+  ],
+  [
+    CloseCode.ROOM_NOT_FOUND,
+    'That room has closed or could not be found, so use Quick Play to join another.',
+  ],
+  [CloseCode.AWAY_TOO_LONG, `Your seat sent nothing for ${durationText(AWAY_TIMEOUT_MS)}.`],
+  [
+    CloseCode.RATE_LIMIT,
+    'The server closed the connection because too many messages arrived at once.',
+  ],
+  [CloseCode.SERVER_FULL, 'The game server is at full capacity, so try again in a moment.'],
+]);
+
+/**
+ * The line under `showClosed()`'s modal headline, preserving multi-sentence guidance where existing UI screens use it.
  * @type {ReadonlyMap<number, string>}
  */
 const DETAIL = new Map([
@@ -44,6 +121,50 @@ const DETAIL = new Map([
   [CloseCode.RATE_LIMIT, 'The server closed the connection.'],
   [CloseCode.SERVER_FULL, 'The server is at capacity. Try again in a moment.'],
 ]);
+
+/**
+ * Maps any WebSocket close code (every `CloseCode` in `@folktown/shared/net` plus unknown/future codes)
+ * to its user-facing card specification (`title`, one-sentence `reason`, and 1–3 allowed `actions`,
+ * with `Reload` gated to at most once per minute via `reloadGuard`).
+ *
+ * @param {number} code
+ * @param {{ reloadGuard?: { canReload: () => boolean } }} [options]
+ * @returns {{ code: number, name: string, title: string, reason: string, actions: string[], primary: string }}
+ */
+export function closeCardFor(code, options = {}) {
+  const numeric = Number.isInteger(code) ? code : 0;
+  const info = closeInfo(numeric);
+  const title = info.message || 'Connection lost';
+  const reason = CARD_REASON.get(numeric) ?? DEFAULT_CLOSE_DETAIL;
+  const guard = options.reloadGuard ?? defaultReloadGuard;
+
+  /** @type {string[]} */
+  let actions;
+  if (info.action === 'quick-play') {
+    actions = ['Quick Play', 'Back to title'];
+  } else if (info.action === 'reload') {
+    actions = guard.canReload() ? ['Reload', 'Back to title'] : ['Back to title'];
+  } else if (numeric === CloseCode.AWAY_TOO_LONG) {
+    actions = ['Rejoin', 'Back to title'];
+  } else if (
+    numeric === CloseCode.SERVER_FULL ||
+    numeric === CloseCode.BAD_HELLO ||
+    info.action === 'reconnect'
+  ) {
+    actions = ['Try again', 'Back to title'];
+  } else {
+    actions = ['Back to title'];
+  }
+
+  return {
+    code: numeric,
+    name: info.name,
+    title,
+    reason,
+    actions,
+    primary: actions[0],
+  };
+}
 
 /** The card's retry button, for the close codes that have one. */
 const RETRY_LABEL = new Map([
@@ -344,7 +465,7 @@ export function showClosed(code, actions) {
     const retry = RETRY_LABEL.get(code) ?? '';
     showCard({
       title: info.message,
-      note: DETAIL.get(code) ?? '',
+      note: DETAIL.get(code) ?? CARD_REASON.get(code) ?? DEFAULT_CLOSE_DETAIL,
       primary: quick ? 'quick' : retry ? 'retry' : 'back',
       quick,
       retry,
@@ -359,15 +480,53 @@ export function showClosed(code, actions) {
  * itself (it reloaded for one a moment ago): Reload and Back to title.
  * @param {number} code WebSocket close code
  */
-export function showReloadNeeded(code) {
+export function showReloadNeeded(code, options = {}) {
+  const guard = options.reloadGuard ?? defaultReloadGuard;
+  const canReload = options.enforceGuard ? guard.canReload() : true;
   showCard({
     title: closeInfo(code).message,
     note: RELOAD_NOTE,
-    primary: 'retry',
+    primary: canReload ? 'retry' : 'back',
     quick: false,
-    retry: 'Reload',
-    actions: { retry: () => location.reload() },
+    retry: canReload ? 'Reload' : '',
+    actions: {
+      retry: () => {
+        guard.tryReload(() => location.reload());
+      },
+    },
   });
+}
+
+/**
+ * Renders the user-facing modal card for any close code (including reconnect/reload/unknown codes
+ * once retries are exhausted or when displaying a terminal close card directly, V-NET-041).
+ * @param {number} code
+ * @param {StatusActions & { reloadGuard?: ReturnType<typeof createReloadGuard> }} [options]
+ */
+export function showCloseCard(code, options = {}) {
+  const spec = closeCardFor(code, { reloadGuard: options.reloadGuard });
+  const quick = spec.actions.includes('Quick Play');
+  const retryLabel =
+    spec.actions.find((a) => a === 'Rejoin' || a === 'Try again' || a === 'Reload') ?? '';
+  const guard = options.reloadGuard ?? defaultReloadGuard;
+  const actions =
+    retryLabel === 'Reload'
+      ? {
+          ...options,
+          retry: () => {
+            guard.tryReload(options.retry ?? (() => location.reload()));
+          },
+        }
+      : options;
+  showCard({
+    title: spec.title,
+    note: spec.reason,
+    primary: quick ? 'quick' : retryLabel ? 'retry' : 'back',
+    quick,
+    retry: retryLabel,
+    actions,
+  });
+  return spec;
 }
 
 /**

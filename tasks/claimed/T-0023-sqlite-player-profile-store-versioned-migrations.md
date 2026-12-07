@@ -64,3 +64,4 @@ Concrete requirements:
 
 ## Notes / handoff
 - 2026-12-07T10:27:24Z ft-worker-1: claimed
+- 2026-12-07T10:43:10Z ft-worker-1: Implemented built-in node:sqlite ProfileStore (packages/server/src/profile-store.ts) + unit tests (packages/server/test/profile-store.test.ts) covering V-ID-001, V-ID-003, V-OPS-017, V-OPS-018, V-OPS-019, and V-NET-036: strict 64-char SHA-256 token_hash validation (rejecting raw 43-char device tokens), atomic WAL forward migrations (v1->v2), online backupTo + restoreFrom including companion avatar head files, <=150 KB finished head asset storage with MIME + magic-byte raw camera/photo rejection, deletePlayerData removing all profile/avatar rows and files while preserving active device bans, and zero age/birth-date fields. Verified biome check (0 issues), vitest (14/14 server files, 363+ tests), pnpm -r typecheck, and cpu-check (28/28).

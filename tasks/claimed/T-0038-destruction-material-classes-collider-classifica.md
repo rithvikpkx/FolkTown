@@ -7,9 +7,9 @@ vision: [V-DES-001, V-DES-002, V-DES-005]
 needs_gpu: false
 touches: [packages/sim/src/saltline/destruction.ts, packages/sim/test/saltline/destruction.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-2
+claimed_at: 2026-12-07T10:28:41Z
+heartbeat: 2026-12-07T10:28:41Z
 attempts: 0
 branch: 
 sha: 
@@ -75,3 +75,6 @@ Follow the strict `packages/sim/src/saltline/` invariants (`packages/sim/src/sal
 
 - Editing `packages/sim/src/saltline/index.ts` (coordinator-owned barrel) or `world.ts` / `hitscan.ts` / `match.ts` (`match.ts` is claimed by `T-0025`).
 - GPU visual shard meshes, scorch decals, or landmark scar textures (`V-DES-003` `[gpu]`, `V-DES-006` `[gpu]`, `V-DES-012` `[gpu]`).
+
+## Notes / handoff
+- 2026-12-07T10:28:41Z ft-worker-2: claimed

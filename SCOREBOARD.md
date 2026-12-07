@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 26 merged · 36 in progress · 0 regressed · 818 open
+**0 / 880 VERIFIED** · 26 merged · 39 in progress · 0 regressed · 815 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -29,11 +29,11 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-AUD-021 | P2 | Interface sound | OPEN |  | 2026-12-07 |  |
 | V-AUD-022 | P0 | Audio start and focus | OPEN |  | 2026-12-07 |  |
 | V-AUD-023 | P1 | Audio performance | OPEN |  | 2026-12-07 |  |
-| V-DES-001 | P0 | Destruction scope | OPEN |  | 2026-12-07 |  |
-| V-DES-002 | P0 | Material classes | OPEN |  | 2026-12-07 |  |
+| V-DES-001 | P0 | Destruction scope | IN_PROGRESS | T-0038 | 2026-12-07 |  |
+| V-DES-002 | P0 | Material classes | IN_PROGRESS | T-0038 | 2026-12-07 |  |
 | V-DES-003 | P0 | Damage model | OPEN |  | 2026-12-07 |  |
 | V-DES-004 | P1 | Bullet penetration | OPEN |  | 2026-12-07 |  |
-| V-DES-005 | P0 | What never breaks | OPEN |  | 2026-12-07 |  |
+| V-DES-005 | P0 | What never breaks | IN_PROGRESS | T-0038 | 2026-12-07 |  |
 | V-DES-006 | P0 | Windows and glass | OPEN |  | 2026-12-07 |  |
 | V-DES-007 | P0 | Doors | OPEN |  | 2026-12-07 |  |
 | V-DES-008 | P1 | Exterior walls of ordinary buildings | OPEN |  | 2026-12-07 |  |

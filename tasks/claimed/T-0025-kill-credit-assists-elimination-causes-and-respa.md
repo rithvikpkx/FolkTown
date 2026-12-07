@@ -54,3 +54,4 @@ In `packages/sim/src/saltline/match.ts` and `packages/sim/test/saltline/match.te
 
 ## Notes / handoff
 - 2026-12-07T09:58:17Z ft-worker-2: claimed
+- 2026-12-07T10:23:17Z ft-worker-2: Implemented 10 s environmental kill-credit window + zero-allocation rolling 10 s >=25 hp assist tracking & full-heal lapse (V-GAME-023), all 10 elimination cause categories + kill-feed/icon-id stream (V-GAME-024), and early fire/aim/throw protection cancellation + 40-candidate LOS-safe / TDM teammate-proximate spawns (V-GAME-027). Verified Biome, typecheck, match.test.ts (49/49), room.test.ts (50/50), cpu-check (22/22).

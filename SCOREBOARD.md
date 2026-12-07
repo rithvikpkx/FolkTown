@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 3 merged · 23 in progress · 0 regressed · 854 open
+**0 / 880 VERIFIED** · 3 merged · 26 in progress · 0 regressed · 851 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -639,7 +639,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-OPS-024 | P1 | Two GPU verifiers | OPEN |  | 2026-12-07 |  |
 | V-OPS-025 | P1 | Weekly perf run by hand on the baseline | OPEN |  | 2026-12-07 |  |
 | V-OPS-026 | P2 | Agent sessions on two data accounts | OPEN |  | 2026-12-07 |  |
-| V-PERF-001 | P0 | Baseline machine | OPEN |  | 2026-12-07 |  |
+| V-PERF-001 | P0 | Baseline machine | IN_PROGRESS | T-0006 | 2026-12-07 |  |
 | V-PERF-002 | P1 | Supported browsers | OPEN |  | 2026-12-07 |  |
 | V-PERF-003 | P0 | Keyboard and mouse first | OPEN |  | 2026-12-07 |  |
 | V-PERF-004 | P1 | Lower-end laptops and the self-test | OPEN |  | 2026-12-07 |  |
@@ -659,9 +659,9 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-PERF-018 | P2 | Headroom when quiet | OPEN |  | 2026-12-07 |  |
 | V-PERF-019 | P1 | No thermal fade | OPEN |  | 2026-12-07 |  |
 | V-PERF-020 | P0 | Hitch budget | OPEN |  | 2026-12-07 |  |
-| V-PERF-021 | P0 | Shaders compiled before play | OPEN |  | 2026-12-07 |  |
+| V-PERF-021 | P0 | Shaders compiled before play | IN_PROGRESS | T-0006 | 2026-12-07 |  |
 | V-PERF-022 | P1 | No garbage-collection spikes | OPEN |  | 2026-12-07 |  |
-| V-PERF-023 | P0 | Resolution budgets per tier | OPEN |  | 2026-12-07 |  |
+| V-PERF-023 | P0 | Resolution budgets per tier | IN_PROGRESS | T-0006 | 2026-12-07 |  |
 | V-PERF-024 | P0 | Draw calls and triangles | IN_PROGRESS | T-0005 | 2026-12-07 |  |
 | V-PERF-025 | P0 | Compressed textures | OPEN |  | 2026-12-07 |  |
 | V-PERF-026 | P1 | Main-thread budget | OPEN |  | 2026-12-07 |  |

@@ -7,9 +7,9 @@ vision: [V-PERF-001, V-PERF-021, V-PERF-023]
 needs_gpu: true
 touches: [packages/saltline/src/game/render.js, packages/saltline/src/game/render-quality.test.ts, packages/saltline/src/campus/hifi/lights.test.ts]
 depends: []
-owner: 
-claimed_at: 
-heartbeat: 
+owner: ft-worker-1
+claimed_at: 2026-12-07T07:50:00Z
+heartbeat: 2026-12-07T07:50:00Z
 attempts: 0
 branch: 
 sha: 
@@ -57,3 +57,4 @@ Implement and test the rendering quality auto-detect, pixel-budget caps, dynamic
 
 ## Notes / handoff
 - 2026-12-07T05:36:46Z ft-planner: Verifier report (2026-12-07-atharv-m5pro.md) pinpointed V-PERF-001: first-visit shooter tier comes from UM() in packages/saltline/src/game/common.js (called from boot.js:72), which currently picks High for any Apple GPU, while ?walk=1 defaults to Ultra. Update UM() in common.js too (note packages/saltline/src/game/common.js on the task; no other task touches it) so Apple M1 at 1440x900 defaults to Medium.
+- 2026-12-07T07:50:00Z ft-worker-1: claimed

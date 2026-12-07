@@ -159,6 +159,10 @@ Bake-6 review nits (render only, no collider change):
 - The wall under each upper landing is marble up to the soffit. Before, the kit's dark back face of the central flight
   showed as a flat grey panel above the marble.
 
+Bake-7 review nit (render only): the terrazzo repeats at 0.7 m instead of the coarser repeat, with a lighter cream tint
+(0xf0e6d2), roughness 0.22 and a weak cream emissive lift, so the marble veins read as fine terrazzo grain rather than
+large veins.
+
 ![Elliott GH01 sbs](../shots/academic-core/elliott-int-sbs-gh01.jpg)
 ![Elliott house sbs](../shots/academic-core/elliott-int-sbs-house.jpg)
 

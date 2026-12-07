@@ -18,6 +18,7 @@ import {
   DoubleSide,
   MeshStandardMaterial,
   RepeatWrapping,
+  ShaderChunk,
   SRGBColorSpace,
 } from 'three';
 import { currentTod } from '../../env/sky.js';
@@ -213,6 +214,7 @@ const UV = {
   cork: auv(512, 0, 896, 192),
   wb: auv(0, 192, 512, 397),
   slide: auv(512, 192, 1024, 480),
+  view: auv(896, 0, 1024, 192),
 };
 function atlasTex() {
   const c = cv(AW, AH),
@@ -334,6 +336,52 @@ function atlasTex() {
   g.fillStyle = '#cfb991';
   g.fillRect(512, 466, 512, 14);
   g.textAlign = 'center';
+  // the view out of the west classroom windows (an emissive map on the `day` panes): sky, the elms of the lawn,
+  // a brick building through the trunks, grass and a walk. Soft and a little hazy, read through the glass.
+  const vx = 896,
+    vw = 128;
+  g.save();
+  g.beginPath();
+  g.rect(vx, 0, vw, 192);
+  g.clip();
+  const sky = g.createLinearGradient(0, 0, 0, 120);
+  sky.addColorStop(0, '#9fbedb');
+  sky.addColorStop(1, '#e4ecf0');
+  g.fillStyle = sky;
+  g.fillRect(vx, 0, vw, 120);
+  g.fillStyle = '#9a6a58';
+  g.fillRect(vx, 92, vw, 40); // far brick
+  g.fillStyle = '#d8d0bc';
+  g.fillRect(vx, 90, vw, 4); // its cornice
+  g.fillStyle = 'rgba(60,64,70,.55)';
+  for (let x = vx + 6; x < vx + vw; x += 18) g.fillRect(x, 100, 8, 12);
+  for (let i = 0; i < 70; i++) {
+    const x = vx + r() * vw,
+      y = 18 + r() * 90,
+      s = 8 + r() * 18,
+      k = r();
+    g.fillStyle = `rgba(${(78 + k * 50) | 0},${(112 + k * 50) | 0},${(60 + k * 26) | 0},0.85)`;
+    g.beginPath();
+    g.arc(x, y, s, 0, 2 * PI);
+    g.fill();
+  }
+  g.fillStyle = '#3e3328';
+  for (const x of [vx + 22, vx + 70, vx + 108]) g.fillRect(x, 96, 4 + r() * 2, 46); // trunks
+  const lawn = g.createLinearGradient(0, 132, 0, 192);
+  lawn.addColorStop(0, '#7f9a56');
+  lawn.addColorStop(1, '#5d7a3c');
+  g.fillStyle = lawn;
+  g.fillRect(vx, 132, vw, 60);
+  g.fillStyle = '#c9c2b2';
+  g.beginPath();
+  g.moveTo(vx, 150);
+  g.lineTo(vx + vw, 140);
+  g.lineTo(vx + vw, 152);
+  g.lineTo(vx, 166);
+  g.fill(); // walk
+  g.fillStyle = 'rgba(226,234,238,.28)';
+  g.fillRect(vx, 0, vw, 192); // haze, and the glass
+  g.restore();
   const t = tex(c);
   t.wrapS = t.wrapT = ClampToEdgeWrapping;
   t.anisotropy = 4;
@@ -348,6 +396,35 @@ const TEXF = {
 };
 const TEXC = {},
   tx = (k) => (TEXC[k] ??= TEXF[k]());
+// The interior meshes take no sun shadow (streaks), so the sun lit every face turned to it through the shell: the east-
+// facing walls read orange-tan by day. These materials take the sun as a flat fill instead (each face lit as if from
+// its own normal, at a fraction), so they still follow the time of day but no orientation stands out; the troffers and
+// env are unchanged. One keyed program per parameter set (lampLit chains on top). Floors face up: they keep the sun.
+const SUNLESS = new Set([
+  'wall',
+  'trim',
+  'steel',
+  'dark',
+  'fabric',
+  'stone',
+  'bronze',
+  'white',
+  'wood',
+  'sign',
+]);
+const DIRINFO = 'getDirectionalLightInfo( directionalLight, directLight );';
+function noSun(m) {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      ShaderChunk.lights_fragment_begin.replace(
+        DIRINFO,
+        `${DIRINFO}\n\t\tdirectLight.direction = geometryNormal; directLight.color *= 0.35;`,
+      ),
+    );
+  };
+  m.customProgramCacheKey = () => 'scSunFill';
+}
 /** materials, keyed for the kit (only called in build() or its warm-up) */
 function materials() {
   const std = (color, rough = 0.85, metal = 0, o = {}) =>
@@ -366,10 +443,22 @@ function materials() {
   });
   glass.userData.clearGlass = true;
   const M = {
-    wall: std(0xe9dfca, 0.9),
+    // the walls and ceiling hold their own cream: a weak interior env (cool sky light) and a small warm self-lift,
+    // raised at night by todPump so the corridor AO (render.js fades it on lit pixels) no longer blots the corners
+    wall: std(0xe9dfca, 0.9, 0, {
+      envMapIntensity: 0.15,
+      emissive: 0xece2cc,
+      emissiveIntensity: 0.12,
+    }),
     trim: std(0xd3c8b2, 0.7),
     floor: std(0xffffff, 0.3, 0, { map: tx('terrazzo') }),
-    ceiling: std(0xffffff, 0.95, 0, { map: tx('acoustic') }),
+    ceiling: std(0xffffff, 0.95, 0, {
+      map: tx('acoustic'),
+      envMapIntensity: 0.3,
+      emissive: 0xffffff,
+      emissiveMap: tx('acoustic'),
+      emissiveIntensity: 0.08,
+    }),
     wood: std(0xffffff, 0.55, 0, { map: tx('oak') }),
     steel: std(0xb4b8bc, 0.3, 0.75),
     dark: std(0x2c2b2a, 0.6),
@@ -380,7 +469,12 @@ function materials() {
     stone: std(0xe4d9c1, 0.6),
     bronze: std(0x3d3226, 0.45, 0.4),
     white: std(0xf3f2ee, 0.5),
-    day: std(0xc8d4dc, 0.3, 0, { emissive: 0xdfe9f2, emissiveIntensity: 0.75 }),
+    day: std(0x707478, 0.3, 0, {
+      map: at,
+      emissive: 0xf4f6f8,
+      emissiveIntensity: 1.25,
+      emissiveMap: at,
+    }),
     sign: std(0xffffff, 0.5, 0, { map: at }),
     screens: glow(0xffffff, at, 1.0),
   };
@@ -389,6 +483,7 @@ function materials() {
   for (const [k, m] of Object.entries(M)) {
     m.name = `sc_${k}`;
     if (k !== 'glass' && k !== 'light' && k !== 'day') m.userData.interior = true;
+    if (SUNLESS.has(k)) noSun(m);
   }
   return M;
 }
@@ -399,9 +494,13 @@ function todPump(M) {
     const t = currentTod();
     if (t === last) return;
     last = t;
-    M.day.emissive.set(t === 'sunset' ? 0xffc890 : t === 'night' ? 0x203048 : 0xdfe9f2);
+    M.day.emissive.set(
+      t === 'sunset' ? 0xffc890 : t === 'night' ? 0x203048 : t === 'overcast' ? 0xdfe4e8 : 0xf4f6f8,
+    );
     M.day.emissiveIntensity =
-      t === 'night' ? 0.03 : t === 'sunset' ? 0.6 : t === 'overcast' ? 0.65 : 0.75;
+      t === 'night' ? 0.05 : t === 'sunset' ? 0.9 : t === 'overcast' ? 1.0 : 1.25;
+    M.wall.emissiveIntensity = t === 'night' ? 0.34 : 0.12;
+    M.ceiling.emissiveIntensity = t === 'night' ? 0.3 : 0.08;
   };
 }
 
@@ -885,18 +984,48 @@ function* plan(K) {
     );
     vq('wall', [RX0, LZ0], [RX1, LZ0], y0, RC, [0, 0, 1]);
     vq('wall', [RX0, BZ1], [RX1, BZ1], y0, RC, [0, 0, -1]);
-    for (const [z0, z1] of wins) {
-      qn(B('day'), [XD, WY0, z0], [XD, WY0, z1], [XD, WY1, z1], [XD, WY1, z0], [1, 0, 0]);
+    const [[vu0, vv0], [vu1], , [, vv1]] = UV.view;
+    wins.forEach(([z0, z1], i) => {
+      // the view (a slice of the atlas, a different one per window) behind clear glass in a dark aluminium frame
+      const s0 = vu0 + (vu1 - vu0) * 0.12 * i,
+        s1 = s0 + (vu1 - vu0) * 0.64;
+      qn(
+        B('day'),
+        [XD, WY0, z0],
+        [XD, WY0, z1],
+        [XD, WY1, z1],
+        [XD, WY1, z0],
+        [1, 0, 0],
+        [
+          [s0, vv0],
+          [s1, vv0],
+          [s1, vv1],
+          [s0, vv1],
+        ],
+      );
+      qn(
+        B('glass'),
+        [XD + 0.04, WY0, z0],
+        [XD + 0.04, WY0, z1],
+        [XD + 0.04, WY1, z1],
+        [XD + 0.04, WY1, z0],
+        [1, 0, 0],
+      );
+      const F = 0.05;
+      bx('dark', XD, WY0, z0, XD + 0.06, WY1, z0 + F);
+      bx('dark', XD, WY0, z1 - F, XD + 0.06, WY1, z1);
+      bx('dark', XD, WY1 - F, z0, XD + 0.06, WY1, z1);
+      bx('dark', XD, WY0, z0, XD + 0.06, WY0 + F, z1);
+      if (z1 - z0 > 1.9)
+        bx('dark', XD, WY0, (z0 + z1) / 2 - 0.025, XD + 0.06, WY1, (z0 + z1) / 2 + 0.025);
+      const yt = WY0 + 0.62 * (WY1 - WY0);
+      bx('dark', XD, yt - 0.03, z0, XD + 0.06, yt + 0.03, z1); // meeting rail
       vq('wall', [XD, z0], [RX0, z0], WY0, WY1, [0, 0, 1]);
       vq('wall', [XD, z1], [RX0, z1], WY0, WY1, [0, 0, -1]);
       hq('wall', XD, z0, RX0, z1, WY1, true);
       bx('stone', XD, WY0 - 0.04, z0 - 0.05, RX0 + 0.06, WY0, z1 + 0.05);
-      if (z1 - z0 > 1.9)
-        bx('white', XD + 0.005, WY0, (z0 + z1) / 2 - 0.035, XD + 0.05, WY1, (z0 + z1) / 2 + 0.035);
-      const yt = WY0 + 0.52 * (WY1 - WY0);
-      bx('white', XD + 0.005, yt - 0.03, z0, XD + 0.05, yt + 0.03, z1);
-      vq('white', [XD + 0.07, z0 + 0.02], [XD + 0.07, z1 - 0.02], WY1 - 0.6, WY1 - 0.02, [1, 0, 0]); // roller shade part-way down
-    }
+      vq('white', [XD + 0.08, z0 + 0.02], [XD + 0.08, z1 - 0.02], WY1 - 0.5, WY1 - 0.02, [1, 0, 0]); // roller shade part-way down
+    });
     for (const [z0, z1] of [
       [LZ0, AZ1],
       [BZ0, BZ1],

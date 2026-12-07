@@ -1,0 +1,9 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "hwModel": "MacBookAir10,1",
+  "cpuModel": "Apple M1",
+  "totalMemGb": 16,
+  "gpuRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "hostname": "rithvik-mba-m1.local"
+}

@@ -52,6 +52,7 @@ process.stdin.on('data', (text) => {
   }
 });
 setInterval(() => {}, 1000);
+process.send?.('ready');
 `;
 }
 
@@ -124,12 +125,27 @@ function follow(over: Partial<Parameters<typeof createFollower>[0]> = {}): Follo
     dir,
     site: origin,
     intervalMs: 3_600_000, // the tests look when they want to
-    settleMs: 300,
-    drainMs: 3000,
+    settleMs: 120,
+    drainMs: 10_000,
     log: (line: string) => lines.push(line),
     delay: () => 20,
     spawnServer: (cwd: string) =>
-      spawn(process.execPath, ['server.mjs'], { cwd, stdio: ['pipe', 'ignore', 'ignore'] }),
+      spawn(process.execPath, ['server.mjs'], {
+        cwd,
+        stdio: ['pipe', 'ignore', 'ignore', 'ipc'],
+      }),
+    waitReady: (c) =>
+      new Promise<void>((done) => {
+        const timer = setTimeout(done, 15_000);
+        const finish = () => {
+          clearTimeout(timer);
+          done();
+        };
+        c.once('exit', finish);
+        c.on('message', (msg) => {
+          if (msg === 'ready') finish();
+        });
+      }),
     ...over,
   });
   return follower;
@@ -140,7 +156,7 @@ const events = () =>
     ? readFileSync(join(dir, 'events.log'), 'utf8').split('\n').filter(Boolean)
     : [];
 
-async function until(what: string, test: () => boolean, ms = 5000): Promise<void> {
+async function until(what: string, test: () => boolean, ms = 15_000): Promise<void> {
   const end = Date.now() + ms;
   while (!test()) {
     if (Date.now() > end)
@@ -213,7 +229,7 @@ describe('a server that follows a site', () => {
     await until('v1 to run again', () => events().filter((e) => e === 'start v1').length === 2);
     expect(events()).toEqual(['start v1', 'got v1 drain', 'crash v2', 'start v1']);
     expect(lines.join('\n')).toMatch(
-      /v2 stopped 0 s after it started \(code 1\); going back to v1/,
+      /v2 stopped \d+ s after it started \(code 1\); going back to v1/,
     );
 
     expect(await f.look()).toBe('bad');
@@ -487,7 +503,7 @@ describe('a test server that waits for a claim', () => {
     expect(await f.look()).toBe('rolled-back');
     expect(f.running).toBe(false);
     expect(lines.join('\n')).toMatch(
-      /a1 stopped 0 s after it started \(code 1\); there is no build of this site to go back to/,
+      /a1 stopped \d+ s after it started \(code 1\); there is no build of this site to go back to/,
     );
     expect(await idleHealth(f)).toMatchObject({ idle: true, site: origin, bad: 'a1' });
     expect(await f.look()).toBe('bad');

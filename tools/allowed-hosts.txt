@@ -1,0 +1,19 @@
+# FolkTown client host allowlist (V-DONE-003, V-EXP-016).
+# One hostname or wildcard pattern per line; comments (#) and blank lines are ignored.
+# During a full session, the browser client may contact ONLY hosts matching these
+# entries (plus the owned launch domain once added by an owner). Clients never call
+# Open-Meteo directly (V-OPS-022) and load no ad, payment, analytics, social-tracking,
+# donation, or hosted avatar SDKs.
+
+# Production and branch-preview static site (Vercel)
+folktown.vercel.app
+*.vercel.app
+
+# Pre-launch DanBot game servers (live, dev, and test pool over TLS/WSS)
+folktown.duckdns.org
+folktown-dev.duckdns.org
+
+# Local development and automated harness servers
+localhost
+127.0.0.1
+::1

@@ -569,13 +569,15 @@ export interface HostInfoOptions {
   /** Where procfs and sysfs are mounted. Default '/proc' and '/sys'. */
   procDir?: string;
   sysDir?: string;
+  /** Optional CPU reader for deterministic tests on dynamic-frequency hosts. Default `os.cpus`. */
+  cpus?: () => os.CpuInfo[];
 }
 
 /** Reads `HostInfo` (a few small files; once, at startup). */
 export function hostInfo(options: HostInfoOptions = {}): HostInfo {
   const procDir = options.procDir ?? '/proc';
   const sysDir = options.sysDir ?? '/sys';
-  const cpus = os.cpus();
+  const cpus = (options.cpus ?? os.cpus)();
   const first = cpus[0];
   const model = first?.model.trim() ?? '';
   const clocksource = readText(

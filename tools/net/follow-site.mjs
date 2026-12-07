@@ -279,6 +279,7 @@ export function restartDelayMs(crashes) {
  *   idle?: { port: number, host?: string, cert?: string | Buffer, key?: string | Buffer },
  *   intervalMs?: number, firstLookMs?: number, settleMs?: number, drainMs?: number,
  *   fetch?: typeof fetch, spawnServer?: (dir: string) => import('node:child_process').ChildProcess,
+ *   waitReady?: (child: import('node:child_process').ChildProcess) => Promise<void>,
  *   log?: (line: string) => void, delay?: (crashes: number) => number }} io
  */
 export function createFollower(io) {
@@ -306,6 +307,7 @@ export function createFollower(io) {
     io.spawnServer ??
     ((cwd) =>
       spawn(process.execPath, ['server.mjs'], { cwd, stdio: ['pipe', 'inherit', 'inherit'] }));
+  const waitReady = io.waitReady ?? null;
   const startedAt = Date.now();
 
   /** What the files here are: the version, the site they came from, and a version of it that did not stay up. */
@@ -356,6 +358,21 @@ export function createFollower(io) {
       );
       restartTimer = setTimeout(() => void startChild(), wait);
     });
+    if (waitReady) {
+      await new Promise((done) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          done();
+        };
+        c.once('exit', finish);
+        Promise.resolve(waitReady(c)).then(() => {
+          if (child === c) childStartedAt = Date.now();
+          finish();
+        }, finish);
+      });
+    }
   }
 
   /** Drains the child and waits for it to go; kills it when it does not within `drainMs`. */
@@ -581,21 +598,28 @@ export function createFollower(io) {
     }
     settling = true;
     let early;
+    let onExit = null;
     try {
-      await startChild();
-      early = await new Promise((done) => {
-        const onExit = (how) => {
-          clearTimeout(t);
-          done(how);
-        };
-        const t = setTimeout(() => {
-          const at = exits.indexOf(onExit);
-          if (at >= 0) exits.splice(at, 1);
-          done(null);
-        }, settleMs);
+      const exited = new Promise((done) => {
+        onExit = done;
         exits.push(onExit);
       });
+      await startChild();
+      early =
+        child === null
+          ? await exited
+          : await new Promise((done) => {
+              const t = setTimeout(() => done(null), settleMs);
+              exited.then((how) => {
+                clearTimeout(t);
+                done(how);
+              });
+            });
     } finally {
+      if (onExit) {
+        const at = exits.indexOf(onExit);
+        if (at >= 0) exits.splice(at, 1);
+      }
       settling = false;
     }
     if (early === null || stopping) {

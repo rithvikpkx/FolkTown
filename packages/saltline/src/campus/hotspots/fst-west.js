@@ -7,6 +7,8 @@ import { kit } from './lib/g5-farwest-kit.js';
 import { fstMats, fstKit, mirror } from './lib/alt-dorms-w-fst.js';
 import { EAST_SPEC, FLOORS, towerSite } from './fst-east.js';
 import { leafyShrubs } from './lib/alt-dorms-w-fh.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/fst-west.json';
 
 const AX = -888.7, mx = (x) => 2 * AX - x;
 // GIS footprint (simplified 0.3 m) for physics
@@ -19,5 +21,6 @@ export async function build() {
   S.building(WEST_SPEC);
   const site = towerSite(K, { id: 'fst-west', centre: [-954, 268], rect: [mx(-782), 222, mx(-866), 314], mx, solid: FSTW_SOLID });
   const h = K.finish({ solids: [FSTW_SOLID], centre: [-954, 268], trees: site.trees, stats: {} });
-  return { ...h, view: { x: mx(-858), z: 268, yaw: Math.PI / 2 }, replaces: ['way/283274997'] };
+  // ground floor from the FMS plan (room kit, auto mode): the east bay's two glass door faces and the two stair-slot doors
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({ ...h, view: { x: mx(-858), z: 268, yaw: Math.PI / 2 }, replaces: ['way/283274997'] }, { auto: true, stoops: false });
 }

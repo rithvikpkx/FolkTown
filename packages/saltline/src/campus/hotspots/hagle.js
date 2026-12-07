@@ -12,6 +12,8 @@ import { Kit, materials, brickRunTex, stoneTex, seamPanelTex, triPaverTex, bands
 import { parallaxGlassMaterial, clearArchGlassMaterial } from './lib/glass.js';
 import { rng, fillPoly } from './lib/common.js';
 import { buildWalkTrees } from '../env/trees.js';
+import { roomkit } from '../roomkit/index.js';
+import LAYOUT from '../roomkit/layouts/hagle.json';
 
 const ID = 'hagle';
 const RING = [
@@ -71,10 +73,6 @@ export async function build(G = {}, zone = {}) {
     serviceDoor: S({ color: 0x9a9ea2, metalness: 0.35, roughness: 0.55 }),
     bronze: S({ color: 0x5e4a33, metalness: 0.65, roughness: 0.4 }),
     tri: S({ map: triPaverTex({ key: 'hagle', W: 13.4, H: 14.8, tri: 0.78 }), roughness: 0.95, ...POFF }),
-    intFloor: S({ color: 0x8e8a84, roughness: 0.35, metalness: 0.05 }),
-    intCeil: S({ color: 0xe6e2da, emissive: 0x4a463e, roughness: 0.9 }),
-    intWall: S({ color: 0xd8cdb8, emissive: 0x2c261c, roughness: 0.85 }),
-    intDark: S({ color: 0x2a2624, roughness: 0.7 }),
     drumShell: S({ color: 0x15161a, metalness: 0.5, roughness: 0.3 }),
     gold: S({ color: 0xc9a34e, metalness: 0.75, roughness: 0.35 }),
   });
@@ -302,18 +300,8 @@ export async function build(G = {}, zone = {}) {
   // drum plinth + coping
   run(180, 334, 22, (f) => { k.slab('lime', f, -0.01, 0, f.L + 0.01, GL0, 0, 0.05, KL); k.slab('lime', f, -0.01, DT - 0.35, f.L + 0.01, DT, -0.25, 0.1, KL); });
 
-  // ground-floor interior behind the clear glass: terrazzo floor, lit ceiling, back wall, and the World's Largest Drum
+  // the World's Largest Drum on show behind the clear ground-floor glass; the room itself is the room-kit ground floor (FMS plan)
   {
-    const pts = [];
-    for (let i = 0; i <= 22; i++) { const t = (180 + (154 * i) / 22) * D2R; pts.push([DC[0] + Math.cos(t) * (DR - 0.15), DC[1] + Math.sin(t) * (DR - 0.15)]); }
-    const back = [[-410.0, 13.6], [-419.0, 15.6]];
-    const poly = [...pts, ...back];
-    fillPoly(k.b('intFloor'), poly, 0.06, 0.5);
-    fillPoly(k.b('intCeil'), poly, 4.45, 0.5);
-    const bf = k.face(back[1], back[0]); const bwf = bf.n[0] * (DC[0] - (back[0][0] + back[1][0]) / 2) + bf.n[1] * (DC[1] - (back[0][1] + back[1][1]) / 2) > 0 ? bf : k.face(back[0], back[1]);
-    k.wall('intWall', bwf, 0.06, 4.45, 1, [[bwf.L * 0.62, 0.06, bwf.L * 0.62 + 1.8, 2.6]]);
-    k.quad(k.b('intDark'), bwf, bwf.L * 0.62, 0.06, bwf.L * 0.62 + 1.8, 2.6, -0.05);
-    for (const [x, z] of [[-416.5, 12.6], [-414.4, 12.0], [-412.3, 12.4], [-417.2, 14.4], [-414.6, 14.0], [-412.0, 13.6]]) k.box('lampGlass', x - 0.25, 4.38, z - 0.25, x + 0.25, 4.44, z + 0.25);
     // World's Largest Drum (3.05 m head) on its cart, head facing the 3rd & Russell corner
     const ax = 226 * D2R, dc = [DC[0] + Math.cos(ax) * 1.7, DC[1] + Math.sin(ax) * 1.7];
     const head = new MeshStandardMaterial({ map: bigDrumHeadTex(), roughness: 0.6 });
@@ -431,7 +419,8 @@ export async function build(G = {}, zone = {}) {
   const { group, tris, trisFar, draws, drawsFar } = k.finish(ID, [-402, 25], 250, (cam) => trees.update?.(cam));
   group.add(trees);
   const vp = [-431, -7], tg = [-410, 14]; // photo 01 viewpoint across the triangle-paver intersection
-  return {
+  // ground floor from the FMS plan (room kit, auto mode): the 3rd St entry doors, the NW and SW slot doors, the south service door
+  return roomkit(null, LAYOUT, { baseY: 0 }).finish({
     id: ID, replaces: ['way/960201468'], group, solids: [RING], clear: [RING, [[-422, 38.2], [-378.5, 38.2], [-378.5, 45.5], [-422, 45.5]], [[-385, 12.8], [-378.5, 12.8], [-378.5, 38.8], [-385, 38.8]]],
     // paving the near-camera grass tufts stay off: triangle-paver intersection, every walk / apron round the building, NW corner
     noGrass: [[[-437.6, -9.6], [-423.4, -9.6], [-423.4, 9.0], [-437.6, 9.0]], [[-424.2, 8.2], [-383.6, 8.2], [-383.6, 13.4], [-424.2, 13.4]],
@@ -439,5 +428,5 @@ export async function build(G = {}, zone = {}) {
     stats: { tris, trisFar, draws, drawsFar, trees: 4 },
     view: { x: vp[0], z: vp[1], yaw: Math.atan2(-(tg[0] - vp[0]), -(tg[1] - vp[1])) },
     update() {},
-  };
+  }, { auto: true, stoops: false });
 }

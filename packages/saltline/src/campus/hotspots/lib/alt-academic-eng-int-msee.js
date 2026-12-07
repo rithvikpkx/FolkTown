@@ -195,9 +195,9 @@ function nameTex() {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       const gr = g.createLinearGradient(0, 50, 0, 210);
-      gr.addColorStop(0, '#e6c487');
-      gr.addColorStop(0.45, '#b98a46');
-      gr.addColorStop(1, '#7c5526');
+      gr.addColorStop(0, '#c9b590');
+      gr.addColorStop(0.45, '#97805d');
+      gr.addColorStop(1, '#625139'); // muted bronze-grey (photo)
       g.fillStyle = gr;
       g.fillText('Max W. Brown Atrium', w / 2, h / 2 + 8, w - 40);
     },
@@ -399,10 +399,10 @@ function* plan(K, dry) {
   const well = [[WX0, WZ0], ...arcPts(WR, -Math.PI / 2, Math.PI / 2), [WX0, WZ1]];
   if (!dry) shapeY(B('floor'), rect(X0, Z0, X1, Z1), [well], FL, 1);
   yield; // the first slice also pays for the kit's buffers; keep it under ~4 ms
-  for (const [z0, z1] of SDOORS) {
+  for (const [z0, z1] of [...SDOORS, ...CDOORS]) {
     Q('floor', 'y', FL, -0.01, X0, z0, z1, 1);
     Q('floor', 'y', FL, X1, A1 + 0.01, z0, z1, 1);
-  } // thresholds
+  } // thresholds (side doors and the glazed arch doors, which the veiled exterior leaves used to hide)
   for (const [z0, z1] of VDOORS)
     for (const x of [0.6, X1 - 3.0]) Q('dark', 'y', FL + 0.006, x, x + 2.4, z0, z1, 1); // walk-off mats
   Q('floor', 'y', FL, HX0, HX1, Z1, HZ, 1);

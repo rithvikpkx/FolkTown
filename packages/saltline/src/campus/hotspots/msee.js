@@ -782,6 +782,9 @@ export async function build(G, zone) {
   const group = new Group();
   group.name = ID;
   group.add(near, far);
+  // the module (site + skywalks + trees) spans > 160 m, so the loader lifts each child on its own: near (whose box takes in
+  // the low mall end) came out 0.41 m under far, the interior, the colliders and the flattened ground; it rides far's lift
+  near.userData.liftWith = far;
   const forceFar =
     typeof location !== 'undefined' && new URLSearchParams(location.search).get('far') === '1';
   far.visible = forceFar;
@@ -883,12 +886,14 @@ export async function build(G, zone) {
     // landing (module y -3.0) so the two flights down are walkable, while the rendered ground keeps its height; the
     // ground is cut away (opts.holes, world AABB) over the well and the landing, which the atrium floor covers above.
     // The sink rect is the stair + 2 m so the 2 m grid's interpolation slope stays outside the shaft walls.
-    afterLift({ terrain: T, baseY }) {
+    afterLift({ terrain: T, baseY, baseAt }) {
       if (!T?.flattenPoly || !T.renderHeightAt) return;
-      const hole = fr.rect(14.3, 24.8, 36.1, 39.4);
+      const hole = fr.rect(14.3, 24.8, 36.1, 39.4),
+        mid = fr.P(19.5, 37.75),
+        y0 = baseAt ? baseAt(mid[0], mid[1]) : baseY; // the interior's lift (the module's baseY is the sprawl median)
       const xs = hole.map((p) => p[0]),
         zs = hole.map((p) => p[1]);
-      T.flattenPoly(fr.rect(12.3, 26.8, 34.1, 41.4), baseY - 3.6, 0.05, {
+      T.flattenPoly(fr.rect(12.3, 26.8, 34.1, 41.4), y0 - 3.6, 0.05, {
         hidden: true,
         holes: [[Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]],
       });

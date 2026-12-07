@@ -744,7 +744,10 @@ export function trimDress(rooms, doors, budget) {
   const cost = new Map();
   const tp = (p) => {
     let n = cost.get(p);
-    if (n === undefined) cost.set(p, (n = pieceTris(p)));
+    if (n === undefined) {
+      n = pieceTris(p);
+      cost.set(p, n);
+    }
     return n;
   };
   let tris = 0;

@@ -55,7 +55,7 @@ inferred), colliders, budget and deviations: `reference/hifi-v2/interiors/beerin
   facets; the drum's exterior windows get reveals and daylight panels that follow the time of day.
 - The porch storefront glass (`mats().sglass`) is tinted while the interior is not drawn and clears when it is.
 - `solids()` keeps indices 0–9; the west block, tall wing, tower and drum are split round the rooms. **Re-bake needed.**
-- STRICT gate: 21 draws, 0 shadow, 18,870 tris, 8 lights, worst slice 2.6 ms.
+- STRICT gate: 21 draws, 0 shadow, 18,870 tris, 8 lights, worst slice 3.1 ms.
 - Shots: `docs/alt/shots/academic-core/int-brng-*.jpg`.
 
 ## Honest gaps

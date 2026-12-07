@@ -60,7 +60,7 @@ wall all block.
 ## Budget
 
 STRICT gate (interior-budget.mjs, STRICT=1, 7 Dec 2026): ok, 21 draws, 0 shadow, 18,870 tris, 8 lights, own textures 6/8
-(~5.3 MB), geometry 1.7 MB, worst slice 2.6 ms, build 36 ms, show worst 34 ms, lazy meshes, no breaches. In words: about 19k
+(~5.3 MB), geometry 1.7 MB, worst slice 3.1 ms, build 36 ms, show worst 35 ms, lazy meshes, no breaches. In words: about 19k
 interior triangles (over half of them the 171 classroom chairs), 21 draws, no shadow casters, 8 lights (vestibule 1, lounge 1,
 hall 3, classroom 3), 6 own canvas textures (tile, acoustic ceiling, carpet, cherry, brick, the sign atlas), built in 2 ms plan
 steps.

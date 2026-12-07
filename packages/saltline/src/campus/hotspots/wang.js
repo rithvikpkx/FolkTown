@@ -13,9 +13,9 @@
 //   bike racks and the "516" monument sign.
 // References: reference/alt/wang/ (CSO Architects project photos, Purdue news dedication photo: needs-clearance), massing
 // from OSM + DSM (23.9 m max) + ortho; see docs/alt/academic-eng/wang.md.
-// Walk-in interior (lib/alt-academic-eng-int-wang.js, lazy: the ground lobby behind the tower's west door, the stair and the
-// ProEd suite on floor 2): SOLID is cut by its keyhole behind that door, and a veil (wang-veil: the tower storefront's dark
-// glass in bays 0-2 and the west door leaves) hides while the interior is shown.
+// Walk-in interior (lib/alt-academic-eng-int-wang.js, lazy, plan-based: the ground floor behind the tower's bay-2 (west)
+// door, the stair and lift core, floor 2): SOLID is cut by its keyhole behind that door, and a veil (wang-veil: the tower
+// storefront's dark glass in bays 1-2 and the bay-2 door leaves) hides while the interior is shown.
 import { Group } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { Buf, std, tex, rng, ribbon } from './lib/common.js';
@@ -188,12 +188,12 @@ export async function build(G, zone) {
     for (const [p0, p1] of piers) box(B.lime, f, p0, p1, -1.4, 0.08, 0, Y.b0);
     for (let i = 0; i < 3; i++) {
       const x0 = piers[i][1], x1 = piers[i + 1][0];
-      // the interior draws its own storefront glass (bays 0-2) and swung west-door leaves (bay 0) from inside: veiled
-      fRevY(B.soff, f, x0, x1, Y.b0, -0.35, -1.4); fq(VB.store, f, x0, 0, x1, Y.b0, -1.4);
+      // the interior draws its own storefront glass (bays 1-2) and swung door leaves (bay 2) from inside: veiled
+      fRevY(B.soff, f, x0, x1, Y.b0, -0.35, -1.4); fq(i === 0 ? B.store : VB.store, f, x0, 0, x1, Y.b0, -1.4);
       const m = Math.max(2, Math.round((x1 - x0) / 1.7)), c = (x0 + x1) / 2;
-      for (let k = 0; k <= m; k++) { const x = x0 + ((x1 - x0) * k) / m; if (i === 0 && Math.abs(x - c) < 1.06) continue; box(B.frame, f, x - 0.05, x + 0.05, -1.4, -1.32, 0, Y.b0, 1); }
+      for (let k = 0; k <= m; k++) { const x = x0 + ((x1 - x0) * k) / m; if (i === 2 && Math.abs(x - c) < 1.06) continue; box(B.frame, f, x - 0.05, x + 0.05, -1.4, -1.32, 0, Y.b0, 1); }
       box(B.frame, f, x0, x1, -1.4, -1.32, 2.7, 2.8, 1);
-      if (i !== 1) texQ(i === 0 ? VB.door : B.door, f, c - 1.0, 0, c + 1.0, 2.7, -1.37);
+      if (i !== 1) texQ(i === 2 ? VB.door : B.door, f, c - 1.0, 0, c + 1.0, 2.7, -1.37);
     }
     // sides: full height where the tower stands proud of the main face, parapet height above the roof behind
     const fA = F([178, 305.2], [178, 317], TWR), fB = F([199.5, 305.2], [199.5, 317], TWR), fBk = F([178, 317], [199.5, 317], TWR);

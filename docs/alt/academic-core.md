@@ -254,6 +254,43 @@ Shots re-shot: `int-hicks-ref` (side by side), `-court`, `-court-night`, `-booth
 
 - **Ceiling nit (after 90917ed3):** the tiles read cool blue-grey against the ref's warm off-white acoustic tile. The ceiling and grid albedo are now warm (0xfbf2e2 / 0xebe3d3) with a warm emissive lift (0xffe9c8, 0.5 / 0.3), and both use a `greyEnv` hook (the krach.js pattern) so the sky env no longer tints them blue. Re-shot `int-hicks-ref` and `-court`.
 
+#### H8 re-layout from the plans (7 Dec)
+
+The walk-in spaces now follow the official B, G and 1 floor plans. The plans are internal: they stay out of the repo, and occupant rooms are just "offices". Frames, registration and the element table are in `reference/hifi-v2/interiors/stewart-hicks/layout-spec.md` §6. The hero features stay: the court, booth pods, V-fin posts and curtain wall.
+
+- **Lobby (grade):**
+  - The glass box on the slab is now plan-shaped, x 106.65..132.15 × z 299.55..312.75, with the plan's glass partitions, closed lobby rooms and glass doors.
+  - The single old void in the ground is replaced by two stair-well holes (x 107.22..117.28 and 121.94..131.58, z 300.86..305.45). The sunken-garden and well holes are unchanged.
+- **Stairs:** twin two-flight stairs (16 risers of 0.133 m, landing at 2.125 m) with a spine wall, balustrade and glass rails. They replace the old single void and the two cores.
+- **Hall (floor G):**
+  - New perimeter walls follow the plan.
+  - The door row at z 308.1 has two openings, x 116.19..118.89 and 120.33..123.03.
+  - Also new: the west restroom block, lightwells, service shafts, curtain-wall piers and parapets.
+  - The V-fin posts sit on the plan column grid.
+- **Rooms:**
+  - New north (4) and east (2) group-study rooms.
+  - Offices are closed walls with door leaves.
+  - 3 angled study counters are added.
+  - The stacks, study tables and pods are re-placed to fit the plan.
+  - Not built: the basement (floor B), the east restroom block, the tunnel and the exterior stair (see §6).
+- **Colliders changed (re-bake needed, not done):**
+  - Everything within x 76..140.15 × z 300.05..331.4, plus the lobby rect above.
+  - PIT z 300 → 298.2 and the first roof box z 298 → 296.
+  - Audit rect ≈ x 72..144 × z 296..335.4.
+- **Walk** (capsule, raw solids): OK. All 70 waypoints were reached, and the lobby rail, landing rail, parapet and curtain wall all block as they should.
+- **Perf:**
+  - `interior-perf.mjs hicks`: 21 meshes, 44.4k tris (was 67.0k), 8 lights. Inside: 69.8 fps, 1040 calls. Approach: worst frame 50.6 ms, 1 frame over 50 ms, 0 new programs.
+  - Budget gate (`interior-budget.mjs`, STRICT): ok. 4 own textures (≤512 px), worst slice 6.4 ms (dev 6.7), build 39 ms.
+- **Checks:**
+  - Smokes: day and night ready, 0 errors.
+  - Tests 1548 pass / 3 skip. Typecheck clean.
+  - Biome findings unchanged from dev. cpu-check OK.
+
+Shots: `int-hicks-plan-{lobby,stairs,hall,court,rooms,curtain}` and `-court-night`, `-lobby-night`.
+
+![Hicks plan stairs](shots/academic-core/int-hicks-plan-stairs.jpg)
+![Hicks plan curtain](shots/academic-core/int-hicks-plan-curtain.jpg)
+
 ## Elliott Hall of Music interior (`elliott.js`, lazy)
 
 The hall is enterable through the PURDUE BANDS door. The plan is in `hotspots/lib/alt-academic-core-elliott-interior.js` (`elliottPlan`, `elliottInteriorMats`, `HALL_POLY`). A dry pass gives the colliders, 8 lights and nav at load. The meshes are built on first approach (meshOnly kit, castShadow false): 24 meshes and 48.0k tris.

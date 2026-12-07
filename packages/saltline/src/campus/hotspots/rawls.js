@@ -7,6 +7,8 @@
 // Walk-in atrium (alt/academic-eng): the lobby behind the Grant Street door and the five-storey atrium under the wave roof are
 // lib/alt-academic-eng-int-rawls.js (lazy interior). The two lobby storefronts and the door glass are 'veil_' buckets that hide
 // once the interior is shown; the main roof cap and the shell solids leave the atrium open (slabSolids).
+// The State Street strip storefronts (PN k=0..5, west of RAWLS_INT.LX1) are veiled too: the plan-based interior carves the
+// ground-floor strip behind them (FMS floor plan RAWL).
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { rawlsInterior, RAWLS_INT } from './lib/alt-academic-eng-int-rawls.js';
 import { Color, DoubleSide, MeshStandardMaterial, Group } from 'three';
@@ -205,7 +207,7 @@ function buildNear(M) {
   // ---- State Street block (stone) ----
   const PN = range(8, (k) => PN0 + PNP * k);
   // long State St face: fewer, larger openings (r0a50d2fc): eight window pairs at ~5.9 m over eight big storefronts
-  stoneFace(K, [XW, ZN], [XE, ZN], [0, -1], { pairs: PN, singles: [338.5], stores: [[334.8, 2.8, 'veil_sglass'], [338.5, 2.6, 'veil_sglass'], ...PN], hw: 0.64, po: 0.84, wh: 2.6, sw: 3.9 });
+  stoneFace(K, [XW, ZN], [XE, ZN], [0, -1], { pairs: PN, singles: [338.5], stores: [[334.8, 2.8, 'veil_sglass'], [338.5, 2.6, 'veil_sglass'], ...PN.map((c) => (c + 1.95 < RAWLS_INT.LX1 ? [c, 3.9, 'veil_sglass'] : c))], hw: 0.64, po: 0.84, wh: 2.6, sw: 3.9 });
   stoneFace(K, [XE, ZN], [XE, ZNE], [1, 0], { stores: [] });
   stoneFace(K, [XE, ZNE], [XEE, ZNE], [0, -1], { pairs: [390.6, 396.0] });
   stoneFace(K, [XEE, ZNE], [XEE, 394.8], [1, 0], { pairs: [383.0, 387.6, 392.2] });

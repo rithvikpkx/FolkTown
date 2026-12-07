@@ -14,7 +14,7 @@
 // gallery, the glass-fronted Rice Design Studio (SE), ECE advising (NW) and a café counter (NE corner); a limestone stair
 // climbs NE along the NW gallery to the NE gallery at 5.8. Granite tile floor.
 import { MeshBasicMaterial, MeshStandardMaterial, Path, Shape, ShapeGeometry, Vector2 } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
@@ -96,7 +96,8 @@ function nameTex() { // bronze letters on transparent (2048 x 256 = 8.4 x 1.05 m
   }, { repeat: false });
 }
 function bandTex() { // plum band with white lettering (2048 x 186 = 11 x 1.0 m)
-  return canvasTex(2048, 186, (g, w, h) => {
+  return canvasTex(1024, 93, (g) => { // world: half-res canvas, drawn at 2048 x 186 through scale(0.5) (texture budget: <= 1024 px)
+    const w = 2048, h = 186; g.scale(0.5, 0.5);
     g.fillStyle = '#7a2456'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, 0, w, 6); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, h - 6, w, 6);
     g.font = '500 92px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f1ee';
@@ -145,26 +146,31 @@ function materials() {
 export function mseeInterior() {
   const o = { origin: [80.8, -246.5], yaw: Math.PI / 2 - Math.atan2(U[1], U[0]), name: 'msee_interior', surface: 'concrete', baseY: 0 };
   const D = createInterior({ ...o, dry: true });
-  plan(D, true);
+  runPlan(plan(D, true)); // world: unsliced (colliders now)
   const res = D.finish();
   const e = (x, z) => [...D.toW(x, z), FL + 1.2];
+  let M = null, building = null;
   const interior = {
     anchor: D.toW(9, CB), radius: 120, show: 40,
     entrances: [e(-1.5, CB), e(-1.5, 32.13), e(-1.5, 43.37)],
-    build: () => {
-      const K = createInterior({ ...o, meshOnly: true, materials: materials() });
-      plan(K, false);
+    // world: materials paint in a warm slice while the camera approaches (hotspots.js warmList), the plan runs in ~4 ms
+    // slices (kit runPlan); a second build() call shares the first
+    warm: [() => { M ??= materials(); }],
+    build: () => (building ??= (async () => {
+      M ??= materials();
+      const K = createInterior({ ...o, meshOnly: true, materials: M });
+      await runPlan(plan(K, false), 4);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       interior.built = K.group;
       return { group: K.group };
-    },
+    })()),
   };
   return { solids: res.solids, boxes: res.boxes, interiorBoxes: res.interiorBoxes, lights: res.lights, navOpen: res.navOpen, interior };
 }
 
-function plan(K, dry) {
+function* plan(K, dry) { // world: generator (kit runPlan), a step per section
   const B = (k) => K.buf(k);
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const col = (x0, z0, x1, z1, y0, y1, op = {}) => K.collide(rect(x0, z0, x1, z1), y0, y1, op);
@@ -181,6 +187,7 @@ function plan(K, dry) {
   col(-0.02, Z0, X1, Z1, -0.5, FL, fl);
   col(-0.02, Z0, X1, Z1, CEIL, ROOF, fl);
 
+  yield;
   // ---------------------------------------------------------------- SW wall: plaster inner face with the arch, doors, windows
   const holesSW = [...CDOORS.map(([a, b]) => [a, FL, b, CTOP]), ...SDOORS.map(([a, b]) => [a, FL, b, STOP]),
     ...SDOORS.map(([a, b]) => [a, SWIN[0], b, SWIN[1]]), ...W3Z.map(([a, b]) => [a, W3Y[0], b, W3Y[1]])];
@@ -227,6 +234,7 @@ function plan(K, dry) {
     for (const [a, b] of SDOORS) col(-0.02, a, X0, b, STOP, CEIL + 0.1, { ...met, noNav: true });
   }
 
+  yield;
   // ---------------------------------------------------------------- perimeter walls (NW z=Z0, SE z=Z1, NE x=X1)
   if (!dry) {
     for (const [z, n, hole] of [[Z0, 1, [7, FL, 16, 3.6]], [Z1, -1, [4, FL, 15, 3.6]]]) {
@@ -277,6 +285,7 @@ function plan(K, dry) {
     fx(17.93, L + 1.0, 43.2, X1, L + 1.25, 43.32, 'steel');
   }
 
+  yield;
   // ---------------------------------------------------------------- storefronts + the rooms behind them
   const storefront = (axis, c, u0, u1, y0, y1) => {
     Q('glass', axis, c, u0, u1, y0, y1, 1);
@@ -312,6 +321,7 @@ function plan(K, dry) {
   for (const x of [6, 9.5, 13]) for (const z of [46.6, 48.5, 50.6]) dl(x, z, 3.894);
   for (const x of [8.5, 11.5, 14.5]) for (const z of [27.6, 28.9]) dl(x, z, 3.894);
 
+  yield;
   // ---------------------------------------------------------------- galleries (5.8, 10.4): slabs, limestone parapets, rails
   for (const L of [L2, L3]) {
     for (const a of [{ x0: GX, z0: Z0, x1: X1, z1: ZN }, { x0: GX, z0: ZS, x1: X1, z1: Z1 }, { x0: NX, z0: ZN, x1: X1, z1: ZS }]) K.slab(a, L, { thick: ST, mat: 'floor', soffit: 'soffit', edge: 'stone' });
@@ -335,6 +345,7 @@ function plan(K, dry) {
   }
   for (const z of [32.45, 43.05]) K.column(NX + 0.3, z, { size: 0.6, y0: FL, y1: CEIL, mat: 'stone', surface: 'concrete' });
 
+  yield;
   // ---------------------------------------------------------------- limestone stair along the NW gallery to the NE gallery
   K.stairs({ x: SX, z: SZ, dir: [1, 0], width: 2 * SW2, y0: FL, rise: L2 - FL, tread: STR, maxStep: 0.2, rails: false, mat: 'floor', riserMat: 'stone', stringerMat: 'stone', surface: 'concrete' });
   const cheek = [[SX, FL], [SX, FL + SH + 1.0], [NX - STR, L2 + 1.0], [NX, L2 + 1.0], [NX, FL]];
@@ -346,6 +357,7 @@ function plan(K, dry) {
     for (let k = 0; k < 13; k++) { const x0 = SX + 0.6 * k, x1 = x0 + 0.6; col(x0, z0, x1, z1, 0, yN(x1 - 1e-3) + 1.0, { surface: 'concrete' }); }
   }
 
+  yield;
   // ---------------------------------------------------------------- the hero: three tilted LED rings on cables
   if (!dry) {
     const Rb = B('ring'), Ri = B('ringIn'), Rt = B('dark'), Sc = B('steel');
@@ -363,6 +375,7 @@ function plan(K, dry) {
     }
   }
 
+  yield;
   // ---------------------------------------------------------------- furniture (white tables, grey chairs)
   // (kit chairs sit at y 0.45 from y 0: place them here on the raised floor)
   for (const [x, z] of [[4.8, 37.4], [7.6, 37.0], [6.2, 40.0], [9.2, 39.6]]) {
@@ -374,6 +387,7 @@ function plan(K, dry) {
     for (const u of [-0.45, 0.45]) for (const sv of [-1, 1]) chair(12.2 + sv * 0.81, z - u, Math.PI / 2 + (sv < 0 ? Math.PI : 0), 'fabric');
   }
 
+  yield;
   // ---------------------------------------------------------------- downlights (black ceiling), soffit LEDs, lights (8), pools
   for (let x = 1.2; x < X1; x += 2.4) for (let z = 30.75; z < Z1; z += 2.4) dl(x, z, CEIL - 0.006, 0.16);
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xfff2e2, decay: 1.6 });
@@ -387,6 +401,7 @@ function plan(K, dry) {
   for (const z of [31.2, 44.3]) K.lightPool(10, z, 3, { y: L2 + 0.012, intensity: 0.14 });
   K.lightPool(16.5, CB, 2.5, { y: L2 + 0.012, intensity: 0.14 });
 
+  yield;
   // ---------------------------------------------------------------- camera containment, nav
   const XS = [0.2, 2.2, 5.2, 9.2, 13.2, X1], ZSg = [Z0, 32.75, 35.75, 38.75, 41.75, Z1];
   for (let i = 0; i + 1 < XS.length; i++) for (let j = 0; j + 1 < ZSg.length; j++) K.interior({ x0: XS[i], z0: ZSg[j], x1: XS[i + 1], z1: ZSg[j + 1] }, 0, CEIL);

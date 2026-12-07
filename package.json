@@ -24,6 +24,8 @@
     "verify:cpu": "vitest run && pnpm --filter @folktown/saltline build && node tools/cpu-check.mjs",
     "verify:gpu": "node tools/gpu-verify.mjs",
     "verify:perf": "node tools/perf/verify-perf.mjs",
+    "verify:interiors": "tools/hifi/ft-lock.sh node tools/hifi/interior-budget.mjs",
+    "perf:interior-route": "tools/hifi/ft-lock.sh node tools/hifi/interior-route.mjs",
     "lint": "biome check . && pnpm -r typecheck",
     "swarm": "node tools/swarm/swarm.mjs",
     "vision:lint": "node tools/swarm/vision-lint.mjs docs/final-vision.md",

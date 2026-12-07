@@ -1296,7 +1296,7 @@ function interiorParts() {
   const buildInterior = () =>
     (building ??= (async () => {
       const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
-      const res = await runPlan(lillyPlan(IK, false), 6);
+      const res = await runPlan(lillyPlan(IK, false), 3);
       const { tris } = IK.finish();
       const seats = lillySeats(res.seats, IM.chairV);
       IK.group.add(seats);

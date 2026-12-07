@@ -6,6 +6,7 @@
 // and head, paired bronze windows, striped brick base with leaded diamond-lattice glazing, green standing-seam mansards.
 import { makeKit, makeFace, fq, fBox, fRevY, rBox, vCyl, tube, blob, fillPoly, ribbon, inPoly, inset, SHARED_HILL } from './lib/alt-dorms-sw-kit.js';
 import SITE from './lib/alt-dorms-sw-site-hill.js';
+import { hillenbrandInterior, cut413, cutWell } from './lib/hillenbrand-interior.js'; // interior: the dining court (lib/hillenbrand-interior.js)
 
 const ID = 'hillenbrand';
 const C = [-1066, 66];
@@ -59,6 +60,8 @@ export async function build(G = {}, zone = {}) {
   K.M.brick.color.setRGB(0.55, 0.385, 0.33); K.M.brickD.color.setRGB(0.42, 0.32, 0.29); // darker red-brown brick of the photos (texture reads pink raw)
   const baseY = K.base(G, SHARED_HILL);
   const others = PARTS.map((p) => ({ ring: p.ring, top: EXPO[p.t] }));
+  // interior: what the dining face and the dining octagon open, handed to lib/hillenbrand-interior.js (s along DINING_FACE)
+  const dining = { wins: [], store: null, doors: [] }, octWins = [];
   const BAND = B.brickD, BANDC = [0.66, 0.6, 0.58]; // dark striped courses (base blocks) and faint soldier courses (slabs)
   const stripes = (y0, y1, step = 0.62, th = 0.16) => { const b = []; for (let y = y0 + step - th; y + th < y1; y += step) b.push([y, y + th, BAND]); return b; };
 
@@ -89,6 +92,16 @@ export async function build(G = {}, zone = {}) {
     K.reveals(B.brick, f, a, y0, b, y1, dep);
     fq(B.dark, f, a, y0, b, y1, -dep, 1, 1, 0, [0.32, 0.31, 0.3]);
     B.ifloor.q(f.P(a, y0 + 0.01, o), f.P(b, y0 + 0.01, o), f.P(b, y0 + 0.01, -dep), f.P(a, y0 + 0.01, -dep), 0.5, 0.5);
+    fq(B.glassT, f, a, y0, b, y1, o);
+    const oo = o + 0.03;
+    fBox(B.frame, f, a, b, oo - 0.03, oo + 0.04, y0, y0 + 0.08, 1); fBox(B.frame, f, a, b, oo - 0.03, oo + 0.04, y1 - 0.08, y1, 1);
+    for (let i = 0; i <= n; i++) { const s = a + ((b - a) * i) / n; fBox(B.frame, f, s - 0.035, s + 0.035, oo - 0.03, oo + 0.04, y0, y1, 1); }
+    fBox(B.pre, f, a - 0.04, b + 0.04, -0.15, 0.06, y0 - 0.1, y0, 1 / 2);
+  };
+  // interior: the same glazing, clear, into the dining octagon (lib/hillenbrand-interior.js builds the room behind it)
+  const clearStore = (f, a, y0, b, y1) => {
+    const dep = 0.3, o = -0.14, n = Math.max(1, Math.round((b - a) / 1.5));
+    K.reveals(B.brick, f, a, y0, b, y1, dep);
     fq(B.glassT, f, a, y0, b, y1, o);
     const oo = o + 0.03;
     fBox(B.frame, f, a, b, oo - 0.03, oo + 0.04, y0, y0 + 0.08, 1); fBox(B.frame, f, a, b, oo - 0.03, oo + 0.04, y1 - 0.08, y1, 1);
@@ -201,7 +214,11 @@ export async function build(G = {}, zone = {}) {
             const rest = [...K.bays(r.s0, sc - 7.5, 5.0, 0.6), ...K.bays(sc + 7.5, r.s1, 5.0, 0.6)];
             ws = rest.map((c) => [c - 1.8, 0.6, c + 1.8, 2.95]);
             K.wall(B.brick, f, r.s0, r.s1, 0, LOW, [...holes, ...ws], { bands: [...stripes(0, 2.95), [2.95, 3.08, BAND], [4.12, 4.3, BAND]] });
-            K.store(f, sc - 6.5, sc + 6.5, 2.95, { doors: [], dep: 0.35, dI: 9, inter: B.dining, fr: B.frame, mw: 1.2, tr: 2.3 });
+            // interior: a real storefront: two door pairs standing open, no painted room (the dining court is built behind it)
+            const dd = [sc - 4.0, sc + 2.5];
+            K.store(f, sc - 6.5, sc + 6.5, 2.95, { doors: dd, open: dd, dep: 0.35, dI: 9, inter: null, fr: B.frame, mw: 1.2, tr: 2.3 });
+            const s0 = sOn(f, DINING_FACE[0]);
+            Object.assign(dining, { wins: ws.map((w) => [w[0] - s0, w[2] - s0, w[1], w[3]]), store: [sc - 6.5 - s0, sc + 6.5 - s0], doors: dd.map((c) => c - s0) });
             K.sign(f, sc, 3.42, 'HILLENBRAND DINING COURT', 0.34, { color: '#f4f2ec', font: 'Helvetica, Arial, sans-serif', weight: 'bold', spacing: 0.12 });
           } else {
             const c = K.bays(r.s0, r.s1, 4.9, 0.7);
@@ -229,7 +246,8 @@ export async function build(G = {}, zone = {}) {
         K.farFace('hb-seam', { wall: '#6f9886' }, f, r.s0, r.s1, LOW, MANS, 4, 1.2, -0.15);
       }
     }
-    fillPoly(B.roof, p.ring, MANS - 0.1, 0.3);
+    if (p.id === 414) for (const P of cutWell(p.ring)) fillPoly(B.roof, P, MANS - 0.1, 0.3); // interior: open over the servery's light well
+    else fillPoly(B.roof, p.ring, MANS - 0.1, 0.3);
     K.farRoof(p.ring, MANS - 0.1);
   };
 
@@ -269,7 +287,11 @@ export async function build(G = {}, zone = {}) {
         const L = r.s1 - r.s0; if (L < 0.4) continue;
         const ws = L > 2.2 ? [[r.s0 + 0.4, 0.4, r.s1 - 0.4, 2.95]] : [];
         K.wall(B.brick, f, r.s0, r.s1, 0, LOW, ws, { bands: [...stripes(0, 2.95), [2.95, 3.08, BAND], [4.12, 4.3, BAND]] });
-        for (const w of ws) darkStore(f, w[0], w[1], w[2], w[3]);
+        for (const w of ws) {
+          if (p.id !== 415) { darkStore(f, w[0], w[1], w[2], w[3]); continue; }
+          clearStore(f, w[0], w[1], w[2], w[3]); // interior: the dining octagon is part of the dining court
+          const a = f.P(w[0], 0, 0), b = f.P(w[2], 0, 0); octWins.push([a[0], a[2], b[0], b[2], w[1], w[3]]);
+        }
         K.mansard(f, r.s0, r.s1, LOW, MANS, 0.06, -0.32);
         fBox(B.seam, f, r.s0, r.s1, -0.02, 0.1, LOW - 0.06, LOW + 0.04, 1);
         K.farFace('hb-low', { wall: '#8a4a3c', win: '#23282d', wins: [[0.12, 0.76, 0.14, 0.68]], band: '#6a3a30' }, f, r.s0, r.s1, 0, LOW, 4.9, LOW);
@@ -401,14 +423,23 @@ export async function build(G = {}, zone = {}) {
 
   // =========================================================== far LOD for the low ground
 
+  // interior: the dining octagon (415) is no longer a solid prism and the base block (413) is cut back round the dining court;
+  // the interior's shell colliders (storefront wall, octagon walls, roofs, floors) replace them
   const solids = [
-    ...PARTS.map((p) => ({ poly: p.ring, top: p.t === 'wing' ? WING + PH : p.t === 'tower' ? TOWER + PH : p.t === 'oct' ? 9.5 : MANS })),
+    ...PARTS.filter((p) => p.id !== 415).map((p) => ({ poly: p.id === 413 ? cut413(p.ring) : p.ring, top: p.t === 'wing' ? WING + PH : p.t === 'tower' ? TOWER + PH : p.t === 'oct' ? 9.5 : MANS })),
     { poly: CLER, top: CLER_TOP },
   ];
   const view = { x: -1050.3, z: 4, yaw: Math.PI };
-  return K.finish({
+  const h = K.finish({
     id: ID, G, baseY, pad: PAD, C, FAR: 280, trees, solids, clear: [PAD], view,
     replaces: ['way/128487952', ...PARTS.map((p) => 'way/10877704' + p.id)],
     extra: { lamps: lamps.length, trees: SITE.trees.length },
   });
+  // interior: the dining court (colliders, nav, lights now; meshes on approach via interior.warm + a sliced build)
+  const I = hillenbrandInterior(baseY, { face: dining.store ? dining : undefined, octWins });
+  h.solids.push(...I.solids);
+  h.boxes = I.boxes; h.interiorBoxes = I.interiorBoxes; h.hazeBoxes = I.hazeBoxes; h.navOpen = I.navOpen; h.lights = I.lights;
+  h.interior = I.interior; h.interiorFog = I.interiorFog; h.update = I.update;
+  h.covers = [...PARTS.map((p) => p.ring), CLER]; // hotspot covers: the full footprint (the cut solids would leave holes)
+  return h;
 }

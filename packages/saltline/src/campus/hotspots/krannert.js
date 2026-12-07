@@ -4,8 +4,9 @@
 // pitch (white vent pairs at every floor), corrugated-metal mechanical penthouse with three dark louvres, blank clock tower on the
 // east end with the 2000s glass skybridge to Rawls on a single white column. World metres, x east, z south, y up, y=0 local grade.
 // Walk-in ground floor (the Krannert Drawing Room behind the State Street entrance) by alt/academic-eng: a lazy interior in
-// lib/alt-academic-eng-int-krannert.js. The north-facade glass and the entrance doors are 'veil_' buckets that hide once the
-// interior is built, and the slab collider is split round the ground floor (see solids()).
+// lib/alt-academic-eng-int-krannert.js, laid out from the Purdue FMS floor plan KRAN (floor 1). The north- and south-facade
+// glass in front of it and the entrance doors are 'veil_' buckets that hide once the interior is built, and the slab collider
+// is split round the ground floor (see solids() / slabSolids()).
 import { packPlain } from './lib/alt-academic-core-pack.js';
 import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 import { Group } from 'three';
@@ -220,18 +221,22 @@ function buildNear(M) {
   // ---- main slab facades ----
   facade(K, [XW, ZN], [XE, ZN], [0, -1], {
     strips: S_NORTH,
+    // alt/academic-eng (FMS plan KRAN): the walk-in floor is x 261..296.92 now, so the west windows are plain; the entrance is the
+    // plan's two door pairs (1H02 outer doors) flanked by room 116 (grille, plain) and room 117 (veiled grille)
     ground: (F) => [
-      win3(F, 242.5),
-      ...[247.9, 253.3, 280.0, 285.4, 290.8].map((c) => ({ ...win3(F, c), glass: 'veil_gglass' })),
-      { ...grille(F, 259.9, 262.4), glass: 'veil_grille' }, { ...door(F, 263.8, 268.0), glass: 'veil_dglass', frame: 'veil_dframe' },
-      { ...grille(F, 269.8, 271.6), glass: 'veil_grille' },
-      { ...span(F, 274.4, 275.3), v0: 0.3, v1: 3.7, depth: 0.15, glass: 'veil_gglass', frame: 'wframe', fw: 0.06 },
+      win3(F, 242.5), ...[247.9, 253.3].map((c) => win3(F, c)),
+      ...[280.0, 285.4, 290.8].map((c) => ({ ...win3(F, c), glass: 'veil_gglass' })),
+      grille(F, 261.4, 264.7),
+      { ...door(F, 265.83, 267.5), mull: [0.5], glass: 'veil_dglass', frame: 'veil_dframe' },
+      { ...door(F, 268.62, 270.29), mull: [0.5], glass: 'veil_dglass', frame: 'veil_dframe' },
+      { ...grille(F, 271.5, 274.7), glass: 'veil_grille' },
     ],
   });
   facade(K, [XE, ZN], [XE, ZS], [1, 0], {});
   facade(K, [XL, ZS], [XE, ZS], [0, 1], {
     strips: S_SOUTH,
-    ground: (F) => [door(F, 263.4, 266.6, 3.4), ...[272.5, 287.1, 294.4].map((c) => win3(F, c)), door(F, 279.2, 282.0, 3.4)],
+    // alt/academic-eng: the courtyard windows look into the Drawing Room (veiled); the doors stay closed module doors
+    ground: (F) => [door(F, 265.4, 267.4, 3.4), ...[272.5, 287.1, 294.4].map((c) => ({ ...win3(F, c), glass: 'veil_gglass' })), door(F, 279.2, 282.0, 3.4)],
   });
   facade(K, [XL, ZS], [XL, ZL], [1, 0], { strips: S_LEG, ground: (F) => [win3(F, 414.6), win3(F, 419.6)] });
   facade(K, [XW, ZL], [XL, ZL], [0, 1], {});
@@ -455,7 +460,7 @@ const TREES = [
 
 function solids() {
   const S = [
-    { poly: rect(XW, ZN, 245.2, ZL), baseY: 0, topY: YT, surface: 'concrete' }, // FP minus the walk-in ground floor: rest in slabSolids()
+    { poly: rect(XW, ZN, 257.6, ZL), baseY: 0, topY: YT, surface: 'concrete' }, // FP minus the walk-in ground floor: rest in slabSolids()
     { poly: ANNEX, baseY: 0, topY: 4.75, surface: 'concrete' },
     { poly: rect(TX1, 391.3, 303.1, 397.1), baseY: 0, topY: 3.95, surface: 'concrete' },
     { poly: rect(246.4, ZL, 254.0, 425.4), baseY: 0, topY: 4.55, surface: 'concrete' },
@@ -468,17 +473,19 @@ function solids() {
   for (const [x, z, ax] of BENCHES) { const hx = ax === 'x' ? 0.9 : 0.25, hz = ax === 'x' ? 0.25 : 0.9; S.push({ poly: rect(x - hx, z - hz, x + hx, z + hz), baseY: 0, topY: 0.45, surface: 'concrete' }); }
   return S;
 }
-// the rest of the slab round the walk-in ground floor (x 245.2..297.5, z 383.75..398.6 below 3.95; the stair void to 8.9);
-// appended after the tree trunks so earlier solid indices are unchanged
+// the rest of the slab round the walk-in ground floor (alt/academic-eng, FMS plan KRAN floor 1): x 261..296.92, z 383.75..404.8
+// below 3.95 plus the corridor stub x 257.6..261, z 395..398.6 below 3.7; the stair hall (x 261..268.15, z 396.4..404.8) open
+// to 8.9 for the helix to the floor-2 landing. The interior walls are the interior's own solids. Appended after the tree trunks
+// so earlier solid indices are unchanged
 function slabSolids() {
   const s = (poly, baseY = 0, noNav = false) => ({ poly, baseY, topY: YT, surface: 'concrete', ...(noNav ? { noNav: true } : {}) });
   return [
-    s(rect(245.2, 398.6, XE, ZS)), s(rect(245.2, 397.0, 257.5, 398.6)), s(rect(245.2, ZS, XL, ZL)), s(rect(XE, TZ0, TX1, TZ1)),
-    s(rect(297.5, ZN, XE, 398.6)), s(rect(245.2, ZN, 263.8, 383.75)), s(rect(268.0, ZN, 297.5, 383.75)),
-    s(rect(263.8, ZN, 268.0, 383.75), 2.4, true), // door lintel
-    s(rect(266.6, 389.8, 269.5, 396.6)), // lift core
-    s(rect(245.2, 383.75, 297.5, 389.8), 3.95, true), s(rect(245.2, 389.8, 259.6, 398.6), 3.95, true),
-    s(rect(266.6, 389.8, 297.5, 398.6), 3.95, true), s(rect(259.6, 389.8, 266.6, 398.6), 8.9, true),
+    s(rect(257.6, ZN, 261.0, 395.0)), s(rect(257.6, 398.6, 261.0, ZL)), s(rect(257.6, 395.0, 261.0, 398.6), 3.7, true), // stub
+    s(rect(261.0, 404.8, XL, ZL)), s(rect(XL, 404.8, XE, ZS)), s(rect(296.92, ZN, XE, ZS)), s(rect(XE, TZ0, TX1, TZ1)),
+    s(rect(261.0, ZN, 265.83, 383.75)), s(rect(267.5, ZN, 268.62, 383.75)), s(rect(270.29, ZN, 296.92, 383.75)), // north wall
+    s(rect(265.83, ZN, 267.5, 383.75), 2.4, true), s(rect(268.62, ZN, 270.29, 383.75), 2.4, true), // door lintels
+    s(rect(261.0, 383.75, 296.92, 396.4), 3.95, true), s(rect(268.15, 396.4, 296.92, 404.8), 3.95, true),
+    s(rect(261.0, 396.4, 268.15, 404.8), 8.9, true), // stair hall
   ];
 }
 

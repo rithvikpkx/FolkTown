@@ -1,0 +1,11 @@
+{
+ "math-int-approach": { "x": -118, "eye": 1.6, "z": 99, "tx": -135, "ty": 2.4, "tz": 98.5, "fov": 60 },
+ "math-int-entrance": { "x": -131.5, "eye": 1.6, "z": 98.45, "tx": -145, "ty": 1.6, "tz": 98.45, "fov": 65 },
+ "math-int-corridor": { "x": -136.0, "eye": 1.6, "z": 98.3, "tx": -149, "ty": 1.4, "tz": 98.5, "fov": 70 },
+ "math-int-hall-back": { "x": -139.9, "eye": 3.2, "z": 94.6, "tx": -143.8, "ty": 1.0, "tz": 82, "fov": 70 },
+ "math-int-hall-front": { "x": -143.5, "eye": 1.85, "z": 82.0, "tx": -143.8, "ty": 2.2, "tz": 95, "fov": 75 },
+ "math-int-lobby": { "x": -135.0, "eye": 1.6, "z": 106.6, "tx": -155, "ty": 1.5, "tz": 105.6, "fov": 70 },
+ "math-int-passage": { "x": -143.6, "eye": 1.6, "z": 108.6, "tx": -143.6, "ty": 1.5, "tz": 97, "fov": 60 },
+ "math-int-storefront": { "x": -141.0, "eye": 1.6, "z": 116.5, "tx": -144.5, "ty": 1.4, "tz": 104, "fov": 65 },
+ "math-int-lobby-out": { "x": -150.5, "eye": 1.6, "z": 104.2, "tx": -141, "ty": 1.3, "tz": 116, "fov": 70 }
+}

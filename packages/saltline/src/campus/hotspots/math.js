@@ -24,8 +24,10 @@ import { buildWalkTrees } from '../env/trees.js';
 import { walkTreeSolids } from './lib/alt-academic-core-conifer.js';
 import { liftMaterial } from './lib/alt-academic-core-leaflift.js';
 import { fillPoly, rng, std, tex } from './lib/common.js';
-import { Kit, T, pbr, flat, glassMat, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
+import { Kit, T, pbr, flat, glassMat, clearGlass, parallaxGlass, offsetRing, lodRoot, cv, ctex, hasDOM, shrubCluster } from './lib/g3-southwest-kit.js';
 import { soffitTexture, louvreTexture, paveTexture, paverTexture } from './lib/alt-academic-core-math-tex.js';
+import { MI, MATH_ROOMS, mathPlan, mathInteriorMats, mathSeats, mathWarm } from './lib/alt-academic-core-math-interior.js';
+import { createInterior, runPlan } from './lib/interior-kit.js';
 
 const ID = 'math', OSM = 'way/117147177', C = [-144, 122], FAR = 250;
 // full OSM outer ring (footprint for the city layer)
@@ -97,6 +99,120 @@ function arc(a, b, sag, n, ring) {
   return out;
 }
 const NWING = [NW0[0], NW0[1], NW0[2], ...arc(NW0[2], NW0[3], 0.5, 6, NW0), NW0[3], NW0[4], NW0[5], NW0[6], ...arc(NW0[6], NW0[0], 0.5, 6, NW0)];
+
+// ---- walk-in interior (lib/alt-academic-core-math-interior.js): east entrance, corridor 1H03, passage, lobby 1H02, MATH 175 ----
+// The interior frame is the world frame (origin [0, 0], yaw 0, baseY 0). Collider changes for the bake: the lobby rect, CONN and
+// NWING solids are gone; the zones round the rooms are cut on a grid (interiorSolids), the rooms' floors, walls, rake and
+// furniture come from the dry pass, and the shell faces at the east door, the hall doors and the passage have holes.
+const HALL_HOLES = MI.HD.map((c) => ({ c0: c - 0.9, c1: c + 0.9, v0: 0, v1: 2.4, depth: 0, glass: null }));
+// openings through the linings (x0, z0, x1, z1): a floor and a proxy over each, no solid (the linings' colliders frame them)
+const HOLES = [
+  [-135.1, MI.ED[0], -134.8, MI.ED[1]],
+  ...MI.HD.map((c) => [c - 0.9, 96.5, c + 0.9, MI.C[1]]),
+  ...MI.PD.map(([a, b]) => [a, MI.C[3], b, MI.P[1]]),
+  [MI.P[0], MI.P[3], MI.P[2], MI.L[1]],
+];
+// zone Z (x0, z0, x1, z1) cut on a grid of the rooms' and openings' edges: solid where no room is, a projectile proxy
+// (proxyFrom 0, noNav) over each room's ceiling up to the shell's top (the tower's coping north of ZNC, else the connector's)
+function cutZone(Z) {
+  const [X0, Z0, X1, Z1] = Z, hit = (r) => r[0] < X1 - 1e-6 && r[2] > X0 + 1e-6 && r[1] < Z1 - 1e-6 && r[3] > Z0 + 1e-6;
+  const rooms = MATH_ROOMS.filter(hit), holes = HOLES.filter(hit), all = [...rooms, ...holes];
+  const uniq = (v, a, b) => [...new Set(v.map((x) => Math.round(Math.min(b, Math.max(a, x)) * 1000) / 1000))].sort((p, q) => p - q);
+  const xs = uniq([X0, X1, ...all.flatMap((r) => [r[0], r[2]])], X0, X1), zs = uniq([Z0, Z1, ZNC, ...all.flatMap((r) => [r[1], r[3]])], Z0, Z1);
+  const inR = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3];
+  const key = (x, z) => {
+    if (holes.some((r) => inR(r, x, z))) return 'D';
+    const i = rooms.findIndex((r) => inR(r, x, z));
+    return i < 0 ? 'S' : `O${rooms[i][4]}`;
+  };
+  // runs along x per row, merged down the rows while the run and its key repeat (and the top does not change at ZNC)
+  let open = new Map();
+  const runs = [];
+  for (let j = 0; j + 1 < zs.length; j++) {
+    const zc = (zs[j] + zs[j + 1]) / 2, row = [], band = zc > ZNC ? 'T' : 'C';
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const k = key((xs[i] + xs[i + 1]) / 2, zc), last = row[row.length - 1];
+      if (last && last.k === k && last.x1 === xs[i]) last.x1 = xs[i + 1];
+      else row.push({ k, x0: xs[i], x1: xs[i + 1] });
+    }
+    const next = new Map();
+    for (const r of row) {
+      const id = `${band}|${r.k}|${r.x0}|${r.x1}`, prev = open.get(id);
+      if (prev) { prev.z1 = zs[j + 1]; next.set(id, prev); } else { const n = { ...r, z0: zs[j], z1: zs[j + 1], top: band === 'T' ? COP : FAS }; runs.push(n); next.set(id, n); }
+    }
+    open = next;
+  }
+  const P = { proxyFrom: 0, noNav: true }, out = [];
+  for (const { k, x0, x1, z0, z1, top } of runs) {
+    const poly = rect(x0, z0, x1, z1);
+    if (k === 'S') out.push({ poly });
+    else if (k === 'D') out.push({ poly, baseY: 0, topY: MI.FY }, { poly, baseY: 3.3, topY: top, ...P });
+    else out.push({ poly, baseY: Number(k.slice(1)) + 0.1, topY: top, ...P });
+  }
+  return out;
+}
+function interiorSolids() {
+  return [
+    ...cutZone([CONN[0][0], CONN[0][1], CONN[2][0], CONN[2][1]]),
+    ...cutZone([LX0, 102.6, LX1, PZ0]),
+    { poly: NWING, baseY: MI.HY + 0.1, topY: 6.0, proxyFrom: 0, noNav: true }, // over the hall's ceiling
+  ];
+}
+// colliders, lights and nav from a dry pass of the plan at load; the geometry (and the instanced seats) is built lazily
+function interiorParts() {
+  const frame = { origin: [0, 0], yaw: 0, baseY: 0, name: 'math-interior' };
+  const DK = createInterior({ ...frame, dry: true });
+  runPlan(mathPlan(DK, true, NWING));
+  const dk = DK.finish();
+  const IM = mathInteriorMats();
+  let building = null, built = null;
+  const build = () =>
+    (building ??= (async () => {
+      const IK = createInterior({ ...frame, meshOnly: true, materials: IM });
+      const res = await runPlan(mathPlan(IK, false, NWING), 4);
+      IK.finish();
+      // openings whose glass / frames / reveals the shell draws use the invisible 'none' material: drop those meshes
+      for (const o of [...IK.group.children]) if (o.isMesh && o.material?.visible === false) { IK.group.remove(o); o.geometry.dispose(); }
+      for (const s of mathSeats(res.seats, IM.chairV)) IK.group.add(s);
+      let tris = 0;
+      IK.group.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = false; // no sun shadow inside (the shells cast none)
+        o.receiveShadow = false;
+        const g = o.geometry;
+        tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+      });
+      IK.group.userData.tris = Math.round(tris);
+      built = IK.group;
+      return { group: IK.group };
+    })());
+  // the loader shows the built interior when an entrance is in view within `see`: the door hole would show the void behind
+  // it otherwise, so see = radius (beyond 120 m the 1.75 m hole may read see-through; documented in layout-spec.md)
+  const interior = {
+    anchor: [-143.5, 95],
+    radius: 120,
+    show: 25,
+    see: 120,
+    entrances: [[-134.8, 98.5, 1.25], [-147.75, PZ0, 1.5], [-143.8, PZ0, 1.5], [-139.85, PZ0, 1.5]],
+    warm: [...mathWarm(), IM],
+    build,
+  };
+  const hazeBoxes = dk.interiorBoxes.map(({ min, max }) => ({
+    c: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+    h: [(max[0] - min[0]) / 2, (max[1] - min[1]) / 2, (max[2] - min[2]) / 2],
+    yaw: 0,
+  }));
+  return {
+    solids: dk.solids,
+    boxes: dk.boxes,
+    lights: dk.lights,
+    interiorBoxes: dk.interiorBoxes,
+    hazeBoxes,
+    navOpen: [...dk.navOpen, [-132.0, 98.5, -139.5, 98.5, 1.6]],
+    interior,
+    shown: () => !!built?.visible,
+  };
+}
 
 // canopy outline: flush at the ends, saw-tooth V steps at the pier centres on both long sides; flush on the west next to the low wings
 const CAN = (() => {
@@ -216,6 +332,8 @@ export async function build(G = {}, zone) {
     glassP: parallaxGlass({ color: 0x3c4650, room: [3.0, 3.3, 4.0], lit: 0.2, blinds: 0.7, fresnel: 0.6, strength: 0.6, envMapIntensity: 0.7, wall: [0.4, 0.39, 0.37], seed: 72, name: 'math_punch' }),
     paneL: flat(0xcfcbc0, { roughness: 0.7 }),
     glassD: glassMat({ color: 0x1b2026, roughness: 0.1, metalness: 0.6 }),
+    // see-through glazing of the walk-in lobby / entrance (dark glassD whenever the interior is not shown)
+    glassC: clearGlass({ tint: 0xb8c8cc, minAlpha: 0.12, maxAlpha: 0.8, name: 'math_clear_glass' }),
     bronze: flat(0x3d3128, { roughness: 0.45, metalness: 0.5 }),
     // R7: the lifted sky light under the canopy read mint / blue-grey; photo 05 shows a warm grey-brown soffit and warm columns
     soffit: liftMaterial(std({ map: soffitT, roughness: 0.9, color: 0xecc6a6 }), { gain: 1.5, through: 0 }),
@@ -318,17 +436,25 @@ export async function build(G = {}, zone) {
   for (const z of NZ) { disc(XE + 0.75, z); if (z < 129) disc(XW - 0.6, z); }
   for (const x of COLX) for (const z of PIER) K.box('col', x - 0.4, -0.8, z - 0.4, x + 0.4, SOF, z + 0.4, { skip: ['top', 'bottom'] });
   // stone lobbies at both ends of the undercroft: bronze storefronts toward it, a tall narrow window in the NE lobby's east wall (01)
-  const store = () => [[-149.5, -146.0, [0.5]], [-145.6, -142.0, [0.25, 0.5, 0.75]], [-141.6, -138.1, [0.5]]].map(([c0, c1, mull]) => ({ c0, c1, v0: 0, v1: 3.1, depth: 0.12, glass: 'glassD', frame: 'bronze', fw: 0.06, mull, tran: [0.75], recessMat: 'bronze' }));
-  wallA(K, [LX0, PZ0], [LX1, PZ0], [0, 1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store(), align: true });
-  wallA(K, [LX1, 102.6], [LX1, PZ0], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: [{ c0: 104.6, c1: 105.4, v0: 0.5, v1: 3.0, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.05 }], align: true });
+  const store = (glass = 'glassD') => [[-149.5, -146.0, [0.5]], [-145.6, -142.0, [0.25, 0.5, 0.75]], [-141.6, -138.1, [0.5]]].map(([c0, c1, mull]) => ({ c0, c1, v0: 0, v1: 3.1, depth: 0.12, glass, frame: 'bronze', fw: 0.06, mull, tran: [0.75], recessMat: 'bronze' }));
+  wallA(K, [LX0, PZ0], [LX1, PZ0], [0, 1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store('glassC'), align: true });
+  wallA(K, [LX1, 102.6], [LX1, PZ0], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: [{ c0: 104.6, c1: 105.4, v0: 0.5, v1: 3.0, depth: 0.15, glass: 'glassC', frame: 'bronze', fw: 0.05 }], align: true });
   wallA(K, [LX0, 102.6], [LX0, PZ0], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
   wallA(K, [LX0, PZ1], [LX1, PZ1], [0, -1], { y0: -0.8, y1: SOF, mat: 'stoneU', ops: store(), align: true });
   wallA(K, [LX1, PZ1], [LX1, 141.1], [1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
   wallA(K, [LX0, PZ1], [LX0, 141.1], [-1, 0], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
-  // connector with the glass east entrance (01) and a west door (OSM footway ends at it), light entrance canopy
-  ringWallsA(K, CONN, -0.8, FAS - 0.35, 'stone', (i, a, b) => {
-    if (a[0] === -134.8 && b[0] === -134.8) return [{ c0: 97.0, c1: 100.8, v0: 0, v1: 3.2, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.2, 0.45, 0.7], tran: [0.68], recessMat: 'bronze' }];
+  // the tower lobby's north face either side of the connector (the lobby is a walk-in room now)
+  wallA(K, [LX0, 102.6], [CONN[0][0], 102.6], [0, -1], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
+  wallA(K, [CONN[1][0], 102.6], [LX1, 102.6], [0, -1], { y0: -0.8, y1: SOF, mat: 'stoneU', align: true });
+  // connector with the glass east entrance (01) and a west door (OSM footway ends at it), light entrance canopy. Walk-in: the
+  // east door is a hole between two sidelights (the interior lining draws the leaves), the hall doors (z 96.5, shared with
+  // the wing's edge 9) and the passage into the lobby (z 102.6) are holes too (collider bake: these faces were solid before)
+  const SL = { v0: 0, v1: 3.2, depth: 0.3, glass: 'glassC', frame: 'bronze', fw: 0.06, recessMat: 'bronze' };
+  ringWallsA(K, CONN, -0.8, FAS - 0.35, 'stone', (_i, a, b) => {
+    if (a[0] === -134.8 && b[0] === -134.8) return [...MI.ES.map(([c0, c1]) => ({ c0, c1, ...SL })), { c0: MI.ED[0], c1: MI.ED[1], v0: 0, v1: 3.2, depth: 0.3, glass: null, recessMat: 'bronze', noSillFace: true }];
     if (a[0] === -152.4 && b[0] === -152.4) return [{ c0: 97.8, c1: 99.8, v0: 0, v1: 2.5, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], tran: [0.85], recessMat: 'bronze' }];
+    if (a[1] === 96.5 && b[1] === 96.5) return HALL_HOLES;
+    if (a[1] === 102.6 && b[1] === 102.6) return [{ c0: MI.P[0], c1: MI.P[2], v0: 0, v1: MI.PY, depth: 0, glass: null }];
     return [];
   });
   K.band('conc', CONN, FAS - 0.35, FAS, 0.06); K.cap('roof', CONN, FAS - 0.02);
@@ -342,7 +468,7 @@ export async function build(G = {}, zone) {
     const inner = offsetRing(ring, -0.3); K.ringWalls('conc', inner, h - 0.15, h); K.cap('roof', inner, h - 0.15);
     if (band) K.band('stone', ring, band[0], band[1], 0.04);
   };
-  low(NWING, 6.0, { band: [4.9, 5.25], opsFor: (i) => (i === 0 ? [{ c0: -144.6, c1: -142.4, v0: 0, v1: 2.4, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], recessMat: 'bronze' }] : []) });
+  low(NWING, 6.0, { band: [4.9, 5.25], opsFor: (i) => (i === 0 ? [{ c0: -144.6, c1: -142.4, v0: 0, v1: 2.4, depth: 0.15, glass: 'glassD', frame: 'bronze', fw: 0.06, mull: [0.5], recessMat: 'bronze' }] : i === 9 ? HALL_HOLES : []) });
   K.box('metal', -145.5, 5.85, 86.0, -143.5, 6.5, 88.0, { skip: ['bottom'] }); K.box('metal', -144.0, 5.85, 91.0, -142.4, 6.4, 92.6, { skip: ['bottom'] });
   low(WEST_A, 4.4);
   low(WEST_B, 4.6); low(WEST_BH, 5.9);
@@ -407,13 +533,21 @@ export async function build(G = {}, zone) {
   const trees = buildWalkTrees({ trees: walkPts, species: {} });
   trees.name = 'trees';
   const pump = root.children.find((c) => c.name === ID + ':lod'), ob = pump.onBeforeRender;
-  pump.onBeforeRender = (rr, sc, camera) => { ob(rr, sc, camera); trees.update(camera); };
+  const IP = interiorParts();
+  // clear glass only while the loader shows the interior behind it (otherwise the void would show through): one-frame lag
+  const clearMeshes = [];
+  near.traverse((o) => { if (o.isMesh && o.material === M.glassC) clearMeshes.push(o); });
+  pump.onBeforeRender = (rr, sc, camera) => {
+    ob(rr, sc, camera); trees.update(camera);
+    const mat = IP.shown() ? M.glassC : M.glassD;
+    for (const m of clearMeshes) m.material = mat;
+  };
   const group = new Group(); group.name = ID; group.add(root, trees);
 
   // ================= solids / clear / view =================
   const sq = (x, z, h) => rect(x - h, z - h, x + h, z + h);
   const solids = [
-    { poly: rect(LX0, 102.6, LX1, PZ0) }, { poly: rect(LX0, PZ1, LX1, 141.1) }, { poly: CONN }, { poly: NWING },
+    ...interiorSolids(), { poly: rect(LX0, PZ1, LX1, 141.1) },
     { poly: WEST_A }, { poly: WEST_B }, { poly: ANNEX_A }, { poly: ANNEX_B },
     ...COLX.flatMap((x) => PIER.map((z) => ({ poly: sq(x, z, 0.4), baseY: 0, topY: SOF, noNav: true }))),
     ...BENCH.map(([x0, z0, x1, z1]) => ({ poly: rect(x0, z0, x1, z1), baseY: 0, topY: 0.45 })),
@@ -421,13 +555,17 @@ export async function build(G = {}, zone) {
     { poly: sq(CALL[0], CALL[1], 0.2), baseY: 0, topY: 2.6, noNav: true },
   ];
   solids.push(...walkTreeSolids(walkPts)); // trunk colliders appended
-  const boxes = [{ min: [XW - 1.4, SOF, PZ0], max: [XE + 1.5, COP, PZ1], noNav: true }];
-  const navOpen = NZ.slice(1, 4).map((z) => [-158, z, -129, z, 3.2]);
+  solids.push(...IP.solids);
+  const boxes = [{ min: [XW - 1.4, SOF, PZ0], max: [XE + 1.5, COP, PZ1], noNav: true }, ...IP.boxes];
+  const navOpen = [...NZ.slice(1, 4).map((z) => [-158, z, -129, z, 3.2]), ...IP.navOpen];
   const clear = [[[-157.5, 96.6], [-120.4, 96.6], [-120.4, 137.0], [-127.0, 141.6], [-131.0, 143.5], [-131.0, 145.0], [-136.7, 145.0], [-136.7, 141.1], [-155.5, 141.1], [-155.5, 132.5], [-157.5, 132.5]], rect(-168.4, 101.5, -155.0, 133.0)];
   if (zone && Array.isArray(zone.areas) && !zone.areas.some((a) => a && a.src === ID)) PAVE.forEach((poly, i) => zone.areas.push({ kind: 'plaza', id: `${ID}/pave-${i}`, src: ID, poly }));
   const vx = -123.5, vz = 100.0, tx = -134.8, tz = 98.9;
   const view = { x: vx, z: vz, yaw: Math.atan2(-(tx - vx), -(tz - vz)) };
   const stats = { tris: near.userData.tris + always.userData.tris, draws: near.userData.draws + always.userData.draws, trisFar: far.userData.tris + always.userData.tris, drawsFar: far.userData.draws + always.userData.draws };
   group.userData.stats = stats;
-  return { id: ID, group, solids, clear, footprints: [FP], replaces: [OSM], boxes, navOpen, view, stats, noGrass: [...PAVE, rect(-156.9, PZ0, -131.0, PZ1)] };
+  return {
+    id: ID, group, solids, clear, footprints: [FP], replaces: [OSM], boxes, navOpen, view, stats, noGrass: [...PAVE, rect(-156.9, PZ0, -131.0, PZ1)],
+    lights: IP.lights, interiorBoxes: IP.interiorBoxes, hazeBoxes: IP.hazeBoxes, interior: IP.interior, interiorFog: 0.1,
+  };
 }

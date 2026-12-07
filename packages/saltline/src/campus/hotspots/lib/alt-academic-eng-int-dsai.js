@@ -17,7 +17,7 @@
 //   to a gallery at 4.6 (t 31.6..40.2) over a glass-front classroom; the network wall on the atrium's east wall and the
 //   gallery's south wall; the cross wing's real upper windows (dsai.js wall89 rows at 6.1..8.5) open in the atrium walls.
 import { Color, MeshStandardMaterial } from 'three';
-import { createInterior } from './interior-kit.js';
+import { createInterior, runPlan } from './interior-kit.js';
 import { std, tex, rng } from './common.js';
 import { clearArchGlassMaterial } from './glass.js';
 import { canvasTex } from './g7-extras-kit.js';
@@ -134,7 +134,8 @@ const NET = { w: 7.4, h: 4.3, s1: AX1, y0: GL };
 const NW = (a, b) => [NET.s1 - NET.w * a, NET.y0 + NET.h * b];
 
 // ---------------------------------------------------------------- materials (build only: no textures load before)
-function materials() {
+// world: a generator that yields after each canvas, so the loader's warm list paints them one per slice ahead of the build
+function* materialSteps() {
   const R = rng(2024);
   const rep = (t, x, y = x) => { t.repeat.set(x, y); return t; };
   // white terrazzo with sparse grey / black chips and zinc divider strips on a 2.4 m grid (v19; 512 px = 2.4 m)
@@ -150,6 +151,7 @@ function materials() {
   // ImageMagick into dsai-seal.jpg: gold field, brass ring at radius 475..505 px of 1024, the seal in dark bronze.
   const seal = tex('hotspots/academic-eng/dsai-seal.jpg');
   // dark porcelain: 0.6 x 1.2 m tiles, light grout (v110; 512 px = 2.4 m)
+  yield;
   const tile = canvasTex(512, 512, (g, w, h) => {
     for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 2; tx++) {
       const v = 108 + ((R() * 12) | 0); g.fillStyle = `rgb(${v},${v + 4},${v + 8})`; g.fillRect(tx * 256, ty * 128, 256, 128);
@@ -158,12 +160,14 @@ function materials() {
     g.fillStyle = '#9a9ea2'; for (let ty = 0; ty < 4; ty++) g.fillRect(0, ty * 128, w, 2); g.fillRect(0, 0, 2, h); g.fillRect(256, 0, 2, h);
   });
   // grey mottled carpet (v1; 256 px = 1.2 m)
+  yield;
   const carpet = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#80838a'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 90; i++) { g.fillStyle = R() < 0.5 ? 'rgba(175,178,184,0.22)' : 'rgba(60,62,68,0.2)'; g.beginPath(); g.ellipse(R() * w, R() * h, 6 + R() * 22, 3 + R() * 10, R() * 3, 0, Math.PI * 2); g.fill(); }
     for (let i = 0; i < 3000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(40,42,48,0.25)' : 'rgba(210,212,216,0.2)'; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
   });
   // board-formed concrete (v19 columns; 256 px = 1.2 m, boards 0.15 m)
+  yield;
   const conc = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#a7a49e'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 32) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,250' : '70,66,60'},0.07)`; g.fillRect(0, y, w, 32); g.fillStyle = 'rgba(80,76,70,0.25)'; g.fillRect(0, y, w, 1); }
@@ -171,6 +175,7 @@ function materials() {
     for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(60,58,54,0.4)'; g.beginPath(); g.arc(R() * w, R() * h, 0.8 + R() * 1.2, 0, Math.PI * 2); g.fill(); }
   });
   // the data-network wall: purple-blue field, linked glowing nodes, bokeh (v110)
+  yield;
   const net = canvasTex(1024, 512, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1d2a6e'); gr.addColorStop(0.5, '#3a3290'); gr.addColorStop(1, '#5a3c96'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 14; i++) { const x = R() * w, y = R() * h, r = 80 + R() * 200, rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, R() < 0.5 ? 'rgba(140,120,255,0.35)' : 'rgba(90,190,255,0.28)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); }
@@ -184,8 +189,9 @@ function materials() {
     for (let i = 0; i < 36; i++) { g.fillStyle = `rgba(200,180,255,${(0.04 + R() * 0.07).toFixed(3)})`; g.beginPath(); g.arc(R() * w, R() * h, 12 + R() * 40, 0, Math.PI * 2); g.fill(); }
   });
   // donor wall: cream stone tiles in 1.2 m columns, the header plaque and three name plaques (v19; 1024 x 768 = 4.8 x 3.5 m)
-  const donor = canvasTex(2048, 1536, (g) => { // drawn at 2x (crisp lettering), laid out in 1024 x 768 units
-    const w = 1024, h = 768; g.scale(2, 2);
+  yield;
+  const donor = canvasTex(1024, 768, (g) => { // 1x (texture budget: <= 1024 px; was drawn at 2x on 2048 x 1536)
+    const w = 1024, h = 768;
     g.fillStyle = '#ebe8df'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 34) for (let x = 0; x < w; x += 52) { const v = 222 + ((R() * 22) | 0); g.fillStyle = `rgb(${v},${v - 3},${v - 10})`; g.fillRect(x + (((y / 34) | 0) % 2) * 26 - 26, y, 52, 34); }
     for (let i = 0; i < 4000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(150,140,120,0.10)' : 'rgba(255,255,250,0.14)'; g.fillRect(R() * w, R() * h, 2, 2); }
@@ -199,6 +205,7 @@ function materials() {
   }, { repeat: false });
   // sign atlas (1024 x 768): name panel (0..128), whiteboard (128..384), P screen / room sign / banner (384..512), the
   // PURDUE UNIVERSITY wall panel (512..768, x 0..576; v18)
+  yield;
   const sign = canvasTex(1024, 768, (g) => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#2a2c30'; g.fillRect(0, 0, 1024, 128);
@@ -209,7 +216,7 @@ function materials() {
     g.strokeStyle = '#2a4aa8'; g.lineWidth = 3; g.beginPath(); g.moveTo(80, 340); g.lineTo(80, 170); g.moveTo(80, 340); g.lineTo(380, 340); g.stroke();
     g.beginPath(); for (let x = 0; x <= 290; x += 5) { const y = 330 - 140 / (1 + Math.exp(-(x - 140) / 30)); x ? g.lineTo(90 + x, y) : g.moveTo(90 + x, y); } g.stroke();
     g.fillStyle = '#1f1f22'; g.font = '28px "Comic Sans MS", "Marker Felt", cursive'; g.textAlign = 'left';
-    g.fillText('σ(z) = 1 / (1 + e^-z)', 450, 190); g.fillText('L = -Σ y log ŷ', 450, 240); g.fillText('∇w ← w - η ∂L/∂w', 450, 290);
+    g.fillText('s(z) = 1 / (1 + e^-z)', 450, 190); g.fillText('L = -sum y log p', 450, 240); g.fillText('w <- w - lr * dL/dw', 450, 290); // ASCII: Greek / math glyphs cost a ~30 ms fallback-font search
     g.strokeStyle = '#b8322a'; g.beginPath(); g.ellipse(560, 240, 120, 26, 0, 0, Math.PI * 2); g.stroke();
     g.textAlign = 'center';
     // P screen
@@ -233,6 +240,7 @@ function materials() {
   }, { repeat: false });
   rep(terr, 1 / 2.4); rep(tile, 1 / 2.4); rep(carpet, 1 / 1.2); rep(conc, 1 / 1.2);
   net.repeat.set(-1 / NET.w, 1 / NET.h); net.offset.set(NET.s1 / NET.w, -NET.y0 / NET.h);
+  yield;
   const maple = rep(tex('hotspots/academic-eng/maple.jpg'), 0.8);
   const M = {
     terr: greyEnv(std({ map: terr, roughness: 0.3, envMapIntensity: 0.75, emissive: 0x302d28 }), 'dsaiTerr'),
@@ -263,17 +271,21 @@ function materials() {
 export function dsaiInterior(baseY = 0) {
   const o = { origin: O, yaw: ROT, name: 'dsai_interior', surface: 'concrete' };
   const D = createInterior({ ...o, baseY, dry: true });
-  plan(D, true);
+  runPlan(plan(D, true)); // world: unsliced (colliders now)
   const res = D.finish();
   for (const l of res.lights) l.position.y -= baseY; // the loader parents them to dsai.js's group, which carries baseY
+  let steps = null, M = null;
+  const step = () => { if (M) return; steps ??= materialSteps(); const r = steps.next(); if (r.done) M = r.value; };
   const interior = {
     anchor: D.toW(24, 29), radius: 120, show: 40,
     entrances: [[...D.toW(9.0, DT), baseY + 1.2]],
+    // world: the canvases paint one per warm slice while the camera approaches (hotspots.js warmList), the plan runs in
+    // ~4 ms slices (kit runPlan)
+    warm: Array.from({ length: 10 }, () => step),
     build: async () => {
-      const materialsReady = materials();
-      await new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : r()));
-      const K = createInterior({ ...o, baseY: 0, meshOnly: true, materials: materialsReady });
-      plan(K, false);
+      while (!M) step();
+      const K = createInterior({ ...o, baseY: 0, meshOnly: true, materials: M });
+      await runPlan(plan(K, false), 4);
       const { tris } = K.finish();
       K.group.userData.tris = tris;
       K.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
@@ -284,7 +296,7 @@ export function dsaiInterior(baseY = 0) {
   return { solids: res.solids, boxes: res.boxes, interiorBoxes: res.interiorBoxes, lights: res.lights, navOpen: res.navOpen, interior };
 }
 
-function plan(K, dry) {
+function* plan(K, dry) { // world: generator (kit runPlan), a step per section
   const COLK = new Set(['vc', 'vcS', 'fab']);
   const B = (k) => K.buf(k, COLK.has(k));
   const cc = (k, col) => (COLK.has(k) ? col || WH : undefined);
@@ -325,6 +337,7 @@ function plan(K, dry) {
   hit(9.6, LZ0, LX1, LZ1, -0.3, FL, fl);
   hit(LX1, CZ0, AX1, CZ1, -0.3, FL, fl);
 
+  yield;
   // ---------------------------------------------------------------- the storefront from inside (dsai.js veils its own while this shows)
   WR('white', 'x', LX0, LZ0, LZ1, FL, LCE, [[23.0, 0, 29.2, LCE]], 1);
   Q('vc', 'x', LX0 + 0.005, 23.0, 29.2, 3.3, LCE, 1, BLK); // behind the louvre band
@@ -344,6 +357,7 @@ function plan(K, dry) {
   hit(9.6, LZ0, LX0, 23.0, 0, LCE); hit(9.6, 29.2, LX0, LZ1, 0, LCE); // facade wall
   hit(9.85, 23.0, 9.95, DZ0, 0, LCE); hit(9.85, DZ1, 9.95, 29.2, 0, LCE); hit(9.85, DZ0, 9.95, DZ1, 2.6, LCE); // storefront
 
+  yield;
   // ---------------------------------------------------------------- lobby: name wall (N), donor wall (S), ceiling, columns
   WR('white', 'z', LZ0, LX0, LX1, FL, LCE, [], 1);
   fx(10.35, 2.55, LZ0, 15.25, 3.25, LZ0 + 0.03, 'vc', DST);
@@ -361,6 +375,7 @@ function plan(K, dry) {
   const column = (x, z, y0, y1, s = 0.55) => { fx(x - s / 2, y0, z - s / 2, x + s / 2, y1, z + s / 2, 'conc'); hit(x - s / 2, z - s / 2, x + s / 2, z + s / 2, y0, y1); };
   column(LX1, 24.0, FL, CCE); column(LX1, 29.6, FL, CCE);
 
+  yield;
   // ---------------------------------------------------------------- commons: walls, kitchenette, ceiling with exposed services
   WR('white', 'z', CZ0, LX1, CX1, FL, CCE, [], 1);
   Q('vc', 'z', CZ0 + 0.006, LX1, CX1, 3.4, CCE, 1, BLUE); // blue band over the whiteboard wall (v110)
@@ -395,6 +410,7 @@ function plan(K, dry) {
   Q('white', 'y', GS, CX1, AX0, CZ0, GZ, -1);
   for (const z of [23.0, 31.6, 36.4]) column(25.95, z, FL, GS);
 
+  yield;
   // ---------------------------------------------------------------- atrium walls (+ the cross wing's real windows)
   const win = (axis, c, n, a, b, y0, y1, dep) => {
     const g = c - n * (dep - 0.02), lo = Math.min(c, c - n * dep), hi = Math.max(c, c - n * dep);
@@ -434,6 +450,7 @@ function plan(K, dry) {
   fx(31.75, 7.95, CZ0, 32.25, 7.97, CZ1, 'vcS', ALU); fx(31.75, 7.95, CZ0, 31.77, 8.05, CZ1, 'vcS', ALU); fx(32.23, 7.95, CZ0, 32.25, 8.05, CZ1, 'vcS', ALU);
   for (let z = 18.5; z < CZ1 - 2; z += 3.5) { pendZ(28.5, z, z + 3.0, 7.5, ACE - 0.45); pendZ(31.0, z, z + 3.0, 7.5, ACE - 0.45); }
 
+  yield;
   // ---------------------------------------------------------------- the learning stair: 10 oak tiers with cushions, glass side guard
   const CUSH = [TEAL, BLUE, PURP, CGRY];
   for (let k = 0; k < NT; k++) {
@@ -472,6 +489,7 @@ function plan(K, dry) {
     for (let i = 1; i < LNS; i += 5) beam('vcS', [AX1 - 0.08, top(i) + 0.9, zc(i)], [AX1 - 0.005, top(i) + 0.9, zc(i)], 0.02, STEEL);
   }
 
+  yield;
   // ---------------------------------------------------------------- gallery at 4.6 over the classroom and open seating
   Q('terr', 'y', GL, AX0, AX1, GZ, CZ1, 1);
   hit(AX0, GZ, AX1, CZ1, GS, GL, fl);
@@ -507,6 +525,7 @@ function plan(K, dry) {
   SG('z', CZ1 - 0.02, 30.6, 32.6, 1.2, 2.2, -1, [0, 384, 256, 512]);
   fx(30.55, 1.15, CZ1 - 0.06, 32.65, 2.25, CZ1 - 0.015, 'vc', BLK);
 
+  yield;
   // ---------------------------------------------------------------- furniture (v110, v19, v1)
   const shell = (x, z, ry, y = FL) => { // white shell chair on splayed oak legs
     rb(x, y + 0.45, z, 0.46, 0.04, 0.44, ry, 'vc', CHW);
@@ -558,6 +577,7 @@ function plan(K, dry) {
   lounge(32.75, 39.1, face(-1, 0), NAVY, GL);
   CY('fab', 31.55, 39.1, 0.36, GL, GL + 0.42, 16, TAN); hitP(ring(31.55, 39.1, 0.36, 8), GL, GL + 0.42);
 
+  yield;
   // ---------------------------------------------------------------- lights (8), pools
   const lt = (x, y, z, i, d) => K.light(x, y, z, { intensity: i, distance: d, color: 0xffe2c0, decay: 1.6 });
   lt(12.7, 3.8, 26.6, 22, 14); // lobby
@@ -570,12 +590,14 @@ function plan(K, dry) {
   for (const [x, z, r, i] of [[12.7, 26.6, 3.4, 0.1], [20.5, 22, 3.6, 0.13], [20.5, 35, 3.6, 0.13], [29.8, 20.5, 3.0, 0.14], [27.8, 36, 2.2, 0.14], [31.6, 36, 2.4, 0.12]]) K.lightPool(x, z, r, { y: FL + 0.012, intensity: i });
   for (const [x, z, r, i] of [[30, 36.5, 3.2, 0.12]]) K.lightPool(x, z, r, { y: GL + 0.012, intensity: i });
 
+  yield;
   // ---------------------------------------------------------------- shell colliders: walls and roofs dsai.js's split slabs leave open
   hit(LX1, 17.6, CX1, CZ0, 0, 5.4); // commons north wall
   hit(LX1, CZ0, CX1, CZ1, CCE, 5.4, fl); // commons roof (the infill roof stays walkable at 5.4)
   hit(CX1, 17.6, 33.8, CZ0, 0, ACE); hit(AX1, 17.6, 33.8, 40.5, 0, ACE); hit(CX1, CZ1, 33.8, 40.5, 0, ACE); // atrium N / E / S
   hit(CX1, CZ0, AX0, CZ1, GS, ACE); // west upper wall over the commons roof line
 
+  yield;
   // ---------------------------------------------------------------- camera containment (4 m cells: the frame is yawed), nav
   const cells = (x0, x1, z0, z1, y0, y1, st = 4) => {
     const nx = Math.max(1, Math.round((x1 - x0) / st)), nz = Math.max(1, Math.round((z1 - z0) / st));

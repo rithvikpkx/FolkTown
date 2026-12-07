@@ -40,19 +40,28 @@ const S_FF = [[78, 130, 2], [210, 312, 3], [427, 498, 2], [530, 578, 2], [625, 6
 const S_DSP = [150, 293, 370, 618, 832, 1068, 1222];
 const S_AC = [[300, 1], [440, 1], [570, 1], [695, 1], [740, 1], [810, 1], [1105, 1], [95, 0], [250, 0], [300, 0]];
 
+// sign atlas, 1024 x 1024 (was 2048 x 1024; perf: half the texture memory, same pixels on every sign). Layout (px):
+// A apron band in two halves at (0,0) and (0,142), 1024 x 142 each, full res; B wall letters at (0,288), 1024 x 372
+// (rows 46-418 of the 427-row tile, the rest was empty); C canopy fascia at (0,664), 1024 x 93; H lane legend at
+// (0,761), 512 x 256; plant sprites at half scale in 128 x 125 slots from x 512 (K, L, M at y 761; N, O, P at y 887);
+// E parking sign at (896,761), 128 x 192. 4-row transparent gaps keep alpha-tested tiles off a neighbour's edge.
 function signAtlas() {
-  return cTex(2048, 1024, (cx) => {
-    cx.clearRect(0, 0, 2048, 1024);
+  return cTex(1024, 1024, (cx) => {
+    cx.clearRect(0, 0, 1024, 1024);
     const font = (w, s, it = '') => `${it} ${w} ${s}px "Futura", "Century Gothic", "Avenir Next", "Helvetica Neue", Arial, sans-serif`;
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-    // A: TERM apron band (13 m x 0.9 m) 2048 x 142
-    cx.fillStyle = '#151515'; cx.fillRect(0, 0, 2048, 142);
-    cx.fillStyle = '#060606'; cx.fillRect(1830, 10, 208, 122);
-    for (let y = 22; y < 128; y += 9) for (let x = 1840; x < 2030; x += 9) { cx.fillStyle = Math.sin(x * 0.7 + y) > 0.6 ? '#5a3a10' : '#1a1410'; cx.fillRect(x, y, 4, 4); }
-    cx.fillStyle = '#d8b766'; cx.letterSpacing = '7px'; cx.font = font('bold', 78); cx.fillText('PURDUE UNIVERSITY AIRPORT', 910, 80);
-    cx.letterSpacing = '5px'; cx.font = font('bold', 30); cx.fillText('LAFAYETTE, INDIANA        ELEV. 605', 910, 124);
-    // B: Earhart sign wall letters (6 m x 2.5 m) 1024 x 427 at (0,160), transparent; brushed Purdue-gold block letters
-    cx.save(); cx.translate(0, 160);
+    // A: TERM apron band (13 m x 0.9 m) 2048 x 142, drawn as two 1024-wide halves stacked
+    const bandA = () => {
+      cx.fillStyle = '#151515'; cx.fillRect(0, 0, 2048, 142);
+      cx.fillStyle = '#060606'; cx.fillRect(1830, 10, 208, 122);
+      for (let y = 22; y < 128; y += 9) for (let x = 1840; x < 2030; x += 9) { cx.fillStyle = Math.sin(x * 0.7 + y) > 0.6 ? '#5a3a10' : '#1a1410'; cx.fillRect(x, y, 4, 4); }
+      cx.fillStyle = '#d8b766'; cx.letterSpacing = '7px'; cx.font = font('bold', 78); cx.fillText('PURDUE UNIVERSITY AIRPORT', 910, 80);
+      cx.letterSpacing = '5px'; cx.font = font('bold', 30); cx.fillText('LAFAYETTE, INDIANA        ELEV. 605', 910, 124);
+    };
+    for (const [dx, dy] of [[0, 0], [-1024, 142]]) { cx.save(); cx.beginPath(); cx.rect(0, dy, 1024, 142); cx.clip(); cx.translate(dx, dy); bandA(); cx.restore(); }
+    // B: Earhart sign wall letters (6 m x 2.5 m) 1024 x 427 tile, transparent; brushed Purdue-gold block letters.
+    // Rows 46-418 of it (the P and both lines) go to (0,288)
+    cx.save(); cx.beginPath(); cx.rect(0, 288, 1024, 372); cx.clip(); cx.translate(0, 288 - 46);
     const gold = '#e8cc8e', sh = 'rgba(0,0,0,0.6)';
     // Purdue Motion P (wide, as on the photo): gold fill, dark keyline, gold rim, about a quarter of the text width
     {
@@ -67,52 +76,20 @@ function signAtlas() {
       cx.fillStyle = g; cx.fillText(t, 512, y, 1000);
     }
     cx.restore();
-    // F: fern frond cluster 400 x 400 at (0, 600) (alpha cut-out, planter greenery), G: ornamental grass 400 x 400 at (420, 600)
-    {
-      const R = rng(5);
-      const frond = (x0, y0, ang, len, w, c1, c2) => {
-        const dx = Math.cos(ang), dy = Math.sin(ang);
-        for (let s = 0; s < 1; s += 0.035) {
-          const bend = s * s * 0.5, px = x0 + (dx * s + bend * Math.sign(dx) * 0.4) * len, py = y0 + (dy * s + bend) * len;
-          const lw = w * Math.sin(Math.PI * Math.min(1, s * 1.15 + 0.05));
-          cx.strokeStyle = R() < 0.5 ? c1 : c2; cx.lineWidth = 3.2;
-          const nx = -dy, ny = dx;
-          cx.beginPath(); cx.moveTo(px, py); cx.lineTo(px + nx * lw + dx * lw * 0.35, py + ny * lw + dy * lw * 0.35); cx.stroke();
-          cx.beginPath(); cx.moveTo(px, py); cx.lineTo(px - nx * lw + dx * lw * 0.35, py - ny * lw + dy * lw * 0.35); cx.stroke();
-        }
-        cx.strokeStyle = '#3d5a22'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x0, y0);
-        for (let s = 0; s <= 1; s += 0.1) { const bend = s * s * 0.5; cx.lineTo(x0 + (dx * s + bend * Math.sign(dx) * 0.4) * len, y0 + (dy * s + bend) * len); }
-        cx.stroke();
-      };
-      // F: a single fern frond lying along u (rachis at v = 800, tip at the right), pinnae as small forward-angled leaflets
-      for (let pass = 0; pass < 2; pass++) for (let s = 0.02; s < 0.98; s += 0.022) {
-        const x = 6 + s * 388, lw = 150 * Math.sin(Math.PI * Math.min(1, s * 1.05 + 0.04)) * (1 - 0.35 * s);
-        for (const side of [-1, 1]) {
-          const c = ['#2c5420', '#3a6a28', '#477a2f', '#335f24', '#55883a'][Math.floor(R() * 5)];
-          cx.fillStyle = c; cx.save(); cx.translate(x, 800 + side * 3); cx.rotate(side * (1.05 - 0.25 * s));
-          cx.beginPath(); cx.ellipse(lw * 0.5, 0, lw * 0.5, 6.5 - 2 * s, 0, 0, 6.2832); cx.fill(); cx.restore();
-        }
-      }
-      cx.strokeStyle = '#3b5a1e'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(2, 800); cx.lineTo(398, 800); cx.stroke();
-      for (let i = 0; i < 26; i++) {
-        const x = 420 + 200 + (R() - 0.5) * 90, a = -Math.PI / 2 + (R() - 0.5) * 0.9, l = 220 + R() * 160;
-        cx.strokeStyle = R() < 0.5 ? '#b9a777' : '#8f8a52'; cx.lineWidth = 2 + R() * 1.5; cx.beginPath(); cx.moveTo(x, 1000);
-        cx.quadraticCurveTo(x + Math.cos(a) * l * 0.5, 1000 + Math.sin(a) * l * 0.6, x + Math.cos(a) * l * (0.9 + R() * 0.4), 1000 + Math.sin(a) * l); cx.stroke();
-      }
-    }
-    // C: old landside canopy fascia (11 m x 1 m) 1024 x 93 at (1024,160)
-    cx.fillStyle = '#e9e7e0'; cx.fillRect(1024, 160, 1024, 93); cx.fillStyle = '#1b1b1b'; cx.font = font('bold', 52); cx.letterSpacing = '6px'; cx.fillText("PURDUE UNIVERSITY AIRPORT", 1536, 225, 990);
-    // D: DROP OFF ONLY (paint) 512 x 100 at (1024, 300)
-    cx.fillStyle = '#f1f1ea'; cx.font = font('bold', 70); cx.letterSpacing = '4px'; cx.fillText("DROP OFF ONLY", 1280, 380, 480);
-    // H: DROP OFF / ONLY lane legend (two lines, tall road lettering) 512 x 256 at (1024, 500)
-    cx.save(); cx.translate(1280, 500); cx.scale(1, 1.6); cx.font = font('bold', 86); cx.letterSpacing = '6px';
+    // C: old landside canopy fascia (11 m x 1 m) 1024 x 93 at (0,664)
+    cx.fillStyle = '#e9e7e0'; cx.fillRect(0, 664, 1024, 93); cx.fillStyle = '#1b1b1b'; cx.font = font('bold', 52); cx.letterSpacing = '6px'; cx.fillText("PURDUE UNIVERSITY AIRPORT", 512, 729, 990);
+    // H: DROP OFF / ONLY lane legend (two lines, tall road lettering) 512 x 256 at (0,761)
+    cx.fillStyle = '#f1f1ea'; cx.save(); cx.translate(256, 761); cx.scale(1, 1.6); cx.font = font('bold', 86); cx.letterSpacing = '6px';
     cx.fillText('DROP OFF', 0, 66, 490); cx.fillText('ONLY', 0, 148, 490); cx.restore();
-    // E: parking regulatory sign 128 x 192 at (1600, 300)
-    cx.fillStyle = '#f4f4f4'; cx.fillRect(1600, 300, 128, 192); cx.fillStyle = '#1c4e9a'; cx.fillRect(1608, 308, 112, 100); cx.fillStyle = '#fff'; cx.font = font('bold', 92); cx.letterSpacing = '0px'; cx.fillText('P', 1664, 392);
-    cx.fillStyle = '#111'; cx.font = font('bold', 22); cx.fillText('AIRPORT', 1664, 440); cx.fillText('PARKING', 1664, 468);
-    // planter sprites (alpha cut-outs), 256 x 250 each at y 770: K caladium (1024), L magenta flower mound (1290), M hosta + coleus (1556), N trailing flower spill (1800, 248 wide)
+    // E: parking regulatory sign 128 x 192 at (896,761)
+    cx.fillStyle = '#f4f4f4'; cx.fillRect(896, 761, 128, 192); cx.fillStyle = '#1c4e9a'; cx.fillRect(904, 769, 112, 100); cx.fillStyle = '#fff'; cx.font = font('bold', 92); cx.letterSpacing = '0px'; cx.fillText('P', 960, 853);
+    cx.fillStyle = '#111'; cx.font = font('bold', 22); cx.fillText('AIRPORT', 960, 901); cx.fillText('PARKING', 960, 929);
+    // planter sprites (alpha cut-outs), painted as 256 x 250 tiles in the old coordinates (K caladium at (1024,770),
+    // L magenta flower mound (1290,770), M hosta + coleus (1556,770), N trailing flower spill (1800,770), O (1544,510),
+    // P (1796,510)); tile() lands each one at half scale in its 128 x 125 slot
     {
       const R = rng(11);
+      const tile = (ox, oy, nx, ny, draw) => { cx.save(); cx.beginPath(); cx.rect(nx, ny, 128, 125); cx.clip(); cx.translate(nx, ny); cx.scale(0.5, 0.5); cx.translate(-ox, -oy); draw(); cx.restore(); };
       const leaf = (x, y, ang, L, W, fill, edge, vein) => {
         cx.save(); cx.translate(x, y); cx.rotate(ang);
         cx.beginPath(); cx.moveTo(0, 0); cx.bezierCurveTo(W * 0.9, -L * 0.15, W * 0.7, -L * 0.85, 0, -L); cx.bezierCurveTo(-W * 0.7, -L * 0.85, -W * 0.9, -L * 0.15, 0, 0); cx.closePath();
@@ -152,29 +129,33 @@ function signAtlas() {
       };
       const rad = (stops) => (L) => { const g = cx.createRadialGradient(0, -L * 0.45, 2, 0, -L * 0.45, L * 0.62); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
       // K: white caladium (white centre, pale green, green margin, pink / green veins)
-      clump(1024, 770, 256, 250, 8, (r) => ({ fill: rad([[0, '#f4f4ea'], [0.55, '#dfe9cf'], [0.82, '#a9c98a'], [1, '#467c30']]), rim: '#3d722a', vein: r() < 0.5 ? '#d2566c' : '#5f8f3c', vein2: '#8fb76c' }), '#7d8c56');
+      tile(1024, 770, 512, 761, () => clump(1024, 770, 256, 250, 8, (r) => ({ fill: rad([[0, '#f4f4ea'], [0.55, '#dfe9cf'], [0.82, '#a9c98a'], [1, '#467c30']]), rim: '#3d722a', vein: r() < 0.5 ? '#d2566c' : '#5f8f3c', vein2: '#8fb76c' }), '#7d8c56'));
       // L: magenta flower mound (impatiens / vinca) over small dark leaves
-      for (let i = 0; i < 160; i++) { const x = 1300 + R() * 236, y = 860 + R() * 150 + Math.abs(x - 1418) * 0.35; leaf(x, y, (R() - 0.5) * 2.6, 22 + R() * 14, 14 + R() * 6, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
       const flower = (x, y, r, c) => { cx.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + R(); cx.beginPath(); cx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.55, 0, 6.2832); cx.fill(); } cx.fillStyle = '#f6d3e6'; cx.beginPath(); cx.arc(x, y, r * 0.22, 0, 6.2832); cx.fill(); };
-      for (let i = 0; i < 120; i++) { const x = 1306 + R() * 224, y = 868 + R() * 132 + Math.abs(x - 1418) * 0.3; flower(x, y, 10 + R() * 5, ['#ea3d96', '#d92c86', '#f25cae', '#cc1f78'][i % 4]); }
+      tile(1290, 770, 640, 761, () => {
+        for (let i = 0; i < 160; i++) { const x = 1300 + R() * 236, y = 860 + R() * 150 + Math.abs(x - 1418) * 0.35; leaf(x, y, (R() - 0.5) * 2.6, 22 + R() * 14, 14 + R() * 6, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
+        for (let i = 0; i < 120; i++) { const x = 1306 + R() * 224, y = 868 + R() * 132 + Math.abs(x - 1418) * 0.3; flower(x, y, 10 + R() * 5, ['#ea3d96', '#d92c86', '#f25cae', '#cc1f78'][i % 4]); }
+      });
       // M: chartreuse elephant ear / sweet-potato vine (lime-yellow, paler veins)
-      clump(1556, 770, 244, 250, 8, () => ({ fill: rad([[0, '#d8ec6a'], [0.7, '#bcd84a'], [1, '#93b532']]), rim: null, vein: '#e6f39a', vein2: '#a9c94a' }), '#8aa53a');
+      tile(1556, 770, 768, 761, () => clump(1556, 770, 244, 250, 8, () => ({ fill: rad([[0, '#d8ec6a'], [0.7, '#bcd84a'], [1, '#93b532']]), rim: null, vein: '#e6f39a', vein2: '#a9c94a' }), '#8aa53a'));
       // O: burgundy coleus / black-heart sweet potato (deep wine with a darker rim)
-      clump(1544, 510, 250, 250, 8, (r) => ({ fill: rad(r() < 0.5 ? [[0, '#8c2846'], [0.7, '#6a1a36'], [1, '#43102a']] : [[0, '#5d2a52'], [0.7, '#45203f'], [1, '#2b1328']]), rim: r() < 0.35 ? '#93b03a' : null, vein: '#3a0c1e', vein2: '#561730' }), '#4a1e2a');
+      tile(1544, 510, 640, 887, () => clump(1544, 510, 250, 250, 8, (r) => ({ fill: rad(r() < 0.5 ? [[0, '#8c2846'], [0.7, '#6a1a36'], [1, '#43102a']] : [[0, '#5d2a52'], [0.7, '#45203f'], [1, '#2b1328']]), rim: r() < 0.35 ? '#93b03a' : null, vein: '#3a0c1e', vein2: '#561730' }), '#4a1e2a'));
       // P: red-pink caladium (rose centre fading through red veins to a green margin)
-      clump(1796, 510, 250, 250, 8, (r) => ({ fill: rad([[0, '#ef8aa2'], [0.45, '#d65476'], [0.78, '#9c4a52'], [1, '#3f7a31']]), rim: '#356c2a', vein: '#b8203e', vein2: '#c23a56' }), '#6f7a48');
+      tile(1796, 510, 768, 887, () => clump(1796, 510, 250, 250, 8, (r) => ({ fill: rad([[0, '#ef8aa2'], [0.45, '#d65476'], [0.78, '#9c4a52'], [1, '#3f7a31']]), rim: '#356c2a', vein: '#b8203e', vein2: '#c23a56' }), '#6f7a48'));
       // N: trailing spill: dense mound in the top third, strands of leaves and flowers hanging down to the bottom
-      for (let i = 0; i < 90; i++) { const x = 1806 + R() * 236, y = 778 + R() * 70; leaf(x, y + 20, (R() - 0.5) * 3, 22 + R() * 12, 14 + R() * 5, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
-      for (let sx = 1812; sx < 2040; sx += 13 + R() * 10) {
-        const L = 80 + R() * 150; let x = sx;
-        cx.strokeStyle = '#4c7a2a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(sx, 820); cx.lineTo(sx + (R() - 0.5) * 20, 820 + L); cx.stroke();
-        for (let y = 830; y < 820 + L; y += 11) { x = sx + (R() - 0.5) * 12; leaf(x, y, (R() < 0.5 ? -1 : 1) * (1.6 + R() * 0.6), 18 + R() * 8, 11, ['#6a9e34', '#93bf48', '#b4d466'][Math.floor(R() * 3)], null, null); if (R() < 0.42) flower(x + (R() - 0.5) * 10, y + 4, 9 + R() * 3, ['#ea3d96', '#d92c86', '#f25cae'][Math.floor(R() * 3)]); }
-      }
-      for (let i = 0; i < 80; i++) flower(1810 + R() * 228, 782 + R() * 80, 10 + R() * 4, ['#ea3d96', '#d92c86', '#f25cae', '#cc1f78'][i % 4]);
+      tile(1800, 770, 512, 887, () => {
+        for (let i = 0; i < 90; i++) { const x = 1806 + R() * 236, y = 778 + R() * 70; leaf(x, y + 20, (R() - 0.5) * 3, 22 + R() * 12, 14 + R() * 5, ['#4f7f2c', '#6a9a36', '#88b444'][i % 3], null, null); }
+        for (let sx = 1812; sx < 2040; sx += 13 + R() * 10) {
+          const L = 80 + R() * 150; let x = sx;
+          cx.strokeStyle = '#4c7a2a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(sx, 820); cx.lineTo(sx + (R() - 0.5) * 20, 820 + L); cx.stroke();
+          for (let y = 830; y < 820 + L; y += 11) { x = sx + (R() - 0.5) * 12; leaf(x, y, (R() < 0.5 ? -1 : 1) * (1.6 + R() * 0.6), 18 + R() * 8, 11, ['#6a9e34', '#93bf48', '#b4d466'][Math.floor(R() * 3)], null, null); if (R() < 0.42) flower(x + (R() - 0.5) * 10, y + 4, 9 + R() * 3, ['#ea3d96', '#d92c86', '#f25cae'][Math.floor(R() * 3)]); }
+        }
+        for (let i = 0; i < 80; i++) flower(1810 + R() * 228, 782 + R() * 80, 10 + R() * 4, ['#ea3d96', '#d92c86', '#f25cae', '#cc1f78'][i % 4]);
+      });
     }
   }, { aniso: 8 });
 }
-const atlasUV = (x, y, w, h) => { const W = 2048, H = 1024; return [[x / W, 1 - (y + h) / H], [(x + w) / W, 1 - (y + h) / H], [(x + w) / W, 1 - y / H], [x / W, 1 - y / H]]; };
+const atlasUV = (x, y, w, h) => { const W = 1024, H = 1024; return [[x / W, 1 - (y + h) / H], [(x + w) / W, 1 - (y + h) / H], [(x + w) / W, 1 - y / H], [x / W, 1 - y / H]]; };
 
 /** AET wall cladding: 512 px = 4.8 m x 4.8 m, 2.4 x 1.2 m charcoal panels */
 function panelTex() {
@@ -239,7 +220,12 @@ export async function build(G, zone) {
   for (const p of S_DSP) { const u = su(PX(p)); wbox(MT, F.S, u - 0.07, u + 0.07, Y(0.15), Y(7.0), 0.02, 0.15, DSP, {}); }
   for (const [p, f] of S_AC) { const u = su(PX(p)), v = f ? 4.64 : 0.74; wbox(V, F.S, u - 0.34, u + 0.34, Y(v), Y(v + 0.44), -0.25, 0.32, AC, { bottom: true }); }
   // apron sign band (13 m x 0.9 m) on the brick above the stringcourse, left of centre
-  qn(SG, F.S.P(su(PX(345)), Y(3.56), 0.07), F.S.P(su(PX(640)), Y(3.56), 0.07), F.S.P(su(PX(640)), Y(4.42), 0.07), F.S.P(su(PX(345)), Y(4.42), 0.07), F.S.N, null, atlasUV(0, 0, 2048, 142));
+  // (two quads, one per half of the band in the atlas)
+  {
+    const u0 = su(PX(345)), u1 = su(PX(640)), um = (u0 + u1) / 2;
+    qn(SG, F.S.P(u0, Y(3.56), 0.07), F.S.P(um, Y(3.56), 0.07), F.S.P(um, Y(4.42), 0.07), F.S.P(u0, Y(4.42), 0.07), F.S.N, null, atlasUV(0, 0, 1024, 142));
+    qn(SG, F.S.P(um, Y(3.56), 0.07), F.S.P(u1, Y(3.56), 0.07), F.S.P(u1, Y(4.42), 0.07), F.S.P(um, Y(4.42), 0.07), F.S.N, null, atlasUV(0, 142, 1024, 142));
+  }
   wbox(V, F.S, su(PX(640)) - 0.04, su(PX(345)) + 0.04, Y(3.52), Y(4.46), 0.0, 0.065, BLK, {});
   await y();
 
@@ -268,7 +254,7 @@ export async function build(G, zone) {
     RF.quad([vx0, Y(vh), vz0], [vx0, Y(vh), vz1], [vx1, Y(vh), vz1], [vx1, Y(vh), vz0], DROOF, [0, 0], [0, 0.4], [1.4, 0.4], [1.4, 0]);
     wbox(V, VF.N, -1.2, vx1 - vx0 + 1.2, Y(3.1), Y(3.42), 0, 3.0, col(0xdcdad4), { bottom: true }); // canopy slab
     for (const u of [-0.9, vx1 - vx0 + 0.9]) wbox(MT, VF.N, u - 0.08, u + 0.08, Y(0), Y(3.1), 2.75, 2.9, MET, {});
-    qn(SG, VF.N.P(vx1 - vx0, Y(3.12), 3.02), VF.N.P(0, Y(3.12), 3.02), VF.N.P(0, Y(3.41), 3.02), VF.N.P(vx1 - vx0, Y(3.41), 3.02), VF.N.N, null, atlasUV(1024, 160, 1024, 93));
+    qn(SG, VF.N.P(vx1 - vx0, Y(3.12), 3.02), VF.N.P(0, Y(3.12), 3.02), VF.N.P(0, Y(3.41), 3.02), VF.N.P(vx1 - vx0, Y(3.41), 3.02), VF.N.N, null, atlasUV(0, 664, 1024, 93));
   }
   await y();
 
@@ -390,7 +376,11 @@ export async function build(G, zone) {
     gq(GE, h.u0, d0, h.v0, h.v1); gq(GE, d1, h.u1, h.v0, h.v1); gq(GE, d0, d1, dh, h.v1); gq(GD, d0, d1, h.v0, dh);
   }
   // sign wall letters
-  qn(LT, A.N.P(10.6, YA(1.95), 0.05), A.N.P(4.6, YA(1.95), 0.05), A.N.P(4.6, YA(4.45), 0.05), A.N.P(10.6, YA(4.45), 0.05), A.N.N, null, atlasUV(0, 160, 1024, 427));
+  // (the 2.5 m tile is 427 px; the atlas keeps rows 46-418 of it, so the quad keeps the matching part of the wall)
+  {
+    const yb = YA(1.95 + (2.5 * 9) / 427), yt = YA(4.45 - (2.5 * 46) / 427);
+    qn(LT, A.N.P(10.6, yb, 0.05), A.N.P(4.6, yb, 0.05), A.N.P(4.6, yt, 0.05), A.N.P(10.6, yt, 0.05), A.N.N, null, atlasUV(0, 288, 1024, 372));
+  }
   // vertical-ribbed dark metal cladding on the lower volume west of the sign wall (viewer's right in the entrance photo)
   const CLU = 3.7;
   wbox(V, A.N, 0, CLU, YA(-1.4), YA(5.3), 0, 0.2, col(0x26282b), { top: false });
@@ -412,8 +402,8 @@ export async function build(G, zone) {
       const a = [p[0] - c, p[1], p[2] - s], b = [p[0] + c, p[1], p[2] + s], b2 = [b[0], p[1] + ht, b[2]], a2 = [a[0], p[1] + ht, a[2]];
       qn(PG, a, b, b2, a2, up, null, uv); qn(PG, b, a, a2, b2, up, null, [uv[1], uv[0], uv[3], uv[2]]);
     };
-    const CAL = atlasUV(1024, 770, 256, 250), FLW = atlasUV(1290, 770, 256, 250), CHA = atlasUV(1556, 770, 244, 250), SPL = atlasUV(1800, 770, 248, 250);
-    const BUR = atlasUV(1544, 510, 250, 250), PNK = atlasUV(1796, 510, 250, 250);
+    const CAL = atlasUV(512, 761, 128, 125), FLW = atlasUV(640, 761, 128, 125), CHA = atlasUV(768, 761, 122, 125), SPL = atlasUV(512, 887, 124, 125);
+    const BUR = atlasUV(640, 887, 125, 125), PNK = atlasUV(768, 887, 125, 125);
     const pick = () => { const r = R(); return r < 0.32 ? CAL : r < 0.64 ? CHA : r < 0.86 ? BUR : PNK; };
     const ys = YA(PTOP - 0.05);
     // back layer against the wall: tall clumps of big leaves (foliage tops ~1.5 m above the walk, as in the photo)
@@ -510,7 +500,7 @@ export async function build(G, zone) {
     PT.tri([x + 1.5, S.at(x + 1.5, z) + LIFT + 0.01, z], [x, S.at(x, z - 0.8) + LIFT + 0.01, z - 0.8], [x, S.at(x, z + 0.8) + LIFT + 0.01, z + 0.8], WHITE);
   };
   arrow(-1528, 1201.9); arrow(-1505, 1201.9); arrow(-1530, 1205.6);
-  for (const x0 of [-1497, -1520]) { const x1 = x0 + 4.6, z0 = 1204.25, z1 = 1207.0, ya = S.at(x0, 1205.6) + LIFT + 0.02, yb = S.at(x1, 1205.6) + LIFT + 0.02; qn(SG, [x0, ya, z0], [x0, ya, z1], [x1, yb, z1], [x1, yb, z0], [0, 1, 0], null, atlasUV(1024, 500, 512, 256)); }
+  for (const x0 of [-1497, -1520]) { const x1 = x0 + 4.6, z0 = 1204.25, z1 = 1207.0, ya = S.at(x0, 1205.6) + LIFT + 0.02, yb = S.at(x1, 1205.6) + LIFT + 0.02; qn(SG, [x0, ya, z0], [x0, ya, z1], [x1, yb, z1], [x1, yb, z0], [0, 1, 0], null, atlasUV(0, 761, 512, 256)); }
   // stalls: three rows in the new lot, two in the north lot
   const cars = [], R = rng(1949);
   const park = (list, p = 0.78) => { for (const s of list) if (R() < p) cars.push({ ...s, flip: R() < 0.5, c: CAR_COLOURS[(R() * CAR_COLOURS.length) | 0], suv: R() < 0.4 }); };
@@ -532,7 +522,7 @@ export async function build(G, zone) {
   fenceRun(FN, V, S, [[AE.x1 + 0.1, 1216.3], [-1468.5, 1216.3]]);
   fenceRun(FN, V, S, [[-1465.6, 1216.3], [TM.x0 - 0.05, 1216.3]]);
   fenceRun(FN, V, S, [[-1468.5, 1216.3], [-1465.6, 1216.3]], 2.1); // gate leaf (taller)
-  { const x = -1500.5, z = 1207.0, yy = S.at(x, z) + LIFT; MT.tube([x, yy, z], [x, yy + 2.6, z], 0.035, 5, col(0x8a8a8a)); qn(SG, [x + 0.3, yy + 1.7, z - 0.03], [x - 0.3, yy + 1.7, z - 0.03], [x - 0.3, yy + 2.6, z - 0.03], [x + 0.3, yy + 2.6, z - 0.03], [0, 0, -1], null, atlasUV(1600, 300, 128, 192)); }
+  { const x = -1500.5, z = 1207.0, yy = S.at(x, z) + LIFT; MT.tube([x, yy, z], [x, yy + 2.6, z], 0.035, 5, col(0x8a8a8a)); qn(SG, [x + 0.3, yy + 1.7, z - 0.03], [x - 0.3, yy + 1.7, z - 0.03], [x - 0.3, yy + 2.6, z - 0.03], [x + 0.3, yy + 2.6, z - 0.03], [0, 0, -1], null, atlasUV(896, 761, 128, 192)); }
   // parked cars (instanced, two body styles)
   for (const suv of [false, true]) {
     const list = cars.filter((c) => c.suv === suv).map((c) => ({ p: [c.x, S.at(c.x, c.z) + LIFT, c.z], yaw: c.yaw + (c.flip ? Math.PI : 0) + (R() - 0.5) * 0.05, c: c.c }));

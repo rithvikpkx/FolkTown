@@ -87,8 +87,10 @@ function txt(g, s, x, y, font, fill, align = 'center', maxW = 0) {
   if (maxW && w > maxW) { g.translate(x, y); g.scale(maxW / w, 1); g.fillText(s, 0, 0); } else g.fillText(s, x, y);
   g.restore();
 }
+// painted in AW x AH atlas units onto a half-size canvas (perf: 2.8 MB of GPU memory with mips instead of 11 MB; UV() is unchanged)
 function atlasTex() {
-  return canvasTex(AW, AH, (g) => {
+  return canvasTex(AW / 2, AH / 2, (g) => {
+    g.scale(0.5, 0.5);
     g.clearRect(0, 0, AW, AH);
     const GOLD = '#cfb991', BLUE = '#1f5fbf';
     // NCAA pennant: white, pointing down, blue disc

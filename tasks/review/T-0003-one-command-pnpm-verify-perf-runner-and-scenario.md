@@ -11,8 +11,8 @@ owner: ft-worker-1
 claimed_at: 2026-12-07T05:36:59Z
 heartbeat: 2026-12-07T05:47:52Z
 attempts: 0
-branch: 
-sha: 
+branch: task/T-0003-one-command-pnpm-verify-perf-runner
+sha: ca43b4e0f562f211a7809f2229d33f650766af42
 created_by: ft-planner
 created_at: 2026-12-07T05:15:07Z
 ---
@@ -66,3 +66,4 @@ Implement the one-command performance runner `pnpm verify:perf` and the determin
 ## Notes / handoff
 - 2026-12-07T05:36:59Z ft-worker-1: claimed
 - 2026-12-07T05:52:58Z ft-worker-1: Verified [cpu]: pnpm verify:perf --dry-run tools/perf/fixtures/pass exits 0 and renders full Markdown report; failing fixture exits 1; headless/hidden/CI/*.cs.purdue.edu refused with zero Chrome processes launched; non-M1 machines marked countsTowardBudgets: false; S1-S8 lint + unit tests (6/6), biome check, pnpm -r typecheck, saltline build, cpu-check OK (28/28), and vitest (71/71 files; note [perf] weekly M1 baseline run is for Rithvik on MacBookAir10,1 16 GB).
+- 2026-12-07T05:53:01Z ft-worker-1: ready for merge: task/T-0003-one-command-pnpm-verify-perf-runner @ ca43b4e0f562f211a7809f2229d33f650766af42 (Added pnpm verify:perf runner, S1-S8 deterministic scenarios, fixtures, report generator and tests (V-PERF-005..007))

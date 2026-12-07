@@ -166,7 +166,7 @@ function materials() {
     terrazzo: std({ map: tx('terrazzo'), roughness: 0.42 }), acoustic: std({ map: tx('acoustic'), roughness: 0.95 }),
     paint: std({ color: 0xf2f1ed, roughness: 0.9 }), white: std({ color: 0xf7f7f3, roughness: 0.55 }), black: std({ color: 0x19191b, roughness: 0.55, metalness: 0.2 }),
     steel: std({ color: 0xb4b8bc, roughness: 0.3, metalness: 0.75 }), quartz: std({ map: tx('quartz'), roughness: 0.16 }), tile: std({ map: tx('tile'), roughness: 0.22 }),
-    table: std({ color: 0xb7c9d0, roughness: 0.45 }), uph: std({ vertexColors: true, roughness: 0.6 }), food: std({ vertexColors: true, roughness: 0.32 }),
+    table: std({ color: 0x8fa2ad, roughness: 0.45 }), uph: std({ vertexColors: true, roughness: 0.6 }), food: std({ vertexColors: true, roughness: 0.32 }),
     glass, light: glow(0xfff4e0, null, 1.7), day: std({ color: 0xc8d4dc, emissive: 0xdfe9f2, emissiveIntensity: 0.75, roughness: 0.3 }), // the clerestory / lantern glass seen from below
     prints: std({ map: at, roughness: 0.5 }), screens: glow(0xffffff, at, 1.0),
   };

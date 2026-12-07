@@ -9,7 +9,7 @@ touches: [tools/perf, package.json, docs/perf-report.md]
 depends: []
 owner: ft-worker-1
 claimed_at: 2026-12-07T05:36:59Z
-heartbeat: 2026-12-07T05:36:59Z
+heartbeat: 2026-12-07T05:47:52Z
 attempts: 0
 branch: 
 sha: 

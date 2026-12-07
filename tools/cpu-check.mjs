@@ -4,7 +4,8 @@
 //  1. terrain   — decodes public/campus/hifi/terrain-rg16.png (built-in PNG decoder) through campus/terrain.js:
 //                 Bell Tower plaza (0, 1) = 0 m, real relief at Slayter Hill / PMU / Boilermaker Statue, finite normals.
 //  2. hotspots  — imports every src/campus/hotspots/*.js through the real loader (hifi/hotspots.js loadAllHotspots, incl. the
-//                 terrain lift / postProcess) with a mock G + the hifi-campus zone: no module may throw, no NaN/Infinity
+//                 terrain lift / postProcess; ?eager=1, so lod.defer modules build too) with a mock G + the hifi-campus
+//                 zone: no module may throw, every module exporting build() is built, no NaN/Infinity
 //                 vertex or transform, every public/campus/** texture/model a module requests must exist on disk.
 //  3. physics   — game/mats.js v_() with Kn.terrain = heightfield: capsule walks up/down Slayter Hill grounded, raycasts hit
 //                 the terrain, and a hotspots/lib/interior-kit.js building (door wall, 4.2 m stair, upper slab with a stair
@@ -82,11 +83,17 @@ if (typeof registerHooks === 'function') {
 const noop = () => {};
 function makeCtx(cv) {
   const grad = { addColorStop: noop };
+  let pix = null; // RGBA drawn by drawImage(<createImageBitmap result>, 0, 0) at the canvas size, read back by getImageData
+  const blank = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(1, (w | 0) * (h | 0)) * 4) });
   const fns = {
     createLinearGradient: () => grad, createRadialGradient: () => grad, createConicGradient: () => grad,
     createPattern: () => ({ setTransform: noop }),
-    getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(1, (w | 0) * (h | 0)) * 4) }),
-    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(1, (w | 0) * (h | 0)) * 4) }),
+    drawImage: (img, x = 0, y = 0, ...rest) => { pix = img?.__rgba && !x && !y && !rest.length && img.width === cv.width && img.height === cv.height ? img.__rgba.slice() : null; },
+    getImageData: (x, y, w, h) => {
+      if (!pix || x || y || w !== cv.width || h !== cv.height) return blank(w, h);
+      return { width: w, height: h, data: pix.slice() };
+    },
+    createImageData: (w, h) => blank(w, h),
     measureText: (t) => ({ width: String(t).length * 7, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }),
     getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     isPointInPath: () => false, isPointInStroke: () => false, getLineDash: () => [],
@@ -114,6 +121,45 @@ globalThis.document ??= {
 globalThis.requestAnimationFrame ??= (f) => setTimeout(() => f(performance.now()), 16);
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);
 globalThis.OffscreenCanvas ??= class { constructor(w, h) { Object.assign(this, makeEl('canvas'), { width: w, height: h }); } };
+// ImageData(w, h) / ImageData(data, w[, h]) as in the browser (modules hand it to putImageData, a no-op here)
+globalThis.ImageData ??= class {
+  constructor(a, b, c) {
+    if (typeof a === 'number') { this.width = a; this.height = b; this.data = new Uint8ClampedArray(Math.max(0, a * b * 4)); return; }
+    if (!(a instanceof Uint8ClampedArray)) throw new TypeError('ImageData: data must be a Uint8ClampedArray');
+    const w = b | 0, h = c === undefined ? a.length / 4 / w : c | 0;
+    if (!w || a.length !== w * h * 4) throw new RangeError(`ImageData: ${a.length} bytes is not ${w} x ${h} x 4`);
+    this.width = w; this.height = h; this.data = a;
+  }
+};
+// createImageBitmap(blob): PNGs are decoded (decodePNG below) so drawImage + getImageData return the real pixels; other
+// formats get their size from the header (JPEG SOF / WebP / GIF) and blank pixels
+globalThis.createImageBitmap ??= async (src) => {
+  if (src?.__rgba) return src;
+  const buf = Buffer.from(await src.arrayBuffer());
+  const bm = { width: 1, height: 1, close: noop };
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
+    const p = decodePNG(buf), n = p.width * p.height, rgba = new Uint8ClampedArray(n * 4);
+    for (let i = 0; i < n; i++) {
+      const s = i * p.channels, d = i * 4;
+      if (p.channels >= 3) { rgba[d] = p.data[s]; rgba[d + 1] = p.data[s + 1]; rgba[d + 2] = p.data[s + 2]; }
+      else rgba[d] = rgba[d + 1] = rgba[d + 2] = p.data[s];
+      rgba[d + 3] = p.channels === 4 ? p.data[s + 3] : p.channels === 2 ? p.data[s + 1] : 255;
+    }
+    return Object.assign(bm, { width: p.width, height: p.height, __rgba: rgba });
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    for (let p = 2; p + 9 < buf.length;) {
+      const m = buf[p + 1], len = buf.readUInt16BE(p + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return Object.assign(bm, { height: buf.readUInt16BE(p + 5), width: buf.readUInt16BE(p + 7) });
+      p += 2 + len;
+    }
+  } else if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 12, 16) === 'VP8X') {
+    return Object.assign(bm, { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) });
+  } else if (buf.toString('latin1', 0, 3) === 'GIF') {
+    return Object.assign(bm, { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) });
+  }
+  return bm;
+};
 
 // ---------------------------------------------------------------- reporting
 const results = [];
@@ -195,6 +241,20 @@ THREE.FileLoader.prototype.load = function (url, onLoad, _p, onError) {
     } catch (e) { onError ? onError(e) : console.warn(e.message); }
   });
 };
+// `new Image()` + src: the request is recorded (and must exist on disk), onload / onerror fire on the next tick
+globalThis.Image ??= class {
+  constructor(w = 4, h = 4) { Object.assign(this, { width: w, height: h, naturalWidth: w, naturalHeight: h, complete: false, onload: null, onerror: null, _src: '' }); }
+  addEventListener(k, f) { if (k === 'load') this.onload = f; else if (k === 'error') this.onerror = f; }
+  removeEventListener() {}
+  decode() { return new Promise((r, j) => { this.onload = () => r(); this.onerror = j; }); }
+  get src() { return this._src; }
+  set src(url) {
+    this._src = url = String(url);
+    const file = pubPath(url);
+    if (file && !requests.has(url)) requests.set(url, currentModule);
+    later(() => { this.complete = true; if (file && !existsSync(file)) this.onerror?.(new Error('missing ' + url)); else this.onload?.({ target: this }); });
+  }
+};
 // relative fetch() (manifests etc.) served from public/
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
@@ -250,19 +310,25 @@ if (want('hotspots')) {
   const modsDir = path.join(SRC, 'campus/hotspots');
   const { readdirSync } = await import('node:fs');
   const files = readdirSync(modsDir).filter((f) => f.endsWith('.js') && (!filter || filter.split(',').includes(f.slice(0, -3))));
-  const expect = files.filter((f) => /export\s+(async\s+)?function\s+build\b/.test(readFileSync(path.join(modsDir, f), 'utf8'))).map((f) => f.slice(0, -3));
+  // (`export function build`, `export const build = …` (the dn-cover-* re-exports) or `export { …build… }`)
+  const expect = files.filter((f) => /export\s+(async\s+)?function\s+build\b|export\s+(const|let|var)\s+build\b|export\s*\{[^}]*\bbuild\b/.test(readFileSync(path.join(modsDir, f), 'utf8'))).map((f) => f.slice(0, -3));
+  // ?eager=1: deferred modules (lod.defer, built later in the browser once the camera comes near) are built up front too,
+  // as the collision bake does, so every module is checked
+  const search0 = globalThis.location.search;
+  globalThis.location.search = '?eager=1';
   let hot;
   try {
     hot = await loadAllHotspots(G, zone, { filter: filter || null });
   } finally {
     console.warn = ow; console.log = ol; console.info = oi;
+    globalThis.location.search = search0;
   }
   await new Promise((r) => setTimeout(r, 30)); // let deferred texture callbacks settle
   if (VERBOSE) for (const w of warns) console.log('  warn:', w);
   check('hotspots', hot.failed.length === 0, `${hot.names.length}/${expect.length} hotspot modules built${hot.failed.length ? ', FAILED: ' + hot.failed.join(', ') : ''}`);
   for (const f of hot.failed) { const w = warns.find((s) => s.includes(` ${f} `)); if (w) results.push(`      ${w.slice(0, 300)}`); }
   const missingMods = expect.filter((n) => !hot.names.includes(n) && !hot.failed.includes(n));
-  check('hotspots', missingMods.length === 0, `every module exporting build() was loaded${missingMods.length ? ' — not loaded: ' + missingMods.join(', ') : ''}`);
+  check('hotspots', missingMods.length === 0 && hot.deferred.length === 0, `every module exporting build() was loaded (deferred ones eagerly)${hot.deferred.length ? ' — still deferred: ' + hot.deferred.map((d) => d.name).join(', ') : ''}${missingMods.length ? ' — not loaded: ' + missingMods.join(', ') : ''}`);
   // geometry sanity
   let verts = 0, tris = 0, meshes = 0;
   const nan = [];

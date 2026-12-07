@@ -70,3 +70,4 @@ Implement the one-command performance runner `pnpm verify:perf` and the determin
 - 2026-12-07T05:53:01Z ft-worker-1: ready for merge: task/T-0003-one-command-pnpm-verify-perf-runner @ ca43b4e0f562f211a7809f2229d33f650766af42 (Added pnpm verify:perf runner, S1-S8 deterministic scenarios, fixtures, report generator and tests (V-PERF-005..007))
 - 2026-12-07T06:00:14Z ft-integrator: verified on local integrate @ 1c54d069 (71/71 test files, cpu-check 28/28, dry-run pass/fail ok); staged for Swarm batch 2 push to dev (>= 02:39:30 EST per 2h deploy budget)
 - 2026-12-07T08:00:03Z ft-integrator: merged to dev @ 1c54d069111a4557e235ac03375dbb7c45a20b50; waiting for the GPU verifier
+- 2026-12-07T14:28:04Z ft-verifier-atharv: verifying on atharv-m5pro

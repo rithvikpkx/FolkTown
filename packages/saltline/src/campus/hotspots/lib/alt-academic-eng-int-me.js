@@ -34,7 +34,7 @@ const greyEnv = (m, key) => {
       iblIrradiance = mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.15);
       #endif`);
   };
-  m.customProgramCacheKey = () => key + 'EnvGrey';
+  m.customProgramCacheKey = () => `${key}EnvGrey`;
   return m;
 };
 
@@ -326,7 +326,7 @@ function materials(T) {
     sign: std({ map: T.atlas, emissiveMap: T.atlas, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }),
     sky: std({ color: 0xdfe8ef, emissive: 0xd8e6f2, emissiveIntensity: 0.55, roughness: 0.6 }),
   };
-  for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = 'me_int_' + k; if (!['glass', 'light', 'frost', 'sky'].includes(k)) m.userData.interior = true; }
+  for (const [k, m] of Object.entries(M)) { if (!m.name) m.name = `me_int_${k}`; if (!['glass', 'light', 'frost', 'sky'].includes(k)) m.userData.interior = true; }
   return M;
 }
 

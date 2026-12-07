@@ -461,89 +461,67 @@ show the old inferred layout and are kept for history.
 
 ## ME Gatewood Wing, Dr. Milton B. Hollander Atrium (`me`)
 
-Lib: `lib/alt-academic-eng-int-me.js` (`meInterior()`, `meNotch()`), called from `me.js`. The kit frame is the me module's
-st frame from `alt-academic-eng-phys-kit.js` (origin (0, 0), yaw atan2(V0, U0), U = (-0.6363, -0.7714),
-V = (0.7714, -0.6363)), so local (x, z) = (s, t) and world = s·U + t·V. Anchor local (8, 139.7) = world (102.7, -95.1);
-the SE entrance (the MID block's middle door) is at world (110.9, -81.7). Note: `me.js` belongs to an inactive owner
-team; the edits there are minimal and each one is commented at the top of the file.
+Lib: `lib/alt-academic-eng-int-me.js` (`meInterior()`, `meCuts()`), called from `me.js`. Rebuilt from the official floor
+plans (ME floors 1 and 2, registered to the me.js massing at IoU .839; the plans stay on the owner's machine and are not
+committed). Layout spec with plan / photo / registrar / inferred tags: `reference/hifi-v2/interiors/me/layout-spec.md`.
+The kit frame is the me module's st frame (`alt-academic-eng-phys-kit.js`): local (x, z) = (s, t), world = s·U + t·V,
+U = (-0.6363, -0.7714), V = (0.7714, -0.6363). Note: `me.js` belongs to an inactive owner team; the edits there are
+minimal and each one is commented at the top of the file.
 
-Inferred plan and heights (no floor plan exists; inferred from the MID block facade in `me.js` and the six reference
-photos)
-- The atrium sits behind the SE door of the MID block: hall s -6.62 to 23.5, t 129.8 to 149.6. Floor 0.02 (FL),
-  ground ceiling 4.1 (CE), L2 floor 4.6 (0.35 slab), upper ceiling 8.1 (CE2).
-- Two-storey void s 10 to 21, t 135 to 146 with frosted glass guards and a wood rail on all four sides. The galleries
-  (near at s 7.5 to 10, far at s 21 to 23.5, left at t 129.8 to 135, right at t 146 to 149.6) carry carpet, club
-  chairs, office doors and the elevators.
-- Stair: straight along the void's left edge, x 10.1 at t 135.8, 1.6 m wide, 26 risers of 0.176, tread 0.29, ending at
-  s 17.64; landing to s 21 between t 135 and 136.6. Glass guards both sides with a wood rail.
-- Clock balcony: s 17 to 21, t 142.5 to 146, white soffit at 3.85, projecting into the void from the far gallery. Dial
-  centre (17.6, 6.8, 144.25), radius 1.07 (was 0.95 before the polish), facing the door; arch tops at 8.05.
-- Skylight shaft over the void: s 11 to 17, t 136 to 146, from 8.1 to 12.6 with white walls and L3 interior windows;
-  a glazed gable on top (eave 13.6, ridge 16), which is where `me.js` drew its opaque roof gable.
-- Brown round columns on a 4 m rhythm around the void; rooms under the far gallery (the 3D printing lab storefront,
-  offices), the capstone lab glass in the t 129.8 wall, and the toy museum cases on the t 149.6 wall.
+Plan (all plan-derived unless marked)
+- Entry: the east door on MID face 3 (world ≈ (101.6, -73.6)), the vestibule with two glass screens and centre door
+  pairs, then the entry corridor west into the atrium.
+- Hollander atrium: south wall on the Gatewood line v = 18.1 from (2.93, 128.06) to s = 25.86, east wall s = 25.86, north
+  side the room strip (s 7.32 to 23.23) with the two lecture-hall door alcoves. Floor 0.02, ground ceiling 4.1, upper floor
+  4.6, upper ceiling 8.1 (heights inferred).
+- Two-storey void from the v = 19 line to t 127.3 and the (21.5, 121.5) corner, the column under its corner, the clock
+  balcony on its north edge (s 14 to 17.5), the skylight well (to 8.9) under me.js's sloped glazing.
+- Lecture hall behind the room strip: s 4.70 to 25.89, t 131.42 to 147.25; flat front to t 137.7, three tiers (+0.18 each)
+  with side ramps, the recessed board wall. 120 stations, 30 ft chalkboard and AV screen from the Registrar listing.
+- Upper level (offices, ochre commons, gallery, lounge) is visual only.
 
 What is modelled
-- Hero: the 1895 Heavilon Hall clock. A Roman dial ring with a clear centre and an aluminium bar (alpha canvas), hands at
-  about 11:58, two brown tube arches over it, the green cast-iron movement on curved legs on a wood plinth, and the
-  pendulum rod dropping through the balcony to a glass case hung under the soffit. A bronze "Heavilon Hall Clock 1895"
-  plaque on the balcony front.
-- Terrazzo ground floor (canvas, 2 m tile), cream two-tier wall panels with reveals, oak doors with brass plaques,
-  acoustic tile ceilings with downlights, "Dr. Milton B. Hollander Atrium" lettering on the near gallery fascia.
-- Toy cases (cherry, glass shelves, lit canvas of toys), a blue-draped table, easels with posters, booths, bins.
-- Lab glass with a lit workshop canvas behind, the 3D printing storefront, office glass on the near gallery.
-- 8 point lights (warm), no shadows.
-
-Polish pass (after the first review)
-- Terrazzo: warm cream base (#ede6d8) with a fine warm speckle (16k chips, 0.7 to 2.3 px), roughness 0.16, and the env
-  reflection desaturated with `greyEnv()` (same approach as `krach.js`) so the sky does not tint it blue.
-- Stair: the side cheeks take the cream panel tone, with a dark painted-steel stringer plate (0.35 m deep, 3 cm over the
-  nosings) on both sides and a 4 cm aluminium edge band along its top, so it reads as a stair, not a wedge.
-- Lobby: two maple benches on steel frames (s -2.6, t 145.9 and 133.5), two high tables (s 4.6, t 143.5 and 136.5) and
-  a poster easel by the centre columns (6.4, 134.7). All merge into the existing material meshes (no new draws) and each
-  has an interior-only collider; the me-walk lanes stay clear.
-- Clock dial 12% larger (radius 1.07, centre 6.8).
+- Hero: the 1895 Heavilon Hall clock on the balcony facing the atrium (Roman dial ring with a clear centre, brown tube
+  arches, green cast-iron movement on a wood plinth, pendulum rod into a glass case under the soffit, bronze plaque).
+- Terrazzo floor (canvas, desaturated env), cream two-tier panels with reveals, oak doors at the plan door positions,
+  acoustic tile ceilings with downlights, frosted glass guards with a wood rail round the void, the lab glazing on the
+  south-west wall with a lit workshop backdrop, toy museum cases on the room strip, signs and a banner.
+- Lecture hall: oak tables in rows with navy task chairs (centre aisle), white risers, carpet, ramps with rails, the
+  chalkboard, the PURDUE screen, lectern, projector, oak wainscot and light strips.
+- 8 warm point lights, no shadows.
 
 Exterior changes (`me.js`)
-- A `me-veil` group hides while the interior is shown: the SE door and its ground-floor glass and transom on MID face 5
-  (new `gv` option in `gwFace`), the skylight gable and its ribs, and a roof patch over the shaft.
-- The MID flat roof now has a hole over the shaft (s 11 to 17, t 136 to 146), patched by the veil.
-- Colliders changed: the MID wall solid (index 4) is replaced by `MIDCUT`, the same outline with a keyhole notch
-  (`meNotch()`) cut in from the SE door into the hall. Index 4 and the bbox are kept, so the 9 `me` adds in
-  `collision-fixes.json` are unaffected (none of them is in the hall). The interior's own solids (walls, stair chunks,
-  guards, columns, cases, clock table, gable) are appended after the existing ones. The bake is stale for `me`.
-- Capsule walk (`moveCapsule`, me.js colliders, fixes ON and OFF): all 3 door lanes reach the lobby; the void floor and
-  the far doors block; the stair climbs to 4.60 and back to 0.02; the far, right, near and left galleries, the landing
-  and the clock balcony are reachable, and the guards block at the void; toy cases, booth, lab glass and the clock table
-  block; walking back out works; outside window pushes stop at s ≈ -7.4; the roof holds at 13 and the gable at 16.
+- The door moved from MID face 5 to face 3 (the plan's east entry); a `me-veil` group (the door and its glass) hides while
+  the interior is shown. The old face-5 SE door, roof shaft hole and patch are gone; the skylight gable is plain exterior.
+- Colliders changed: `meCuts()` splits the MID solid into `MIDNW` (index 4) and `MIDSE` (index 5) round the atrium,
+  corridor and lecture hall, and the Gatewood block solid loses its north strip over the atrium (`GBBCUT`). The interior's
+  solids (floors, walls, room strip, tiers, ramps, seat rows, furniture, screens, roof caps) are appended. The 9 `me` adds
+  in `collision-fixes.json` lie outside the cut, but indices shifted: the bake is stale for `me` (re-bake and re-audit).
+- Capsule walk (`moveCapsule`, me.js colliders, 35 legs): in through the east door and both vestibule screens, along the
+  corridor into the atrium, round the void, into both alcoves and the lecture hall; the tiers climb to 0.20 / 0.38 / 0.56
+  and the ramps to 0.20; the screen, room strip, side walls, back wall and the outside face-5 push all block; out again
+  through the east door.
 
 Numbers
-- Interior: 18 meshes, 8.6k tris, 8 lights, 149 solids, 47 interiorBoxes, 7 navOpen, lazy, no interior mesh casts
-  shadows.
-- Near module: 36 draws (5 are the veil), 32k tris; far: 9 draws.
-- Inside: 700 to 1070 calls (whole scene), 60 fps in the shot runs.
-- Approach walk (`tools/hifi/interior-perf.mjs me`): worst frame 35.3 ms, 0 frames over 50 ms, 0 new shader programs.
-  Static samples at 400 / 200 / 100 / 20 m and inside: p95 15.5 to 16.5 ms, the same as with no interior; one 52.9 ms
-  frame in the 50 m sample (the lazy build), none on the walk.
-- After the polish (map-refine 215edcc0 merged, uncapped): approach 1906 frames, 74.9 fps (mean 13.4 ms), p95 15.6 ms,
-  worst 47.2 ms, 0 frames over 50 ms, 0 new programs. Static p95 14.9 to 15.6 ms at 200 / 100 / 50 / 20 m and inside,
-  matching the no-interior runs. The 400 m sample (the first after load, interior hidden) had one 177 ms frame, which
-  is load-time streaming, not the interior.
-- Within the 90 m `see` range, looking at the entrance, the interior stays shown by design (like MSEE).
+- Interior (STRICT `interior-budget.mjs me`): 18 draws, 0 shadow casters, 12.6k tris, 8 lights, slice 3.6 ms, build 99 ms,
+  no breaches.
+- Near module: 33 draws, 32.2k tris; far: 9 draws, 239 tris. 78 solids, 58 interiorBoxes, 10 navOpen.
+- Inside (whole scene): 540 to 1120 calls, 60 fps in the shot runs.
 
 References: `reference/alt/me/interior/` (five Purdue ME tour photos, needs-clearance; the A Hazy toys photo, CC BY-SA
 4.0; list in `sources.txt`).
 
-Textures: wood reuses `maple.jpg`; terrazzo, panels, tile, carpet, dial, toy cases, lab backdrop and signs are canvas
-generated.
+Textures: all canvas generated (terrazzo, panels, tile, carpet, oak, dial, toy cases, lab backdrop, signs); `maple.jpg`
+is no longer used here.
 
 Gaps
-- The atrium plan, void size, stair position and shaft are inferred.
-- The rooms are shallow set dressing; gallery office doors are decorative; L3 is not modelled (shaft windows only).
+- Heights and the seat layout within the tiers are inferred; the upper level is not walkable (the plan's stairs are in
+  closed rooms).
+- The room strip rooms and the south-west labs are only walls, doors and glazing; office doors are decorative.
 - The clock movement is simplified (table, wheels and drive rod, no gear train).
 
-Shots: `docs/alt/shots/academic-eng/int-me-*.jpg` (photo pairs: atrium, clock, commons, toys; lobby, stair, L2
-gallery, shaft, entry day).
+Shots: `docs/alt/shots/academic-eng/int-me-*.jpg` (photo references: photo-atrium, photo-clock, photo-commons, photo-toys;
+model: entry, vest, corr, atrium, atrium2, clock, up, lect-front, lect-back, lect-door, aerial).
 
 ## Hall of Data Science and AI (`dsai`)
 

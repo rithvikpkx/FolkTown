@@ -38,7 +38,7 @@ near 32.2k tris / 31 draws; far 239 tris / 9 draws. Shared WALC/walk textures on
 - The postcard shows the arch entry about a third of the way along the front; the Esri ortho apron puts it at the centre, which
   is what is built.
 - Gatewood windows use the shared muntin atlas; the real ones are plain dark glass with a single mullion.
-- No interior; Hollander atrium only as a skylight. American Railway Building (way/932253994) is a separate building, not built.
+- Walk-in interior (Hollander atrium, east entry, lecture hall): see `interiors.md`. American Railway Building (way/932253994) is a separate building, not built.
 - Downspouts, roof gutters and the shops' rooftop clutter are not modelled.
 
 ## References

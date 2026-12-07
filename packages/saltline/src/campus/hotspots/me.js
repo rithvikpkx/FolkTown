@@ -17,7 +17,7 @@
 // plans (lib/alt-academic-eng-int-me.js, team alt/academic-eng, a minimal edit to this module): meCuts() splits the MID
 // solid in two and cuts the Gatewood block's north strip; a veil (me-veil: the east door and its glass) hides while the
 // interior is shown.
-import { Group, Shape, Path, ShapeGeometry } from 'three';
+import { Group } from 'three';
 import { buildWalkTrees } from '../env/trees.js';
 import { Buf, std, tex, rng, fillPoly } from './lib/common.js';
 import { canvasTex, makeFace, fq, fRevS, fBox, xBox, tube, vCyl, lodPump, sumTris } from './lib/g7-extras-kit.js';
@@ -157,19 +157,6 @@ export async function build(G, zone) {
     }
     return cs;
   };
-  // flat roof over a world ring with world-ring holes (fillPoly with Shape holes), faces up
-  function fillHoles(buf, ring, holes, y, s = 0.25) {
-    const sh = new Shape(ring.map(([x, z]) => ({ x, y: -z })));
-    for (const h of holes) sh.holes.push(new Path(h.map(([x, z]) => ({ x, y: -z }))));
-    const g = new ShapeGeometry(sh), p = g.attributes.position, ix = g.index.array;
-    for (let i = 0; i < ix.length; i += 3) {
-      const v = [0, 1, 2].map((k) => [p.getX(ix[i + k]), y, -p.getY(ix[i + k])]);
-      const e1 = [v[1][0] - v[0][0], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][2] - v[0][2]], up = e1[1] * e2[0] - e1[0] * e2[1] > 0;
-      const [a, b, c] = up ? v : [v[0], v[2], v[1]];
-      buf.tri(a, b, c, [a[0] * s, a[2] * s], [b[0] * s, b[2] * s], [c[0] * s, c[2] * s]);
-    }
-    g.dispose();
-  }
   // disc rim (short cylinder band) lying in a face plane
   function vCylFace(buf, f, c, y, r, o0, o1, n = 12) { for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2; buf.q(f.P(c + Math.cos(a0) * r, y + Math.sin(a0) * r, o0), f.P(c + Math.cos(a1) * r, y + Math.sin(a1) * r, o0), f.P(c + Math.cos(a1) * r, y + Math.sin(a1) * r, o1), f.P(c + Math.cos(a0) * r, y + Math.sin(a0) * r, o1), KL, KL); } }
 

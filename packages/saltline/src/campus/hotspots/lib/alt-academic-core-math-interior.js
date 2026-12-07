@@ -829,8 +829,11 @@ export function* mathPlan(K, dry, NWING) {
   bx('block', px0, MI.PY, 103.45, px1, 3.6, 103.75); // header over the passage mouth (lobby ceiling is higher)
   col(px0, 103.45, px1, 103.75, MI.PY, 3.6, { noNav: true });
   const lin = { revealMat: 'none', frameMat: 'none', y1: 3.6 };
-  W([-155.125, 103.45], [-155.125, 109.6], { ...lin, thick: 0.15 });
-  W([-132.475, 103.45], [-132.475, 109.6], {
+  // the drawn faces stop 4 cm inside the shell's undercroft face (z 109.6), which was coplanar and z-fought from the
+  // plaza; the dry pass keeps the shell line, so the colliders are unchanged
+  const ZS = dry ? 109.6 : 109.56;
+  W([-155.125, 103.45], [-155.125, ZS], { ...lin, thick: 0.15 });
+  W([-132.475, 103.45], [-132.475, ZS], {
     ...lin,
     thick: 0.15,
     windows: [{ u0: 104.6 - 103.45, u1: 105.4 - 103.45, y0: 0.5, y1: 3.0, glass: 'none' }],
@@ -840,9 +843,9 @@ export function* mathPlan(K, dry, NWING) {
     [-145.6, -142.0],
     [-141.6, -138.1],
   ];
-  W([-155.2, 109.54], [-132.4, 109.54], {
+  W([-155.2, dry ? 109.54 : 109.52], [-132.4, dry ? 109.54 : 109.52], {
     ...lin,
-    thick: 0.12,
+    thick: dry ? 0.12 : 0.08,
     windows: SF.map(([a, b]) => ({ u0: a + 155.2, u1: b + 155.2, y0: 0, y1: 3.1, glass: 'none' })),
   });
   hq('acoustic', lx0, lz0, lx1, lz1, MI.LY, false);

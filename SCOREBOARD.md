@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**0 / 880 VERIFIED** · 3 merged · 28 in progress · 0 regressed · 849 open
+**0 / 880 VERIFIED** · 6 merged · 25 in progress · 0 regressed · 849 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -643,9 +643,9 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-PERF-002 | P1 | Supported browsers | OPEN |  | 2026-12-07 |  |
 | V-PERF-003 | P0 | Keyboard and mouse first | OPEN |  | 2026-12-07 |  |
 | V-PERF-004 | P1 | Lower-end laptops and the self-test | OPEN |  | 2026-12-07 |  |
-| V-PERF-005 | P0 | One perf command | IN_PROGRESS | T-0003 | 2026-12-07 |  |
-| V-PERF-006 | P0 | Fixed scenario scripts | IN_PROGRESS | T-0003 | 2026-12-07 |  |
-| V-PERF-007 | P0 | The eight scenarios | IN_PROGRESS | T-0003 | 2026-12-07 |  |
+| V-PERF-005 | P0 | One perf command | MERGED | T-0003 | 2026-12-07 |  |
+| V-PERF-006 | P0 | Fixed scenario scripts | MERGED | T-0003 | 2026-12-07 |  |
+| V-PERF-007 | P0 | The eight scenarios | MERGED | T-0003 | 2026-12-07 |  |
 | V-PERF-008 | P0 | A headless regression gate | IN_PROGRESS | T-0005 | 2026-12-07 |  |
 | V-PERF-009 | P0 | The frame floor at Medium | OPEN |  | 2026-12-07 |  |
 | V-PERF-010 | P1 | The floor at High and Ultra | OPEN |  | 2026-12-07 |  |

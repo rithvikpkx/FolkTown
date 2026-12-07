@@ -449,6 +449,45 @@ function connectRooms(G, rooms) {
   return { joins, doors };
 }
 
+/** walk both ways along the normal from every point of a door opening through wall (<= maxO m) until a room */
+function carveDoor(G, ax, ay, bx, by, nx, ny, maxO) {
+  const L = Math.hypot(bx - ax, by - ay),
+    touched = new Set(),
+    carved = [];
+  let ext = false;
+  for (let s = 0.04; s <= L - 0.04; s += 0.05) {
+    const px = ax + ((bx - ax) * s) / L,
+      py = ay + ((by - ay) * s) / L;
+    for (const sg of [1, -1]) {
+      const run = [];
+      for (let o = 0; o <= maxO; o += RES / 2) {
+        const x = px + nx * sg * o,
+          y = py + ny * sg * o,
+          i = G.ix(x),
+          j = G.iy(y),
+          v = G.get(i, j);
+        if (v === undefined) break;
+        if (v >= 0) {
+          touched.add(v);
+          break;
+        }
+        if (v === OUT_) {
+          ext = true;
+          break;
+        }
+        if (v === EXT) {
+          ext = true;
+          continue;
+        } // exterior doors keep the skin band: the runtime cuts it
+        if (v === WALL || v === DOOR) run.push([i, j]);
+        else break; // VOID
+      }
+      carved.push(...run);
+    }
+  }
+  return { touched, carved, ext };
+}
+
 // ------------------------------------------------------------------ one building
 function extract(B) {
   const plan = readPlan(B.code, B.ground);
@@ -604,45 +643,35 @@ function extract(B) {
     if (!best || best.sc < 0.6) continue;
     // carve: from every point along the opening walk both ways along the normal through wall until a room (<= 0.9 m)
     const { ax, ay, bx, by, L, nx, ny } = best,
-      touched = new Set(),
-      carved = [];
-    let ext = false;
-    for (let s = 0.04; s <= L - 0.04; s += 0.05) {
-      const px = ax + ((bx - ax) * s) / L,
-        py = ay + ((by - ay) * s) / L;
-      for (const sg of [1, -1]) {
-        const run = [];
-        for (let o = 0; o <= 0.9; o += RES / 2) {
-          const x = px + nx * sg * o,
-            y = py + ny * sg * o,
-            i = G.ix(x),
-            j = G.iy(y),
-            v = G.get(i, j);
-          if (v === undefined) break;
-          if (v >= 0) {
-            touched.add(v);
-            break;
-          }
-          if (v === OUT_) {
-            ext = true;
-            break;
-          }
-          if (v === EXT) {
-            ext = true;
-            continue;
-          } // exterior doors keep the skin band: the runtime cuts it
-          if (v === WALL || v === DOOR) run.push([i, j]);
-          else break; // VOID
-        }
-        carved.push(...run);
-      }
-    }
+      { touched, carved, ext } = carveDoor(G, ax, ay, bx, by, nx, ny, 0.9);
     if (touched.size + (ext ? 1 : 0) < 2 && !(ext && touched.size)) continue; // must join two spaces
     for (const [i, j] of carved) G.set(i, j, DOOR);
     const mid = [(ax + bx) / 2, (ay + by) / 2],
       axis = Math.abs(bx - ax) > Math.abs(by - ay) ? 'x' : 'z';
     doors.push({ c: mid, w: L, axis, ext });
     if (ext) exits.push({ c: mid, w: L, axis });
+  }
+  // exits listed in buildings/<id>.json (world door endpoints a, b; optional g = grade there above the module base):
+  // FMS sheets often draw entrance leaves the detector misses. A list replaces the detected exits (their carving stays).
+  if (B.exits) exits.length = 0;
+  for (const e of B.exits || []) {
+    const [ax, ay] = W2L(e.a),
+      [bx, by] = W2L(e.b),
+      L = Math.hypot(bx - ax, by - ay),
+      nx = -(by - ay) / L,
+      ny = (bx - ax) / L;
+    const { carved } = carveDoor(G, ax, ay, bx, by, nx, ny, 1.5);
+    for (const [i, j] of carved) G.set(i, j, DOOR);
+    const mid = [(ax + bx) / 2, (ay + by) / 2],
+      axis = Math.abs(bx - ax) > Math.abs(by - ay) ? 'x' : 'z';
+    doors.push({ c: mid, w: L, axis, ext: true });
+    exits.push({
+      c: mid,
+      w: L,
+      axis,
+      ...(e.g != null ? { g: e.g } : {}),
+      ...(e.cut != null ? { cut: e.cut } : {}),
+    });
   }
   const fallback = connectRooms(G, rooms);
   // classify: walls = WALL | VOID (EXT is the runtime's skin), drop specks < 0.04 m2
@@ -758,7 +787,13 @@ function extract(B) {
       walls,
       doors: doorRects,
       rooms: roomOut,
-      exits: exits.map((e) => ({ c: L2(e.c), w: Math.round(e.w * 100) / 100, axis: e.axis })),
+      exits: exits.map((e) => ({
+        c: L2(e.c),
+        w: Math.round(e.w * 100) / 100,
+        axis: e.axis,
+        ...(e.g != null ? { g: e.g } : {}),
+        ...(e.cut != null ? { cut: e.cut } : {}),
+      })),
     },
   };
   const stats = {

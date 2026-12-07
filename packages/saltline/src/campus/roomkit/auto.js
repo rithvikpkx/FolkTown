@@ -21,7 +21,15 @@ export function exitsFromLayout(L, toW, FY, CY, minW = 1.0) {
     const h = Math.max(minW, e.w) / 2,
       a = e.axis === 'x' ? [e.c[0] - h, e.c[1]] : [e.c[0], e.c[1] - h],
       b = e.axis === 'x' ? [e.c[0] + h, e.c[1]] : [e.c[0], e.c[1] + h];
-    return { a: toW(...a), b: toW(...b), y0: FY, y1: Math.min(CY - 0.1, FY + 2.3), o: 0 };
+    return {
+      a: toW(...a),
+      b: toW(...b),
+      y0: FY,
+      y1: Math.min(CY - 0.1, FY + 2.3),
+      o: 0,
+      ...(e.g != null ? { g: e.g } : {}),
+      ...(e.cut != null ? { cut: e.cut } : {}),
+    };
   });
 }
 
@@ -365,13 +373,9 @@ let stoopMat = null;
  * Outside steps up to a raised ground floor at each exit (auto mode: the module drew none where the plan's doors are):
  * a 1.2 m landing at the floor, then risers <= 0.18 m down to the grade, door width + 0.8 m wide.
  * exits: prep exits; P: prep (P.P local frame); toW: local -> world; FY: floor (module y above the base); baseY: the
- * module's base y; grade: ground at the exits above the base. Returns { solids, mesh|null }.
+ * module's base y; grade: ground at the exits above the base (an exit's own g wins). Returns { solids, mesh|null }.
  */
 export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, run = 0.3 } = {}) {
-  const H = FY - grade;
-  if (H <= 0.2 || !exits.length) return { solids: [], mesh: null };
-  const nR = Math.ceil(H / 0.18),
-    rise = H / nR;
   const solids = [],
     pos = [],
     nor = [];
@@ -380,6 +384,11 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
     for (let i = 0; i < 6; i++) nor.push(...n);
   };
   for (const d of exits) {
+    const H = FY - (d.g ?? grade);
+    if (H <= 0.2) continue;
+    const nR = Math.ceil(H / 0.18),
+      rise = H / nR,
+      gr = d.g ?? grade;
     const u0 = d.u0 - 0.4,
       u1 = d.u1 + 0.4,
       w = (u, o, y) => {
@@ -398,7 +407,7 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
       })();
     // tread k: outward from o0 to o1 (o negative = outside), top y
     const tread = (o0, o1, top) => {
-      const y0 = baseY + grade - 0.4,
+      const y0 = baseY + gr - 0.4,
         y1 = baseY + top;
       solids.push({
         poly: [w(u0, o0, 0), w(u1, o0, 0), w(u1, o1, 0), w(u0, o1, 0)].map((p) => [p[0], p[2]]),
@@ -412,16 +421,16 @@ export function stoops(exits, P, toW, { FY, baseY = 0, grade = 0, land = 1.2, ru
         c = w(u1, o1, y1),
         e = w(u0, o1, y1);
       quad(a, b, c, e, [0, 1, 0]);
-      const yb = baseY + grade - 0.05;
+      const yb = baseY + gr - 0.05;
       // riser (outer face), and the two ends
       quad(w(u0, o1, yb), w(u1, o1, yb), w(u1, o1, y1), w(u0, o1, y1), [-nW[0], 0, -nW[1]]);
       quad(w(u0, o0, yb), w(u0, o1, yb), w(u0, o1, y1), w(u0, o0, y1), [-uW[0], 0, -uW[1]]);
       quad(w(u1, o1, yb), w(u1, o0, yb), w(u1, o0, y1), w(u1, o1, y1), [uW[0], 0, uW[1]]);
     };
-    tread(0.05, -land, H + grade);
-    for (let i = 1; i < nR; i++)
-      tread(-land - (i - 1) * run, -land - i * run, H + grade - i * rise);
+    tread(0.05, -land, H + gr);
+    for (let i = 1; i < nR; i++) tread(-land - (i - 1) * run, -land - i * run, H + gr - i * rise);
   }
+  if (!solids.length) return { solids, mesh: null };
   // winding: make every face's triangles face its normal
   for (let i = 0; i < pos.length; i += 9) {
     const ax = pos[i + 3] - pos[i],

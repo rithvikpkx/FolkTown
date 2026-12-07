@@ -55,32 +55,45 @@ const tiles = () => {
 
 export function roomkitMaterials() {
   if (MATS) return MATS;
-  const tag = (m) => {
+  // env weight per material, kept against render.js' default (keepEnvIntensity): the interior probe is often captured
+  // before a lazy interior exists, so it sees lawn through the empty shell, and a glossy dark floor mirrored it green
+  const tag = (m, env) => {
     m.userData.interior = true;
+    m.userData.keepEnvIntensity = true;
+    m.envMapIntensity = env;
     return m;
   };
+  const ceilTex = tiles();
   MATS = {
     wall: tag(
       new MeshStandardMaterial({ name: 'roomkit_wall', vertexColors: true, roughness: 0.9 }),
+      0.15,
     ),
     floor: tag(
       new MeshStandardMaterial({
         name: 'roomkit_floor',
         vertexColors: true,
         map: speckle(),
-        roughness: 0.62,
+        roughness: 0.7,
       }),
+      0.06,
     ),
     ceiling: tag(
       new MeshStandardMaterial({
         name: 'roomkit_ceiling',
-        map: tiles(),
+        map: ceilTex,
+        // a down-facing ceiling gets almost no key light: a little bounce glow (the tile grid kept through the map)
+        emissive: 0xfff2e2,
+        emissiveMap: ceilTex,
+        emissiveIntensity: 0.18,
         roughness: 0.95,
         side: DoubleSide,
       }),
+      0.05,
     ),
     furn: tag(
       new MeshStandardMaterial({ name: 'roomkit_furniture', vertexColors: true, roughness: 0.7 }),
+      0.15,
     ),
     light: new MeshStandardMaterial({
       name: 'roomkit_light',

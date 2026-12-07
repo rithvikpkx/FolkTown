@@ -309,7 +309,7 @@ for (const id of IDS) {
       `entrance ${i + 1} (${f2(d.u1 - d.u0)} m, sill ${f2(d.y0)}): walked in from 4 m outside to ${f2(d.reach - 0.4)} m inside${got ? '' : ` (stopped ${f2(Math.hypot(pos.x - b[0], pos.z - b[1]))} m short at ${f2(pos.x)}, ${f2(pos.z)}, ground ${res.onGround})`}, feet ${f2(pos.y - FY)} m above the floor`,
     );
     if (POSES && i === 0) {
-      const far = toW(...P.P(d.s, c, -12)),
+      const far = toW(...P.P(d.s, c, -7)),
         near = toW(...P.P(d.s, c, -2.5)),
         door = toW(...P.P(d.s, c, 0)),
         deep = toW(...P.P(d.s, c, d.reach + 4));
@@ -318,19 +318,24 @@ for (const id of IDS) {
       pose(`${id}-lobby`, b, FY + 1.6, deep, FY + 1.3);
       pose(`${id}-back`, b, FY + 1.6, near, FY + 1.3);
       // the largest teaching / work room: from one corner of its biggest rect toward the opposite one
-      const pick = P.L.ground.rooms
+      // (camera at the first corner whose 0.8 m surroundings hold no furniture)
+      const pick = P.rooms
         .filter((q) => /classroom|lecture|lab|complab|meeting|lounge|office/.test(q.t))
-        .map((q) => ({ q, r: q.rects.reduce((x, y) => (rarea(y) > rarea(x) ? y : x)) }))
-        .sort((x, y) => rarea(y.r) - rarea(x.r))[0];
+        .sort((x, y) => rarea(y.big) - rarea(x.big))[0];
       if (pick) {
-        const r = pick.r;
-        pose(
-          `${id}-room`,
-          toW(r[0] + 0.6, r[1] + 0.6),
-          FY + 1.6,
-          toW(r[2] - 0.6, r[3] - 0.6),
-          FY + 0.9,
-        );
+        const r = pick.big,
+          clear = (x, z) =>
+            !pick.furn.some(
+              (f) => x > f.b[0] - 0.8 && x < f.b[2] + 0.8 && z > f.b[1] - 0.8 && z < f.b[3] + 0.8,
+            );
+        const corners = [
+          [r[0] + 0.6, r[1] + 0.6, r[2] - 0.6, r[3] - 0.6],
+          [r[2] - 0.6, r[3] - 0.6, r[0] + 0.6, r[1] + 0.6],
+          [r[2] - 0.6, r[1] + 0.6, r[0] + 0.6, r[3] - 0.6],
+          [r[0] + 0.6, r[3] - 0.6, r[2] - 0.6, r[1] + 0.6],
+        ];
+        const k = corners.find((q) => clear(q[0], q[1])) || corners[0];
+        pose(`${id}-room`, toW(k[0], k[1]), FY + 1.6, toW(k[2], k[3]), FY + 0.9);
       }
     }
     if (got && !inside) inside = [pos.x, pos.z];

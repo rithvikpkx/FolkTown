@@ -5,7 +5,7 @@ re-run of `8782b502`. Since the 12-08 reboot, headless Chrome on this machine ru
 there). Until the session is restarted from the desktop, this report carries CPU checks and labelled functional checks
 only.
 
-## dev `8782b502` (unchanged since 12-07 13:02; mains power, Low Power Mode)
+## dev `8782b502` (unchanged since 12-07 13:02; mains power; Low Power Mode at 15:43, High Power by 16:30)
 
 ### Re-check: V-GAME-021 (random VERIFIED pick while dev is idle; CPU only, so the slow browser does not matter)
 
@@ -75,6 +75,81 @@ only.
 - **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame021-probe.txt`,
   `vitest-vision-movement-vgame021-recheck.log` and `oldmover-dt-model.txt`.
 
+### Re-check: V-GAME-020 (second random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 15:40 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A random
+  draw (`crypto.randomInt`) over the VERIFIED requirements not yet re-checked picked V-GAME-020 (hit volumes and
+  headshots). It was scored VERIFIED on 12-07 at `2fc31d23` from the sim tests; this is its first independent probe.
+- **Browser still slow.** rafprobe at 15:40, Low Power Mode: capped rAF 19.6 Hz (13.9 Hz with a WebGL clear), and
+  16 ms timeouts take 78 ms (median).
+  - By 16:30 the power mode had changed to High Power (`pmset -g`: `powermode 2`; the owner's setting).
+  - A rafprobe at 16:31 gives capped rAF 23.5 Hz (21.7 Hz with a WebGL clear) and a 41.7 ms median for 16 ms timeouts
+    (worst 80 ms, against about 143 ms before). That is better, but still far from the healthy 60 Hz and 17 ms.
+  - The session has not been restarted from the desktop (agy is still pid 457 from 12:58:36), so the report still
+    carries functional checks only. This re-check needs no browser.
+- **Saltline tests.** `npx vitest run packages/sim/test/saltline/vision-movement.test.ts
+  packages/saltline/test/net/hit-volumes.test.ts` passes 21/21 and 6/6. The V-GAME-020 tests are at
+  `vision-movement.test.ts:962`.
+- **Independent sim probe** (`.agyfleet/verifier-tools/vgame020-probe.mjs`): 28/28 checks pass, rc 0.
+  - It calls `resolveAttack`, which the server's `resolveAttacks` (`packages/server/src/room.ts:810-834`) calls before
+    `matchDamage`.
+  - Constants: head r 0.135 at eye 1.68 / 1.05, body r 0.24 from 0.24 to 1.28, primary (M4A1) 26 damage, head ×2.2.
+    They are the same in `DEFAULT_TUNING`, `createVisionTuning()` and `VISION_TUNING`.
+  - **Acceptance line 1: PASS.**
+    - 160 level rays through the head centre all register HEAD for exactly `26 * 2.2` (57.200000000000003 in float64,
+      `=== 57.2`). They came from the front, both sides and the back, against 4 target yaws, standing and crouched, at
+      2, 15, 40, 150 and 299 m.
+    - 2,000 seeded random rays through the head centre also all register HEAD for 57.2. They came from 40° below to 80°
+      above, at 1–299 m, at any yaw, with eye heights 1.05–1.68.
+    - End to end: an ADS M4A1 shot from 15 m through `stepPlayer` + `stepWeapon` (spread applied) passes 1.13 cm from
+      the head centre. It registers HEAD for 57.2, and `damagePlayer` takes health from 100 to 42.8.
+    - Information: a body shot deals 26, and head = body × `headMultiplier` exactly. The sidearm's headshot is 74.8. The
+      range ends at 300.135 m (the head-sphere entry must be within 300 m). Of two targets in line, the nearer is hit.
+  - **Volume edges match the requirement exactly** (level rays in 1 mm steps, edges bisected):
+    - Standing: body 0–1.52, head 1.545–1.815. Crouched: body 0–0.89, head 0.915–1.185.
+    - Head width ±0.135 at eye height; body width ±0.24 at 1.0 m.
+    - From the side, the body top is 1.5166 (0.8866 crouched) because of the 0.04 m lean toward the facing
+      (`hitbox.ts:158-160`).
+    - A vertical ray from above hits the head first; from below, the body.
+  - **Acceptance line 2: PASS, by construction.**
+    - `hitVolumesForPlayer` with 400 cosmetic descriptors, standing and crouched, deep-equals the result with none. The
+      descriptors were 10 body presets × 5 head types (including `selfie-realistic` and `selfie-stylised`) × 8 skin and
+      scale variants.
+    - The cosmetic is an ignored parameter (`packages/sim/src/saltline/player.ts:455-461`).
+    - The pose that hitscan and lag compensation use holds only id, team, alive, x, y, z, eye, standEye, crouchEye and
+      yaw (`hitbox.ts:49-68`). `fillHitPoseFromPlayer` (`player.ts:420-438`) and the server's lag-compensation
+      `record` (`packages/server/src/lagcomp.ts:77-99`) copy only those. `room.ts:373` takes the eye heights from the
+      room tuning.
+    - The only code that mentions body presets or selfie heads is `player.ts:403-405,455,461`. Neither body presets
+      (V-ID-015, OPEN; `packages/saltline/public/avatars/` does not exist yet) nor selfie heads on avatars (V-ID-012,
+      OPEN) exist yet, so nothing can feed a cosmetic into the hit volumes. **Re-check this line when either lands.**
+- **Verdict: V-GAME-020 stays VERIFIED** (no score change).
+- **Note: a neck gap (information; it follows from the vision's own numbers).**
+  - The body capsule's top (1.28 + 0.24 = 1.52) stops 2.5 cm below the head sphere's bottom (1.68 − 0.135 = 1.545).
+    Crouched, the gap runs from 0.89 to 0.915.
+  - A level ray through the gap misses entirely (the probe finds no hit at 1.53 standing or 0.90 crouched).
+  - The two volumes never touch, so the "head wins a tie" rule (`hitbox.ts:261`) never applies.
+- **Planner note: the server-side sim has no per-weapon head multipliers and no damage falloff.**
+  - `resolveAttack` applies one tuning-wide multiplier, `def.damage * (zone === HEAD ? t.headMultiplier : 1)`
+    (`packages/sim/src/saltline/hitscan.ts:158`), and no falloff.
+  - The vision needs per-weapon rules:
+    - V-WPN-018: the M4A1 falls from 26 to 20 between 40 and 80 m. Once that lands, an M4A1 headshot beyond 80 m is 44,
+      still damage × 2.2.
+    - V-WPN-022: M870 pellets "cannot headshot for more than × 1.5".
+    - V-WPN-026: an M24 hit on the head or upper chest (above 1.0 m) kills.
+  - T-0009 (in review) adds per-weapon `headMultiplier`, `upperChestMultiplier`, falloff fields and `damageAtDistance`
+    to `packages/saltline/src/weapons/`, which is client data. Server damage comes from `packages/sim` through
+    `room.ts:810-834`. So these requirements also need `resolveAttack` and `WeaponDef` to carry per-weapon zone
+    multipliers, an upper-chest zone and falloff. No task covers that yet.
+- **Note: single-player `/` bots crouch differently (information).**
+  - The old bot rig's capsule top drops 0.38 m when crouched (`packages/saltline/src/game/enemies.js:2090`), not
+    0.63 m as in the sim and in the vision's "0.65 m crouched". `hitbox.ts:10-14` documents this.
+  - The `/` headshot multiplier is also 2.2 (`packages/saltline/src/game/audio.js:2811`).
+  - This is V-GAME-001 territory: `/` keeps the old rules until the owners sign off on the TS-rules single-player
+    build. The multiplayer server uses the sim.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame020-probe.txt`,
+  `vgame020-vitest.txt`, `light/rafprobe-6-1541.txt` and `light/rafprobe-7-1631-pm2.txt`.
+
 ### Requirements
 
 - **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
@@ -92,5 +167,8 @@ None. dev has not changed, and the CPU checks above match the 12-07 numbers.
 - **Owner (Atharv), session:** restart this agyfleet session from the logged-in desktop: `agyctl stop
   ft-verifier-atharv`, check that `tmux -L agyfleet ls` reports no server, then `agyctl start ft-verifier-atharv`.
   Until then this machine reports no fps or load numbers.
-- **Owner (Atharv), power:** Low Power Mode on mains costs about 25 % fps against the 12-07 morning numbers.
+- **Owner (Atharv), power:** done: High Power since between 15:43 and 16:30 (`powermode 2`). Once the session is restarted,
+  I'll re-take the `8782b502` baseline in High Power and compare fps only against numbers from the same mode.
 - **Owners, V-GAME-021 text:** the "10 m deals about 39" example (see above).
+- **Planner, V-WPN-018/022/026:** per-weapon head and upper-chest multipliers and falloff are needed in the sim's
+  `resolveAttack` (`hitscan.ts:158`), not only in T-0009's client data (see the V-GAME-020 re-check).

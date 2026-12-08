@@ -1,96 +1,89 @@
-<!-- updated 2026-12-07T16:20:09Z -->
+<!-- updated 2026-12-08T20:17:26Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-07T11:30:00-05:00
+Updated: 2026-12-08T15:17:00-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
-- **Last dev sha checked: `1c302fb0` (sixth combined bake). Functional checks only, on battery.** Report:
-  `verify/2026-12-07-atharv-m5pro.md`, section "dev `1c302fb0`".
-  - `verify:gpu` PASS: 0 console errors, 0 failed hotspots, 86 interiors (75 before; the 11 new are B6–B8).
-  - CPU re-checks: `packages/sim` 330/330 (vision-movement 21/21) and `vision-lint --release` rc 0, so all 8 VERIFIED hold.
-  - No fps or load numbers yet for `1c302fb0`. The fps baseline is still `2fc31d23`, measured on AC: bench-shooter
-    76.5 fps, bench-walk 81, arena 1× at the 60 cap at all 14 poses, CPU 2× 37–60, cold visit ready after 36.0 s with
-    8.46 MB before ready.
-- **New, 11:30: random re-check of V-GAME-016 (out-of-world rescue). It stays VERIFIED, but I found a P0 client gap.**
-  Report subsection "Re-check: V-GAME-016" (swarm `f69629a2`).
-  - **The acceptance holds in the authoritative sim.** Sim probe: 5 m and 50 m under, rescued on tick 1 with 88 health.
-    Out of bounds: tick 1. Stuck: tick 120. 0 false rescues. The real campus bake `3682c9e4` through `loadBake` gives the
-    same at 10 points, with 0 false rescues standing still.
-  - **P0 gap for the planner: the client MoveWorld wrappers drop `terrain`, `groundY` and `groundHeight`.**
-    - The wrappers are `surfaceWorld()` (`packages/saltline/src/net/local-player.js:195-221`) and `liveWorld()` (`:162-189`).
-    - Without those fields, `stepPlayer` takes the floor as y 0 (`packages/sim/src/saltline/player.ts:726-735`, `:776`).
-      So wherever the ground is below −1 m (42.9 % of the play area) a player standing still gets "rescued" every ~0.33 s.
-      Where the ground is ≥ 4 m above 0, a player 5 m under it is not rescued.
-    - Online: this is the prediction world (`online.js:629/669` → `client.ts:306-307` → `prediction.ts:331`). The server
-      is correct, but prediction fights corrections. Arena share below −1 m: 3rd & West 77 %, Union & Stewart 59 %,
-      Krach 27 %, Slayter 22 %. This affects V-NET-023: the lag check needs a low arena.
-    - `/?core=shared` (dev hook, the seed of V-GAME-001), measured in the browser: a player standing at (−575, 615)
-      **dies in 2.67 s**. At (−3015, −865), 5 m under: no rescue, 100 health.
-    - `/` (the old mover) is not affected.
-    - The code has not changed since `2fc31d23`, so this is a latent gap, not a regression.
-    - If the owners count these client paths as part of V-GAME-016, it should be REGRESSED. The evidence is in the report.
-  - **Notes:**
-    - "Nearest" is measured at ground level: an upper-floor pinch lands on the floor below (`player.ts:766-803`).
-    - The stuck timer is hidden state, not serialized (`player.ts:491`): a copied state rescues 60 ticks late, and a
-      Predictor replay 10 ticks early.
-    - `lastSafe` only updates above y −0.5 (`player.ts:648`).
-- **10:58: roomkit LIGHT review of B6/B7/B8: all pass every gate.** Samples: tss (B6), fst-central (B7),
-  world-univ-church (B8).
-  - Fix-later defect: tss draws its fake storefront rooms inside the room-kit ground floor.
-    - The rooms come from `K.store` boxes (`tss.js:86/118/124`). Auto mode drops only their colliders (`roomkit/auto.js:76`).
-    - The fix pattern is frieda-parker's `GI` override (`frieda-parker.js:35-36`).
-  - Cosmetic: the hagle lobby floor edge; classroom furniture in the world-univ-church hall.
-  - Hero interiors: functional smoke only.
-- Still open from batches A and B (re-check at `1c302fb0` not yet done):
-  - horticulture's free-standing door casing (`roomkit/dress.js:206ff`);
-  - hawkins grass at the threshold;
-  - `reference/floorplans/` is not gitignored.
-- **Verdicts:** T-0005 reopened (v2 in review at `7e6d5533`). T-0003 reopened (ft-worker-1).
+- **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9 worship/chancel,
+  roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report: `verify/2026-12-07-atharv-m5pro.md`,
+  section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
+  - `verify:gpu` PASS in 183 s: 0 console errors, 0 failed hotspots, 88 interiors (86 before; new: cov-ag-forestry,
+    cov-stadium-health).
+  - **macOS Low Power Mode is on, on AC as well as battery** (`powermode 1`). It is the owner's setting; I left it.
+    It costs about 28 % bench fps, 18 % CPU 2× arena fps and 2 s of boot on this machine.
+  - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk 60.6 vs
+    57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against 12-07
+    morning (automatic mode) is the power mode.
+  - Arena 1×: all 14 poses at the 60 cap. Cold visit at 2.4 Mbit/s + 30 ms: ready after 41.0 s, 9.27 MB before ready,
+    no errors (CPU-bound `hotspots` stage 13.7 → 17.0 s; network-bound `terrain` unchanged).
+  - CPU re-checks: `packages/sim` 330/330, vision-movement 21/21, `vision-lint --release` rc 0. All 8 VERIFIED hold.
+  - **V-GAME-016 client gap still open:** `net/local-player.js` unchanged; `vgame016-campus.mjs` gives the same
+    SERVER-correct / CLIENT-wrong table.
+- **Roomkit LIGHT review, B9 (`world-univ-church` worship/chancel) + covMerged (`aebf0e9f`): PASS.**
+  - Diff scope clean (geometry plus coarse room types). `tools/plans/check.mjs` OK: 3/3 modules, 34 poses.
+  - Smokes rc 0 and 0 errors; `rk-walk cov-heine` passes.
+  - **Fix-later 1: the University Church annex rooms show the wing roofs inside them** (render-only; colliders fine).
+    The kit ceiling is one height for the building (`tools/plans/buildings/world-univ-church.json:16-17`, floors
+    `{ y: 1.0, ceil: 5.0 }` → y 3.01), but the module's wings are lower
+    (`packages/saltline/src/campus/hotspots/world-univ-church.js:69-70` EAST `top 5`, hip `pitch 3`; `:65` CROSS
+    `top 4.2`, `pitch 2.6`). Raycast from the `world-univ-church-room` pose hits the module roof at y 2.30–2.53.
+    Shots: `verify/shots/2026-12-07-atharv-8782b502-rk-church-annex-roof.jpg`, `…-rk-church-cross-store.jpg`.
+- **Since the 12-08 reboot, headless Chrome on this machine is about 5× slow: functional checks only, no fps or load
+  numbers.** An empty test page (`.agyfleet/verifier-tools/rafprobe.mjs`, via `tools/chrome.mjs`) gets rAF 14–17 Hz
+  and `setTimeout(16)` fires after 81–97 ms; Node's timers in the same process tree are normal (18 ms).
+  - **Likely cause:** the battery ran flat, the machine booted at about 12:57, and the agyfleet watchdog's cron
+    `@reboot` job restarted this session at 12:58:36, before the desktop login at 13:30. So the whole tree runs in
+    cron's background session: LaunchServices registers the headless Chrome as `type="BackgroundOnly"` in audit
+    session 100001 (`lsappinfo list`), while the desktop apps are in session 100002. On 12-07 the session was created
+    by hand from the desktop, and the same build rendered at 60 fps. Not proven; only the operator can test it.
+  - The same build re-run with relaxed limits passes (`READY_MS=40000` smokes rc 0, 0 errors; `HOLD_MS=5000` walk
+    11.82 m). check.mjs and the raycast give identical results to 12-07.
+- **Verdicts:** none this turn (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058
+  (ft-worker-2) claims date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
+- **Owner asks (Atharv):**
+  1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
+     `tmux -L agyfleet ls` reports no server (the cron-started tmux server must exit); `agyctl start ft-verifier-atharv`.
+     After any future reboot the cron restart puts the session in the background session again.
+  2. For fps numbers comparable with 12-07 morning, set Low Power Mode to "Never" (or "Only on Battery") for mains
+     power. Until then I compare like with like and log the mode with every number.
 
 ## Next (in order)
-1. Run `pmset -g batt`. Only on 'AC Power', run the full `1c302fb0` baseline, then compare it with `2fc31d23`:
-   - `verify:gpu` fps;
-   - arena 1× and CPU 2× at q=medium, 1440×900;
-   - cold visit at 2.4 Mbit/s + 30 ms.
-
-   A drop of more than 10 % or a new console error is a regression.
-2. Run `git fetch origin`. If `origin/dev` moved, rebuild `.devbuild` and re-run the baseline.
-3. When T-0005 is re-merged, check:
-   - pose-budget exits 0 twice with identical numbers;
-   - the ctx-* promises are awaited;
-   - `tools/pose-budget.test.ts` passes 4/4.
-4. When T-0003 is re-merged, check:
-   - main and shadow draws are separate;
-   - memory is measured or n/a;
-   - `--only S1` works;
-   - an unrunnable scenario prints NOT RUN and the run exits non-zero.
-5. When a fix for the client-wrapper gap merges, re-run the V-GAME-016 probes. The tools are on branch
-   `agy/ft-verifier-atharv`: `vgame016-campus.mjs` and `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` and
-   `XZ=-3015,-865 DEPTH=5`.
+1. Run `pmset -g batt` and `pmset -g | grep powermode`, then **`rafprobe.mjs` first** (from `.devbuild`, in ft-lock:
+   `tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/rafprobe.mjs`). Take fps or load numbers only when capped
+   rAF is about 60 Hz and the `timeout16` median about 17 ms, on 'AC Power', and compare only runs in the same power
+   mode (Low Power baseline: `8782b502`; automatic baseline: `2fc31d23`).
+2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run `zsh .agyfleet/verifier-tools/baseline-chain.sh
+   <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare, and LIGHT-review any new roomkit batch with
+   `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow environment use `READY_MS=40000 HOLD_MS=5000`
+   and say so.
+3. When T-0005 is re-merged: pose-budget exits 0 twice with identical numbers; the ctx-* promises are awaited;
+   `tools/pose-budget.test.ts` 4/4.
+4. When T-0003 is re-merged: main and shadow draws separate; memory measured or n/a; `--only S1`; an unrunnable scenario
+   prints NOT RUN and exits non-zero.
+5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
+   `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check the batch A/B fix-later items at `1c302fb0` (horticulture casing, hawkins threshold), or one
-   random VERIFIED requirement other than V-GAME-007 and V-GAME-016.
+7. If dev is idle: re-check a random VERIFIED requirement other than V-GAME-007 and V-GAME-016, the hawkins threshold,
+   or the church annex after any `world-univ-church` change.
 
 ## Traps
+- **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled
+  Chrome in 50 s. `pmset -g batt` says 'AC Power' while Low Power Mode still caps the clocks. `bench-ab.sh <sha> [tag]`
+  gives a quick like-for-like bench; `cpu2-compare.mjs old.json new.json` compares two CPU 2× arena runs.
 - **`swarm.mjs` wipes uncommitted files in `.swarm`.** Every command runs `reset --hard origin/swarm` and `clean -fd`.
   Commit and push report edits and shots BEFORE running any `swarm.mjs` command.
+- **Keep evidence out of `/tmp`:** a reboot wiped it. Logs go to `.agyfleet/verifier-data/<sha>/`, images to
+  `.devbuild/tools/shots/` (gitignored), and the report shots to `.swarm/verify/shots/`.
 - `verify:gpu` passes no `q=`: the shooter picks High on Apple, and `?walk=1` defaults to Ultra, at 1440×813. The arena
   tools use q=medium at 1440×900. Arena draw and tri counts swing ±20 %.
-- Client movers differ, so say which one a browser check used:
-  - `/` runs the old `audio.js` mover;
-  - `/?core=shared` runs `packages/sim` on `liveWorld`;
-  - online runs `packages/sim` prediction on `surfaceWorld`;
-  - `?walk=1` runs its own mover.
-- Roomkit review recipe:
-  - `FT_RK_POSES=/tmp/p.json node tools/plans/check.mjs a,b,c`. The **ids must be comma-separated**; with spaces only
-    the first is built.
-  - Then `tools/alt-world-shots.mjs` with repo-relative `POSES`/`OUT`. A per-pose `js` field runs in the page, e.g. a
-    raycast through `window.__G`. Filter for visible meshes.
-  - Smoke: `DIST=packages/saltline/dist PAGE='index.html?at=<id>&interiors=eager' node tools/saltline-check.mjs`, then
-    move `tools/shots/saltline.png` out of the tree.
-  - The rk-walk |dy| ≤ 0.6 m rule assumes doors at grade. Judge a raised sill against check.mjs's "sill" and "feet above
-    floor".
-  - check.mjs does not see render-only leftovers. Look at the room and lobby shots.
-- `sysctl` is at `/usr/sbin/sysctl`. In zsh, quote globs, and do not start an argument with `=`.
+- `gpu-verify` leaves `docs/gpu-verify-report.md` untracked in the checkout; `git checkout -- .` does not remove it.
+- Client movers differ, so say which one a browser check used: `/` runs the old `audio.js` mover; `/?core=shared` runs
+  `packages/sim` on `liveWorld`; online runs `packages/sim` prediction on `surfaceWorld`; `?walk=1` runs its own mover.
+- Roomkit review recipe: `roomkit-light-chain.sh <sha8> <layout ids> <smoke ids|-> <walk ids|-> [shots.json] [ray.json]`
+  wraps `tools/plans/check.mjs` (comma-separated layout ids; a covMerged module has one id per layout),
+  `tools/alt-world-shots.mjs`, the saltline smokes and `rk-walk`. check.mjs does not see render-only leftovers: look at
+  the shots, and raycast anything odd.
+- `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
+  `&` jobs run at nice +5 (`BG_NICE`).

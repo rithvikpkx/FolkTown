@@ -1,6 +1,6 @@
-<!-- updated 2026-12-08T21:32:47Z -->
+<!-- updated 2026-12-08T22:09:10Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T16:32:00-05:00
+Updated: 2026-12-08T17:09:09-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -61,6 +61,24 @@ Updated: 2026-12-08T16:32:00-05:00
   - **Planner note:** the sim's `resolveAttack` has one tuning-wide head multiplier and no falloff
     (`hitscan.ts:158`); V-WPN-018/022/026 need per-weapon zone multipliers, an upper-chest zone and falloff there,
     not only in T-0009's client data. No task covers it.
+- **12-08 third re-check: V-GAME-002 stays VERIFIED** (CPU only; same report, swarm `c8f2ac41`).
+  - vitest: sim `vision-movement` + `determinism`, netcode `prediction` + `client`, server `room` + `ticker`: 134 pass,
+    3 skipped (the opt-in `NETCODE_MEASURE=1` block).
+  - Independent probe (`.agyfleet/verifier-tools/vgame002-probe.mjs`, rc 0) on the production server room
+    (`createRoomFactory`, campus/hifi world, bot fill):
+    - Line 1: a 5-minute 16-seat TDM match is recorded with scripted clients at 30/60/75/144 fps sending wire packets,
+      plus a leave, a late join, away, and detach/reattach. Replayed from seed + input log, in-process and in a fresh
+      child process, it matches exactly: 18,000/18,000 tick hashes, 0 m over 288,000 seat-ticks, the final scoreboard,
+      room stats and all 6 link byte streams.
+    - A 10-minute run adds a match end (scoreboard at tick 22,463, 50:29) and the next match: also exact.
+    - The seed + 1 control diverges from tick 1.
+  - Line 2: the same 1,500 commands with the client rendering at 30/60/144 fps. Server state per seq is byte-identical
+    across rates; the production `Predictor` is too (reconciling on `World` and on `surfaceWorld`, and never
+    corrected). `renderPosition` changed nothing in 5,639 frames.
+  - Information: spawn protection (`invulnerable`) is match-owned and not predicted (`prediction.ts:331-333`), so the
+    client corrects it once after a spawn. It is the only field that ever differed.
+  - Information: the stuck-rescue counter (`player.ts:491`, a WeakMap) is outside `PlayerState`, so `reconcile`
+    replays count those ticks again. Not reached in the runs.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
@@ -88,10 +106,11 @@ Updated: 2026-12-08T16:32:00-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-DONE-008, V-GAME-002, V-GAME-005,
-   V-GAME-008), the hawkins threshold, or the church annex after any `world-univ-church` change.
+7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-DONE-008, V-GAME-005, V-GAME-008),
+   the hawkins threshold, or the church annex after any `world-univ-church` change.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002 and V-GAME-021 in single-player
-   (`oldmover-dt-model.mjs` shows what the old per-frame mover did).
+   (`oldmover-dt-model.mjs` shows what the old per-frame mover did). Re-run `vgame002-probe.mjs` whenever dev moves
+   and touches `packages/sim`, `packages/server` or `packages/netcode`.
 9. Re-check V-GAME-020 with `vgame020-probe.mjs` when body presets (V-ID-015), selfie heads (V-ID-012) or any change
    to `hitscan.ts`/`hitbox.ts` or weapon falloff lands: head = that distance's damage × 2.2, 57.2 within 40 m.
 
@@ -114,5 +133,9 @@ Updated: 2026-12-08T16:32:00-05:00
   the shots, and raycast anything odd.
 - Below 20 fps the client's game time runs slower than the wall clock (`boot.js:277` caps each frame's step at
   0.05 s), so in a slow browser read movement and timers per game second, not per wall-clock second.
+- `vgame002-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame002-probe.mjs
+  .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
+  input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).
+  `all` takes about 20 s.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`).

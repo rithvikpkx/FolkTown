@@ -150,6 +150,85 @@ only.
 - **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame020-probe.txt`,
   `vgame020-vitest.txt`, `light/rafprobe-6-1541.txt` and `light/rafprobe-7-1631-pm2.txt`.
 
+### Re-check: V-GAME-002 (third random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 16:40, and again at 17:05, dev was still `8782b502`, `tasks/merged/` was empty and `perf/`
+  had no report. A random draw over the VERIFIED requirements not yet re-checked (V-DONE-008, V-GAME-002, -005, -008)
+  picked V-GAME-002 (fixed-step deterministic simulation). It was scored VERIFIED on 12-07 at `2fc31d23` from
+  `vision-movement.test.ts:108`. That test replays a 4-seat FFA on a flat test field by calling the sim directly. This
+  probe instead goes through the production server room on the campus world.
+- **Tests.** `npx vitest run` passes 134 and skips 3. It ran the sim's `vision-movement` and `determinism`, netcode's
+  `prediction` and `client`, and the server's `room` and `ticker` tests. The 3 skipped tests are the opt-in
+  `NETCODE_MEASURE=1` block at `client.test.ts:1065`.
+- **Independent probe** (`.agyfleet/verifier-tools/vgame002-probe.mjs`): PASS, rc 0.
+  - It builds rooms with `createRoomFactory` from `packages/server`, with the production world and bot fill, as the
+    server does. The world is `loadCollisionWorld` on `campus/hifi`: 104,728 boxes, 11 arenas.
+  - **Acceptance line 1: PASS.**
+    - **Recording.** A 5-minute (18,000-tick) TDM match with 16 seats, filled with bots and up to 4 scripted players.
+      - The players are aim-bot clients at 30, 60, 75 and 144 fps, with frame jitter and hitches, plus one on a rough
+        network. Each sends wire-encoded command packets (`encodeCommands`).
+      - Script: one player leaves at tick 6,000, one joins the full room at 9,000, one goes away for 600 ticks, and one
+        detaches and reattaches 100 ticks later.
+      - A second room (FFA, another seed) steps in between, to catch state shared between rooms, such as the `navFor`
+        cache.
+    - **Input log.** Every join, leave, away, detach and reattach, plus each packet as it reached `room.commands`:
+      57,284 entries, 68,065 commands.
+    - **Replay** from the seed and the log, once in the same process and once in a fresh child process (cold caches, no
+      second room). In both, everything matched the recording:
+      - All 18,000 per-tick hashes. Each covers every seat's encoded state, yaw and pitch, seat fields and match fields.
+      - Every position, exactly: 0 m deviation over 288,000 seat-ticks.
+      - All 30 deep-state hashes.
+      - The final scoreboard: 42:25 (live), with all 16 kill-death lines.
+      - The room stats, including 4 dropped commands.
+      - Every client link's byte stream: 6 links, each up to 9,146 frames and 3.3 MB.
+    - **A 10-minute run** (36,000 ticks) adds a match end. The scoreboard at tick 22,463 (50:29, team 0 wins) and the
+      next match, at belltower, both replay exactly: 576,000 seat-ticks at 0 m.
+    - **Control.** The same log with seed + 1 differs from tick 1: a different bot roster, positions up to 157 m apart,
+      a different final scoreboard (26:32). So the comparison can fail.
+  - **Acceptance line 2: PASS.**
+    - **Setup.** A solo room on the campus world gets the same 1,500 commands; each command's content depends only on
+      its seq.
+      - The client renders at 30, 60 and 144 fps (738, 1,490 and 3,411 frames), with ±20% frame jitter and rare
+        60–200 ms hitches.
+      - It makes commands with a NetClient-style accumulator, up to 8 per frame. The link delay is 2 ticks each way.
+    - **Server.** Its state after each of the 1,500 commands is byte-identical at all three rates.
+    - **Client.** The production `Predictor` (`packages/netcode/src/prediction.ts`) ran three ways:
+      - reconciling the newest snapshot each frame, as `NetClient.update` does;
+      - the same, on the online client's `surfaceWorld`;
+      - seeded once and never corrected.
+
+      In all three ways, both the first-drawn and the final prediction are byte-identical across rates for all 1,500
+      seqs.
+    - **Rendering.** `renderPosition` never changed the predicted state, `prevPos`, yaw or pitch: 0 violations in
+      5,639 frames × 3 predictors.
+    - **Prediction vs server.** Both reconciling predictors match the server exactly for 1,498 of 1,500 seqs. The
+      never-corrected predictor matches it for all 1,500 seqs, in every field except the spawn-protection flag (see the
+      first note). Position, velocity, health, ammo and weapon timers stay byte-exact over the 25 s.
+- **Verdict: V-GAME-002 stays VERIFIED** (no score change).
+  - The scope is the same as on 12-07: `packages/sim`, on the server and in the online client.
+  - `/` single player still runs the old per-frame mover (V-GAME-001, OPEN; T-0008). See the V-GAME-021 re-check above.
+- **Note: the client does not predict spawn protection (information).**
+  - The flag is `invulnerable` (flags byte 110, bit 16, `state.ts:211`), and the match owns it.
+    - `spawnSeat` (`match.ts:752`) and `startScoreboard` (`:639`) set it.
+    - It clears after the `protection` time (2 s) or on the player's first shot (`:456-465`).
+  - The `Predictor` steps only `stepPlayer` and `stepWeapon` (`prediction.ts:331-333`). So the client keeps the old flag
+    until the next snapshot corrects it.
+  - In the probe this was the only field that ever differed:
+    - seqs 1–2 for the reconciling predictors, fixed by one correction;
+    - every seq for the never-corrected predictor.
+  - It never moves the player. A client that drew protection from its predicted state would show it up to one round trip
+    too long.
+- **Note: the stuck-rescue counter lives outside the player state (information; not reached in these runs).**
+  - The counter is `stuckTicksByPlayer` (`player.ts:491`), a module-level WeakMap keyed by the player object. It
+    triggers the 2 s rescue (`:669-677`).
+  - It is not in `writePlayerState` or the snapshots. When `reconcile` reads the server state into the same object and
+    replays commands (`prediction.ts:212`, `:239`), the counter is not rewound, so the replayed ticks count again.
+  - So a client that is embedded in geometry may predict the rescue early and then be corrected.
+  - Anything that rebuilds a player from `writePlayerState` bytes (a checkpoint restore, say) starts the counter at 0.
+  - Replays from the seed rebuild it identically, which is why the runs above match.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame002-probe.txt`,
+  `vgame002-probe-10min.txt` and `vgame002-vitest.txt`.
+
 ### Requirements
 
 - **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,

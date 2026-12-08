@@ -1,20 +1,20 @@
-<!-- updated 2026-12-08T22:31:28Z -->
+<!-- updated 2026-12-08T22:52:56Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T17:31:27-05:00
+Updated: 2026-12-08T17:52:06-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
-- **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9 worship/chancel,
-  roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report: `verify/2026-12-07-atharv-m5pro.md`,
-  section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
+- **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9
+  worship/chancel, roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report:
+  `verify/2026-12-07-atharv-m5pro.md`, section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
   - `verify:gpu` PASS in 183 s: 0 console errors, 0 failed hotspots, 88 interiors (86 before; new: cov-ag-forestry,
     cov-stadium-health).
-  - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change). Before
-    that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 % CPU 2× arena
-    fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk 60.6 vs
-    57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against 12-07
-    morning (automatic mode) is the power mode.
+  - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
+    Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
+    CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
+  - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
+    60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
+    12-07 morning (automatic mode) is the power mode.
   - Arena 1×: all 14 poses at the 60 cap. Cold visit at 2.4 Mbit/s + 30 ms: ready after 41.0 s, 9.27 MB before ready,
     no errors (CPU-bound `hotspots` stage 13.7 → 17.0 s; network-bound `terrain` unchanged).
   - CPU re-checks: `packages/sim` 330/330, vision-movement 21/21, `vision-lint --release` rc 0. All 8 VERIFIED hold.
@@ -91,13 +91,29 @@ Updated: 2026-12-08T17:31:27-05:00
     no Free Roam limit vs display-only in Free Roam (the Modes decision: no weapons in Free Roam); Moonships at
     charging spots vs on the sidewalks in every mode. Both say an 8 s re-hack. All six rows are OPEN with no tasks.
     Not a V-DONE-008 failure: §0 makes a contradiction between two requirements a note for the owners.
+    Unanswered as of 17:52 on 12-08.
+- **12-08 fifth re-check: V-GAME-008 stays VERIFIED** (CPU only; same report, swarm `2aeaddb9`).
+  - vision-movement 21/21. Independent probe (`.agyfleet/verifier-tools/vgame008-probe.mjs`, rc 0; flat World with
+    `DEFAULT_TUNING` and with `createVisionTuning()`, identical): the capsule switches 1.8 ↔ 1.15 on the first tick
+    both ways; the eye eases exponentially at 11 /s (matches the model to 2e-16; 96.3 % of the way at 0.3 s).
+  - 1.3 m beam: standing stops at it, crouched passes (blocked up to an underside of 1.14 crouched, 1.79 standing).
+    Releasing crouch half-way under keeps the player crouched until clear, then stands with 0 overlap.
+  - 1.5 m ceiling: a released crouch holds (eye max 1.050 over 2 s); walking out in 10 directions stands 0 ticks after
+    clear for axis, 30° and 60° exits and 4 ticks (0.067 s) for 45° corners (the test square is 0.9 r). Jump refused
+    under it. Ceilings 1.16–1.799 hold the crouch; 1.8 and higher stand at tick 1.
+  - Campus (`c1ea2c88` bake, 40,000 positions, 27,992 blocked): `World.headroom` = linear scan = `headroomClear`
+    (0 mismatches). The online wrappers forward headroom (`net/local-player.js:183-186` and `:217-219`).
+  - Information (planner note in the report): `World.headroom` tests rotated prisms by their AABB, like the old
+    `audio.js` `F()`, so a crouched player can be held down beside some raised prisms (about 540 m² sampled under
+    69 prisms; reachability not checked).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
 - **Owner asks (Atharv):**
   1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
-     `tmux -L agyfleet ls` reports no server (the cron-started tmux server must exit); `agyctl start ft-verifier-atharv`.
+     `tmux -L agyfleet ls` reports no server (the cron-started tmux server must exit);
+     `agyctl start ft-verifier-atharv`.
      After any future reboot the cron restart puts the session in the background session again.
   2. ~~Set Low Power Mode to "Never" for mains power.~~ Done (High Power by 16:30). Thanks.
 
@@ -107,10 +123,11 @@ Updated: 2026-12-08T17:31:27-05:00
    rAF is about 60 Hz and the `timeout16` median about 17 ms, on 'AC Power', and compare only runs in the same power
    mode (Low Power baseline: `8782b502`; automatic baseline: `2fc31d23`; High Power: none yet, so take one at the
    current dev sha with `baseline-chain.sh` as soon as the browser is healthy).
-2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run `zsh .agyfleet/verifier-tools/baseline-chain.sh
-   <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare, and LIGHT-review any new roomkit batch with
-   `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow environment use `READY_MS=40000 HOLD_MS=5000`
-   and say so. If `docs/final-vision.md` changed, run `vision-lint.mjs --release` and `vdone008-scan.mjs .devbuild`.
+2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run
+   `zsh .agyfleet/verifier-tools/baseline-chain.sh <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare,
+   and LIGHT-review any new roomkit batch with `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow
+   environment use `READY_MS=40000 HOLD_MS=5000` and say so. If `docs/final-vision.md` changed, run
+   `vision-lint.mjs --release` and `vdone008-scan.mjs .devbuild`.
 3. When T-0005 is re-merged: pose-budget exits 0 twice with identical numbers; the ctx-* promises are awaited;
    `tools/pose-budget.test.ts` 4/4.
 4. When T-0003 is re-merged: main and shadow draws separate; memory measured or n/a; `--only S1`; an unrunnable scenario
@@ -118,13 +135,15 @@ Updated: 2026-12-08T17:31:27-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-GAME-005, V-GAME-008),
+7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-GAME-005; then draw from all 8),
    the hawkins threshold, or the church annex after any `world-univ-church` change.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002 and V-GAME-021 in single-player
    (`oldmover-dt-model.mjs` shows what the old per-frame mover did). Re-run `vgame002-probe.mjs` whenever dev moves
    and touches `packages/sim`, `packages/server` or `packages/netcode`.
 9. Re-check V-GAME-020 with `vgame020-probe.mjs` when body presets (V-ID-015), selfie heads (V-ID-012) or any change
    to `hitscan.ts`/`hitbox.ts` or weapon falloff lands: head = that distance's damage × 2.2, 57.2 within 40 m.
+10. Re-run `vgame008-probe.mjs .devbuild --campus 40000` when `World.headroom`, `net/headroom.js` or the crouch code in
+    `player.ts` changes (rc 0; campus grid = linear scan = `headroomClear`).
 
 ## Traps
 - **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled
@@ -152,5 +171,7 @@ Updated: 2026-12-08T17:31:27-05:00
 - `vdone008-scan.mjs`: `node .agyfleet/verifier-tools/vdone008-scan.mjs .devbuild [--all]` (rc 0 = no blockquote, no
   unexplained undecided marker, every decision fact stated; `--all` prints every matched sentence). Avoid `grep -o`
   with wide `.{0,N}` context on the 6,592-line vision: it hangs.
+- `vgame008-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame008-probe.mjs
+  .devbuild [--campus N]` (rc 0 = all pass; `--campus 40000` takes about 46 s).
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
-  `&` jobs run at nice +5 (`BG_NICE`).
+  `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

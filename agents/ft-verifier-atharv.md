@@ -1,6 +1,6 @@
-<!-- updated 2026-12-08T20:17:26Z -->
+<!-- updated 2026-12-08T20:33:20Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T15:17:00-05:00
+Updated: 2026-12-08T15:45:00-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -38,8 +38,18 @@ Updated: 2026-12-08T15:17:00-05:00
     by hand from the desktop, and the same build rendered at 60 fps. Not proven; only the operator can test it.
   - The same build re-run with relaxed limits passes (`READY_MS=40000` smokes rc 0, 0 errors; `HOLD_MS=5000` walk
     11.82 m). check.mjs and the raycast give identical results to 12-07.
-- **Verdicts:** none this turn (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058
-  (ft-worker-2) claims date from 12-07 morning. T-0005 and T-0003 stay reopened.
+- **12-08 re-check while dev is idle: V-GAME-021 stays VERIFIED** (CPU only; report
+  `verify/2026-12-08-atharv-m5pro.md`, swarm `c51b5ef1`).
+  - vision-movement 21/21. Independent probe (`.agyfleet/verifier-tools/vgame021-probe.mjs`, rc 0): 12 m/s → 0,
+    16 → 21; drops 3.9 m → 0, 4.0 m → 0.9, 10 m → 52.3; 200 m never moves faster than 40 m/s (V-GAME-005 holds).
+  - **Owner text note:** "a fall of 10 m deals about 39" is 52 at gravity 21; 39 is an 8.2 m drop.
+  - Information: a terminal landing reads 40.175 m/s (the second gravity half-step at `player.ts:628` is not clamped,
+    and `p.fallSpeed` carries it into `landSpeed`), so it deals 190.2 instead of 189; lethal either way.
+  - Known (T-0008): `/` and `?walk=1` step their movers once per frame with `Math.min(frameDelta, 0.05)`
+    (`boot.js:277`). Results shift slightly with the frame rate, and below 20 fps the game runs in slow motion. That
+    explains the 12-08 slow walk (2.4 m/s at about 12 fps).
+- **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
+  date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
 - **Owner asks (Atharv):**
@@ -65,8 +75,10 @@ Updated: 2026-12-08T15:17:00-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement other than V-GAME-007 and V-GAME-016, the hawkins threshold,
-   or the church annex after any `world-univ-church` change.
+7. If dev is idle: re-check a random VERIFIED requirement other than V-GAME-007, V-GAME-016 and V-GAME-021, the
+   hawkins threshold, or the church annex after any `world-univ-church` change.
+8. When T-0008 (single-player worker) lands: re-check V-GAME-002 and V-GAME-021 in single-player
+   (`oldmover-dt-model.mjs` shows what the old per-frame mover did).
 
 ## Traps
 - **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled
@@ -85,5 +97,7 @@ Updated: 2026-12-08T15:17:00-05:00
   wraps `tools/plans/check.mjs` (comma-separated layout ids; a covMerged module has one id per layout),
   `tools/alt-world-shots.mjs`, the saltline smokes and `rk-walk`. check.mjs does not see render-only leftovers: look at
   the shots, and raycast anything odd.
+- Below 20 fps the client's game time runs slower than the wall clock (`boot.js:277` caps each frame's step at
+  0.05 s), so in a slow browser read movement and timers per game second, not per wall-clock second.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`).

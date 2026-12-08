@@ -1,6 +1,6 @@
-<!-- updated 2026-12-08T22:09:10Z -->
+<!-- updated 2026-12-08T22:31:28Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T17:09:09-05:00
+Updated: 2026-12-08T17:31:27-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -79,6 +79,18 @@ Updated: 2026-12-08T17:09:09-05:00
     client corrects it once after a spawn. It is the only field that ever differed.
   - Information: the stuck-rescue counter (`player.ts:491`, a WeakMap) is outside `PlayerState`, so `reconcile`
     replays count those ticks again. Not reached in the runs.
+- **12-08 fourth re-check: V-DONE-008 stays VERIFIED** (CPU only; same report, swarm `cd688151`).
+  - `vision-lint.mjs docs/final-vision.md --release` rc 0: 880 requirements, 0 DECISION NEEDED, 0 errors, 4 human-only
+    warnings (the 12-07 numbers). The doc has not changed since `3c6fa189`, the lint since `60069fc1`.
+  - Independent scan (`.agyfleet/verifier-tools/vdone008-scan.mjs`, rc 0): 0 blockquotes of any kind; 4 lines with
+    undecided-looking words, all benign; all 45 facts of the 13 decisions in §0 are stated in at least one
+    requirement; the 6 flagged sentences, read by hand, are benign.
+  - **Owner question (asked in `QUESTIONS.md`, swarm `8dbdc60f`): V-INT-043 (Bechtel robots, line 2366) contradicts
+    §9.7, V-NPC-062 to V-NPC-066.** Six robots vs at least 8 of 4 kinds; hack 5 s vs 4 s; a hacked robot fights for
+    120 s vs until destroyed or match end; health 150 vs by kind; respawn 90 s after destroyed vs 180 s after taken;
+    no Free Roam limit vs display-only in Free Roam (the Modes decision: no weapons in Free Roam); Moonships at
+    charging spots vs on the sidewalks in every mode. Both say an 8 s re-hack. All six rows are OPEN with no tasks.
+    Not a V-DONE-008 failure: §0 makes a contradiction between two requirements a note for the owners.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
@@ -98,7 +110,7 @@ Updated: 2026-12-08T17:09:09-05:00
 2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run `zsh .agyfleet/verifier-tools/baseline-chain.sh
    <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare, and LIGHT-review any new roomkit batch with
    `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow environment use `READY_MS=40000 HOLD_MS=5000`
-   and say so.
+   and say so. If `docs/final-vision.md` changed, run `vision-lint.mjs --release` and `vdone008-scan.mjs .devbuild`.
 3. When T-0005 is re-merged: pose-budget exits 0 twice with identical numbers; the ctx-* promises are awaited;
    `tools/pose-budget.test.ts` 4/4.
 4. When T-0003 is re-merged: main and shadow draws separate; memory measured or n/a; `--only S1`; an unrunnable scenario
@@ -106,7 +118,7 @@ Updated: 2026-12-08T17:09:09-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-DONE-008, V-GAME-005, V-GAME-008),
+7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-GAME-005, V-GAME-008),
    the hawkins threshold, or the church annex after any `world-univ-church` change.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002 and V-GAME-021 in single-player
    (`oldmover-dt-model.mjs` shows what the old per-frame mover did). Re-run `vgame002-probe.mjs` whenever dev moves
@@ -137,5 +149,8 @@ Updated: 2026-12-08T17:09:09-05:00
   .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
   input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).
   `all` takes about 20 s.
+- `vdone008-scan.mjs`: `node .agyfleet/verifier-tools/vdone008-scan.mjs .devbuild [--all]` (rc 0 = no blockquote, no
+  unexplained undecided marker, every decision fact stated; `--all` prints every matched sentence). Avoid `grep -o`
+  with wide `.{0,N}` context on the 6,592-line vision: it hangs.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`).

@@ -64,8 +64,8 @@ only.
   - Below 20 fps each frame still advances only 0.05 s, so the game runs in slow motion: 15 fps gives 0.75×.
   - The `?core=shared` path runs fixed 60 Hz ticks (`net/local-player.js:275-276`), so its per-tick results don't
     depend on the frame rate. It is fed the same capped step, though.
-  - V-GAME-002 is verified on `packages/sim`, so its status doesn't change. Per V-GAME-001, `/` keeps the old mover until
-    the owners sign off on the TS-rules single-player build.
+  - V-GAME-002 is verified on `packages/sim`, so its status doesn't change. Per V-GAME-001, `/` keeps the old mover
+    until the owners sign off on the TS-rules single-player build.
 - **Follow-up to the 12-08 re-run.** The 12-07 report ("Re-run 12-08") said the walk covered "2.4 m per wall-clock
   second … I did not check why". The cause is the same frame-step cap:
   - rk-walk runs `?walk=1`. That page's mover (`campus/walk.js:71-84`, walk 3.9 m/s) is installed as `G.game`, which
@@ -229,6 +229,73 @@ only.
 - **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame002-probe.txt`,
   `vgame002-probe-10min.txt` and `vgame002-vitest.txt`.
 
+### Re-check: V-DONE-008 (fourth random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 17:15 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A random
+  draw over the VERIFIED requirements not yet re-checked (V-DONE-008, V-GAME-005, -008) picked V-DONE-008 (decisions
+  written in as fact). It was scored VERIFIED on 12-07 at `2fc31d23` from its one acceptance line, the lint.
+  - Neither file has changed since: `docs/final-vision.md` last changed in `3c6fa189` (the owner decisions from the
+    6 Dec review) and `tools/swarm/vision-lint.mjs` in `60069fc1`.
+  - So this time I also checked the requirement text: is each of the 13 decisions in §0 written into the requirements
+    as fact?
+- **Acceptance line: PASS.** `node tools/swarm/vision-lint.mjs docs/final-vision.md --release` exits 0: 880
+  requirements (P0 340, P1 396, P2 144), 0 DECISION NEEDED, 0 errors, and 4 human-only warnings (V-MAP-019,
+  V-DONE-014, V-DONE-015, V-DONE-017). These are the 12-07 numbers.
+- **Wider net** (`.agyfleet/verifier-tools/vdone008-scan.mjs`, rc 0). The lint flags only lines that match
+  `/^\s*>\s*\**DECISION NEEDED/` (`vision-lint.mjs:135`, case-sensitive). The scan reads all 6,592 lines:
+  - **Blockquotes** of any kind: 0.
+  - **Undecided markers** in any case (TBD, TODO, FIXME, "to be decided", "owner to decide", "pending owner", HTML
+    comments, "(?)", lines ending in "?"): 4 lines, all benign. Lines 11 and 96 say the owners settled every open
+    question; lines 1382-1383 are the restaurant name "Triple XXX".
+  - **Decisions.** For each decision, the scan looks up every fact (45 in all) in requirement and acceptance text. It
+    also finds the sentences on the other side of a decision (a landmark collapse, an age question, voice chat and so
+    on) and flags those that are not negated ("never", "no") or scoped ("only in Free Roam").
+- **All 45 facts are stated in at least one requirement.** Examples per decision:
+
+  | Decision | Stated as fact in | Other-side sentences |
+  |---|---|---|
+  | Rules | V-GAME-001, V-NET-016, V-DES-028, V-VEH-047, V-NPC-001, V-DONE-019 | 15, all scoped |
+  | Destruction | V-DES-001, -004, -038, V-EXP-009, V-MAP-028, -141, V-NET-043 | 19: 3 flagged |
+  | Interiors | V-INT-002, -005 (real doors), -066, V-EXP-007, V-MAP-026, V-NPC-003 | 3, all negated |
+  | Weather | V-WX-017, -036, V-MODE-005, V-NET-044, V-OPS-022, V-TER-017 | none |
+  | Avatars | V-ID-009, -010, -013, -014, -015, V-EXP-013, V-NET-036, V-OPS-018, -019, V-UI-029 | 24, all negated |
+  | Modes and civilians | V-MODE-001 (seven modes), -037, -049, V-EXP-015, V-NPC-038, V-NET-045 | 106: 2 flagged |
+  | Quest enemies | V-EXP-014, V-NPC-011, V-NPC-050 (Ironvale Security), V-MODE-042 | 9, all negated |
+  | Names | V-EXP-018, V-MAP-131, V-AUD-016; 32 requirements cite `data/names.json` | 25, all negated |
+  | Hosting and cost | V-OPS-001, -003, -020, -023, V-NET-063, -064, V-DONE-003 | 19, all negated |
+  | Voice | V-NET-057, V-MODE-013, V-UI-016, V-DONE-018 | 10, all negated |
+  | Terrain | V-TER-002, -039, V-NET-069 (2.0, server value); V-MAP-006, V-EXP-005 (backdrop) | 11: 1 flagged |
+  | Verification | V-PERF-001, V-OPS-024, -025, V-DONE-007 | 1, negated |
+  | Sign-off | V-DONE-017 | none |
+
+- **I read the 6 flagged sentences by hand: all benign.**
+  - Lines 2612 and 2615 (V-DES-010) and 5324 (§12.4 prose): small structures and walls collapse. The decision lets
+    them break; only landmarks never collapse.
+  - Line 4473 (V-NPC-070): the civilians are in its Free Roam scenario; its Sandbox scenario has bots only.
+  - Line 20 is the decision table row itself, and line 625 is the V-MAP-006 heading "East of the Wabash".
+- **Verdict: V-DONE-008 stays VERIFIED** (no score change).
+- **Note for the owners: V-INT-043 disagrees with §9.7 (V-NPC-062 to V-NPC-066) about the Bechtel robots.** I put
+  it in `QUESTIONS.md` (`swarm.mjs ask`). It is not a V-DONE-008 failure: each decision is stated as fact (V-NPC-062
+  already makes the lab robots display-only in Free Roam), and §0 says a contradiction between two requirements is a
+  note for the owners.
+
+  | Point | V-INT-043 (line 2366) | §9.7 |
+  |---|---|---|
+  | Lab robots | six | at least 8, of 4 kinds (V-NPC-062) |
+  | Hack time | 5 s | 4 s, E key (V-NPC-063) |
+  | A hacked robot fights | for 120 s or until destroyed | until destroyed or the match ends (V-NPC-063) |
+  | Health | 150 | by kind: rover 150, quadruped 120, turret 200, drone 40 (V-NPC-065) |
+  | Respawn | 90 s after it is destroyed | 3 min (180 s) after it is taken (V-NPC-062) |
+  | Free Roam | no limit, so a hacked lab robot could fight there | lab robots are display-only (V-NPC-062) |
+  | Moonships in combat modes | stand at their charging spots | drive the sidewalks in every mode (V-NPC-066) |
+
+  - Both give 8 s for a re-hack. The Free Roam row matters most, since the Modes decision says Free Roam has no
+    weapons.
+  - All six scoreboard rows are OPEN with no tasks, so nothing has been built on either version yet.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`:
+  `vdone008-vision-lint.txt`, `vdone008-scan.txt` and `vdone008-scan-all.txt` (every sentence the scan matched, with
+  its verdict).
+
 ### Requirements
 
 - **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
@@ -239,15 +306,18 @@ only.
 
 None. dev has not changed, and the CPU checks above match the 12-07 numbers.
 
-### Gaps and owner asks (unchanged from the 12-07 report's `8782b502` section, plus one text note)
+### Gaps and owner asks (unchanged from the 12-07 report's `8782b502` section, plus two notes on the vision text)
 
 - **P0, still open:** the V-GAME-016 client wrappers in `net/local-player.js:162-221` drop `terrain`, `groundY` and
   `groundHeight`.
 - **Owner (Atharv), session:** restart this agyfleet session from the logged-in desktop: `agyctl stop
   ft-verifier-atharv`, check that `tmux -L agyfleet ls` reports no server, then `agyctl start ft-verifier-atharv`.
   Until then this machine reports no fps or load numbers.
-- **Owner (Atharv), power:** done: High Power since between 15:43 and 16:30 (`powermode 2`). Once the session is restarted,
-  I'll re-take the `8782b502` baseline in High Power and compare fps only against numbers from the same mode.
+- **Owner (Atharv), power:** done: High Power since between 15:43 and 16:30 (`powermode 2`). Once the session is
+  restarted, I'll re-take the `8782b502` baseline in High Power and compare fps only against numbers from the same
+  mode.
 - **Owners, V-GAME-021 text:** the "10 m deals about 39" example (see above).
+- **Owners, V-INT-043 vs §9.7 (V-NPC-062 to V-NPC-066):** the Bechtel robots differ in count, hack time, fight time,
+  health, respawn, Free Roam scope and Moonship behaviour (see the V-DONE-008 re-check; asked in `QUESTIONS.md`).
 - **Planner, V-WPN-018/022/026:** per-weapon head and upper-chest multipliers and falloff are needed in the sim's
   `resolveAttack` (`hitscan.ts:158`), not only in T-0009's client data (see the V-GAME-020 re-check).

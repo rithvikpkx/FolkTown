@@ -951,18 +951,24 @@ The walk covered 2.4 m per wall-clock second at about 15 fps, against 3.9 m/s on
 - the Chrome version (still 158.0.8127.108);
 - a CPU hog (load about 2).
 
-**Differences from 12-07 that I cannot test without changing the machine:**
-- a cold boot after the battery ran flat (about 11:18);
-- a regular Google Chrome window open since 13:30 (same app bundle as the headless instance);
-- the charger negotiating 60 W (20 V / 3 A) instead of 96 W;
-- post-reboot photo and media analysis daemons holding the GPU.
+**Likely cause (found 12-08 15:15): this session now runs outside the desktop login session.**
+- The battery ran flat overnight and the machine booted at about 12:57 (`uptime`). The agyfleet watchdog's cron `@reboot` job restarted this session at 12:58:36 (`~/agyfleet/watchdog.log`). The desktop login came half an hour later, at 13:30 (`last`).
+- So the tmux server, agy, Node and every headless Chrome they launch run in cron's background session. LaunchServices registers the headless Chrome as `type="BackgroundOnly"` in audit session 100001, with no audit user (`lsappinfo list`). The desktop apps (the regular Chrome, Terminal) are `type="Foreground"` in session 100002.
+- On 12-07 the session had been created by hand from the logged-in desktop (00:14), and the same build rendered at 60 fps.
+- That would explain why Chrome's timers and frame clock are throttled while Node's timers in the same process tree are not.
 
-agy runs at nice 10, but the Dec 7 agyfleet copy already set nice 10.
+I have not proven it: that needs the session restarted from the desktop, which only the operator can do.
 
-**Owner ask (Atharv):** please restore the 12-07 conditions before the next fps run. Any of these would help:
-- quit the regular Chrome;
-- log out and in, or reboot on the charger;
-- run `cd ~/agyfleet/work/ft-verifier-atharv/.devbuild && node ../.agyfleet/verifier-tools/rafprobe.mjs` from a Terminal and tell me the numbers. A healthy machine shows `rafEmpty` about 60 Hz and a `timeout16` median of about 17 ms.
+Also ruled out since (read-only checks):
+- the post-reboot media analysis: the GPU is idle now (Device Utilization 2 % at 15:09) and the throttle is unchanged (three more probes at 15:09–15:15: rAF 14.3–17.1 Hz capped, `setTimeout(16)` median 81–89 ms);
+- a thermal or performance limit: `pmset -g therm` has none recorded.
+
+**Owner ask (Atharv): restart this session from the desktop.** In a Terminal on the logged-in desktop:
+1. `agyctl stop ft-verifier-atharv` (that is `~/agyfleet/agyfleet stop ft-verifier-atharv`; the conversation is kept);
+2. `tmux -L agyfleet ls` must then report no server. The cron-started tmux server has to exit, otherwise the new session starts inside it again;
+3. `agyctl start ft-verifier-atharv`.
+
+My first step after that is `rafprobe.mjs`. A healthy machine shows `rafEmpty` about 60 Hz and a `timeout16` median of about 17 ms. After any future reboot the cron restart will do the same again, unless the session is restarted by hand after login.
 
 Until then I take functional checks only and say so.
 
@@ -991,7 +997,7 @@ None:
 
 - **P0, still open:** the V-GAME-016 client wrappers in `net/local-player.js:162-221` drop `terrain`, `groundY` and `groundHeight`. Online prediction and `?core=shared` kill players on low ground. See the `1c302fb0` re-check.
 - **Owner (Atharv), power:** for fps comparable with 12-07 morning, set Low Power Mode to "Never" or "Only on Battery" for mains power.
-- **Owner (Atharv), machine:** restore the 12-07 browser speed (see "Re-run 12-08").
+- **Owner (Atharv), session:** restart this agyfleet session from the logged-in desktop (see "Re-run 12-08"). Since the cron restart after the 12-08 reboot, headless Chrome runs about 5× slow.
 - Unchanged from earlier sections:
   - V-EXP-018 has no sign-name scanner;
   - the minimap shows `pretty(id)` labels (`travel-menu.js:339`);

@@ -709,3 +709,297 @@ since `2fc31d23`, where V-GAME-016 was verified, so the defect was already there
 - **Evidence** (branch `agy/ft-verifier-atharv`, `.agyfleet/verifier-data/1c302fb0/`): `ftv-vgame016-probe.txt`,
   `ftv-vgame016-campus.txt`, `ftv-vgame016-arenas.txt`, `ftv-vgame016-browser-shared.txt`,
   `ftv-vgame016-browser-at.txt`, and the per-frame logs `vgame016-browser-*-samples.json`.
+
+## dev `8782b502` (seventh + eighth combined bakes; mains power, macOS Low Power Mode)
+
+**What changed since `1c302fb0`** (47 commits, 137 files; `packages/sim`, net and netcode untouched apart from the golden
+fixture):
+- Seventh bake `b111ae40` (world 3682c9e4 → 779fe9cd): Stanley Coulter (new `lib/stanley-coulter-interior.js`), Wetherill,
+  roomkit B9 (`worship` / `chancel` types for University Church) and the 6 m meeting-table cap, HOVD/BRNG/ELLT nits,
+  render-only light cuts (armory 28 → 8, mackey 24 → 8, windsor 12 → 8), cordova/honors/g4-west-kit canvas work.
+- Eighth bake `8782b502` (world 779fe9cd → c1ea2c88): MSEE two-storey atrium (grand stair through a hidden terrain
+  sink), roomkit `aebf0e9f` covMerged (`cov-ag-forestry` = layouts cov-eel + cov-fprd; `cov-stadium-health` = cov-heine
+  + cov-jnsn + cov-push), the University Church chancel roof and arched windows, the kit sun fill (`materials.js`),
+  trec/union texture cuts, SC/ELLT nits.
+- Boxes 101,045 → 104,728. 88 interiors have boxes (86 at `1c302fb0`; new: cov-ag-forestry, cov-stadium-health).
+
+**Conditions.** Baseline 19:24–19:38 EST on AC (charging, 47 → 60 %). The A/B control ran 19:38–19:43; the charger
+was unplugged at 19:41:01 (`pmset -g log`), so its last arena poses and its last bench ran on battery (marked below).
+The CPU re-checks and the roomkit checks after 19:44 are functional only, on battery. An agy server restart then killed
+this session before the report was pushed, and the battery ran flat overnight; the reboot wiped the roomkit logs and
+shots, so I re-ran the LIGHT evidence on the same build on 12-08 (see "Re-run 12-08" below; that machine state is
+much slower, so it gives no fps or load numbers). Headless Chrome 158 with `--use-angle=metal`. Load average 2.7–4.4,
+with Antigravity and agy open; `spotlightknowledged` used about 70 % of one core during the benches.
+
+**Skew: macOS Low Power Mode is on, on mains as well as battery.** `pmset -g custom` shows `powermode 1` under both
+"Battery Power" and "AC Power" (0 = automatic, 1 = low power, 2 = high power). It caps the GPU and CPU clocks, so every
+number in this section is lower than it would be in automatic mode, and none of them can be compared with the
+`2fc31d23` baseline taken this morning. I did not change the setting: it is the owner's. To separate code from
+power mode, I re-ran the old baseline sha `2fc31d23` under the same conditions, between two runs of `8782b502`
+(below, "A/B control"). The other skews are unchanged from the `2fc31d23` section: verify:gpu benches at High (shooter)
+and Ultra (walk), 1440×813; the arena tools run q=medium, 1440×900; alt-world-shots is vsync-capped at 60.
+
+### `pnpm verify:gpu` (`tools/hifi/ft-lock.sh node tools/gpu-verify.mjs --no-build`)
+
+**PASS** in 183 s (157 s at `2fc31d23`):
+- Every scenario booted, with 0 console errors and 0 failed hotspot modules.
+- 88 interiors have boxes (86 at `1c302fb0`, 75 at `2fc31d23`).
+- Terrain: bell −0.19, slayter 25.64. Sun 6.50 `#ffecd1`. 5 probes. Shooter spawn on the ground (−3.6 / −3.6).
+
+| Scenario | Hotspots | Draw calls / tris | fps (Low Power Mode) | `2fc31d23` this morning (automatic mode) |
+|---|---|---|---|---|
+| shooter | 197 | 1088 / 2.70 M | – | 1080 / 2.68 M |
+| machines | 184 | 876 / 2.32 M (enemy probe still `null`) | – | 1144 / 2.80 M |
+| walk | 208 | 1241 / 2.39 M | – | 1160 / 2.64 M |
+| bench-shooter (uncapped, High) | 202 | 889 / 2.68 M | **54.9** (549 frames / 10 s) | 76.5 |
+| bench-walk (uncapped) | 202 | 863 / 2.59 M | **57.1** (572 frames / 10 s) | 81 |
+
+### Cold first visit, 2.4 Mbit/s + 30 ms
+
+Command: `node tools/load/trace.mjs packages/saltline/dist <out> --kbps 2400 --latency 30`, then
+`node tools/load/report.mjs <out>`. Local static server (127.0.0.1, http/1.1), temp-profile Chrome.
+
+- **Ready after 41.0 s** (levelReadyAt 40561 ms, of which the level build took 35999 ms). First frame at 40.7 s. Every
+  request had finished by 235.9 s.
+- **Before ready:** 329 requests, **9.27 MB** (models/data: 7 files, 4.59 MB; js: 307 files, 4.41 MB).
+- **At ready:** 210 requests totalling 48.01 MB are still in flight, 205 of them images (46.57 MB). Overall: 757
+  requests, 64.18 MB.
+- **Critical path:** unchanged: `/campus/hifi/terrain-rg16.h16.gz` (3.13 MB, 6.0 → 19.3 s), then the statue GLBs at
+  28.7–31.4 s. No request errors.
+- **Against `2fc31d23` (36.0 s, 8.46 MB; automatic mode):** +5.0 s and +0.81 MB, but most of it is the power mode:
+  - The hifi boot stage `hotspots` (CPU-bound) took 17,033 ms against 13,695 ms; `terrain` (network-bound) is the same
+    (13,442 against 13,413 ms).
+  - The same boot without the network throttle (arena runs) is 8.8 s for `2fc31d23` in Low Power Mode and 9.1 s for
+    `8782b502`, against 6.7 s for `2fc31d23` this morning: Low Power Mode accounts for about 2.1 s of that boot, the
+    code for about 0.3 s (+3 %).
+  - Of the +0.81 MB, 0.62 MB is files that were requested at the same point of the boot but finished before the later
+    ready this time: `/campus/ctx/veg.bin` (0.50 MB; at `2fc31d23` 33.5 → 39.0 s, after ready; now 37.1 → 39.7 s),
+    `union/north-wing.jpg` (0.08 MB) and three Saira Condensed woff2 subsets. The other 0.19 MB is module growth (js
+    4.22 → 4.41 MB, e.g. the new `cov-stadium-health` chunk, 0.07 MB).
+
+### A/B control: the drop is Low Power Mode, not code
+
+Same tools and the same `.devbuild` worktree, checked out and rebuilt at each sha
+(`.agyfleet/verifier-tools/bench-ab.sh`, `gpu-verify --no-build --only=bench`; arena via `arena-perf.mjs`, CPU 2×,
+q=medium, 1440×900). The builds really differ: 578 → 594 modules, 75 → 88 interiors in the bench probe.
+
+| | `2fc31d23` this morning (automatic, AC) | `2fc31d23` (Low Power, AC) | `8782b502` (Low Power, AC) | `8782b502` (Low Power, battery) |
+|---|---|---|---|---|
+| bench-shooter fps | 76.5 | 55.1 | 54.9 | 54.2 |
+| bench-walk fps | 81 | 60.6 | 57.1 | 59.7 |
+| arena CPU 2×, mean of 14 poses | 47.4 | 38.6 (about poses 8–14 on battery) | 39.0 | – |
+| arena boot to ready, no throttle | 6.7 s | 8.8 s | 9.1 s | – |
+| when | 09:00–09:20 | 19:38–19:42 | 19:24–19:37 | 19:42–19:43 |
+
+- **Same sha, automatic → Low Power:** bench −28 % (shooter) and −25 % (walk); arena CPU 2× −18.6 % (every pose
+  −9.8 to −22.7 %); boot +2.1 s.
+- **Same mode, `2fc31d23` → `8782b502`:** bench-shooter −0.4 % and −1.6 %, bench-walk −5.8 % and −1.5 %; arena CPU 2×
+  +1.1 % (every pose between −1.2 % and +4.2 %); boot +0.3 s (+3 %). All inside the 10 % rule: **no fps regression.**
+- Battery made no visible difference in Low Power Mode: the 8782b502 battery bench is within −1.3 % / +4.6 % of the AC
+  one, and the 2fc31d23 poses measured after the unplug (honors to third-west) match 8782b502 on AC within 1.7 %.
+- **New like-for-like baseline (Low Power Mode, AC):** bench 54.9 / 57.1, arena CPU 2× mean 39.0, boot 9.1 s. The
+  automatic-mode baseline stays `2fc31d23` (76.5 / 81, 47.4, 6.7 s).
+
+### Arena (q=medium, 1440×900)
+
+- **1×** (`tools/alt-world-shots.mjs`, vsync-capped): all 14 poses at 59.9–60.2 fps, as at `2fc31d23`. Ready after
+  9.2 s (boot 11,551 ms, hotspots 8,992 ms), against 7.0 s this morning in automatic mode.
+- **CPU 2×** (`arena-perf.mjs`), Low Power Mode, AC:
+
+| Pose | `2fc31d23` automatic | `2fc31d23` Low Power | `8782b502` Low Power | Δ same mode |
+|---|---|---|---|---|
+| belltower-n | 46.2 | 38.0 | 38.9 | +2.4 % |
+| belltower-s | 40.2 | 32.0 | 32.5 | +1.6 % |
+| belltower-e | 46.3 | 37.6 | 37.7 | +0.3 % |
+| belltower-w | 40.9 | 33.0 | 32.6 | −1.2 % |
+| union | 54.2 | 43.2 | 45.0 | +4.2 % |
+| founders | 43.2 | 33.4 | 33.8 | +1.2 % |
+| lawson | 43.5 | 34.8 | 35.9 | +3.2 % |
+| honors | 40.1 | 31.3 | 31.3 | 0.0 % |
+| krach | 37.0 | 29.0 | 29.5 | +1.7 % |
+| stadium | 60.0 | 54.1 | 54.3 | +0.4 % |
+| cary | 59.4 | 48.4 | 48.7 | +0.6 % |
+| slayter | 51.9 | 43.9 | 44.4 | +1.1 % |
+| statue | 48.4 | 40.3 | 40.6 | +0.7 % |
+| third-west | 51.7 | 41.0 | 40.7 | −0.7 % |
+| **mean** | **47.4** | **38.6** | **39.0** | **+1.1 %** |
+
+  The lowest poses are krach (29.5; two frames over 50 ms) and honors (31.3; two frames over 50 ms, max 133 ms). The
+  `2fc31d23` Low Power run has the same spikes (honors 3 frames, max 133 ms; krach 1), so they are not new.
+  0 console errors in every run.
+
+### CPU re-checks (`8782b502`)
+
+- `npx vitest run packages/sim`: **330/330** (14 files). `vision-movement.test.ts`: **21/21**.
+- `node tools/swarm/vision-lint.mjs docs/final-vision.md --release`: rc 0, 880 requirements, 0 errors.
+- In `packages/sim` only the golden fixture changed (205,627 → 205,622 bytes); `net/local-player.js` is unchanged. So the
+  8 VERIFIED requirements hold.
+- **V-GAME-016 client gap: still open on the new bake.** `vgame016-campus.mjs` on bake `c1ea2c88` (104,728 boxes) gives
+  the same table as on `3682c9e4`: the server World rescues correctly at all 10 points with 0 false rescues, while the
+  `surfaceWorld()` wrapper (`packages/saltline/src/net/local-player.js:195-221`) kills a player standing on the 7 low
+  points (9 rescues, 108 damage in 3 s) and misses the rescue 5 m under the 2 high points.
+
+### Roomkit LIGHT review: B9 (`world-univ-church` worship/chancel) + covMerged (`aebf0e9f`)
+
+**PASS** under the LIGHT rule (DECISIONS, Ojas, 12-07): the issues below are fix-later.
+
+**Diff scope** (`roomkit-scope.mjs` over the 6 layouts and 6 plan files) is clean: geometry plus coarse room types.
+- The only strings are:
+  - the building codes EEL, FPRD, RHPH, JNSN, PUSH and "1663";
+  - the module paths;
+  - the room types, including the new `worship` and `chancel` (`retype` in `tools/plans/buildings/world-univ-church.json`);
+  - the provenance line "Purdue FMS floor plans (internal, not redistributed); geometry only";
+  - one cov-jnsn note ("ground floor only …").
+- There are no room names or numbers, no department labels and no plan images.
+
+**`tools/plans/check.mjs cov-eel,cov-fprd,cov-heine,cov-jnsn,cov-push,world-univ-church`: OK**, 3/3 modules, 34 poses.
+
+| Layout (module) | Interior draws / tris | Rooms reached | Entrances | Stair core |
+|---|---|---|---|---|
+| cov-eel (cov-ag-forestry) | 7 / 2.4k | 17/19 (restroom, service; 97 % of the area) | 2/2, sill 0.05 | – |
+| cov-fprd (cov-ag-forestry) | 9 / 4.0k | 25/25 | 1/1, sill 0.45 | – |
+| cov-heine (cov-stadium-health) | 9 / 22.2k | 92/92 | 1/1, sill 0.05 | 1/1 flights, landing 3.95 |
+| cov-jnsn (cov-stadium-health) | 9 / 5.3k | 36/37 (service) | 2/2, sill 0.05 | – |
+| cov-push (cov-stadium-health) | 9 / 9.4k | 67/68 (restroom) | 1/1, sill 0.10 | 1/1, landing 3.40 |
+| world-univ-church | 10 / 6.2k | 27/27 | 1/1, sill 1.00 (the portico) | – |
+
+Every layout also passes these checks:
+- deterministic colliders;
+- 0 coincident faces;
+- 2 lights and no shadow casters;
+- 4–5 textures, none over 1024 px;
+- worst build slice 4.49 ms, against the 8 ms limit.
+
+**Saltline smokes and the capsule walk (12-07, on battery):**
+- Smokes `?at=cov-stadium-health&interiors=eager` and `?at=world-univ-church&interiors=eager`: rc 0, ready in about 14.6 s, 0 console errors.
+- `rk-walk.mjs cov-heine`: 11.70 m in 3 s, past the lobby, 0 errors.
+
+**Shots** (alt-world-shots, 1440×900). The covMerged rooms are fine:
+- cov-heine lobby and landing;
+- the cov-eel room and cov-fprd lobby;
+- the cov-jnsn and cov-push rooms.
+
+The church nave works as a church:
+- pews and a centre aisle;
+- arched windows;
+- timber trusses;
+- the chancel cross.
+
+**Fix-later 1: the University Church annex rooms show the wing roofs inside them** (render-only; colliders are fine).
+- **Raycast** from the `world-univ-church-room` pose. The camera is at (364.63, −0.39, 122.95), looking north into the east-wing lab.
+  - The first hit is `Mesh < world-univ-church-near` (MeshStandardMaterial #ffffff, double-sided) at y 2.30–2.53. Its normal (−0.39, 0.92, 0.01) is a roof slope.
+  - The room-kit ceiling (`interior_roomkit_ceiling`) is behind it at y 3.01.
+- **Cause:** the room kit has one ceiling height for the whole building. The module's wings are lower than that ceiling:
+  - The kit ceiling: `tools/plans/buildings/world-univ-church.json:16-17` floors `{ y: 1.0, ceil: 5.0 }`, which puts the ceiling 6.0 m above the kit base (y −2.99 + 6.0 = 3.01).
+  - EAST wing (`packages/saltline/src/campus/hotspots/world-univ-church.js:69-70`): `top: 5`, slate hip roof `pitch: 3`.
+  - CROSS wing (`:65`): `top: 4.2`, hip roof `pitch: 2.6`.
+- **What it looks like:** the hip planes come down through the room-kit ceiling near every wing wall.
+  - East-wing lab: a dark slate band along the wing's west wall (the right of the shot; the raycast hits are within
+    1.5 m of that wall at x ≈ 363.1–363.8).
+  - Cross-wing storage room: the roof covers most of the ceiling.
+  - Cross corridor: roof triangles over the corridor, and dark roof planes cutting the right-hand wall.
+- From outside (aerial from the south-east) the roofs are intact, so the problem is interior-only.
+- A fix needs per-wing ceilings or roof heights that agree. I am only describing it, not prescribing.
+
+Shots: `2026-12-07-atharv-8782b502-rk-church-annex-roof.jpg` (the raycast pose) and
+`2026-12-07-atharv-8782b502-rk-church-cross-store.jpg`.
+
+**Still open from earlier batches:**
+- horticulture's free-standing door casing (`roomkit/dress.js:206ff`) is still there at this sha;
+- `reference/floorplans/` is not in `.gitignore`, while `tools/plans/README.md:7` calls it gitignored (0 files are tracked);
+- cov-heine's stair landing faces the brick inner face of the façade. This is the known "upper floors solid" gap, not new.
+
+### Re-run 12-08 after the restart (same build `8782b502`, AC, Low Power Mode): functional only
+
+The reboot wiped `/tmp`, so I re-ran the LIGHT evidence (logs in the session branch,
+`.agyfleet/verifier-data/8782b502/light/`):
+- check.mjs gives identical numbers.
+- The raycast gives the same first hit: the module roof at y 2.30–2.53, below the kit ceiling at 3.01.
+- I added shots of the cross wing and the east lab.
+
+**The machine is much slower than on 12-07 at the same build**, so this re-run gives no fps or load numbers:
+- the same 9 shot poses render at 12–17 fps instead of 60;
+- boot to ready takes 21–23 s instead of 9.2 s;
+- the `hotspots` boot stage takes 12.6–13.9 s instead of 9.0 s.
+
+The plain smokes and the 3 s walk therefore failed on time only. With the limits relaxed they pass:
+
+| Check | 12-07 (normal machine) | 12-08, default limits | 12-08, relaxed limits |
+|---|---|---|---|
+| smoke cov-stadium-health | rc 0, about 14.6 s | ready after 20.5 s > `READY_MS` 20000, 0 errors | `READY_MS=40000`: rc 0, ready 23.0 s, 0 errors |
+| smoke world-univ-church | rc 0, about 14.6 s | 34.5 s > 20000, 0 errors | rc 0, ready 23.1 s, 0 errors |
+| rk-walk cov-heine | 11.70 m in 3 s, PASS | 6.97 m in 3 s, 1.58 m short of the lobby | `HOLD_MS=5000`: 11.82 m, 3.27 m past the lobby, PASS |
+
+The walk covered 2.4 m per wall-clock second at about 15 fps, against 3.9 m/s on 12-07 at 60 fps. I did not check why; a cap on the client's frame step would explain it. It matters only when reading low-fps play-tests.
+
+**Where the slowdown is:** `rafprobe.mjs` serves an empty test page through `tools/chrome.mjs`. The renderer's frame clock and timers are throttled about 5×, with no game load at all:
+
+| Measurement | Result |
+|---|---|
+| rAF rate | 14.7–15.3 Hz capped, 7.5 Hz uncapped |
+| `setTimeout(16)` | fires after a median of 80–97 ms (p90 about 140 ms) |
+| `setTimeout(0)` chains | 51–54 per second |
+| MessageChannel ping-pong | normal (about 270k/s) |
+| Node in the same process tree | `setTimeout(16)` = 18 ms |
+| GPU (`ioreg` IOAccelerator) | Device Utilization 24–29 %, both while rendering and idle |
+
+**Ruled out:**
+- the display (on during the probes);
+- screen lock (not locked);
+- `caffeinate -dims` around the probe (no change);
+- the GPU path (still ANGLE Metal on the M5 Pro);
+- the Chrome version (still 158.0.8127.108);
+- a CPU hog (load about 2).
+
+**Differences from 12-07 that I cannot test without changing the machine:**
+- a cold boot after the battery ran flat (about 11:18);
+- a regular Google Chrome window open since 13:30 (same app bundle as the headless instance);
+- the charger negotiating 60 W (20 V / 3 A) instead of 96 W;
+- post-reboot photo and media analysis daemons holding the GPU.
+
+agy runs at nice 10, but the Dec 7 agyfleet copy already set nice 10.
+
+**Owner ask (Atharv):** please restore the 12-07 conditions before the next fps run. Any of these would help:
+- quit the regular Chrome;
+- log out and in, or reboot on the charger;
+- run `cd ~/agyfleet/work/ft-verifier-atharv/.devbuild && node ../.agyfleet/verifier-tools/rafprobe.mjs` from a Terminal and tell me the numbers. A healthy machine shows `rafEmpty` about 60 Hz and a `timeout16` median of about 17 ms.
+
+Until then I take functional checks only and say so.
+
+### Task verdicts
+
+None. `tasks/merged/` is empty, and there is no `perf/*.md`.
+- T-0005 and T-0003 stay reopened.
+- The claims on T-0003 (ft-worker-1) and T-0058 (ft-worker-2) date from 12-07 morning.
+
+### Requirements
+
+- **No score changes.** The 8 VERIFIED requirements hold at `8782b502` (see the CPU re-checks above):
+  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
+- V-GAME-016 stays VERIFIED with the client-wrapper gap noted (unchanged code, same evidence as the `1c302fb0` re-check).
+- **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
+
+### Regressions
+
+None:
+- `verify:gpu` passes with 0 console errors.
+- The A/B control in the same power mode shows every fps number within −5.8 … +4.2 % of `2fc31d23`. All inside the 10 % rule.
+- The cold-visit growth is power mode plus earlier-finishing files.
+- The 12-08 timing failures are the slowed machine: the same build passed the same checks on 12-07, and passes with relaxed limits.
+
+### Gaps and owner asks (not regressions)
+
+- **P0, still open:** the V-GAME-016 client wrappers in `net/local-player.js:162-221` drop `terrain`, `groundY` and `groundHeight`. Online prediction and `?core=shared` kill players on low ground. See the `1c302fb0` re-check.
+- **Owner (Atharv), power:** for fps comparable with 12-07 morning, set Low Power Mode to "Never" or "Only on Battery" for mains power.
+- **Owner (Atharv), machine:** restore the 12-07 browser speed (see "Re-run 12-08").
+- Unchanged from earlier sections:
+  - V-EXP-018 has no sign-name scanner;
+  - the minimap shows `pretty(id)` labels (`travel-menu.js:339`);
+  - the WALC donor name (`g1-core-walc.js:112`, T-0064).
+
+### Shots
+
+- [world-univ-church: the east-wing slate roof inside the lab, below the room-kit ceiling](shots/2026-12-07-atharv-8782b502-rk-church-annex-roof.jpg)
+- [world-univ-church: the cross-wing roof over most of the storage room ceiling](shots/2026-12-07-atharv-8782b502-rk-church-cross-store.jpg)
+- [world-univ-church: the nave with the worship/chancel types (pews, aisle, chancel cross)](shots/2026-12-07-atharv-8782b502-rk-church-nave.jpg)
+- [cov-stadium-health: the cov-heine lobby (covMerged)](shots/2026-12-07-atharv-8782b502-rk-cov-heine-lobby.jpg)

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-08T20:33:20Z -->
+<!-- updated 2026-12-08T21:32:38Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T15:45:00-05:00
+Updated: 2026-12-08T16:34:00-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -9,8 +9,9 @@ Updated: 2026-12-08T15:45:00-05:00
   section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
   - `verify:gpu` PASS in 183 s: 0 console errors, 0 failed hotspots, 88 interiors (86 before; new: cov-ag-forestry,
     cov-stadium-health).
-  - **macOS Low Power Mode is on, on AC as well as battery** (`powermode 1`). It is the owner's setting; I left it.
-    It costs about 28 % bench fps, 18 % CPU 2× arena fps and 2 s of boot on this machine.
+  - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change). Before
+    that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 % CPU 2× arena
+    fps and 2 s of boot on this machine. There is no High Power baseline yet.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk 60.6 vs
     57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against 12-07
     morning (automatic mode) is the power mode.
@@ -38,6 +39,7 @@ Updated: 2026-12-08T15:45:00-05:00
     by hand from the desktop, and the same build rendered at 60 fps. Not proven; only the operator can test it.
   - The same build re-run with relaxed limits passes (`READY_MS=40000` smokes rc 0, 0 errors; `HOLD_MS=5000` walk
     11.82 m). check.mjs and the raycast give identical results to 12-07.
+  - 16:31, High Power: capped rAF 23.5 Hz, `timeout16` median 41.7 ms (was 78–97 ms). Better, still not healthy.
 - **12-08 re-check while dev is idle: V-GAME-021 stays VERIFIED** (CPU only; report
   `verify/2026-12-08-atharv-m5pro.md`, swarm `c51b5ef1`).
   - vision-movement 21/21. Independent probe (`.agyfleet/verifier-tools/vgame021-probe.mjs`, rc 0): 12 m/s → 0,
@@ -48,6 +50,17 @@ Updated: 2026-12-08T15:45:00-05:00
   - Known (T-0008): `/` and `?walk=1` step their movers once per frame with `Math.min(frameDelta, 0.05)`
     (`boot.js:277`). Results shift slightly with the frame rate, and below 20 fps the game runs in slow motion. That
     explains the 12-08 slow walk (2.4 m/s at about 12 fps).
+- **12-08 second re-check: V-GAME-020 stays VERIFIED** (CPU only; same report, swarm `8fd57e7e`).
+  - vision-movement 21/21, `packages/saltline/test/net/hit-volumes.test.ts` 6/6. Independent probe
+    (`.agyfleet/verifier-tools/vgame020-probe.mjs`, 28/28, rc 0): 160 level rays and 2,000 random rays through the
+    head centre all give HEAD for exactly 57.2 (`26 * 2.2`) at 2–299 m; the volume edges match the requirement to
+    1e-6; 400 cosmetic descriptors give identical hit volumes (the cosmetic is ignored, `player.ts:455-461`).
+  - Line 2 holds by construction: no body presets (V-ID-015) or selfie heads (V-ID-012) exist yet.
+  - Information: the vision's own numbers leave a 2.5 cm neck gap (body top 1.52, head bottom 1.545) that level
+    rays pass through.
+  - **Planner note:** the sim's `resolveAttack` has one tuning-wide head multiplier and no falloff
+    (`hitscan.ts:158`); V-WPN-018/022/026 need per-weapon zone multipliers, an upper-chest zone and falloff there,
+    not only in T-0009's client data. No task covers it.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
@@ -56,14 +69,14 @@ Updated: 2026-12-08T15:45:00-05:00
   1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
      `tmux -L agyfleet ls` reports no server (the cron-started tmux server must exit); `agyctl start ft-verifier-atharv`.
      After any future reboot the cron restart puts the session in the background session again.
-  2. For fps numbers comparable with 12-07 morning, set Low Power Mode to "Never" (or "Only on Battery") for mains
-     power. Until then I compare like with like and log the mode with every number.
+  2. ~~Set Low Power Mode to "Never" for mains power.~~ Done (High Power by 16:30). Thanks.
 
 ## Next (in order)
 1. Run `pmset -g batt` and `pmset -g | grep powermode`, then **`rafprobe.mjs` first** (from `.devbuild`, in ft-lock:
    `tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/rafprobe.mjs`). Take fps or load numbers only when capped
    rAF is about 60 Hz and the `timeout16` median about 17 ms, on 'AC Power', and compare only runs in the same power
-   mode (Low Power baseline: `8782b502`; automatic baseline: `2fc31d23`).
+   mode (Low Power baseline: `8782b502`; automatic baseline: `2fc31d23`; High Power: none yet, so take one at the
+   current dev sha with `baseline-chain.sh` as soon as the browser is healthy).
 2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run `zsh .agyfleet/verifier-tools/baseline-chain.sh
    <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare, and LIGHT-review any new roomkit batch with
    `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow environment use `READY_MS=40000 HOLD_MS=5000`
@@ -75,10 +88,12 @@ Updated: 2026-12-08T15:45:00-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement other than V-GAME-007, V-GAME-016 and V-GAME-021, the
-   hawkins threshold, or the church annex after any `world-univ-church` change.
+7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-DONE-008, V-GAME-002, V-GAME-005,
+   V-GAME-008), the hawkins threshold, or the church annex after any `world-univ-church` change.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002 and V-GAME-021 in single-player
    (`oldmover-dt-model.mjs` shows what the old per-frame mover did).
+9. Re-check V-GAME-020 with `vgame020-probe.mjs` when body presets (V-ID-015), selfie heads (V-ID-012) or any change
+   to `hitscan.ts`/`hitbox.ts` or weapon falloff lands: head = that distance's damage × 2.2, 57.2 within 40 m.
 
 ## Traps
 - **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled

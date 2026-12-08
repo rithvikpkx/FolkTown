@@ -296,6 +296,69 @@ only.
   `vdone008-vision-lint.txt`, `vdone008-scan.txt` and `vdone008-scan-all.txt` (every sentence the scan matched, with
   its verdict).
 
+### Re-check: V-GAME-008 (fifth random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 17:39 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A random
+  draw over the two VERIFIED requirements not yet re-checked (V-GAME-005, -008) picked V-GAME-008 (crouching). It was
+  scored VERIFIED on 12-07 at `2fc31d23` through T-0004, from `vision-movement.test.ts` (21/21).
+  - The requirement: crouching lowers the collision capsule from 1.8 m to 1.15 m and the eye from 1.68 m to 1.05 m,
+    easing at rate 11 /s. A player under a ceiling lower than 1.8 m stays crouched until there is room to stand.
+  - Its two [cpu] lines: a crouched player moves under a 1.3 m beam that blocks a standing player; releasing crouch
+    under a 1.5 m ceiling keeps the player crouched, and moving clear stands them up within 0.3 s.
+- **Tests.** `vision-movement.test.ts` at `8782b502`: 21/21 pass.
+- **Independent probe** (`.agyfleet/verifier-tools/vgame008-probe.mjs`, rc 0). It steps the sim as the server does
+  (stepPlayer + stepWeapon at 60 Hz) on a flat world with test boxes, once with the runtime `DEFAULT_TUNING` and once
+  with `createVisionTuning()`. The two runs print identical results. It wraps `World.moveCapsule` to record the
+  capsule height of every tick.
+  - **Constants:** capsule 1.8 / 1.15 m, eye 1.68 / 1.05 m, eyeRate 11 (`player.ts:123-128`).
+  - **Eye:** it matches 1.05 + 0.63·e^(−11 t) going down, and the mirror going up, to 2e-16. At 0.3 s it is 96.3 % of
+    the way (1.073 m down, 1.657 m up); it is within 1 cm at 0.383 s and within 1 mm at 0.6 s.
+  - **Capsule:** it switches in one tick both ways: the first crouched tick moves with 1.15 m and the first released
+    tick with 1.8 m. Only the eye eases. I read "easing at rate 11 /s" as applying to the eye, which is also how the
+    original does it (`audio.js:2595`, `2689-2692`).
+  - **Acceptance 1: PASS.** Under a 1.3 m beam, a standing player stops at z 1.32 (beam face plus the 0.32 m radius);
+    a crouched one passes. Sweeping the underside height: crouched is blocked at 1.14 m and passes from 1.15 m;
+    standing is blocked up to 1.79 m and passes from 1.8 m. Three more ways also pass: walking in standing, then
+    crouching against the beam; crouching 10 cm before it; and releasing crouch half-way under. In the last case the
+    player stays crouched under the beam and stands at z −1.30, just past the 0.9 r clear point at −1.288.
+  - **Acceptance 2: PASS.** Under the 1.5 m ceiling, released crouch holds for 2 s: crouching stays set, the capsule
+    stays 1.15 m, the eye stays 1.050 m, and the player does not move. Walking out in 10 directions, the player
+    stands on the tick the capsule is clear (axis, 30° and 60° exits), or 4 ticks (0.067 s) later (45° exits past a
+    corner). At the end of every standing tick, the capsule's overlap with the ceiling is 0 m.
+  - **Ceiling heights:** released crouch holds under 1.16, 1.3, 1.5, 1.7, 1.79 and 1.799 m. Under 1.8, 1.801 and
+    1.81 m the player stands on the first tick.
+  - **Edges and walls.** With the capsule over the ceiling edge by up to 3 cm, releasing crouch while still stands
+    the player at once, and that tick's move pushes the capsule clear. From 3.5 cm on, the player stays crouched.
+    Pressed against a full-height wall, releasing crouch stands the player at once. A jump under the ceiling is
+    refused (V-GAME-007's line).
+- **The other movers, by reading.**
+  - The default single-player mover runs the same rule: `audio.js:2547-2564` (`F()`), with the eye eased by `j0`
+    (`common.js:158`).
+  - `?core=shared` uses `net/headroom.js` `headroomClear` (`local-player.js:183-186`).
+  - Online prediction runs on `surfaceWorld(bake.world)` (`online.js:629`), which forwards `headroom` to the bake
+    world (`local-player.js:217-219`).
+- **Campus bake** (`c1ea2c885429`, 104,728 boxes). At 40,000 positions around box undersides, including the exact
+  boundary cases (27,992 of them blocked), `World.headroom` (grid) agrees with a linear scan, and so does
+  `headroomClear`: 0 mismatches.
+- **Verdict: V-GAME-008 stays VERIFIED** (no score change).
+- **Notes (none is a failure):**
+  - The uncrouch test checks a square of half-width 0.9 r = 0.288 m, as the original does. Along a face this lets the
+    player stand when the capsule still overlaps by up to 3.2 cm, and the same tick's move pushes them clear. At a
+    corner the square reaches 0.407 m, so the player waits up to 0.087 m longer. Both stay well inside 0.3 s.
+  - At a 45° exit the eye is 93.6 % of the way up 0.3 s after the capsule is clear, because the stand comes 0.067 s
+    later. The test and I read "stands them up" as the stand itself (the capsule), which comes within 0.3 s in every
+    direction.
+  - The sim test cannot catch a player standing up too early: it only checks that the stand comes within 0.3 s of
+    clear. The probe's overlap check covers that case.
+  - **Rotated prisms.** `World.headroom`, `headroomClear` and `F()` all test each box by its AABB. So next to a
+    rotated low slab, a crouched player can stay crouched although there is room to stand. Sampling the bake (24
+    points per raised prism) found 165 such spots under 69 prisms, about 540 m² (a rough estimate; I did not check
+    that the spots are reachable). Two examples:
+    - x −332.2, z −857.5, on a floor at y 12.86, under a concrete slab 1.71 m up, 0.78 m outside its footprint;
+    - x −1478.8, z 1280, on a floor at y −8.93, under a metal slab 1.53 m up, 0.71 m outside its footprint.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame008-vitest.txt`
+  and `vgame008-probe.txt`.
+
 ### Requirements
 
 - **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
@@ -306,7 +369,7 @@ only.
 
 None. dev has not changed, and the CPU checks above match the 12-07 numbers.
 
-### Gaps and owner asks (unchanged from the 12-07 report's `8782b502` section, plus two notes on the vision text)
+### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text notes and a crouching note)
 
 - **P0, still open:** the V-GAME-016 client wrappers in `net/local-player.js:162-221` drop `terrain`, `groundY` and
   `groundHeight`.
@@ -321,3 +384,6 @@ None. dev has not changed, and the CPU checks above match the 12-07 numbers.
   health, respawn, Free Roam scope and Moonship behaviour (see the V-DONE-008 re-check; asked in `QUESTIONS.md`).
 - **Planner, V-WPN-018/022/026:** per-weapon head and upper-chest multipliers and falloff are needed in the sim's
   `resolveAttack` (`hitscan.ts:158`), not only in T-0009's client data (see the V-GAME-020 re-check).
+- **Planner, V-GAME-008 (info):** the uncrouch test treats rotated prisms as their AABB, so a crouched player can stay
+  crouched near a rotated low slab with room to stand (about 540 m² sampled on the bake; see the V-GAME-008 re-check).
+  A fix would change `World.headroom` and `net/headroom.js` together, since the bake tool compares the two.

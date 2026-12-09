@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T07:41:16Z -->
+<!-- updated 2026-12-09T08:06:59Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T02:41:07-05:00
+Updated: 2026-12-09T03:06:47-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -276,6 +276,16 @@ Updated: 2026-12-09T02:41:07-05:00
   - Kept VERIFIED for the same reason as V-GAME-002 on 12-08 (the rule passes in `packages/sim`; `/` waits for
     V-GAME-001). Asked the owners which build the movement rows are scored on; if the client paths count,
     V-GAME-016 becomes REGRESSED.
+- **12-09 03:05: OPEN rows V-MAP-175 and V-MAP-173 checked, neither scored; `net:bench` exits 1 on RSS** (report
+  section, swarm `6506dda3`).
+  - V-MAP-175: `collision-bake.mjs --check` exits 0 (22,500 probes exact) but prints no size and has no budget. The
+    bake is 14.64 MB, 2.44 × 6 MB, and the terrain alone is 10.1 MB of it. No tool reports collision memory; the new
+    `vmap175-collision-mem.mjs` finds RSS +248 MB on load and 79 MB held live (heap plus ArrayBuffers).
+  - `pnpm net:bench`: the tick, late-tick and bandwidth budgets pass, but RSS ends at 420 MB against its 200 MB budget
+    for 4 rooms (rc 1). T-0053's pre-deploy suite runs it first.
+  - V-MAP-173: the shipped tree is 149 MB (passes), but the default page loads 216 JPEG/PNG files (412 requests;
+    prewarm's force-cache fetch asks for most files a second time). `?ktx2=1` still loads 109 JPEGs: 80 manifest
+    misses and 29 from loaders that skip `loadTex`. The two weapon GLBs have no meshopt. New `vmap173-assets.mjs`.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -318,9 +328,9 @@ Updated: 2026-12-09T02:41:07-05:00
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142, -165,
-     -168, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022, -026, -031, -039,
-     V-DONE-004. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report)
-     until the owners answer the Chrome-launcher question.
+     -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022, -026,
+     -031, -039, V-DONE-004. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09
+     report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -354,6 +364,11 @@ Updated: 2026-12-09T02:41:07-05:00
 16. If a task lands for V-GAME-025, V-GAME-014 or V-DONE-004, re-run the teammate cases (`npx vitest run -t
     teammate`), `vgame014-footsteps.mjs` or `vdone004-devices.mjs` along with the task's own test. Each line must
     then pass as written (12-09 report).
+17. When the bake, `bake.ts` or the server's `world.ts` changes, or a task lands for V-MAP-175: re-run
+    `vmap175-collision-mem.mjs` and `vmap175-bake-sections.py`. V-MAP-175 needs `--check` itself to print the gz size
+    (≤ 6,000,000 B) and a load test to print collision memory. When textures, `ktx2.js` or the KTX2 default change, or
+    a task lands for V-MAP-173: re-run `vmap173-assets.mjs` (rc 0 = no .jpg/.png on the default page and the tree
+    ≤ 500 MB). Re-run `pnpm net:bench` when the server or T-0053 changes (rc 1 today: RSS 420 MB).
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -396,6 +411,15 @@ Updated: 2026-12-09T02:41:07-05:00
   ../.agyfleet/verifier-tools/vgame016-browser.mjs)`; leave out `EXTRA` for `/`. About 25 s a run. Judge by health:
   88 at 2.1 s is a rescue, 100 is none. On `/` the old mover puts the player back on the terrain before the
   sampler's first frame, so `backMs` can be negative and `minYSeen` is the surface itself.
+- `vmap175-collision-mem.mjs`: `node --experimental-transform-types --no-warnings --expose-gc
+  .agyfleet/verifier-tools/vmap175-collision-mem.mjs .devbuild` (a few seconds; rc 1 = gz over 6 MB or RSS growth
+  over 200 MiB). macOS keeps freed pages in RSS (still about 300 MiB after the world is released), so report the
+  live heap plus ArrayBuffers next to RSS. `python3 .agyfleet/verifier-tools/vmap175-bake-sections.py .devbuild`
+  splits the gz size by section.
+- `vmap173-assets.mjs`: `(cd .devbuild && tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/vmap173-assets.mjs)`
+  (about 55 s; `ONLY=default,ktx2`, `SETTLE_MS`). It raises the resource-timing buffer before the page loads
+  (`Page.addScriptToEvaluateOnNewDocument`); without that, entries past 250 are dropped. Most textures are requested
+  twice (the `<img>` and prewarm's force-cache fetch), so count unique URLs.
 - `vgame002-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame002-probe.mjs
   .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
   input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).

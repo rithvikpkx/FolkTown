@@ -1013,33 +1013,89 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   beyond the bake, plus 732 zone props under hotspot covers. No task names the row. What the line should count is the
   owners' call; I have asked them in `QUESTIONS.md` (see the gap item below).
 
+### Re-check: V-GAME-005 (random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 06:06 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was an OPEN row (V-TER-015), so this one is a re-check. A `crypto.randomInt` draw without replacement among the
+  three VERIFIED requirements not yet re-checked today (V-DONE-008, V-GAME-005 and V-GAME-021) gave V-GAME-005 (P0;
+  T-0004 is done; it depends on V-GAME-004, which is MERGED). Acceptance (`docs/final-vision.md:3103-3104`): [cpu] "From
+  rest, sprint input reaches 6.4 m/s within 0.2 s; releasing all input stops the player within 0.25 s." and [cpu] "A
+  player dropped from 200 m never exceeds 40 m/s downward."
+- **This machine.** On AC (80 %), High Power. Everything here runs in Node.
+- **vitest: 21 of 21 passed, as on 12-08** (06:06, `packages/sim/test/saltline/vision-movement.test.ts`). The V-GAME-005
+  block (`:565-624`) checks the six constants of `VISION_MOVE_TUNING` with `toBe` (`:567-572`). Then, on a rig built
+  with `createVisionTuning()` (`:91`), it checks 6.4 m/s from rest within 0.2 s (`:579-587`), a stop within 0.25 s
+  (`:589-601`), and a 200 m drop whose downward movement per tick stays at or under 40 + 1e-9 m/s and is
+  `toBeCloseTo(40, 3)` (`:604-623`).
+- **Probe: the same output as on 12-08** (`.agyfleet/verifier-tools/vgame005-probe.mjs`, 06:06, rc 0, RESULT PASS; its
+  116 lines are byte for byte those of the 12-08 18:57 run). With the runtime `DEFAULT_TUNING`, `createVisionTuning()`
+  and `VISION_TUNING`, all 152 runs per tuning (19 yaws × 4 sprint inputs × 2 releases) reach 6.4 m/s at tick 12
+  (0.2000 s) and stop at tick 15 (0.2500 s), and no drop moves down faster than 40 m/s in any tick. The campus runs at
+  the spawn and the 11 arena centres match 12-08's too, including the client's known gap at Union (V-GAME-016's wrapper;
+  `verify/2026-12-08-atharv-m5pro.md:401-409`).
+- **Mutation check (new; `.agyfleet/verifier-tools/vgame005-mutation.mjs`, 06:11-06:14, rc 0).** It makes 11 one-line
+  changes in `.devbuild`, one at a time, and undoes each with `git checkout --`. Each runs against the vision-movement
+  test and the probe. When the test passes, and for the unchanged control, it also runs the rest of `packages/`: the 52
+  test files outside `packages/server` (1,512 tests), then, if they pass, the 13 in `packages/server` (358 tests). The
+  control passes everything.
+  - The test catches each of the six constants of `DEFAULT_MOVE_TUNING` (`player.ts:113-119`: ground acceleration 30,
+    deceleration 24, air acceleration 12, air drag 0.5, gravity 20 or terminal speed 41) and the loss of the
+    terminal-speed clamp (`:612`; the 200 m drop then reaches 91.17 m/s). The probe catches each of these too.
+  - Braking at `accelGround` (34) instead of `decelGround` (26) when no input is held (`:574`): the test passes, since
+    the player now stops at tick 12 (0.2 s), inside the line's 0.25 s, and the constant is unchanged. The probe catches
+    it (the stop no longer falls by 26/60 m/s a tick), and so do the six golden-trace tests in `determinism.test.ts`
+    (course, harbour and campus, each within 1e-6 m and bit for bit).
+  - Air control at `accelGround` instead of `accelAir` (`:576`): the test and the probe pass (no acceptance line covers
+    air control; the probe only reports it). The same six golden-trace tests catch it.
+  - The runtime `DEFAULT_TUNING` with a move table of its own, ground acceleration 20 (`tuning.ts:35`;
+    `DEFAULT_MOVE_TUNING` and the vision tunings unchanged): the test passes, because its rig uses the vision tuning. At
+    20 m/s² the game would take 6.4 / 20 = 0.32 s to reach 6.4 m/s, over the line's 0.2 s. The probe catches it, and so
+    do the six golden-trace tests (they step `DEFAULT_TUNING`, `determinism.test.ts:403`) and the bot test "aims
+    mid-body at a crouched target…" (`bots.test.ts:461`).
+  - The server `Room`'s default tuning with ground acceleration 20 (`packages/server/src/room.ts:372`; the sim's tables
+    unchanged): the test and the probe pass (the probe steps the sim, not a `Room`). Three `room.test.ts` tests catch
+    it: the client-replay test (`:335`), the idle-bot test (`:905`) and the late-command test (`:1585`).
+  - So every change tried fails at least one of the 65 test files under `packages/`, all of which `pnpm test` runs
+    (`vitest.config.ts`). The vision test pins the six numbers and the drop; the golden traces, the bot test and the
+    room tests pin where each number is used. Each file was restored and checked clean.
+- **Notes, as on 12-08 (not failures).** The requirement's "0.6 /s air drag" is applied as a straight 0.6 m/s² in the
+  sim and in the original; the owners' question (`QUESTIONS.md`, 2026-12-09T00:01:32Z) is still open, and no acceptance
+  line tests air control. At 60 Hz both times are met with no margin (12 ticks = 0.2000 s, 15 ticks = 0.2500 s). Whether
+  the movement rows also judge the shipped client paths is the open question of 2026-12-09T07:40:06Z.
+- Logs: `.agyfleet/verifier-data/8782b502/vgame005-vitest-t37.txt`, `vgame005-probe-t37.txt`,
+  `vgame005-mutation-t37.txt` and `vgame005-suites-control-t37.txt` (two whole-suite timing runs before the tool), and
+  the tool `.agyfleet/verifier-tools/vgame005-mutation.mjs` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-005 stays VERIFIED.** Both lines pass in the test and in the probe, with the 12-08 numbers. T-0004
+  is done, and V-GAME-004, which it depends on, is MERGED, not REGRESSED.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029 and V-TER-015 stay OPEN (see above). V-GAME-020,
-  V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018 and V-NET-019 stay VERIFIED (re-checks above). Still 10
-  VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
-  and V-NET-019.
+  V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019 and V-GAME-005 stay VERIFIED (re-checks above).
+  Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
+  V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests and the
-V-NET-018 and V-NET-019 protocol tests (V-NET-019 also with `net:abuse`'s hello cases and a mutation check), and ran the
-server, map, terrain, tree, nav, HUD, footstep and audio probes and tests and `net:bench` (CPU only). The two V-GAME-002
-part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and
-the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
-`pnpm net:bake` twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31
-squares with and without the corrections. The missing rescue damage on `/` is not a regression: that code has not
-changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's
-misses, the harbour sounds, the audit's counts, the hotspot holes or the trees without a collider: V-MAP-175, V-MAP-173,
-V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029 and V-TER-015 have never been verified (the 12-01 `docs/hotspot-holes.md`
-predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
-"unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
-allows it by design (T-0018), and the world id is the Chrome bake's.
+checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002 and V-GAME-005 probes and tests
+(V-GAME-005 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests (V-NET-019 also with
+`net:abuse`'s hello cases and a mutation check), and ran the server, map, terrain, tree, nav, HUD, footstep and audio
+probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not
+regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four
+devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice, and ran
+`hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31 squares with and without the
+corrections. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
+verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the
+audit's counts, the hotspot holes or the trees without a collider: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001,
+V-AUD-001, V-MAP-029 and V-TER-015 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
+interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as
+V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design
+(T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 

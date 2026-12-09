@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T05:25:53Z -->
+<!-- updated 2026-12-09T05:54:45Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T00:25:50-05:00
+Updated: 2026-12-09T00:54:40-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -205,6 +205,18 @@ Updated: 2026-12-09T00:25:50-05:00
     owners answer, none of them runs, and `baseline-chain.sh` skips the cold visit unless `COLD=1`.
 - **12-09 00:25: random VERIFIED re-check, V-GAME-020 stays VERIFIED** (swarm `71292dc4`): `vgame020-probe.mjs` 28/28,
   rc 0, byte-identical to the 12-08 run on the same sha; vitest vision-movement + hit-volumes 27/27.
+- **12-09 01:00: OPEN rows V-NET-006, -012, -040, -050, -051 and V-MAP-165 checked; none scored** (report
+  `verify/2026-12-09-atharv-m5pro.md`, swarm `817716b3`; no task names any of them). New tool
+  `.agyfleet/verifier-tools/vnet-server-probe.mjs` (branch `agy/ft-verifier-atharv`): the production server code on
+  a fake clock in Node 24, 6 s, deterministic.
+  - **V-NET-051 fails:** commands held 1.5 s and released give 7 shots, all rewound the full 350 ms; 6 hit, 4 of them
+    only on the rewound poses. Same through `Connection` (oldest 30 of 91 frames passed) and straight into `Room`.
+    The 29-31-tick backlog never drains. `clampView` clamps instead of discarding (`lagcomp.ts:119-130`, pinned by
+    a lagcomp test); nothing detects a gap followed by a burst.
+  - **V-NET-040 fails:** a client sending empty commands every tick is never removed; the timer is wall clock, reset
+    by any command batch, and counts warm-up and scoreboard (`rooms.ts:252-257`, `:844-858`).
+  - V-NET-050 (P0), V-NET-006 and V-NET-012 are not built; V-MAP-165 has no play-bounds check and lacks named views.
+  - Server vitest (rooms, lagcomp, room, connection) 182/182.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -232,6 +244,8 @@ Updated: 2026-12-09T00:25:50-05:00
    `tools/pose-budget.test.ts` 4/4.
 4. When T-0003 is re-merged: main and shadow draws separate; memory measured or n/a; `--only S1`; an unrunnable scenario
    prints NOT RUN and exits non-zero.
+   When T-0027 merges: verify V-NET-014/022/025, then re-run `vnet-server-probe.mjs .devbuild all` (it leaves
+   `clampView` alone, so V-NET-051 should still fail; V-NET-050 still lacks per-player limit counters).
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass. The network-log scan reads a
@@ -243,7 +257,8 @@ Updated: 2026-12-09T00:25:50-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011, -023, -028. Skip the twelve rows that need `net:checks`, `net:tabs` or
+     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, V-MAP-165. Skip the twelve rows that
+     need `net:checks`, `net:tabs` or
      `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run

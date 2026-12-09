@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T13:09:38Z -->
+<!-- updated 2026-12-09T13:37:29Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T08:09:29-05:00
+Updated: 2026-12-09T08:37:22-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -439,6 +439,21 @@ Updated: 2026-12-09T08:09:29-05:00
     (`DECISIONS.md:6-7`) and `tools/plans/README.md:3-4` build them from the FMS floor plans (47 layouts on dev).
     V-DONE-008 says a later decision is made by editing the requirement: should V-INT-002 be edited? No score depends on
     it (V-INT-002's three [cpu] lines test neither the inputs nor faithfulness).
+- **12-09 08:37: OPEN row V-MAP-159 (solid furniture), not scored** (report section, swarm `015c1cb5`). dev idle; the
+  last check was a re-check. Verdict: stays OPEN (P0, no task; V-MAP-158, OPEN, blocks it too).
+  - The line can't run as written: `audit.mjs` reports cells per 64 m square, not objects, has no furniture class or
+    0.3 m threshold, exits 0 whatever it finds, and tests a player's body only. Furniture is walk-through by design:
+    known gap 113 (`docs/known-gaps.md:71`), `fixes.mjs:406-409` (thin posts) and `page.js:368-378` (a wall from a metre
+    up); `street.js`, `env/furniture.js` and `roads.js` make no collider, and `world.add` has no shape under 1 m. The
+    vision wins over gap 113, so this is a planner gap, not an owner question.
+  - New data check `vmap159-furniture.mjs` (rc 1): of the 532 objects `street.js` places in the play area (a superset:
+    the hotspot covers are not replayed), 468 have no collider in the bake (lamps 150 of 151, racks 159 of 175, benches
+    77 of 86, bins 51 of 62, all phones, hydrants and flagpoles); control: 4,168 of 4,168 tree boxes found.
+  - Collision audit over 6 squares (ft-lock, 08:26–08:29) and new `vmap159-audit-check.py`: of 98 judged objects, the 53
+    drawn ones all have a body standing inside, including three the bake classes "small"; 10 (8 lamps, the flagpole, a
+    bus shelter) also have drawn wall cells with no collider. The other 45 show no `hifi_street` record. Planner gap
+    item in the report: colliders for the furniture itself, a per-object report with a failing exit, and bot and shot
+    tests. For V-MAP-158: `street.js` draws no bollards (44 nodes).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -484,14 +499,14 @@ Updated: 2026-12-09T08:09:29-05:00
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
-     -030, -142, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036,
+     -030, -142, -159, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036,
      V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet:
-     V-MAP-159, V-INT-009, V-NPC-075, V-DONE-009, -010 and V-OPS-016, plus five that other tasks name only as reading
-     or out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
-     (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47).
-     open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip
-     the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
-     answer the Chrome-launcher question.
+     V-INT-009, V-NPC-075, V-DONE-009, -010 and V-OPS-016, and V-MAP-158's [cpu] line (`vmap159-furniture.mjs` lists the
+     `zone.street` kinds `street.js` does not draw), plus five that other tasks name only as reading or out of scope:
+     V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008, open) and
+     V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it
+     missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`,
+     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -698,6 +713,16 @@ Updated: 2026-12-09T08:09:29-05:00
   files (`audit.mjs --out <dir> --squares x0,z0,x1,z1 [--resume] [--raw]`, about 30 s a rectangle) to the trees. With
   the corrections on, a trunk inside its box leaves no record, so only a `--raw` run shows that the check sees drawn
   trunks.
+- `vmap159-furniture.mjs` (under 1 s; rc 1 while any play-area object lacks a collider, 2 when the control fails):
+  `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vmap159-furniture.mjs .devbuild` with
+  `--squares N`, `--samples N` or `--dump <file>`. It cuts `street.js`'s placement loop out of the source and checks
+  that `hifi/index.js` still calls `buildStreet` the same way. If either changes shape it throws "update this tool",
+  which also exits 1, so read the output, not only the rc. It does not replay the hotspot covers, so its objects are a
+  superset of the drawn ones, and its "small" class counts colliders near an object, not objects that collide. `--dump`
+  writes every placed object (721 lines, 123 KB; committed as `verifier-data/8782b502/vmap159-dump-t42.jsonl`) for
+  `python3 .agyfleet/verifier-tools/vmap159-audit-check.py <audit-dir> <dump.jsonl>`, which matches the audit's
+  `hifi_street` walk and wall records to each object (run the audit as for vter015, through ft-lock, with `--squares`
+  rectangles and `--resume`; the data check prints the squares with the most misses).
 - `node .agyfleet/verifier-tools/vmap013-photos.mjs .devbuild` (0.4 s; rc 1 = FAIL) counts the photos per hero id (row
   tiers in its hand-made `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` sets, line numbers of `8782b502` in its comment) and walks
   the tracked JSON, CSV and YAML files for photo poses. Its RESULT line calls the row-tier count "lenient"; the separate

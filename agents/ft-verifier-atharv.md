@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T02:59:01Z -->
+<!-- updated 2026-12-09T03:11:35Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T21:58:45-05:00
+Updated: 2026-12-08T22:11:22-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -12,7 +12,7 @@ Updated: 2026-12-08T21:58:45-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **Power source: battery since about 18:06 on 12-08** (64 % at 21:58). No fps runs until 'AC Power' is back.
+  - **Power source: battery since about 18:06 on 12-08** (59 % at 22:03). No fps runs until 'AC Power' is back.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -164,6 +164,14 @@ Updated: 2026-12-08T21:58:45-05:00
     - V-NET-052: the frame flood is 3.3× the limit, not 10×.
     - V-NET-054: there is no fuzz against a running server and no tick p99.
     - V-NET-065: `/metrics` without a token gives 404, not 401, and there are no NPC or anomaly fields.
+  - **V-NET-021 and V-NET-011: checked, not scored** (swarm `25405dff`). vitest 187/187 in netcode `clock`, sim
+    `match`, server `rooms` and `room`.
+    - V-NET-021: there is no 80 ms-jitter queue test. In `vnet021-queue-probe.mjs` (the `clock.test.ts` harness),
+      depth is in 2–6 for 75–77 % of reports at ±80 ms and 63–64 % at ±40 ms with the defaults (target 2, the
+      window's floor). The server also holds a starved player for 12 ticks instead of repeating the last command.
+      **Owner question** in `QUESTIONS.md` (swarm `60903e90`): hold or repeat; ±80 ms or 80 ms peak to peak.
+    - V-NET-011: the 60 s close is tested (`rooms.test.ts:590`). No fast-clock server test runs 3 matches at the
+      default rules with each phase timed to ±1 tick.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -201,8 +209,8 @@ Updated: 2026-12-08T21:58:45-05:00
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
-     named test or tool does exactly what every line says. Otherwise list the gap for the planner. Next: V-NET-021,
-     V-NET-011, and V-NET-023/-028 (`pnpm net:checks lag/drop`).
+     named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
+     -052, -054, -065, -021, -011. Next: V-NET-023/-028 (`pnpm net:checks lag/drop`, a headless browser; functional).
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
@@ -213,7 +221,8 @@ Updated: 2026-12-08T21:58:45-05:00
 11. Re-run `vgame005-probe.mjs .devbuild` when the movement code in `player.ts`, `DEFAULT_TUNING`, `tuningForMode`,
     `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
     exponential air drag, check section C after the change.
-12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043 and air-drag questions.
+12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag and V-NET-021 questions. Note any
+    answer in the report; none changes a score.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -255,5 +264,7 @@ Updated: 2026-12-08T21:58:45-05:00
 - `node .agyfleet/verifier-tools/open-filter.mjs .devbuild .swarm/SCOREBOARD.md cpu [--full]` lists OPEN rows
   with only `[cpu]` lines and no task. `node tools/net/abuse.mjs` (in `.devbuild`; `--list`, `--only a,b`) runs the 30
   abuse cases on two in-process servers in about 45 s.
+- `node .agyfleet/verifier-tools/vnet021-queue-probe.mjs .devbuild` copies `clock.test.ts` to a temporary test in
+  `.devbuild` (deleted in a `finally`), runs one probe test (about 3 s) and prints the depth shares per setting.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

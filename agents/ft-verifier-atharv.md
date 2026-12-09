@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T15:04:08Z -->
+<!-- updated 2026-12-09T15:05:03Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T10:04:02-05:00
+Updated: 2026-12-09T10:05:02-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -487,7 +487,7 @@ Updated: 2026-12-09T10:04:02-05:00
     flagpoles 13.6 m apart (`memorial-mall.js:41`, and OSM's through `street.js`); the bake's ring stops at z −2,460, so
     the Lilly lobe gets no street nodes. Bike rack per entrance (information): OSM has parking within 30 m of 138 of the
     382 academic and dormitory entrances, `street.js` a rack within 30 m of 4. Planner gap item in the report.
-- **12-09 10:10: OPEN row V-DONE-009 (no open gaps), not scored** (report section, swarm `653560f4`). dev idle; on
+- **12-09 10:02: OPEN row V-DONE-009 (no open gaps), not scored** (report section, swarm `653560f4`). dev idle; on
   battery, so Node only. Verdict: stays OPEN (P0, no task, depends on nothing; it describes the finished game, so OPEN
   is expected).
   - [cpu] line as written (a check parses `docs/known-gaps.md` and `docs/refinements-backlog.md` and finds no open rows

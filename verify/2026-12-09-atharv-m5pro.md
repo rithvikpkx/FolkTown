@@ -383,20 +383,92 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: V-GAME-007 stays VERIFIED.** T-0004 is done, no open task names it, and V-GAME-005 is VERIFIED, not
   REGRESSED. The 12-07 wording note still applies: at 60 Hz both windows are 7 ticks (0.117 s).
 
+### OPEN rows checked while dev is idle: V-GAME-025, V-GAME-014 and V-DONE-004: not scored
+
+- **Why these.** They are P1 rows with `[cpu]` lines and no task (I grepped `tasks/`). V-GAME-025 depends on
+  V-GAME-023 (T-0025, in review), V-GAME-014 on V-GAME-004 (MERGED), and V-DONE-004 on nothing.
+- **Method.** Code reading, the repo tests, and two new probes: `.agyfleet/verifier-tools/vgame014-footsteps.mjs`
+  (the sim, in Node) and `vdone004-devices.mjs` (headless Chrome via `tools/chrome.mjs`). The logs are in
+  `.agyfleet/verifier-data/8782b502/` (branch `agy/ft-verifier-atharv`): `vgame025-vitest-t28.txt`,
+  `vgame014-footsteps-t28.txt` and `vdone004-devices-t28.txt`.
+- **V-GAME-025 friendly fire (P1):** "With friendly fire off, a rifle burst at a teammate deals 0 damage; with it on,
+  each M4A1 body hit deals 13." **Fails: there is no way to turn friendly fire on.**
+  - Off, the default, passes. Teammates are left out three times over: the lag-comp rewind skips them
+    (`packages/server/src/lagcomp.ts:173`), hitscan skips them, so they don't block shots either
+    (`packages/sim/src/saltline/hitscan.ts:101`), and `matchDamage` returns 0 between TDM teammates
+    (`packages/sim/src/saltline/match.ts:401`). Rooms default to `tdm` (`packages/server/src/rooms.ts:95`,
+    `room.ts:371`).
+  - `packages/server/test/room.test.ts:1439` ("teammates cannot hurt each other in tdm") fires 30 ticks of weapon 0
+    at a teammate 10 m away and finds full health and no HIT event. Weapon 0 is the spawn primary that the UI calls
+    the M4A1 (`net/match-ui.js:38`): automatic, 720 rpm, 26 damage (`packages/sim/src/saltline/weapons.ts:183`).
+    The test passes, as do the teammate cases in `hitscan.test.ts` and `lagcomp.test.ts` (3/3).
+  - On: there is nothing to turn on. `MatchRules` (`match.ts:65-91`) holds the score limits, time, warm-up,
+    scoreboard, respawn, protection, edge and spawn fields, and no rule, room option or setting in the sim, server
+    or client turns friendly fire on. So there is no 13-damage hit (half of 26), and a team kill costs nothing:
+    `eliminate` only withholds the credit (`match.ts:559-560`). The sim has no melee or explosive weapons yet.
+- **V-GAME-014 camera feel (P1).** **Fails line 1; line 2 passes in the sim.**
+  - Line 1, "With reduce-motion on, the maximum camera offset during a sprint is 25 % ± 2 % of the offset with it
+    off": **there is no reduce-motion option.**
+    - The settings rows (`game/hud.js:672-686`) are Difficulty, Enemies, Weapon position, Graphics quality, Mouse
+      sensitivity, Invert Y, Crosshair size and opacity, Master volume, Field of view and Display. The only
+      reduced-motion handling is the CSS `prefers-reduced-motion` rule for UI animations (`index.html:430`, `:459`).
+    - The camera motion such a setting would scale: the bob (`game/audio.js:2666-2667` and `:2784-2785`; `bobY`
+      0.024 m, `bobX` 0.013 m and ×1.9 when sprinting, `:2392-2394`), the shake (`:2707-2720`, fed by hits,
+      landings over 7.5 m/s and recoil at `game/hands.js:1645` and `:2919`) and the weapon sway (`hands.js:3352`,
+      `:4049`).
+  - Line 2, "Footstep events fire once per stride length travelled for each gait": **passes in the sim, but the
+    repo test leaves out crouch.**
+    - `packages/sim/src/saltline/player.ts:684-688` adds speed × dt / stride each tick and fires a footstep at each
+      whole stride. The strides are 1.55, 2.1 and 1.05 m (`:130-132`); a landing resets the phase to 0.35 (`:644`).
+    - `vgame014-footsteps.mjs` steps the sim at 60 Hz on flat ground (`DEFAULT_TUNING` and `createVisionTuning()`
+      give identical numbers). Over 60 s at full speed: walk 147 steps in 228 m (1.551 m per step, +0.07 %),
+      sprint 183 in 384 m (2.098 m, −0.08 %) and crouch 108 in 114 m (1.056 m, +0.53 %). From a standstill, the
+      count after every footstep is floor(distance / stride), give or take one step, in all three gaits. rc 0.
+    - `packages/sim/test/saltline/player.test.ts:200` ("falls a footstep per stride") checks walk (23–25 steps in
+      10 s) and sprint (29–31) only.
+    - In the browser, the bob and the footstep sounds run on `game/audio.js`'s own stride counter, with the same
+      three lengths (`:2391`, `:2776-2779`).
+- **V-DONE-004 unsupported devices (P1):** "Headless runs emulating an iPhone and an Android tablet show the message
+  and no game canvas." **Fails: phones and tablets get the whole game, with no message.**
+  - `game/common.js:88-94` (`UM()`) treats a phone or tablet user agent (`/Android|iPhone|iPad|Mobile/i`), or more
+    than one touch point on a screen under 900 px, as a reason to pick the low quality preset, and nothing more. No
+    UI string mentions a laptop, a desktop or keyboard and mouse. A touch stick and Fire, ADS, Reload and Swap
+    buttons appear on the first touch (`game/audio.js:2097-2110`, `:2162-2171`).
+  - `vdone004-devices.mjs` emulates each device over CDP (user agent and platform, a mobile viewport with that
+    screen size, touch points), clears storage and opens `index.html?noaudio=1` with no `?q=`. rc 1:
+    - iPhone 14 (iOS 17 Safari UA, 390×844 at 3×, 5 touch points): ready in 12.7 s, quality low, `#view` visible
+      (780×1688), 55 frames in 2 s, title screen, no message.
+    - Android tablet (Android 13 Chrome UA, 800×1280 at 2×, 10 touch points): ready in 10.3 s, low, `#view`
+      visible (1600×2560), 101 frames in 2 s, title screen, no message.
+    - iPad Pro 12.9 with the Mac UA that iPadOS sends (1024×1366 at 2×, 5 touch points; informational): high
+      quality and the same title screen.
+    - Desktop control (1440×900, no touch): high, title screen. No console errors in any run.
+  - Both shots show the title screen over the 3D campus, ending "Press [T] to Fast Travel · [M] Map · [Y] Fly":
+    `shots/2026-12-09-atharv-8782b502-vdone004-iphone.jpg` and `…-vdone004-android-tablet.jpg`.
+  - All three touch devices reported `(any-pointer: fine)` false and `(pointer: coarse)` true; the desktop control
+    reported the opposite. A check of `!matchMedia('(any-pointer: fine)').matches && navigator.maxTouchPoints > 0`
+    would also catch the iPad, which user-agent sniffing misses, and would let in a touchscreen laptop or an iPad
+    with a trackpad keyboard.
+  - V-UI-015 (P2) says on-screen sticks and buttons can move every player on touch devices. Read with V-DONE-004 and
+    the non-goal "No phone or tablet touch play" (`docs/final-vision.md:6411`), I take that to mean touchscreen
+    laptops, so I have not asked the owners.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
-  V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021 and V-UI-039 stay OPEN (see
-  above). V-GAME-020, V-GAME-008 and V-GAME-007 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008,
-  V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
+  V-GAME-014 and V-DONE-004 stay OPEN (see above). V-GAME-020, V-GAME-008 and V-GAME-007 stay VERIFIED (re-checks
+  above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
+  V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008 and V-GAME-007 probes and tests, ran the server, map, nav and
-HUD probes and tests (CPU only), and repeated the V-GAME-007 jump in headless Chrome.
+checks read code, re-ran the V-GAME-020, V-GAME-008 and V-GAME-007 probes and tests, and ran the server, map, nav,
+HUD and footstep probes and tests (CPU only). In headless Chrome I repeated the V-GAME-007 jump and loaded the game
+as four devices.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -483,3 +555,18 @@ HUD probes and tests (CPU only), and repeated the V-GAME-007 jump in headless Ch
 - **Planner, V-UI-045 (P0, T-0051).** T-0051's guardrail keeps it inside `ui/campus-maps.js`, so the title-screen
   and intro strings at `hud.js:605`, `:607`, `:620` and `:698` keep "Purdue" and "West Lafayette". Widen T-0051 or
   add a task for them. When I verify T-0051, I will run its audit over those strings too.
+- **Planner, V-GAME-025 (P1, no task; after V-GAME-023).** A room setting for friendly fire, off by default. When
+  it is on:
+  - keep teammates in the lag-comp rewind (`lagcomp.ts:173`) and in hitscan (`hitscan.ts:101`), where they then
+    block shots too;
+  - halve teammate damage in `matchDamage` (`match.ts:401`), so an M4A1 body hit deals 13;
+  - take one point off the killer for a team kill, instead of only withholding the credit (`match.ts:559-560`);
+  - add one server test for both halves. `room.test.ts:1439` is already the "off" half.
+  - Melee and explosives follow the same rule once they exist.
+- **Planner, V-GAME-014 (P1, no task).** A Reduce motion setting that scales the camera bob, the shake and the
+  weapon sway to 25 %, with a test of the largest camera offset over a sprint, off and on. Also add a crouch case to
+  `player.test.ts:200` (about 18 steps in 10 s at 1.9 m/s) so the footstep line is tested for all three gaits.
+- **Planner, V-DONE-004 (P1, no task).** A check at boot, before the campus loads, that shows the one-screen message
+  with a copy or share link and never makes the renderer or `#view`. The detection is suggested above. Add a
+  headless test like `vdone004-devices.mjs` for an iPhone, an Android tablet and a desktop control. If V-UI-015's
+  touch controls are meant for touchscreen laptops, the check must let those through; they report a fine pointer.

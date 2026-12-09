@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T21:23:19Z -->
+<!-- updated 2026-12-09T22:42:04Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T16:23:14-05:00
+Updated: 2026-12-09T17:41:55-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -641,6 +641,26 @@ Updated: 2026-12-09T16:23:14-05:00
     three different sets.
   - Planner gap item in the report (a server difficulty path, Free Roam rooms, how the soak seats its Bots and DanBot's
     `/metrics`, the path-search bursts, `maxTokensCrowd` for T-0058).
+- **12-09 17:41: OPEN rows V-UI-042 (text size and contrast) and V-UI-044 (input and menus), not scored; owner ask**
+  (report section, swarm `7eadebf9`; ask, swarm `ca174050`). dev idle; on battery, and all three lines are [cpu], but
+  none can pass yet: there is no audit, keyboard-only script or toggle-aim test, and no package depends on axe-core,
+  jsdom or Playwright. So this was a code reading and a style scan, without a browser. Verdict: both stay OPEN (P0, no
+  task; T-0050 lists the axe audit as out of scope).
+  - V-UI-042: new scan `vui042-static.mjs` (573 rules in `index.html`, `src/ui/idcard.css` and CSS strings in 99
+    scripts, plus 14 inline styles, sized at 1280×720 and 1920×1080) finds 105 of 167 declared font sizes under 14 px,
+    down to 8 px, on every screen the line names; canvas text (minimaps, campus map, name plates) is 9–15 px. No UI
+    scale on dev (T-0043's `hudScale`, in review, covers the HUD only). Contrast: none of the 35 same-rule pairs fails
+    over black, but the score limits (10 px at opacity .55) come to about 3.6:1 and the net overlay's footer to about
+    1.8:1 once opacity and parent backgrounds count. axe 4.14 has no rule for text size or a focus ring.
+  - V-UI-044: no hold or toggle setting (keyboard and mouse hold only, touch aim toggle only, pad sprint latched;
+    T-0031's modes are in review and unread on dev), no lean anywhere, arrows don't move focus in the menus (only the
+    pad fills `uiPressed`), the online error card and the fast-travel menu have no pad support, the fast-travel menu's
+    rows have no role and take no focus, and the 3D view (`tabindex="0"`, `outline: none`) is a Tab stop with no ring.
+    Elsewhere the code labels its controls and dialogs (a browser audit must confirm), and no timed input was found in
+    menus.
+  - Owner ask at 16:45 (`QUESTIONS.md`, 2026-12-09T21:45:11Z): lean is only in V-UI-044; V-GAME-039, V-GAME-040 and
+    V-UI-014 have none. Planner gap item in the report (an audit script with size and focus-ring passes, the small text,
+    a UI scale, hold or toggle on every device, arrow focus, the fast-travel menu and the error card).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -687,12 +707,12 @@ Updated: 2026-12-09T16:23:14-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
-     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -005, -008, -015, V-AUD-001, V-INT-009,
-     V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus four that other tasks name only as
-     reading or out of scope: V-INT-002 and -023 (blocked T-0015), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008, open)
-     and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD
-     (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`,
-     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
+     -033, -036, V-UI-021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, V-TER-001, -005, -008, -015, V-AUD-001,
+     V-INT-009, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus two that other tasks name
+     only as reading or out of scope: V-INT-002 and -023 (blocked T-0015). V-EXP-004 (T-0008, open) and V-EXP-015
+     (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it missed
+     T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`, `net:tabs`
+     or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -708,19 +728,21 @@ Updated: 2026-12-09T16:23:14-05:00
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
     07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z), §3.4–§3.12 tiers (12-09 11:38Z), V-MAP-022
-    p90 (12-09 12:39Z), V-INT-002 room-kit (12-09 13:07Z) and bot-difficulty (12-09 21:13Z) questions. Note any answer
-    in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss
-    option and the quality flag exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for
-    movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read
-    V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs`
-    and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count
-    their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn). If they answer the
-    tiers question, set `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they
-    answer the V-MAP-022 question, score the spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a
-    tree flag; add their tree rule if they choose it) and re-run both seeds. If they answer the V-INT-002 question, note
-    it in the report and judge V-INT-002's layouts by it (plan-driven, or as written) when that row is checked; no score
-    changes now. If they answer the bot-difficulty question, note it in the report and judge V-NPC-026's line 1 (and
-    V-NPC-014 and V-GAME-038 when they are checked) by their set; no score changes now.
+    p90 (12-09 12:39Z), V-INT-002 room-kit (12-09 13:07Z), bot-difficulty (12-09 21:13Z) and lean (12-09 21:45Z)
+    questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
+    (informational until the loss option and the quality flag exist) and resume the cold visit with `COLD=1`. If the
+    owners count the client paths for movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and
+    `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their
+    rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the
+    V-TER-015 question, count their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are
+    drawn). If they answer the tiers question, set `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match
+    and re-run it. If they answer the V-MAP-022 question, score the spot check with their statistic (`vmap022-lidar.mjs`
+    prints both p90s and a tree flag; add their tree rule if they choose it) and re-run both seeds. If they answer the
+    V-INT-002 question, note it in the report and judge V-INT-002's layouts by it (plan-driven, or as written) when that
+    row is checked; no score changes now. If they answer the bot-difficulty question, note it in the report and judge
+    V-NPC-026's line 1 (and V-NPC-014 and V-GAME-038 when they are checked) by their set; no score changes now. If they
+    answer the lean question, note it in the report and judge V-UI-044's first sentence by it (with lean, or aim, crouch
+    and sprint only) when the row is checked; no score changes now.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -821,6 +843,14 @@ Updated: 2026-12-09T16:23:14-05:00
     commands under Traps) and compare with `verifier-data/8782b502/vnpc026-*-t51*`. V-NPC-026 needs a difficulty field
     the codec keeps, carried to each Bot's `tune` (Normal by default), a Free Roam mode whose rooms are never filled,
     server tests for all three, and a soak on DanBot run by someone who may use it.
+32. When any of these change under `packages/saltline/`: `index.html`, `src/ui/`, `src/game/hud.js`, `audio.js`,
+    `loop.js` or the minimap scripts, `src/net/match-ui.js`, `status-ui.js` or `netdebug.js`, `src/modes/index.js` or
+    `src/campus/alt/travel-menu.js`; when T-0043, T-0031, T-0047, T-0048 or T-0050 merges; when an axe, keyboard-only or
+    toggle-aim test lands; or when the owners answer the lean question: re-run `vui042-static.mjs` (command under
+    Traps), compare with `verifier-data/8782b502/vui042-static-t52.txt`, and re-read both rows. V-UI-042 and V-UI-044
+    need a browser audit that runs axe over every screen and menu with a computed-size pass and a focus-ring check (axe
+    4.14 has neither), a UI scale of 75–150 %, the keyboard-only script and the toggle-aim unit test. An audit run needs
+    Chrome, so run it only on AC power.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1055,6 +1085,14 @@ Updated: 2026-12-09T16:23:14-05:00
   were the same in both tdm runs (seed 26026), and the average times differed by under 1 %. It exits 2 when a source
   shape it relies on is missing; otherwise rc 0, so read the tables. The what-if rows (2× and 3×) multiply this Mac's
   tick times and are not DanBot.
+- `vui042-static.mjs` (V-UI-042 and V-UI-044), from the workspace:
+  `node .agyfleet/verifier-tools/vui042-static.mjs .devbuild/packages/saltline > <out>.txt` (0.5 s; `--min 14` is the
+  default floor; rc 2 when the folder has no `index.html`, otherwise 0, so read the output). It reads the `<style>`
+  blocks in `index.html`, every `src/**.css` and the CSS in strings of `src/**.js` (tests and `src/campus/hotspots`
+  skipped), plus `style="..."` and `.style.cssText`, and sizes fonts at 1280×720 and 1920×1080 with a 16 px root. It
+  applies no media query (rules inside @media are marked), does not judge `cqw` sizes, and pairs a text colour only with
+  a background in the same rule, so opacity, inherited backgrounds and canvas text need reading by hand. BELOW means
+  under the threshold even over black; "below-if-white-behind" matters only for text drawn straight over the 3D view.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

@@ -945,15 +945,83 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   `showReloadNeeded` and `offerReload`, all tested). No task names the row, and V-NET-018, which it depends on, is
   VERIFIED.
 
+### OPEN row checked while dev is idle: V-TER-015 (solid trees): not scored
+
+- **Why this check.** At 05:27, 05:40 and 05:51 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no
+  report. The last check was a re-check (V-NET-019), so this one is an OPEN row: V-TER-015 (P0; no task names it; it
+  depends on V-TER-011, which is OPEN). Requirement: "Every tree trunk thicker than 10 cm is solid to players, bots,
+  vehicles and bullets, and foliage hides players without blocking bullets." Acceptance (`docs/final-vision.md:1801`):
+  [cpu] "A data check confirms every tree in `ctx/veg.bin` and the zone props with trunk diameter over 10 cm has a
+  collider in the collision bake."
+- **This machine.** On AC (80 %), High Power. The data check runs in Node; the audit below ran in headless Chrome
+  through `tools/hifi/ft-lock.sh`.
+- **The data check (new; `.agyfleet/verifier-tools/vter015-trees.mjs`, under 1 s, rc 1).** It loads the committed bake
+  the way the server does (`packages/server/src/world.ts` `loadCollisionWorld`, which checks the sha256: `c1ea2c885429`,
+  104,728 boxes and prisms over the physics bounds x −3350..800, z −2900..2450). It reads all 65,515 records of
+  `packages/saltline/public/campus/ctx/veg.bin` and the 5,488 props of `data/zones/hifi-campus.json`, and replays which
+  veg.bin trees `loadContextTrees` keeps (`packages/saltline/src/campus/vegetation.js:361-401`: inside `zone.ring`,
+  outside the Celery Bog block, more than 2.5 m from a zone tree, not blocked by colliders, hard areas or fields). It
+  does not replay the hotspot covers (`hotspotCovers`, `hifi/hotspots.js:1065`) or the plaza areas six modules add while
+  they build; both need the built modules. So its 58,207 candidates are a superset of what is drawn (left out: 1,798 in
+  the bog block, 4,158 near a drawn zone tree, 1,325 at a covered zone tree and 27 blocked). Trunk diameter is the drawn
+  trunk's, 2 × 1.1 × trunkR × s × sx, with the species and scales `buildWalkTrees` gives each tree
+  (`env/trees.js:590-595`). A tree has a collider when a box or prism that stops players and bullets (not `playerOnly`,
+  not `hitOnly`) holds its trunk axis 1.0 m above the bake's terrain.
+  - Over 10 cm: every candidate except 321 understory trees. The understory runs 0.08 to 0.41 m across, woods 0.29 to
+    1.33 m and street trees 0.23 to 1.10 m.
+  - **Play area** (`zone.bounds` and the two `PLAY_LOBES`, `packages/saltline/src/campus/hifi/index.js:51`): 23,359
+    candidates over 10 cm. 23,240 hold a `collision-fixes.json` trunk box and 5 another collider; **114 have none**
+    (woods 3, scrub 18, street 22, yard 21, understory 50), for example a 0.57 m street linden at (406.25, 392.75) and a
+    0.61 m woods locust at (−1689.25, −215.00). 23,019 of the 23,245 with a collider stop all four of the server's level
+    rays at 1.2 m (`World.raycast`).
+  - **Walled** (inside the physics bounds but behind the lobe walls, `hifi/index.js:143-147`): 6,641 over 10 cm, none
+    with a collider. Players can't reach them. The walls are `playerOnly` (`:254`), so a bullet fired over them meets
+    nothing at these trunks.
+  - **Outside the physics bounds:** 27,886 over 10 cm. The bake has no boxes there except 1,010 trunk boxes along its
+    edge, so 26,876 have none.
+  - **Zone props:** the 4,163 the game draws all hold their 0.7 m box (`packages/saltline/src/campus/index.js:78-84`).
+    The 1,325 under hotspot covers are not drawn (`hifi/index.js:216`), and 732 of them have no collider (644 in the
+    play area).
+  - Total: **34,363 trees over 10 cm with no collider at 1.0 m**, so the line fails as written.
+- **Are the play-area misses drawn? The game's own audit says no, for the 33 it covered.** I ran
+  `tools/hifi/ft-lock.sh node tools/collision-audit/audit.mjs --out /tmp/ftv-audit-t36 --squares <rectangle>`
+  (`--resume` after the first) over four rectangles: 31 squares of 64 m holding 33 of the 114. That run (05:42–05:44,
+  rc 0 each) audits the world as it ships, with the interiors built. Then the same squares with `--raw`, without
+  `collision-fixes.json` (05:44–05:47, rc 0). `tools/collision-audit/page.js` voxelises what the page draws (a mesh
+  named trunk or bark is solid, `page.js:89`) and floods where a body can stand. A new script,
+  `.agyfleet/verifier-tools/vter015-audit-check.py`, looks within each trunk's radius + 0.25 m for a wall cell (drawn
+  solid the flood walks up to) or a tall cut (a standing place inside drawn solid) whose mesh is in the trees' group
+  `campus_trees` (`vegetation.js:461`).
+  - Without the corrections, all 153 judged veg.bin trees whose collider is a `collision-fixes.json` trunk box show a
+    drawn trunk the flood walks into, down to 0.103 m across. So the check does see drawn trunks.
+  - In both runs the 33 misses show nothing drawn at their trunks, and neither do the 62 covered zone props with no
+    collider in those squares. With the corrections, no judged tree can be walked into.
+  - The other 81 misses were not audited one by one. Turn 34's whole-map run of the same build (the V-MAP-029 section
+    above) found one drawn trunk with no collider: `fixes.mjs` would add one tree trunk, and it adds one for any drawn
+    trunk cells that no collider blocks (`tools/collision-audit/fixes.mjs:403-416`).
+- **Not tested by the line:** the foliage half (hides players, doesn't block bullets). The line checks bake colliders
+  only, not bots or vehicles.
+- **Note.** `docs/alt/context.md:58-61` says `loadContextTrees` keeps the trees in the zone bounds and that the extra
+  trees are left out of collision (agreed with world). Today the bake carries 24,854 trunk boxes from
+  `collision-fixes.json` `trees.add` (the audit's trunk rule), and the code keeps the whole ring
+  (`vegetation.js:364-366`); its own comment at `:359` also says the zone bounds.
+- Logs: `.agyfleet/verifier-data/8782b502/vter015-trees-t36.txt`, `vter015-trees-list-t36.txt` (every play-area miss),
+  `vter015-audit-t36.txt`, `vter015-audit-raw-t36.txt` and the two run logs, and the tools `vter015-trees.mjs` and
+  `vter015-audit-check.py` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-TER-015 stays OPEN.** The line asks for every tree in `ctx/veg.bin` over 10 cm, and 34,363 have no
+  collider: 114 candidates in the play area (none of the 33 audited is drawn), 6,641 behind the lobe walls and 26,876
+  beyond the bake, plus 732 zone props under hotspot covers. No task names the row. What the line should count is the
+  owners' call; I have asked them in `QUESTIONS.md` (see the gap item below).
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
-  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001 and V-MAP-029 stay OPEN (see above). V-GAME-020, V-GAME-008,
-  V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018 and V-NET-019 stay VERIFIED (re-checks above). Still 10 VERIFIED:
-  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
-  V-NET-019.
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029 and V-TER-015 stay OPEN (see above). V-GAME-020,
+  V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018 and V-NET-019 stay VERIFIED (re-checks above). Still 10
+  VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
+  and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -961,13 +1029,14 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
 checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests and the
 V-NET-018 and V-NET-019 protocol tests (V-NET-019 also with `net:abuse`'s hello cases and a mutation check), and ran the
-server, map, terrain, nav, HUD, footstep and audio probes and tests and `net:bench` (CPU only). The two V-GAME-002 part
-B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
-V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
-`pnpm net:bake` twice, and ran `hotspot-holes.mjs` and the whole-map collision audit. The missing rescue damage on `/`
-is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures,
-`net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts or the hotspot holes: V-MAP-175,
-V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001 and V-MAP-029 have never been verified (the 12-01 `docs/hotspot-holes.md`
+server, map, terrain, tree, nav, HUD, footstep and audio probes and tests and `net:bench` (CPU only). The two V-GAME-002
+part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and
+the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
+`pnpm net:bake` twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31
+squares with and without the corrections. The missing rescue damage on `/` is not a regression: that code has not
+changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's
+misses, the harbour sounds, the audit's counts, the hotspot holes or the trees without a collider: V-MAP-175, V-MAP-173,
+V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029 and V-TER-015 have never been verified (the 12-01 `docs/hotspot-holes.md`
 predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
 "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
 allows it by design (T-0018), and the world id is the Chrome bake's.
@@ -1159,3 +1228,15 @@ allows it by design (T-0018), and the world id is the Chrome bake's.
   client takes. The 4002 handshake test (`connection.test.ts:291-296`) could also check the reason 'protocol mismatch'
   and that the lobby joined nothing, as the 4000 cases above it do (`lobby.joins`, `:288`); today only `abuse.mjs`
   checks the reason.
+- **Owners, V-TER-015 line 1 (P0, no task; asked in `QUESTIONS.md`).** The line counts every tree in `ctx/veg.bin`, but
+  the game draws only part of it and the bake covers only the physics bounds. As written, 34,363 trees over 10 cm fail:
+  26,876 beyond the bake, 6,641 behind the lobe walls, 732 zone props under hotspot covers (not drawn) and 114 play-area
+  candidates (none of the 33 the audit covered is drawn).
+  - Should the check count (a) the trees the game draws inside the physics bounds (after the hotspot covers, the module
+    plazas and the Celery Bog block), (b) every drawn tree a bullet can reach, or (c) every tree, as written? The lobe
+    walls are `playerOnly`, so bullets cross them and meet none of the 6,641 trunks behind them.
+  - Planner: a data check that can pass needs the list of drawn trees, and the covers and plazas are only known in the
+    page. The audit's square files know what is drawn; `.agyfleet/verifier-tools/vter015-audit-check.py` matches them to
+    the trees, and a whole-map run would settle the other 81 misses.
+  - The foliage half (hides players, lets bullets through) has no acceptance line.
+  - `docs/alt/context.md:58-61` is out of date: it says the extra trees have no collision and stop at the zone bounds.

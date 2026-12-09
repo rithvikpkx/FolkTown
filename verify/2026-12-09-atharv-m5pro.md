@@ -758,12 +758,137 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: V-NET-018 stays VERIFIED.** Both parts of the line pass, T-0018 is done, and the row depends on no other
   requirement.
 
+### OPEN rows checked while dev is idle: V-AUD-001 (harbour sounds) and V-MAP-029 (solid buildings): not scored
+
+- **Why these rows.** At 04:23 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was a re-check, so this one is OPEN rows. Of the OPEN rows `open-filter.mjs` lists, 18 are P0 and have no task
+  in `.swarm/tasks/`. V-AUD-001 and V-MAP-029 are two of them, and no report has looked at either yet. T-0041 (in
+  review) names V-AUD-001 only to leave its sample banks out ("queue separately", line 65 of the task file), and no task
+  mentions the collision audit or `hotspot-holes.mjs`.
+- **V-AUD-001 (P0, no dependencies).** Acceptance: [cpu] "A data test of the audio manifest confirms every listed
+  category has sample files, and that no asset or code path named `sea`, `foghorn`, `gull`, `halyard` or `container`
+  exists in the shipped build." Method: a new scan, `.agyfleet/verifier-tools/vaud001-scan.py .devbuild` (rc 1), over
+  the tracked files, the sound table and the shipped `dist` (764 files, built from `8782b502`), and reading the code
+  that plays the sounds.
+  - **Half 1 fails: no manifest, no samples, no test.** git tracks no audio file (ogg, mp3, wav, flac, m4a, opus, aac,
+    webm, caf, aif or aiff), `dist` holds none, and there is no audio manifest and no audio or sound test.
+    `public/audio`, `public/sounds`, `public/sfx` and `src/audio` don't exist. Every sound is synthesised: the table
+    `Ir` (`packages/saltline/src/game/audio.js:42-108`) has 65 entries, 64 `gen:` functions imported from `./fx.js`
+    (`audio.js:2`) plus the procedural music stems (`...q6`, `fx.js:6056-6070`), and `audio.js` never fetches or decodes
+    a file.
+  - **Half 2 fails: the harbour sounds still play on campus.** The table has `foghorn` (`audio.js:92`), `gull_cry`
+    (`:93`), `halyard` (`:94`), `container_bang` (`:95`) and `sea` (`:104`). `boot.js:171` builds this audio (`cE`,
+    `audio.js:744`) on every level; only `?noaudio=1`, `?walk`, the bench and `?bake=1` turn it off (`boot.js:62-65`).
+    The harbour's level, backdrop and ground, by contrast, are built only for `?level=harbour` (`:158-162`). The sea
+    loop starts at `audio.js:1142`, and every frame sets its gain from the ambience level and moves it along x 33
+    (`:1642-1643`). In play, intro, title and complete, unless paused, every frame also runs `$t` (`:1644`, body
+    `:1147-1188`). It plays a foghorn every 40–70 s (320 m east of the listener, ref 400 m), a gull cry every 9–25 s
+    (35–85 m from the listener), a halyard every 6–17 s (at x 29–37, z −8..24) and a container bang every 28–62 s (150 m
+    from the listener). So the foghorn, the gulls and the bangs follow the player all over campus.
+  - In `dist` no file name has any of the five as a whole word (3 names contain one: `dsai-seal.jpg`, `season-*.js` and
+    `dp-research-*.js`). As words or parts of identifiers in the shipped code: `sea` 41 times in 6 files, `foghorn` 4,
+    `gull` 82, `halyard` 3 and `container` 32 (31 in `assets/index-C6Vb5KML.js`, 1 in the CSS). The main chunk holds the
+    ids "sea", "foghorn", "gull_cry", "halyard" and "container_bang", and also "gull_fire", "gull_die" and "gull_rotor"
+    (the Gull drone's sounds, `audio.js:81`, `:84`, `:98`), which a check on the word `gull` catches too. `seaY` and
+    `quayX` (`common.js:10`) still drive the old mover's fell-in-the-sea rescue (`audio.js:2647-2652`).
+  - A check of the whole build for these words as written can never pass: `container` is also a DOM and three.js word,
+    and `sea` is part of `seaY`. The planner's test needs a stated scope (audio files, sound ids and the code that
+    schedules them); see the gap item below.
+- **Verdict: V-AUD-001 stays OPEN.**
+- **V-MAP-029 (P0, depends on V-MAP-021).** Acceptance: [cpu] "`node tools/net/collision-bake.mjs --check` and
+  `tools/collision-audit/audit.mjs` report zero building collision mismatches, including at `krach`, `windsor`, `tss`,
+  `cordova` and `aquatic`." [cpu] "`node tools/hotspot-holes.mjs` reports zero holes over 0.3 m in any hero mesh."
+  - **Line 1, the bake check, passes but can't see a mismatch.** `collision-bake.mjs --check` (turn 30's log
+    `vmap175-bakecheck-t30.txt`: current, sha256 `c1ea2c88…`, 22,500/22,500 probes exact, no box dropped;
+    `pnpm net:bake` printed "unchanged" twice at 04:07) compares the committed bake with the game's own colliders. It
+    never looks at what is drawn, so it can't report a building whose collision differs from its walls.
+  - **Line 1, the audit, fails.** `tools/hifi/ft-lock.sh node tools/collision-audit/audit.mjs --out /tmp/ftv-audit-t34`
+    ran 04:28:03–04:56:33 (1,710 s, rc 0) with its defaults: the corrections on and the walk-in interiors built at load
+    (the default since `58342aa3`, 12-05), so it audits the game as it ships. It built 91 interiors and found 104,736
+    colliders (module solids 61,136, collision-fixes boxes 35,579, footprint buildings 3,843, trees 4,163, map edge 7,
+    unlabelled 8; the 12-03 section counted 49,754, `docs/build-status.md:543`) over all 5,610 squares of 64 m. 80
+    colliders gave way square by square and 315 more at the end of the first pass; the 210 squares near them ran again
+    (5,820 runs) and found no more. The tool prints only whole-map totals and exits 0 whatever it finds. For
+    per-building numbers I split its square files with two new scripts,
+    `.agyfleet/verifier-tools/vmap029-audit-attrib.py` (by module and collider) and `vmap029-audit-classes.py` (by drawn
+    mesh), and ran `fixes.mjs --list` on the run without `--out` (it then writes nothing) to see what corrections it
+    would make today.
+    - The whole map. 21,992 standing places lie inside drawn solid a metre or more high (12-04: 32,392 on the corrected
+      world, `docs/build-status.md:516`; the 12-03 table: 32,396, `:537`; both ran before the audit built interiors):
+      module geometry 10,349 (ac-houses-east 1,685, ac-houses-north 1,179, hifi_street 451, ross-ade 392,
+      dn-cover-downtown 343), context buildings (`hifi_massing`) 6,315, and plants and trees 5,328 (Celery Bog 3,681,
+      3,189 of them its bulrushes; Horticulture Park 731). 1,104,755 are cut by something lower or by a floor drawn over
+      the ground (Celery Bog 323,828, cordova 232,291, ross-ade 105,315).
+    - A collider stops the player with nothing drawn within 0.75 m at 61,538 places, 52,323 of them at the edge of the
+      map. The other 9,215 (12-04: 4,891; the 12-03 table: 4,840, `:538`) are at collision-fixes boxes 4,783 (3,854 with
+      nothing within 2 m), module colliders 4,340 and the 8 unlabelled colliders 92. The module colliders: mackey 2,712
+      (the space under its seating; also 2,712 on 12-03, 4,840 less 2,128, `:538-539`; gap 118), aquatic 311, hicks 219,
+      wang 162, honors 142 and union 119 (gap 118), loeb-fountain 101, bhee 91. The fix boxes by the module box they
+      stand in: cov-far-sw 2,153 (mostly long thin prisms 3 to 4 m high, such as x −1322..−1258 at z ≈ −2084, y 28–32;
+      the module was added on 12-04, `2bc849c8`, and has no entry in `collision-fixes.json`), hicks 660 (mostly slabs at
+      y −1.5..−1.2), ross-ade 578, hovde 182. The game's loader can only notice a stale drop or raise, which carries the
+      collider's old box (`collision-fixes.js:17-18`); an added box has nothing to compare. 395 colliders still give
+      way, over 15,680 cells.
+    - The five modules, counting cuts by the module's own meshes and invisible places at its own colliders. `krach` (91
+      colliders): 86 standing places inside its drawn solid (props 61, `krach-near` 25) and 1,526 under lower geometry
+      (1,266 in one white `krach-near` mesh); 12 invisible places, all at `m:krach:s41` (1.5 × 2.6 m, y −0.76 to 1.84),
+      each with something drawn within 2 m; `fixes.mjs` would add 4 wall shapes.
+    - `windsor` (194): 120 inside its drawn solid (`windsor-near` 118, the interior's glass 2) and 619 under lower
+      geometry (171 in the interior's seats); no invisible place; `fixes.mjs` would add 4 wall shapes.
+    - `tss` (858): 134 inside its drawn solid (`tss-near` 93 and props 39 of them) and 1,466 under lower geometry (938
+      in one white `tss-near` mesh); no invisible place, and `fixes.mjs` would change nothing.
+    - `cordova` (183): 189 inside its drawn solid (`cordova-near` and props) and 232,291 under lower geometry or a floor
+      drawn over the ground (168,533 in one white `cordova-near` mesh, 32,254 in a pale grey one), about 14,500 m² at
+      0.0625 m² a cell; gap 114 says Cordova draws its streets and paving as flat slabs above sloping ground. No
+      invisible place at its own colliders (the 311 in its box are aquatic's); `fixes.mjs` would add 12 wall shapes.
+    - `aquatic` (222): 10 inside its drawn solid and 44 under lower geometry; 311 invisible places (301 with nothing
+      within 2 m), all at three colliders, `m:aquatic:s17` 155, `s18` 134 and `s19` 22, a band at x −768..−751.5,
+      z −131..−43.8, y −2.6..5.7. They are also 15,338 of the map's 15,680 give-way cells, and `fixes.mjs` would raise
+      all three to 5.41 m. `review.json:6` keeps `m:aquatic:s4` as it is (gap 115); s4 is now a block at x −781..−768,
+      z −137.5..−131.5, y 7.0–12.4.
+    - `fixes.mjs` on the whole run would drop 2 colliders (`m:hicks:b14`, a 35 × 31 m slab at y −1.5..−1.2, and
+      `m:ross-ade:s825`), raise 3 (aquatic's s17–s19) and add 6 shapes for what stays of them. Of the 22,129 drawn wall
+      cells no collider blocks, it fills 776 with 73 wall shapes and a tree trunk (ross-ade 17, cordova 12, hanley 9,
+      dsai 7, shreve 5, krach 4, windsor 4, mccutcheon 3, matthews 3, hillenbrand, pfendler and wiley 2 each, phys and
+      walc 1 each, 1 outside any module) and leaves the other 21,353 open as thin posts (gap 113).
+  - So line 1 fails at all five: the player can stand inside each one's drawn solid (10 to 189 places), `fixes.mjs`
+    would still add wall shapes at krach, windsor and cordova, aquatic and krach have invisible blockers, and cordova
+    has its floating slabs. Known gaps 113, 114, 115, 117 and 118 (`docs/known-gaps.md:71-76`) leave most of this open
+    on purpose, but the line asks for zero, and the audit can't report zero for a building: it has no per-building
+    output and exits 0 whatever it finds.
+  - **Line 2 fails.** `tools/hifi/ft-lock.sh node tools/hotspot-holes.mjs` (04:26, 12 s, rc 1: "Exit 1 when holes
+    remain") checks union and elliott in three ways. A: rays from probe points inside each volume that reach 400 m
+    without hitting the shell. B: lines from a ring of points outside that reach a probe unblocked. C: roof tiles seen
+    from below.
+    - union (82,354 triangles, 1,135 probes): A 866/227,000 (main low 332, bay 8 256, main piece 3 167, main piece 0 82,
+      bay 7 12, 3 more volumes 17), B 310/50,655, C 6/35,712. The rays from the main block cross the edge of its
+      footprint mostly at z ≈ 297, 2–8 m up.
+    - elliott (47,644 triangles, 1,488 probes): A 7,780/297,600 (fly tower 5,902, drum 1,621, annex 223, hall 34), B
+      318/50,055, C 0/26,880. The fly tower's rays cross the edge of the footprint mostly 26–34 m up near x −72, z −34,
+      and some of its near-vertical rays meet nothing at all within 400 m.
+    - The tool logs where a ray leaves the footprint polygon (`exitAt`, `hotspot-holes.mjs:92`; Elliott's is its first
+      occupied outline, `:124`), not where it passes the shell, so for volumes outside that polygon (the union bays, the
+      drum) the logged exit is the probe itself.
+  - The committed `docs/hotspot-holes.md` (`f7198c0e`, 12-01) says 0/0/0 at 55,836 and 27,771 triangles. Since then PMU
+    and Elliott have gained walk-in interiors with entrances (`95d79ad0`, `4ddd61d6`; `859853c7`, `8942040e`,
+    `fa0104a3`, `8b1d2686`, `fd7fe037`), while the probe volumes (`hotspot-holes.mjs:15-36`) are still 12-01's. So some
+    of these rays may leave through a doorway. The ray test also skips instanced meshes, the far LOD and props (`:40`),
+    so instanced glazing doesn't count as wall. I did not sort the escapes into these causes.
+  - Even at zero the tool would not prove the line: it covers 2 of the 159 hero buildings §3.4–§3.12 name (all 159 have
+    a module, as the V-MAP-021 write-up found), and it counts rays, not hole sizes, so nothing measures 0.3 m.
+  - V-MAP-021 (OPEN, written up on 12-09) does not block a score, but the hero list for line 2 comes from it.
+- **Verdict: V-MAP-029 stays OPEN.**
+- Logs in `.agyfleet/verifier-data/8782b502/` (branch `agy/ft-verifier-atharv`): `vaud001-scan-t34.txt`,
+  `vmap029-hotspot-holes-t34.txt`, `vmap029-collision-audit-t34.txt`, `vmap029-audit-attrib-t34.txt` and
+  `vmap029-audit-classes-t34.txt` (from `.agyfleet/verifier-tools/vmap029-audit-attrib.py` and
+  `vmap029-audit-classes.py`), and `vmap029-fixes-dryrun-t34.txt`.
+
 ### Requirements
 
-- No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
-  V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
-  V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
-  V-GAME-014, V-DONE-004, V-MAP-175, V-MAP-173 and V-TER-001 stay OPEN (see above). V-GAME-020, V-GAME-008,
+- No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
+  V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
+  V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001 and V-MAP-029 stay OPEN (see above). V-GAME-020, V-GAME-008,
   V-GAME-007, V-GAME-016, V-GAME-002 and V-NET-018 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008,
   V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
@@ -772,15 +897,16 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
 checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests and the
-V-NET-018 protocol tests, and ran the server, map, terrain, nav, HUD and footstep probes and tests and `net:bench` (CPU
-only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I
-repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran
-the collision bake check and ran `pnpm net:bake` twice. The missing rescue damage on `/` is not a regression: that code
-has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory or the
-terrain's misses: V-MAP-175, V-MAP-173, V-PERF-035 and V-TER-001 have never been verified. The committed bake is still
-current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's
-2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the
-Chrome bake's.
+V-NET-018 protocol tests, and ran the server, map, terrain, nav, HUD, footstep and audio probes and tests and
+`net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In
+headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every
+file it loads, ran the collision bake check, ran `pnpm net:bake` twice, and ran `hotspot-holes.mjs` and the whole-map
+collision audit. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
+verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the
+audit's counts or the hotspot holes: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001 and V-MAP-029 have never
+been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current
+(22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m
+gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -936,3 +1062,30 @@ Chrome bake's.
   result and the pure-Node gap as a Linux one. On this Mac, Node v24.22.3 also takes the cross-libm path against the
   Chrome bake: 1,724 roof boxes up to 2.27e-13 m apart, and 80 of 22,500 probes inexact (at most 1.02e-11 m). So its
   grazing-edge rule can fire on a Mac as well. `--check` exits 0 here today on `8782b502`.
+- **Planner, V-AUD-001 (P0, no task).**
+  - Take the harbour ambience out of the campus game, or build it only for `?level=harbour`: the table entries
+    (`audio.js:92-95`, `:104`), the sea loop (`:1142`, `:1642-1643`) and `$t` (`:1147-1188`, called at `:1644`). Keep
+    `audio.js`'s export layout, which T-0041 says `golden-traces.mjs` and `determinism.test.ts` depend on. The Gull
+    drone's `gull_fire`, `gull_die` and `gull_rotor` match the word `gull` too: rename them or have the owners exempt
+    them.
+  - Recorded samples for each category the requirement lists (weapons, footsteps, ambience, vehicles, bells, weather,
+    destruction) in `packages/saltline/public/audio/`, with a manifest, and a data test that reads it. The test needs a
+    stated scope for the five names (audio files, sound ids and the code that schedules them): as written, `container`
+    (DOM, three.js) and `seaY` make a whole-build scan fail forever.
+- **Planner, V-MAP-029 (P0, no task).**
+  - A per-building audit report with a failing exit: for each module, the standing places inside its own drawn solid,
+    the invisible places at its own colliders, and what `fixes.mjs` would drop, raise or add (the two scripts in
+    `.agyfleet/verifier-tools/` get these from the square files), plus a test that names krach, windsor, tss, cordova
+    and aquatic. The owners need to say what counts: thin posts (gap 113), plants (5,328 of the 21,992 places inside
+    drawn solid, most of them Celery Bog's bulrushes) and lower geometry.
+  - Fix the five: aquatic's `s17`–`s19` (311 invisible places) together with the walls gap 115 asks for, krach's `s41`,
+    the wall shapes `fixes.mjs` would add at cordova (12), krach (4) and windsor (4), and gap 114's floating streets at
+    cordova (232,291 places under lower geometry). Then audit, re-bake and re-record the golden traces as
+    `docs/build-status.md:545` says.
+  - Elsewhere on the map: 4,783 invisible places at collision-fixes boxes with nothing drawn within 0.75 m (cov-far-sw
+    2,153, hicks 660, ross-ade 578), and Hicks's and Wang's own colliders (219 and 162). Run the audit and `fixes.mjs`
+    again for the modules that changed after their corrections were made (gap 117); the loader's stale check sees only
+    drops and raises.
+  - `hotspot-holes.mjs`: probe volumes for the shells as they are now, with the doorways declared, every hero mesh (2 of
+    159 today), instanced glazing counted as wall, and a hole size so it can test 0.3 m. Then re-write
+    `docs/hotspot-holes.md` (`--write`).

@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**8 / 880 VERIFIED** · 18 merged · 123 in progress · 0 regressed · 731 open
+**9 / 880 VERIFIED** · 17 merged · 123 in progress · 0 regressed · 731 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -486,7 +486,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-015 | P0 | Tick and snapshot rates | IN_PROGRESS | T-0020 | 2026-12-07 |  |
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
 | V-NET-017 | P0 | Determinism and golden traces | MERGED | T-0017 | 2026-12-07 |  |
-| V-NET-018 | P0 | World identity and collision bake | MERGED | T-0018 | 2026-12-07 |  |
+| V-NET-018 | P0 | World identity and collision bake | VERIFIED | T-0018 | 2026-12-09 | pnpm net:bake run twice at dev 8782b502 (atharv-m5pro, 12-08 19:32 and 21:00): in each run both headless Chrome sessions export identical bytes, 22,500/22,500 probes are exact against the bake port, and the run ends 'unchanged' at sha256 c1ea2c88...9769a, the committed world id (collision.json; Ojas's bake). Protocol tests (vitest, 98/98 in server http/connection and shared protocol): 'closes a hello for another world with 4003' on a real socket and 'closes with 4003 for another world' at the connection level both pass. T-0018 done; depends on none. Notes: no destructible-piece ids in the bake yet (destruction not built); the card text is 'The map has been updated'. See verify/2026-12-08-atharv-m5pro.md |
 | V-NET-019 | P0 | Protocol versioning | OPEN |  | 2026-12-07 |  |
 | V-NET-020 | P0 | Server tick budget | OPEN |  | 2026-12-07 |  |
 | V-NET-021 | P0 | Input queue and clock dilation | OPEN |  | 2026-12-07 |  |

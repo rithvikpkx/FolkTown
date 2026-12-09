@@ -627,13 +627,70 @@ only.
 - **Evidence** is on branch `agy/ft-verifier-atharv`, under `.agyfleet/verifier-data/8782b502/`:
   `vnet019-vitest-verbose.txt`, `vnet019-abuse-hello.txt` and `vnet052-054-abuse-all.txt`.
 
+### OPEN rows checked while dev is idle: V-NET-021 and V-NET-011 (CPU only): not scored
+
+- **Why this check.** At 22:03 dev was still `8782b502`, `tasks/merged/` was empty, `perf/` had no report and no
+  question had an answer. The V-NET-019 section left V-NET-021 unchecked. V-NET-011 also has only a `[cpu]` line.
+  Neither row has a task. T-0020 (in review) names V-NET-021 in its text, but none of its acceptance lines covers it.
+- **This machine.** On battery (59 %), High Power. Everything here runs in Node.
+- **vitest: 187 of 187 passed** (7.2 s) in `packages/netcode/test/clock.test.ts`,
+  `packages/sim/test/saltline/match.test.ts`, `packages/server/test/rooms.test.ts` and
+  `packages/server/test/room.test.ts`.
+- **V-NET-021 acceptance:** "[cpu] A netcode unit test with 80 ms jitter keeps queue depth between 2 and 6 for 95% of
+  ticks. A 300 ms command gap produces 12 repeated ticks followed by zero movement."
+- **The queue as built.** The server keeps up to 32 commands per seat (`COMMAND_QUEUE_LENGTH`, `room.ts:123`). The
+  client's `ServerClock` aims at clamp(2 + jitterGain·J/tick + starveBoost, 2, 6), keeping its dilation within ±3 %.
+  `jitterGain` is 0 by default, so only starved snapshots raise the target: 0.5 each, up to 3, decaying 0.25 a second
+  (`packages/netcode/src/clock.ts:42-50` and `:76-85`). The queue tests in `clock.test.ts` (from line 752) use ±10 ms
+  of jitter, a 60 ms route change and a 400 ms stall. None uses 80 ms of jitter or counts the ticks with depth 2–6.
+- **Probe** (`.agyfleet/verifier-tools/vnet021-queue-probe.mjs`). It copies the `clock.test.ts` harness to a
+  temporary test. In that harness a server applies one command per tick and a client produces commands as NetClient
+  does. Each setting runs 5 seeds of 120 s, and the probe counts the depth reports from 10 s on. The share of
+  reports with depth 2–6:
+
+  | One-way link | Defaults | jitterGain 1 | Fixed target 4 |
+  | --- | --- | --- | --- |
+  | 40 ± 80 ms | 74.9–77.4 % | 83.4–85.0 % | 84.4–85.8 % |
+  | 40 ± 40 ms | 63.2–64.0 % | 95.4–96.6 % | 98.1–98.5 % |
+  | 40 ± 10 ms | 94.8–96.4 % | 100 % | 100 % |
+
+  The client steers the mean depth to its target. With the defaults that target is 2, the bottom of the window, so
+  under jitter the depth is below 2 in 20–37 % of reports. At ±80 ms none of the six settings I tried reaches 95 %.
+  With the defaults at ±80 ms the server starved on 265 ticks in 550 s (0.8 %).
+- **The 300 ms gap.** The server doesn't repeat the last command. A seat with no queued command is held still for up
+  to `STARVE_HOLD_TICKS` = 12 ticks. After that it steps empty commands, so a mid-air player falls (`room.ts:129-136`
+  and `:740-750`). Two tests check this design: "a mid-air player who stops sending hangs 12 ticks at most, then
+  falls" (`room.test.ts:1556`) and "late commands replay exactly after a 12-tick gap, not one more" (`:1585`). The
+  code gives its reason: held, the late commands replay exactly as the client predicted them, so a short gap needs no
+  correction.
+- **Verdict: not scored (stays OPEN).** Neither half of the line has its test, and the server holds where the line
+  says repeat. I asked the owners which they want, and whether "80 ms jitter" means ±80 ms or 80 ms peak to peak
+  (`QUESTIONS.md`).
+- **V-NET-011 acceptance:** "[cpu] A fast-clock server test runs 3 consecutive matches in one room and checks the
+  phase order and durations to ±1 tick, then checks the room closes 60 s after the last human leaves."
+- **What exists.** The default rules have a 15 s warm-up, a 600 s time limit and a 10 s scoreboard (`createMatchRules`,
+  `packages/sim/src/saltline/match.ts:93-108`). Separate tests cover parts of the line:
+  - "closes a room 60 s after the last person leaves, unless someone joins" (`rooms.test.ts:590`). The room is still
+    there 59,999 ms after the last person leaves, and is closed and disposed 1 ms later.
+  - In the sim's `match.test.ts`: "goes live after 900 ticks" (`:538`), and "on the scoreboard: …" (`:615`), which
+    covers one scoreboard → warm-up turn with shortened rules (1 s, 1 s, 5 s). "Rotates through the usable arenas,
+    one match each" (`:647`) runs 4 matches with 1 s phases. It checks the arena and match index, not each phase's
+    length.
+  - On the server, "two players finish a scored match, then the next one starts" (`room.test.ts:1381`) and the e2e
+    bot test (`e2e.test.ts:229`) each play one match into the next. Both use shortened rules: no warm-up, a 0.5 s or
+    3 s scoreboard, and a win on eliminations. Neither runs 3 matches or times each phase to ±1 tick.
+- **Verdict: not scored (stays OPEN).** The line asks for one fast-clock server test that covers 3 matches and then
+  the close.
+- **Evidence** is on branch `agy/ft-verifier-atharv`, under `.agyfleet/verifier-data/8782b502/`:
+  `vnet021-011-vitest-verbose.txt` and `vnet021-queue-probe.txt`.
+
 ### Requirements
 
 - **V-NET-018 → VERIFIED** and **V-NET-019 (OPEN) → VERIFIED** (see above). That makes 10 VERIFIED requirements:
   V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
   V-NET-019.
-- **Checked, not scored (OPEN):** V-NET-052, V-NET-054 and V-NET-065. Each has a gap in its line (see the V-NET-019
-  section).
+- **Checked, not scored (OPEN):** V-NET-052, V-NET-054 and V-NET-065 (see the V-NET-019 section), and V-NET-021
+  and V-NET-011 (see their section). Each has a gap in its line.
 - **V-NET-017 stays MERGED.** I re-scored it MERGED with a note: the Node half passes, but nothing runs the traces in
   a headless browser build.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
@@ -672,8 +729,8 @@ committed world id, and the hawkins entrance looks as it did at `2fc31d23`.
   can't pass. The three traces also cover movement only. See the V-NET-017 section.
 - **Planner, V-NET-018 (info):** the bake has no destructible-piece ids yet. The V-DES tasks should add them, which
   will change the world id. See the V-NET-018 section.
-- **Planner, V-NET-019:** VERIFIED from the existing tests, so it needs no task. V-NET-021 and V-NET-023, which your
-  handoff lists with it, are not checked yet.
+- **Planner, V-NET-019:** VERIFIED from the existing tests, so it needs no task. Your handoff lists V-NET-021 and
+  V-NET-023 with it. V-NET-021 is checked (see below). V-NET-023 is not checked yet.
 - **Planner, V-NET-052 (P0, small):** make `net:abuse`'s frame flood at least 10× `FRAMES_PER_SECOND` (12 or more
   frames per 10 ms), and keep the 4007 check. Optional: a byte bucket per socket, as the requirement says.
 - **Planner, V-NET-054 (P0):** add a server fuzz run, in `abuse.mjs` or a server test: 100,000 random frames
@@ -681,3 +738,12 @@ committed world id, and the hawkins entrance looks as it did at `2fc31d23`.
 - **Planner, V-NET-065 (P0):** `/metrics` without a token must answer 401, not 404 (`server.ts`; `http.test.ts:224`
   and the abuse `http` case expect 404). The snapshot needs an NPC count (0 until NPCs exist) and anomaly flags
   (V-NET-053), and the test must check every listed metric.
+- **Owners, V-NET-021:** during a short gap, should the server hold the player or repeat the last command? And does
+  "80 ms jitter" mean ±80 ms or 80 ms peak to peak? See the V-NET-021 section; asked in `QUESTIONS.md`.
+- **Planner, V-NET-021 (P0):** wait for the owners' answer before changing the server's hold. Either way the row
+  needs the unit test its line names. With the defaults, that test fails at ±40 ms of jitter or more (see the table).
+  To pass, the client's target would have to rise with jitter (jitterGain 1 passes at ±40 ms) or sit higher.
+- **Planner, V-NET-011 (P0, small):** add one server test (`room.test.ts` or `rooms.test.ts`) at the default rules.
+  Step one room fast through 3 matches and check the order warm-up → live → scoreboard → warm-up. Check each phase
+  change to ±1 tick: 900 ticks of warm-up, 36,000 ticks of a match that times out (600 s, FFA or TDM per §8) and 600
+  ticks of scoreboard. Then check that the room closes 60 s after the last person leaves.

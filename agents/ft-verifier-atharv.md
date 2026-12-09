@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T15:28:39Z -->
+<!-- updated 2026-12-09T16:33:08Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T10:28:34-05:00
+Updated: 2026-12-09T11:33:02-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -520,6 +520,24 @@ Updated: 2026-12-09T10:28:34-05:00
     `forged-state` and `invalid-commands`, making 32 cases; no case keeps an honest bystander seated through a flood;
     the HTTP refusals 403, 400 and 429 are not in `docs/multiplayer.md`. Owner question in `QUESTIONS.md` (15:28:06Z);
     planner gap item in the report.
+- **12-09 11:33: OPEN row V-NPC-075 (soak with no failures), not scored** (report section, swarm `d60376ec`). dev idle;
+  on battery, so CPU only. Verdict: stays OPEN (P0, no task; depends on V-NPC-007 and V-NPC-024, IN_PROGRESS under
+  T-0039 and T-0058).
+  - [cpu] line as written (`pnpm verify:cpu` or a nightly job runs both soaks and checks every condition): nothing does.
+    `verify:cpu` is vitest, the saltline build and `tools/cpu-check.mjs` (terrain, hotspots, physics;
+    `package.json:24`), and the repo has no `.github`. Neither mode exists: the server has FFA and TDM with at most 16
+    players (`match.ts:24`, `protocol.ts:166`). T-0039's `npc.ts` is a model of its own with no collision or nav; T-0058
+    plans "lightweight per-bot goal stepping".
+  - New probe `vnpc075-soak.mjs` on dev's own 16-bot server rooms (60 simulated minutes, FFA and TDM, seed 75075 twice
+    and 75076 once, 5 to 12 s a run): the same hash at all 360 checkpoints and at the end for both pairs, no NaN, no
+    exception, no `botErrors` and no log warnings. FAIL: bots stuck against a goal for over 10 s in every run (33, 29,
+    153 and 151 spells; up to 520.9 s), and feet on blocked cells for 0.71 to 2.16 % of in-play samples (up to 3.53 m
+    from an open cell).
+  - Why (`vnpc075-spots.mjs` maps the places): colliders the grid doesn't hold (a `fix` post at Krach, walls at Honors,
+    the Union, the Statue and the Belltower) cross open cells on the bots' paths. `unstick` (`bots.ts:1389-1413`) fires
+    again and again (its counter up to 789) and jumps 1 m, which clears none of them, and the re-plan on the same grid
+    sends the bot the same way; an INVESTIGATE bot keeps its goal. T-0045's soak resets on 3-D movement of 0.5 m, so a
+    jumping bot never counts. Planner gap item in the report; no owner question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -566,8 +584,8 @@ Updated: 2026-12-09T10:28:34-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
-     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with
-     no task and no write-up yet: V-NPC-075 and V-DONE-010, plus five that other tasks name only as reading or out of
+     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -015, V-AUD-001, V-INT-009, V-NPC-075.
+     P0 rows with no task and no write-up yet: V-DONE-010, plus five that other tasks name only as reading or out of
      scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
      open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the
      SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
@@ -664,6 +682,12 @@ Updated: 2026-12-09T10:28:34-05:00
     `docs/multiplayer.md:664` changes, also re-run the `joins` pair
     (`--env MAX_JOINS_PER_IP=20 -- --metrics-token abuse --only joins`, with and without `--joins-per-ip 20`). V-OPS-016
     needs a live run by an owner (or a reworded line) with every case passing.
+27. When T-0039, T-0058 or T-0045 merges, a soak tool or nightly job appears, or `packages/sim/src/saltline/bots.ts`,
+    `nav.ts`, `packages/saltline/src/modes/nav.js`, the nav footprints (`navFootprints` in `hotspots.js`,
+    `fixNavFootprints` in `collision-fixes.js`) or the colliders change: re-run the six `vnpc075-soak.mjs` runs and
+    `vnpc075-spots.mjs` (commands under Traps) and compare with `verifier-data/8782b502/vnpc075-*-t47.*`. V-NPC-075
+    needs the row's own soaks (Sandbox with 128 Bots and High battle intensity, Free Roam with Full campus life and peak
+    traffic) in `pnpm verify:cpu` or a nightly job, checking every condition.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -858,6 +882,14 @@ Updated: 2026-12-09T10:28:34-05:00
   `--alt -- --xff --metrics-token abuse --away-s 10` takes about 55 s; `-- --metrics-token abuse` takes minutes, since
   without `--xff` each room case waits about 61 s for this host's earlier rooms to close. Never point `--url` at the
   live server or a test server (README:66). Skips still exit 0: read the summary line.
+- `vnpc075-soak.mjs` (V-NPC-075), from the workspace: `node --no-warnings .agyfleet/verifier-tools/vnpc075-soak.mjs`
+  with `--repo .devbuild --mode ffa --minutes 60 --seed 75075 --json <out>.json > <out>.txt` (FFA and TDM, seed 75075
+  twice and 75076 once; about 2.6 s to load, then 5 to 12 s a run), then
+  `node --no-warnings .agyfleet/verifier-tools/vnpc075-spots.mjs` with `--repo .devbuild` and the four first-run JSONs.
+  Read `pushing` (stuck against a goal), not `still`, which counts standing on purpose too. The `still.longest` snapshot
+  is the last tick within 1 m, so a bot that got away looks fast there: read the per-spell `fast`, `air` and `maxStuck`.
+  The `noNav` the spots file prints is the bake's physics flag, not the grid's (the maps show the grid). Don't edit the
+  probe while a run loop is going.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

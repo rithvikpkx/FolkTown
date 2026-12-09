@@ -1853,16 +1853,130 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   run (up to 520.9 s), and they stand on blocked cells, which fails "outside the nav" if that means a blocked cell. A
   planner gap, below; no owner question.
 
+### OPEN row checked while dev is idle: V-TER-008 (seamless terrain): not scored
+
+- **Why this check.** At 11:42 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. All 10
+  VERIFIED rows were re-checked today, so OPEN rows until tomorrow: V-TER-008 (P0; it depends on V-TER-001, OPEN,
+  above). No task is filed for it; T-0007 (open, terrain exaggeration 2.0) names it in one of its tests ("adjacent
+  tile/blend heights match smoothly"). Requirement: "There are no holes, cracks or visible seams between terrain tiles,
+  between the fine grid and the ring, or between terrain and roads, plazas and building pads, at any distance."
+  Acceptance (`docs/final-vision.md:1745-1746`): [cpu] "A node check confirms adjacent tile edges match within 1 cm."
+  [gpu] "Orbit captures at the 400 m poses show no sky visible through the ground."
+- **This machine.** On battery (64 % at 11:42, 60 % at 12:28), powermode 2. CPU only: the [gpu] line was not run.
+- **No seam check exists.** The terrain part of `pnpm verify:cpu` (`tools/cpu-check.mjs:269-289`) checks the PNG size,
+  finite heights, sample heights, a normal and `footprintBaseY`, and `tools/terrain-pack.mjs --check` checks that each
+  pack holds its PNG. Nothing compares the edges of the meshes.
+- **What I ran.** A new probe, `vter008-seams.mjs`, rebuilds in Node the ground the page draws for the campus zone
+  (`chunkedTerrainGround`, `packages/saltline/src/campus/ground.js:352`) and measures it. That ground is 256 m chunks
+  over `zone.ring` snapped out to 256 m (x −4352..2048, z −2560..3584: 600 chunks), each drawn at a grid step of 2, 4,
+  8, 16 or 32 m by its distance from the camera (switching at 220, 520, 1,100 and 2,400 m, `:252`), with a skirt hanging
+  step × 0.6 + 1.5 m (2.7 to 20.7 m) below its edges (`:278`); far blocks of 4 × 4 chunks at step 16 once all their
+  chunks want step 16 or coarser; and a horizon apron of 640 m cells out to 26 km that leaves out the cells over the
+  grid (`horizonGeometry`, `:315-345`). The probe uses the page's terrain sampler on the dev packs (vertical
+  exaggeration 1.5, the default) and reads its constants from the source. It leaves out the pad flattening and street
+  grading (`hifi/grade.js`), which change heights on campus only. Parts: (A) where no ground is drawn, (B) the apron
+  along the grid's sides, (C) the edges where chunks of different steps meet, (D) what the five 400 m poses V-MAP-016
+  names (`docs/final-vision.md:702`, `tools/alt-athletics/world-poses.json`) show, (E) the height data across the level
+  edges and (F) the play area beyond the grid.
+- **A. A strip with no ground: FAIL.** The apron's 640 m lattice starts from the grid's north-west corner. The grid is
+  6,400 m wide (25 chunks), so the east side is on the lattice, but 6,144 m deep (24 chunks), so the south side (z 3584)
+  falls 384 m past the lattice line z 3200. `horizonGeometry` leaves out every cell whose midpoint is inside the grid
+  (`ground.js:334`), the cells from z 3200 to 3840 among them, so nothing draws x −4352..2048, z 3584..3840: 6,400 ×
+  256 m, 1.638 km², 1,134 m beyond the detailed area's south edge (z 2450) and 134 m beyond `zone.ring`. The far-context
+  ground (`env/ctx-far.js`, x 768..6528) uses the same rule (`:32`, `:48`), and no other mesh draws ground there. 119 of
+  the 15,546 far-context buildings and 157 of its 38,231 trees stand over the strip, at the apron height `F.at` gives
+  them (for example buildings at (911.6, 3823.9) and (1052.1, 3820.4), eaves 5.8 and 6.5 m; trees at (1308.3, 3688.8)
+  and (1931.5, 3598.3)). Through the gap the camera sees the sky dome, which paints directions more than about 7° below
+  the horizon in a flat ground-bounce colour (`env/sky.js:89`).
+- **B. Slots under the apron along the grid's sides: FAIL.** On the north, west and east sides the apron's edge is a
+  straight line between vertices 640 m apart, while the chunks' edge follows the terrain at their step. At step 16 (far
+  chunks and far blocks), every 2 m, the apron is more than 1 cm above the chunk edge at 1,684 of 3,201 points on the
+  north side (z −2560), by up to 20.92 m at (1616, −2560); at 1,839 of 3,073 on the west (x −4352), by up to 12.32 m at
+  (−4352, −304); and at 1,144 of 3,073 on the east (x 2048), by up to 13.16 m at (2048, 1632). Over 1 m: 1,002, 1,220
+  and 635 points. There the camera inside the grid looks through an open slot between the chunk edge and the apron:
+  skirts hang down, so none covers it, and the ground material draws front faces only (`ground.js` sets no `side`), so
+  the apron's underside is not drawn either. Where the apron is lower than the skirt reaches, the gap shows from outside
+  the grid: 238 points on the north side (down to −45.86 m at (1200, −2560)), 134 on the east and none on the west.
+- **C. Edges where chunks of different steps meet: FAIL as written, covered by skirts.** Chunks of the same step share
+  their edge vertices exactly (0 m, also at every pose). Where steps meet, the finer chunk's vertices between the coarse
+  chunk's vertices are off the coarse edge (T-junctions). Over all interior edges they are off by up to 1.61 m (steps 2
+  and 4), 2.56 m (4 and 8), 3.34 m (8 and 16) and 6.07 m (16 and 32), with 19.3, 40.0, 70.1 and 87.3 % of those vertices
+  more than 1 cm off. These are the pairs that meet once every chunk has the step it wants, since neighbours are then at
+  most one step apart, and the covering skirt reaches below the gap at all of them. Pairs further apart meet for a few
+  frames while the build budget (3 builds every 4th frame, `ground.js:381-384`) catches up, or when a far block hands
+  back to chunks that still have an old step, and then the gap goes past the skirt at a few vertices: 1 (steps 2 and 8),
+  13 (2 and 16), 103 (2 and 32), 1 (4 and 16) and 17 (4 and 32), the first of them at (−256, −1026), (−1792, 2106) and
+  (−2048, 2160).
+- **D. The 400 m poses.** With the steps settled at each pose (as the page does at load, `hifi/index.js:215`), the shown
+  chunk edges are of steps 2 and 4, 4 and 8, and 8 and 16, and none goes past its skirt; the grid's sides are drawn at
+  step 16. A slot from B is in the frame at every pose (in brackets: the points with terrain clear between the camera
+  and the slot's top; rows are pixel rows of a 1280 × 720 frame; points are 2 m apart along the side):
+
+| Pose | Camera: position, eye height, fov | Slot points in the frame (clear) | Tallest slot in the frame |
+|---|---|---|---|
+| `ra-sw-far` | (−560, −920), 40 m, 50° | east 783 (502) | east, 3.01 rows: 13.16 m at 3,649 m |
+| `mk-far` | (90, −400), 75 m, 45° | north 1,192 (1,081); west 483 (483) | north, 3.68 rows: 10.88 m at 2,656 m |
+| `lb-far` | (200, −400), 70 m, 45° | north 1,032 (921); west 1,082 (678) | north, 4.10 rows: 10.88 m at 2,722 m |
+| `fpc-far` | (−560, −1180), 30 m, 55° | east 760 (488) | east, 2.42 rows: 13.16 m at 3,835 m |
+| `br-far` | (160, −650), 40 m, 45° | north 958 (369); west 1,197 (616) | west, 0.94 rows: 4.73 m at 4,524 m |
+
+- The tallest slots are at (2048, 1632) on the east side (13.16 m, the side's largest) and at (−1456, −2560) on the
+  north side (10.88 m). The probe checks the terrain between the camera and the slot, but not buildings, trees or the
+  far haze, so whether the captures show sky there is for the [gpu] run. The Celery Bog module, which draws ground over
+  part of the north side (F), draws none at any of the five poses: all are over 520 m beyond its circle, where it is
+  hidden or not yet built, and its far proxy holds only solids taller than 2.5 m (`hifi/hotspots.js:806-807`).
+- The strip from A, cut into 400 columns 16 m wide, is in the frame at two of the poses: at `ra-sw-far` in 26 columns
+  (22 with terrain clear between the camera and the strip), up to 1.81 rows tall, 5.0 to 5.2 km away; at `fpc-far` in
+  121 columns (95 clear), up to 1.31 rows, 4.8 to 5.4 km away. A camera over the south edge of the detailed area at
+  (−1275, 2450), looking south (fov 70), has it 1.1 to 2.1 km away in 216 columns: 6.29 rows tall at an eye height of
+  1.7 m (134 columns clear), 10.32 at 50 m (211), 18.67 at 150 m (216) and 39.54 at 400 m (216).
+- **E. Height data: no jumps.** Across the fine level's edges and the 60 m blend's lines the sampler's height changes by
+  at most 2.5 mm over ±1 mm (slope included, every 1 m). The ring level's data stops inside the grid, at x 1854 and
+  z −2520 and 3504 (the grid ends at x 2048, z −2560 and 3584); beyond, heights repeat the edge row.
+- **F. The play area beyond the grid's north side: FAIL.** `PLAY_LOBES` (`hifi/index.js:51`) opens two areas for walking
+  that reach past z −2560; the parts beyond it, 0.191 km² in all, are x −2600..−1200, z −2600..−2560 of the Celery Bog
+  lobe and x −2050..−1600, z −2900..−2560 of the Lilly lobe. Physics, nav and walking use the sampler there (`:139`),
+  which repeats the ring's edge row of z −2520 (`:48-50`; the lobes' missing data is V-TER-001's line 2, above). No
+  chunk covers them. Three apron cells do (x −3072..−1152, z −3200..−2560), and so does the Celery Bog module's own
+  ground (`hotspots/ctx-celery-bog.js:166-184`: an 8 m grid over x −2450..−1150, z −3350..−2460, 0.1 m above the sampler
+  and its water vertices 0.45 m below, with a polygon offset). That module is deferred: built after `__ready` once the
+  camera is within 520 m, plus its height above the ground, of the circle (−1760, −2560) r 620 (`hifi/hotspots.js:618`),
+  and hidden beyond 520 m (`lod`, `:20`). Every 2 m over the lobes' 47,750 points:
+  - The apron is above the walking ground by more than 5 cm at 52.0 % of them (by more than 1.7 m, eye height, at
+    39.4 %), by up to 10.87 m at (−1457, −2561), and more than 0.5 m below it at 41.4 % (down to −5.09 m at
+    (−2599, −2599)). Until the module is built, the apron is the only ground drawn there. West of x −2450
+    (1,500 points), outside the module's ground, it is the only ground drawn at all, 0.63 to 5.09 m below the walking
+    ground.
+  - Over the module's ground (46,250 of the points) the apron is above the bog's surface by more than 5 cm at 52.2 % (by
+    more than 1.7 m at 40.1 %), by up to 11.09 m. By 100 m of x: at every point from x −2300 to −2100 (up to 4.3 m) and
+    from −1700 to −1300 (up to 11.1 m), and at 71 % from −1800 to −1700 (up to 8.5 m). There the apron's top face hides
+    the bog's ground, water and boardwalks from any eye above the apron; from below, the apron is not drawn.
+  - At the observation boardwalk's start (−1701, −2787.9) the apron is 5.71 m above the walking ground (5.61 m above the
+    bog's surface). At the Lilly Nature Center (−1874.8, −2789.3) and the amphitheatre (−1789.3, −2758.6) it is 2.60 and
+    2.04 m below, so an eye 1.7 m above the ground at the Nature Center (35.8 m) is above the apron at the boardwalk's
+    start (31.58 m) and sees the apron's top face there, not the boardwalk.
+- **Roads, plazas and pads.** Roads are painted in the ground shader and the street beds are graded into the terrain, so
+  there is no road mesh to meet. Plazas and building pads are V-MAP-030's ground gaps, which this probe does not
+  measure.
+- Logs: `vter008-seams-vex15-t48.txt` and `.json` in `.agyfleet/verifier-data/8782b502/`; the probe `vter008-seams.mjs`
+  in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
+  `node .agyfleet/verifier-tools/vter008-seams.mjs .devbuild 1.5 --json <file>` (under 1 s).
+- **Verdict: V-TER-008 stays OPEN.** The [cpu] line fails as written: where chunks of different steps meet, edges are up
+  to 6.07 m apart, though skirts cover every edge once the steps settle. The requirement fails on what the probe finds:
+  a 1.638 km² strip with no ground, slots under the apron along three sides of the grid, up to 20.92 m tall, with some
+  in the frame at each of the five 400 m poses, and the apron above the bog's ground over 52 % of the play area beyond
+  the grid. The [gpu] line was not run. A planner gap, below; no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016 and V-NPC-075 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007,
-  V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above):
-  all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
-  V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075 and V-TER-008 stay OPEN (see above). V-GAME-020, V-GAME-008,
+  V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED
+  (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007,
+  V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1875,18 +1989,19 @@ mutation check of the release gate), and ran the server, map, terrain, tree, nav
 tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
-this Mac), and the V-NPC-075 soak probe (six headless 60-minute bot rooms; CPU only). The two V-GAME-002 part B FAILs
-were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
-V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
-`pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit over 31 squares with and
-without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two pages for V-INT-009. The
-missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the
-bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the
-hotspot holes, the trees without a collider, the photos without a pose, the type-default heights, the furniture without
-a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the open gap rows, `net:abuse`'s 29
-of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip` or the soak's bots stuck over 10 s
-or on blocked cells: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022,
-V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016 and V-NPC-075 have never been verified (the 12-01
+this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms) and the V-TER-008 seam probe (CPU only). The two
+V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
+V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
+collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit
+over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two
+pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016
+was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds,
+the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the type-default
+heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the
+open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip`,
+the soak's bots stuck over 10 s or on blocked cells, or the terrain's missing strip, slots, T-junctions and apron over
+the bog: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
+V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075 and V-TER-008 have never been verified (the 12-01
 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
 `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
 regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
@@ -2210,3 +2325,21 @@ regression either: `--check` allows it by design (T-0018), and the world id is t
     same way; and the INVESTIGATE bot, whose goal `unstick` never changes and new shots keep renewing.
   - What "outside the nav" means: a blocked cell (which the 1.4 m margin makes common beside walls), a distance from the
     nearest open cell, or off the main component; and whether a bot on an upper floor counts.
+- **Planner, V-TER-008 (P0, no task; T-0007 names it in one of its tests).**
+  - The check in the repo, with a failing exit (in `tools/cpu-check.mjs` or a test). `vter008-seams.mjs` (branch
+    `agy/ft-verifier-atharv`) could be adopted; it runs in under a second.
+  - Ground under the whole apron: a grid whose width and depth are multiples of 1,280 m (five chunks; the depth is
+    24 chunks today), so all four sides are on the 640 m lattice, or the cells the grid only partly covers drawn with
+    the grid cut out of them. `env/ctx-far.js` repeats the rule (`:32`) and needs the same change, and its heights
+    (`F.at`) with it.
+  - An apron edge that is never above the chunk edge: vertices along the grid's sides at the chunks' step (16 m is
+    enough for far chunks and far blocks) at the chunk edge's heights, or a skirt or flange along the sides that reaches
+    up to the apron.
+  - The play lobes: the chunk grid extended over `PLAY_LOBES` (to z −2900, or to z −3350 to take in the bog's ground),
+    or the apron cut away under the bog's ground; and terrain data there (V-TER-001's line 2).
+  - The T-junctions: edges that meet a coarser chunk stitched to it (the in-between vertices moved onto the coarse
+    edge), which the [cpu] line needs as written; and in any case neighbours kept at most one step apart while the build
+    budget catches up and when a far block hands back, so the gap never passes the skirt.
+  - The [gpu] captures should look at the grid's sides and the south strip: from `mk-far` and `lb-far` the north slot
+    near (−1456, −2560) is in the frame, and from `ra-sw-far` and `fpc-far` the east slot near (2048, 1632) and the
+    south strip.

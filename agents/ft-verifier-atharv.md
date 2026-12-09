@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T05:00:47Z -->
+<!-- updated 2026-12-09T05:18:37Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T00:00:41-05:00
+Updated: 2026-12-09T00:18:36-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -190,6 +190,19 @@ Updated: 2026-12-09T00:00:41-05:00
       **Owner question** in `QUESTIONS.md` (swarm `60903e90`): hold or repeat; ±80 ms or 80 ms peak to peak.
     - V-NET-011: the 60 s close is tested (`rooms.test.ts:590`). No fast-clock server test runs 3 matches at the
       default rules with each phase timed to ±1 tick.
+- **12-09: V-NET-023 and V-NET-028 checked by code reading; nothing run, not scored** (new report file
+  `verify/2026-12-09-atharv-m5pro.md`, swarm `15bf177a` + correction `c3399620`).
+  - V-NET-023: `net:checks lag` counts snaps but passes on `err.n >= 100 && err.p99 < 0.25` alone
+    (`browser-checks.mjs:1018-1024`). No loss can be set: not in browser-checks (`--lag-ms` / `--jitter-ms` only),
+    `?lag=` (`online.js:238-244`) or lagsim (`lagsim.ts:24-36`).
+  - V-NET-028: the same loss gap; the drop case runs with no lag (`:913`); no quality flag exists (V-UI-020 is
+    T-0049, in review). T-0054 plans its V-NET-028 tests in `packages/server/test/resilience-and-join.test.ts`,
+    which alone won't pass a line that names `net:checks`.
+  - **Chrome launchers: owner question** (`QUESTIONS.md`, swarm `11fd6367`). `net:checks`, `net:restart`, `net:perf`
+    (`tools/net/browser-kit.mjs:318`), `net:tabs` (`tools/net/tabs.mjs:451`) and `tools/load/trace.mjs` start Chrome
+    themselves, not through `tools/chrome.mjs` (DECISIONS 2026-12-07). Eleven `[cpu]` lines name the net tools, and
+    V-NET-066 runs them all. I had run `trace.mjs` (the cold visit) on 12-07 and 12-08 before noticing. Until the
+    owners answer, none of them runs, and `baseline-chain.sh` skips the cold visit unless `COLD=1`.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -208,8 +221,9 @@ Updated: 2026-12-09T00:00:41-05:00
    mode. High Power baseline: `8782b502` (bench 77.9 / 82, arena CPU 2× mean 48.9, arena ready 6.6 s, cold ready
    36.7 s with 8.65 MB). Low Power baseline: `8782b502`; automatic: `2fc31d23`. More than 10 % down is a regression.
 2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run
-   `zsh .agyfleet/verifier-tools/baseline-chain.sh <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare,
-   and LIGHT-review any new roomkit batch with `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow
+   `zsh .agyfleet/verifier-tools/baseline-chain.sh <sha8>` (verify:gpu, arena 1× and CPU 2×; the cold visit only
+   with `COLD=1`, paused until the owners answer the Chrome-launcher question), compare, and LIGHT-review any new
+   roomkit batch with `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow
    environment use `READY_MS=40000 HOLD_MS=5000` and say so. If `docs/final-vision.md` changed, run
    `vision-lint.mjs --release` and `vdone008-scan.mjs .devbuild`.
 3. When T-0005 is re-merged: pose-budget exits 0 twice with identical numbers; the ctx-* promises are awaited;
@@ -218,7 +232,8 @@ Updated: 2026-12-09T00:00:41-05:00
    prints NOT RUN and exits non-zero.
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
-6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
+6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass. The network-log scan reads a
+   `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw from all 10).
    - Re-check the church annex after any `world-univ-church` change.
@@ -226,7 +241,8 @@ Updated: 2026-12-09T00:00:41-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011. Next: V-NET-023/-028 (`pnpm net:checks lag/drop`, a headless browser; functional).
+     -052, -054, -065, -021, -011, -023, -028. Skip the twelve rows that need `net:checks`, `net:tabs` or
+     `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
@@ -237,13 +253,18 @@ Updated: 2026-12-09T00:00:41-05:00
 11. Re-run `vgame005-probe.mjs .devbuild` when the movement code in `player.ts`, `DEFAULT_TUNING`, `tuningForMode`,
     `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
     exponential air drag, check section C after the change.
-12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag and V-NET-021 questions. Note any
-    answer in the report; none changes a score.
+12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021 and Chrome-launcher
+    questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
+    (informational until the loss option and the quality flag exist) and resume the cold visit with `COLD=1`.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
 
 ## Traps
+- **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
+  `grep -n 'Google Chrome\|chrome.mjs\|browser-kit' <file>`. `tools/net/browser-kit.mjs`, `tools/net/tabs.mjs`,
+  `tools/load/trace.mjs`, `tools/perf/verify-perf.mjs` and `packages/saltline/test/net/check-tabs.mjs` launch their
+  own Chrome; they wait for the owners' answer (12-09 question).
 - **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` takes 14 s
   when healthy and about 50 s when throttled. In `lsappinfo list`, the headless Chrome must have the desktop apps'
   `sess=`. `pmset -g batt` says 'AC Power' while Low Power Mode still caps the clocks. `bench-ab.sh <sha> [tag]`

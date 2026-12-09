@@ -883,30 +883,94 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   `vmap029-audit-classes-t34.txt` (from `.agyfleet/verifier-tools/vmap029-audit-attrib.py` and
   `vmap029-audit-classes.py`), and `vmap029-fixes-dryrun-t34.txt`.
 
+### Re-check: V-NET-019 (random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 05:09 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was two OPEN rows (V-AUD-001 and V-MAP-029), so this one is a re-check. A `crypto.randomInt` draw without
+  replacement among the four VERIFIED requirements not yet re-checked today (V-DONE-008, V-GAME-005, V-GAME-021 and
+  V-NET-019) gave V-NET-019 (P0; no task names it; it depends on V-NET-018, re-checked above). Acceptance: [cpu] "A
+  handshake test with `PROTOCOL_VERSION + 1` is refused with the version close reason, and the client maps it to the
+  reload card."
+- **This machine.** On AC (80 %), High Power. Everything here runs in Node.
+- **vitest: 105 of 105 passed, as on 12-08** (05:12; `connection.test.ts`, `protocol.test.ts`, `socket.test.ts` and
+  `status-ui.test.ts`). The tests for this line:
+  - "hello > closes with 4002 for another protocol version" (`packages/server/test/connection.test.ts:291-296`) sends a
+    hello with `protocol: PROTOCOL_VERSION + 1` and expects 4002 (`VERSION_MISMATCH`, `protocol.ts:100`) and one
+    `rejected.protocol`. It doesn't check the reason text.
+  - "close codes > map every code to a name, a message and the next step" (`protocol.test.ts:134`): 4002 is "A new
+    version is available" with the action `reload` (`protocol.ts:134`). The codec's two "check the protocol version
+    before anything else" tests (`:332`, `:469`) refuse a hello and a welcome from another version.
+  - On the client: "follows the close-code table" (`socket.test.ts:160`), `afterClose` (`:178-183`), the link's guard
+    test (`:421-441`) and "offerReload > shows the Reload card for a version or world mismatch"
+    (`status-ui.test.ts:132`). The card's title is "A new version is available", its note is `RELOAD_NOTE`
+    (`status-ui.js:55`) and its buttons are Reload and Back to title.
+- **On a real socket** (`tools/net/abuse.mjs`, in-process servers): `--only hello-shape,hello-world` passed 2 of 2, with
+  protocol 999 and 0 getting 4002 'protocol mismatch' (`abuse.mjs:915-916`), and `--only build` passed (build
+  `abuse-bad` gets 4002 'build mismatch'). New today: a temporary copy of `abuse.mjs` whose `protocol 0` entry sends
+  `PROTOCOL_VERSION + 1` instead also passed (05:18). So a real server answers the line's own value with 4002 'protocol
+  mismatch'; `expectClose` checks both the code and the reason (`abuse.mjs:769-774`). The copy was deleted and
+  `.devbuild` is clean.
+- **Code, unchanged since 12-08.** `PROTOCOL_VERSION = 1` (`packages/shared/src/net/protocol.ts:22`). `checkProtocol`
+  (`:460-469`) throws a `version` error for any other value and runs first in `validateHello` (`:493-495`). The server
+  refuses that error with 4002 'protocol mismatch' (`packages/server/src/connection.ts:403-404`), before its build check
+  (`:355-356`). The client sends `protocol: PROTOCOL_VERSION` in its hello (`packages/netcode/src/client.ts:723`), and
+  the welcome carries the server's (`packages/server/src/room.ts:1153-1154`).
+- **Mutation check (new; `.agyfleet/verifier-tools/vnet019-mutation.mjs`, 05:13, rc 0).** It makes five one-line changes
+  in `.devbuild`, one at a time, and undoes each with `git checkout --`. Each runs against `connection.test.ts`,
+  `protocol.test.ts` and the 12 files in `packages/saltline/test/net` (267 tests); the unchanged control, M1 and M3 also
+  run `abuse --only hello-shape`. The control passes both.
+  - M1, any version passes `checkProtocol` (`protocol.ts:465`): 4 tests fail, among them the 4002 handshake test. In
+    abuse, protocol 999 and 0 are let in and closed 3 s later with 4006 'away too long'.
+  - M2, 4002's action is `none` instead of `reload` (`protocol.ts:134`): 7 tests fail (both close-code tables,
+    `afterClose`, the guard test, `offerReload` and two `showClosed` tests).
+  - M3, the reason is 'mutated' (`connection.ts:404`): no test fails; only abuse does.
+  - M4, the link never shows the Reload card (`socket.js:466`): 1 test fails, the guard test.
+  - M5, the lobby doesn't call `status.offerReload(code)` (`lobby.js:688`): nothing fails. No test imports `lobby.js`;
+    the page loads it (`index.html:533`).
+- **A correction to the 12-08 section (`verify/2026-12-08-atharv-m5pro.md:597-600`).** It said the guard test covers the
+  reloaded page meeting 4002 again. That test calls `welcomed()` first (`socket.test.ts:424`, `:434`), so it covers a
+  mismatch after a welcome. A stale client is refused at its hello, before any welcome. The first 4002 reloads the page
+  (`socket.js:438-444`). A second one within `RELOAD_GUARD_MS` (60 s) makes `afterClose` return `stop` (`:220`): the
+  link hides the status (`:445-450`), `online.js` rejects the join (`:912-913`), and the lobby's `failed()`
+  (`lobby.js:672`) calls `status.offerReload(code)` (`:688`), which shows the same card (`status-ui.js:381-385`). The
+  card and the `stop` are tested (the `stop` only for 4003, `socket.test.ts:182`), but the lobby step is not (M5).
+- **Notes, as on 12-08 (not part of the line):** the card says "A new version is available" where the vision says "A new
+  version of FolkTown is available"; the page reloads itself once before the card shows; draining rooms before a deploy
+  is V-NET-039 (IN_PROGRESS; T-0011 is in review).
+- Logs: `.agyfleet/verifier-data/8782b502/vnet019-vitest-verbose-t35.txt`, `vnet019-abuse-hello-t35.txt`,
+  `vnet019-abuse-v2-t35.txt` and `vnet019-mutation-t35.txt`, and the tool
+  `.agyfleet/verifier-tools/vnet019-mutation.mjs` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-NET-019 stays VERIFIED.** The handshake test refuses `PROTOCOL_VERSION + 1` with 4002, a real server
+  gives that value 4002 'protocol mismatch', and the client maps 4002 to the Reload card (`closeInfo`, `closePolicy`,
+  `showReloadNeeded` and `offerReload`, all tested). No task names the row, and V-NET-018, which it depends on, is
+  VERIFIED.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001 and V-MAP-029 stay OPEN (see above). V-GAME-020, V-GAME-008,
-  V-GAME-007, V-GAME-016, V-GAME-002 and V-NET-018 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008,
-  V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018 and V-NET-019 stay VERIFIED (re-checks above). Still 10 VERIFIED:
+  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
+  V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
 checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests and the
-V-NET-018 protocol tests, and ran the server, map, terrain, nav, HUD, footstep and audio probes and tests and
-`net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In
-headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every
-file it loads, ran the collision bake check, ran `pnpm net:bake` twice, and ran `hotspot-holes.mjs` and the whole-map
-collision audit. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
-verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the
-audit's counts or the hotspot holes: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001 and V-MAP-029 have never
-been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current
-(22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m
-gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+V-NET-018 and V-NET-019 protocol tests (V-NET-019 also with `net:abuse`'s hello cases and a mutation check), and ran the
+server, map, terrain, nav, HUD, footstep and audio probes and tests and `net:bench` (CPU only). The two V-GAME-002 part
+B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
+V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
+`pnpm net:bake` twice, and ran `hotspot-holes.mjs` and the whole-map collision audit. The missing rescue damage on `/`
+is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures,
+`net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts or the hotspot holes: V-MAP-175,
+V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001 and V-MAP-029 have never been verified (the 12-01 `docs/hotspot-holes.md`
+predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
+"unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
+allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1089,3 +1153,9 @@ gap from it is not a regression either: `--check` allows it by design (T-0018), 
   - `hotspot-holes.mjs`: probe volumes for the shells as they are now, with the doorways declared, every hero mesh (2 of
     159 today), instanced glazing counted as wall, and a hole size so it can test 0.3 m. Then re-write
     `docs/hotspot-holes.md` (`--write`).
+- **Planner, V-NET-019 (info; stays VERIFIED).** No test covers the lobby's half of the Reload card: removing
+  `status.offerReload(code)` from `failed()` (`lobby.js:688`) fails nothing, and no test imports `lobby.js`. A test that
+  drives a join refused with 4002 while the guard declines a reload, and expects the card, would cover the path a stale
+  client takes. The 4002 handshake test (`connection.test.ts:291-296`) could also check the reason 'protocol mismatch'
+  and that the lobby joined nothing, as the 4000 cases above it do (`lobby.joins`, `:288`); today only `abuse.mjs`
+  checks the reason.

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T06:50:25Z -->
+<!-- updated 2026-12-09T07:05:40Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T01:50:19-05:00
+Updated: 2026-12-09T02:05:36-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -251,6 +251,11 @@ Updated: 2026-12-09T01:50:19-05:00
     "Purdue University" disclaimer against V-UI-045's no-"Purdue" audit.
   - Corrected the V-GAME-030 bullet of the 12-09 report: an offline headshot gets `weak` too
     (`game/enemies.js:1023`, `:1755`), not `hit`.
+- **12-09 02:05: random VERIFIED re-check, V-GAME-007 stays VERIFIED** (report section, swarm `5140db31`).
+  - `vgame007-probe.mjs .devbuild` rc 0, identical below the header to the 12-07 run: apex 0.9993 m on tick 19,
+    coyote and buffer windows both 7 ticks, no jump crouched under 1.4 m. Vision-movement vitest 21/21.
+  - Headless Chrome (`vgame007-browser.mjs`, rAF 60 Hz): `/?core=shared` apex 0.9993 m in three runs. Run 1's air
+    time and top speed were a tick off (frame sampling, see Traps); runs 2 and 3 match 12-07.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -285,7 +290,7 @@ Updated: 2026-12-09T01:50:19-05:00
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass. The network-log scan reads a
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
-   - Re-check a random VERIFIED requirement (draw from all 10).
+   - Re-check a random VERIFIED requirement (draw from all 10; 12-09 so far: V-GAME-020, V-GAME-008, V-GAME-007).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -347,6 +352,10 @@ Updated: 2026-12-09T01:50:19-05:00
   the shots, and raycast anything odd.
 - Below 20 fps the client's game time runs slower than the wall clock (`boot.js:277` caps each frame's step at
   0.05 s), so in a slow browser read movement and timers per game second, not per wall-clock second.
+- `vgame007-browser.mjs` samples `__G.player` once per rAF frame. On the shooter pages headless Chrome skips about
+  one frame in 18, and `boot.js:277` caps a long frame's step at 0.05 s, so `airMs` and `maxUpSpeed` can be a tick
+  or two off between runs. Judge by `apex`, and repeat a run before reading anything into the others. Each run
+  writes `<tag>-samples.json` to `OUT`.
 - `vgame002-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame002-probe.mjs
   .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
   input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).

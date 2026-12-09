@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T07:24:54Z -->
+<!-- updated 2026-12-09T07:41:16Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T02:24:48-05:00
+Updated: 2026-12-09T02:41:07-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -265,6 +265,17 @@ Updated: 2026-12-09T02:24:48-05:00
   - V-DONE-004: new `vdone004-devices.mjs` (CDP device emulation through `tools/chrome.mjs`, rc 1). The iPhone and
     the Android tablet get the title screen over the campus at quality low, `#view` visible, and no message. Shots
     in `verify/shots/`.
+- **12-09 02:40: random VERIFIED re-check, V-GAME-016 stays VERIFIED; a correction and an owner ask** (report
+  section, swarm `8ed06fea`; ask `0f340034`).
+  - `vgame016-probe.mjs` rc 0 and `vgame016-campus.mjs` both identical to 12-07; vision-movement vitest 21/21. In
+    Chrome, `/?core=shared` gives 88 health at 2.1 s at the spawn; the client-wrapper gap is unchanged (dies standing
+    at (−575, 615), no rescue 5 m under (−3015, −865)).
+  - New: the default `/` page (old mover) never rescues a player 5 m under the ground. It puts them back on the
+    terrain at once with 100 health (`mats.js:2405`, `:2423-2424`; its own rescue at `audio.js:2650` fires only
+    below −302.2 m). The 12-07 report's "the default single-player game is fine" was wrong; corrected in the report.
+  - Kept VERIFIED for the same reason as V-GAME-002 on 12-08 (the rule passes in `packages/sim`; `/` waits for
+    V-GAME-001). Asked the owners which build the movement rows are scored on; if the client paths count,
+    V-GAME-016 becomes REGRESSED.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -299,7 +310,8 @@ Updated: 2026-12-09T02:24:48-05:00
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass. The network-log scan reads a
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
-   - Re-check a random VERIFIED requirement (draw from all 10; 12-09 so far: V-GAME-020, V-GAME-008, V-GAME-007).
+   - Re-check a random VERIFIED requirement (draw from all 10; 12-09 so far: V-GAME-020, V-GAME-008, V-GAME-007,
+     V-GAME-016).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -309,9 +321,10 @@ Updated: 2026-12-09T02:24:48-05:00
      -168, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022, -026, -031, -039,
      V-DONE-004. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report)
      until the owners answer the Chrome-launcher question.
-8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
-   (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
-   `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
+8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
+   (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
+   `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
+   Re-run `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
 9. Re-check V-GAME-020 with `vgame020-probe.mjs` when body presets (V-ID-015), selfie heads (V-ID-012) or any change
    to `hitscan.ts`/`hitbox.ts` or weapon falloff lands: head = that distance's damage × 2.2, 57.2 within 40 m.
 10. Re-run `vgame008-probe.mjs .devbuild --campus 40000` when `World.headroom`, `net/headroom.js` or the crouch code in
@@ -320,9 +333,11 @@ Updated: 2026-12-09T02:24:48-05:00
     `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
     exponential air drag, check section C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
-    arc-and-vignette (V-GAME-031 against V-UI-022) and disclaimer (V-OPS-021 against V-UI-045) questions. Note any
-    answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
-    (informational until the loss option and the quality flag exist) and resume the cold visit with `COLD=1`.
+    arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045) and movement-rows build
+    (12-09 07:40Z) questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs
+    --only lag,drop` (informational until the loss option and the quality flag exist) and resume the cold visit with
+    `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED with the 12-09 browser
+    evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -376,6 +391,11 @@ Updated: 2026-12-09T02:24:48-05:00
   (about 90 s for all four). It parks the tab on `about:blank`, sets the CDP user agent, viewport and touch points,
   clears storage and only then opens the game, so `UM()` sees the emulated device. rc 0 only when the iPhone and the
   Android tablet show the message with no visible `#view` and the desktop control still shows the game.
+- `vgame016-browser.mjs` (at the spawn) and `vgame016-browser-at.mjs` (`XZ=x,z`, `DEPTH=0` or `5`) run like
+  `(cd .devbuild && EXTRA='&core=shared' TAG=t DEPTH=5 OUT=/tmp/ftv-rescue tools/hifi/ft-lock.sh node
+  ../.agyfleet/verifier-tools/vgame016-browser.mjs)`; leave out `EXTRA` for `/`. About 25 s a run. Judge by health:
+  88 at 2.1 s is a rescue, 100 is none. On `/` the old mover puts the player back on the terrain before the
+  sampler's first frame, so `backMs` can be negative and `minYSeen` is the surface itself.
 - `vgame002-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame002-probe.mjs
   .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
   input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).

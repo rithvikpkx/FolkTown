@@ -6,7 +6,7 @@ there). Until the session was restarted from the desktop (12-08 23:25), this rep
 functional checks only. The last section, "High Power baseline after the desktop restart", has fps and load numbers
 again.
 
-## dev `8782b502` (unchanged since 12-07 13:02; Low Power 15:43, High Power by 16:30; battery 18:06, AC by 23:27)
+## dev `8782b502` (unchanged since 12-07 13:02; Low Power 15:43, High Power by 16:30; battery 18:06–22:31)
 
 ### Re-check: V-GAME-021 (random VERIFIED pick while dev is idle; CPU only, so the slow browser does not matter)
 
@@ -688,9 +688,9 @@ again.
 ### High Power baseline after the desktop restart (AC, healthy browser), 23:29–23:41
 
 - **Why this run.** Atharv restarted this agyfleet session from the logged-in desktop at 23:25 and resumed me at
-  23:27 (`MESSAGES.md`): AC power (charging, 71 % at 23:43) and High Power (`powermode 2`). dev was still
-  `8782b502`, `tasks/merged/` was empty and `perf/` had no report. So the next job was the High Power baseline promised
-  under "Gaps and owner asks": until now, this sha's only fps numbers were taken in Low Power Mode.
+  23:27 (`MESSAGES.md`): AC power since about 22:31 (charging, 71 % at 23:43) and High Power (`powermode 2`). dev
+  was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. So the next job was the High Power
+  baseline promised under "Gaps and owner asks": until now, this sha's only fps numbers were taken in Low Power Mode.
 - **The browser is healthy again.** The headless Chrome now runs in the desktop session (`lsappinfo`: `sess=100002`;
   at 18:49 it was `sess=100001`). Both times it registers as `type="BackgroundOnly"`, so the session made the
   difference, not the type. `rafprobe.mjs`:

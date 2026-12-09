@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T12:03:21Z -->
+<!-- updated 2026-12-09T12:43:00Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T07:03:15-05:00
+Updated: 2026-12-09T07:42:59-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -405,6 +405,23 @@ Updated: 2026-12-09T07:03:15-05:00
     move table, for `DEFAULT_TUNING`, `createVisionTuning()` and a room built like `main.ts:78` on the campus collision
     world (it prints that `main.ts` line). With it the mutation check (06:57-06:59, rc 0) shows the probe catching all
     five changes. Reference output: `verifier-data/8782b502/vgame021-probe-t39b.txt`.
+- **12-09 07:40: OPEN row V-MAP-022 (true heights) checked while dev is idle, not scored; owner ask** (report section,
+  swarm `d1943a50`; ask `2eaa5a11`).
+  - Part 1, new `vmap022-heights.mjs .devbuild` (rc 1): 927 of the 2,179 detailed-area colliders have `hsrc` `default`
+    (641 in the box, 286 in the Celery Bog lobe; 3,034 more in the ring, not counted). The campus box of the repo's own
+    LiDAR pass still has 26. The repo has no check: the bake only prints `Counter(hsrc)` (`alt-bake-zone.py:220`).
+  - Part 2, new `vmap022-lidar.mjs`: a Node port of `bldg-lidar.py`'s returns p90 and `heights.py`'s DSM p90 that reads
+    the public 3DEP EPT with `laz-perf`. Seed 638180783 over the detailed area: 19/30 (returns) and 23/30 (DSM) within
+    0.5 m, defaults 5/11. Control over 30 `lidar` colliders (seed 482482165): DSM 27/30, so the zone's `lidar` heights
+    are `heights.py`'s DSM p90. The port reproduces `docs/alt/world.md:162`'s Wang, Lyles-Porter, FUSE and Dauch
+    numbers.
+  - Owner ask (12:39Z): which p90 counts on small buildings under trees (returns, DSM or the repo's tree rule,
+    `docs/alt/world.md:165`)? 127 of the 326 detailed-area `lidar` dwellings are over 10.5 m. Planner item: the node
+    check, LiDAR heights for the 927, levels used where LiDAR exists (Niswonger, cover 0.97) and the levels formula's
+    +0.8 m.
+  - Also corrected in place at 07:09 (swarm `32e22075`): the V-GAME-021 section and its gap item first said that no
+    server test checks fall damage; `room.test.ts:1480-1504` drops a seat from 30 m and expects a lethal fall. The gap
+    stands (no test pins 16 and 12 m/s for a production room).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -449,13 +466,13 @@ Updated: 2026-12-09T07:03:15-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -029, -030,
-     -142, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021,
-     -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet:
-     V-MAP-022, -159, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042,
-     -044. open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id.
-     Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the
-     owners answer the Chrome-launcher question.
+     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
+     -030, -142, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036,
+     V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet:
+     V-MAP-159, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042, -044.
+     open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip
+     the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
+     answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -470,15 +487,17 @@ Updated: 2026-12-09T07:03:15-05:00
     C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
-    07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z) and §3.4–§3.12 tiers (12-09 11:38Z)
-    questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
-    (informational until the loss option and the quality flag exist) and resume the cold visit with `COLD=1`. If the
-    owners count the client paths for movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and
-    `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their
-    rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the
-    V-TER-015 question, count their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are
-    drawn). If they answer the tiers question, set `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match
-    and re-run it.
+    07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z), §3.4–§3.12 tiers (12-09 11:38Z) and
+    V-MAP-022 p90 (12-09 12:39Z) questions. Note any answer in the report. If the launchers are allowed: run
+    `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag exist) and resume the
+    cold visit with `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED with
+    the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they
+    answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache
+    (no network needed). If they answer the V-TER-015 question, count their scope with `vter015-trees.mjs` (and
+    `vter015-audit-check.py` for which trees are drawn). If they answer the tiers question, set `ROW_MEDIUM` and
+    `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they answer the V-MAP-022 question, score the
+    spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a tree flag; add their tree rule if they
+    choose it) and re-run both seeds.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -517,6 +536,10 @@ Updated: 2026-12-09T07:03:15-05:00
     changes: re-run `vgame021-probe.mjs .devbuild` (rc 0; compare with `verifier-data/8782b502/vgame021-probe-t39b.txt`;
     if `main.ts` passes a tuning, make the probe build its room the same way) and `vgame021-mutation.mjs .devbuild`
     (command under Traps). If a room fall-damage test lands (the 12-09 gap item), M5's REPO stage 2 should catch it.
+22. When the zone (`data/zones/hifi-campus.json`), campus.json's `heightLidar`, `heights.py`, `alt-bake-zone.py` or
+    `footprint-fixes.json` changes, or a task lands for V-MAP-022: re-run `vmap022-heights.mjs .devbuild` (rc 1 today,
+    927 defaults) and `vmap022-lidar.mjs` with seeds 638180783 (`all`) and 482482165 (`lidar`), commands under Traps.
+    Compare with `verifier-data/8782b502/vmap022-*-t40.txt`.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -653,9 +676,20 @@ Updated: 2026-12-09T07:03:15-05:00
   tiers in its hand-made `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` sets, line numbers of `8782b502` in its comment) and walks
   the tracked JSON, CSV and YAML files for photo poses. Its RESULT line calls the row-tier count "lenient"; the separate
   "lenient view" line adds alias folders and `reference/hifi-v2/exteriors/<id>/`.
+- `node .agyfleet/verifier-tools/vmap022-heights.mjs .devbuild` (rc 1 while any detailed-area collider has `hsrc`
+  `default`) counts the height sources by region (the bake's vertex-mean centroid; V-MAP-003's box and lobes, the Lilly
+  lobe read as z −2900…−2600).
+  `node .agyfleet/verifier-tools/vmap022-lidar.mjs .devbuild /tmp/ftv-ept /tmp/ftv-lazperf <seed> 30 all|lidar` (about
+  3 s with a warm cache) draws 30 colliders with mulberry32(seed) and prints, per building, returns p90
+  (`bldg-lidar.py`), DSM p90 (`heights.py`), p50, p98, cover and a tree flag; rc 0 only if both p90s agree within 0.5 m
+  on every scored building. `--ids=way/1,way/2` picks buildings, `--plan` lists the EPT nodes without fetching. It needs
+  `laz-perf` 0.0.7 in `/tmp/ftv-lazperf`; if `/tmp` was cleaned:
+  `mkdir -p /tmp/ftv-lazperf && cd /tmp/ftv-lazperf && npm init -y && npm i --cache /tmp/ftv-npm-cache laz-perf`. The
+  EPT tiles (USGS public S3, Node fetch) cache in `/tmp/ftv-ept` (53 MB today); a cold 30-building run fetches about
+  40 MB.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)
-  and note it here, or write the check in Node.
+  and note it here, or write the check in Node, as `vmap022-lidar.mjs` does.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

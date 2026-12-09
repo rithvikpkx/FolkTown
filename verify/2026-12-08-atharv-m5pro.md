@@ -3,8 +3,8 @@
 Same machine and setup as [2026-12-07](2026-12-07-atharv-m5pro.md). That report holds the baselines and the 12-08
 re-run of `8782b502`. Since the 12-08 reboot, headless Chrome on this machine runs about 5× slow (see "Re-run 12-08"
 there). Until the session was restarted from the desktop (12-08 23:25), this report carried CPU checks and labelled
-functional checks only. The last section, "High Power baseline after the desktop restart", has fps and load numbers
-again.
+functional checks only. The last two sections (the High Power baseline after the desktop restart, and the smokes
+and rk-walk re-run at default limits) have fps and timing numbers again.
 
 ## dev `8782b502` (unchanged since 12-07 13:02; Low Power 15:43, High Power by 16:30; battery 18:06–22:31)
 
@@ -772,6 +772,36 @@ again.
   log and report, arena logs and JSON, the trace JSON and its report, the chain log),
   `light/rafprobe-9-2328-ac-aqua.txt` and `light/lsappinfo-2328-headless-aqua.txt`.
 
+### Re-run at default limits on the healthy browser: smokes and rk-walk, 23:54–23:56
+
+- **Why this run.** On the slow 12-08 browser, the plain Saltline smokes and the 3 s capsule walk of the B9 +
+  covMerged LIGHT review failed on time only. They passed only with relaxed limits (12-07 report, "Re-run 12-08").
+  With the browser healthy again, I re-ran them at the default limits on the same `.devbuild` build of `8782b502`
+  (AC, High Power, load average 0.9 at the start). dev, `tasks/merged/` and `perf/` had not changed.
+- **rafprobe first:** empty rAF capped 60 Hz (worst frame 16.8 ms), 16 ms timeouts median 18.0 ms (p90 18.1 ms),
+  WebGL clear 60 Hz, JS loop of 10⁸ steps 388.8 ms, empty rAF uncapped 55.9 Hz. That matches the 23:28 probe, so
+  the browser was still healthy.
+- **Results** at the default limits (`READY_MS` 20000 for the smokes, a 3 s hold for the walk):
+
+  | Check | 12-07, on battery | 12-08 slow, default | 12-08 slow, relaxed | 12-08 23:55, default |
+  | --- | --- | --- | --- | --- |
+  | smoke cov-stadium-health | rc 0, about 14.6 s | 20.5 s, over the limit | 23.0 s | **rc 0, 9.9 s** |
+  | smoke world-univ-church | rc 0, about 14.6 s | 34.5 s, over the limit | 23.1 s | **rc 0, 10.0 s** |
+  | rk-walk cov-heine | 11.70 m in 3 s | 6.97 m in 3 s, short | 11.82 m in 5 s | **11.71 m in 3 s, PASS** |
+
+  - Both smokes: no fatal error, 0 console errors, 370 and 362 frames after deploy.
+  - rk-walk: ready after 6.1 s. 11.71 m along the walk axis in 3000 ms is the `?walk=1` mover's full 3.9 m/s. It
+    ended 3.15 m past the lobby point, 0.00 m off-axis, feet dy 0.17 m, with 0 console errors. At 60 fps the
+    frame-step cap (see the V-GAME-021 re-check) does not slow the walk.
+- **Shots** (`.devbuild/tools/shots/ftv-rk-8782b502/`, gitignored): the cov-stadium-health HUD view, the
+  world-univ-church portico and the cov-heine walk end (rooms and doors) render normally. I add none.
+- **Verdict.** The 12-08 time failures came from the slow session, not from code. At the default limits both smokes
+  and the walk pass, faster than on 12-07 (which ran on battery). So the B9 + covMerged LIGHT PASS stands at the
+  default limits. No regression.
+- **Evidence** is on branch `agy/ft-verifier-atharv`, under `.agyfleet/verifier-data/8782b502/light/`:
+  `rafprobe-10-hp-default.txt`, `smoke-hp-cov-stadium-health.txt`, `smoke-hp-world-univ-church.txt` and
+  `walk-hp.txt`.
+
 ### Requirements
 
 - **V-NET-018 → VERIFIED** and **V-NET-019 (OPEN) → VERIFIED** (see above). That makes 10 VERIFIED requirements:
@@ -782,14 +812,16 @@ again.
 - **V-NET-017 stays MERGED.** I re-scored it MERGED with a note: the Node half passes, but nothing runs the traces in
   a headless browser build.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
-- The High Power baseline changes no score. It gives the fps reference for later shas.
+- The High Power baseline and the default-limit re-run change no score. The baseline gives the fps reference for
+  later shas.
 
 ### Regressions
 
 None. dev has not changed, the CPU checks above match the 12-07 numbers, the collision bake still reproduces the
 committed world id, and the hawkins entrance looks as it did at `2fc31d23`. The High Power baseline matches or beats
 `2fc31d23` in automatic mode on the bench and arena means (founders, the one arena pose that drops, is 0.7 % lower).
-Its cold visit is 0.7 s (2 %) slower, with 13 more interiors.
+Its cold visit is 0.7 s (2 %) slower, with 13 more interiors. At the default limits the smokes and rk-walk pass
+again (see their re-run).
 
 ### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text and movement notes)
 

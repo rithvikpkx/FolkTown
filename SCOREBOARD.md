@@ -2,7 +2,7 @@
 
 One row per requirement in docs/final-vision.md. Change rows only with `swarm.mjs score`, `merged` or `scoreboard-sync`.
 
-**9 / 880 VERIFIED** · 17 merged · 123 in progress · 0 regressed · 731 open
+**10 / 880 VERIFIED** · 17 merged · 123 in progress · 0 regressed · 730 open
 
 | ID | Pri | Title | Status | Tasks | Updated | Note |
 |---|---|---|---|---|---|---|
@@ -487,7 +487,7 @@ One row per requirement in docs/final-vision.md. Change rows only with `swarm.mj
 | V-NET-016 | P0 | One rule set | OPEN |  | 2026-12-07 |  |
 | V-NET-017 | P0 | Determinism and golden traces | MERGED | T-0017 | 2026-12-09 | dev 8782b502 (atharv-m5pro, 12-08): the Node half passes (golden-traces --check: course, harbour and campus current; determinism.test.ts 15/15, none skipped). No tool replays the traces in a headless browser build, and no task covers that, so the [cpu] line cannot pass yet. The traces are movement only (no firing, lag comp, bots, vehicles, destruction or match flow). See verify/2026-12-08-atharv-m5pro.md |
 | V-NET-018 | P0 | World identity and collision bake | VERIFIED | T-0018 | 2026-12-09 | pnpm net:bake run twice at dev 8782b502 (atharv-m5pro, 12-08 19:32 and 21:00): in each run both headless Chrome sessions export identical bytes, 22,500/22,500 probes are exact against the bake port, and the run ends 'unchanged' at sha256 c1ea2c88...9769a, the committed world id (collision.json; Ojas's bake). Protocol tests (vitest, 98/98 in server http/connection and shared protocol): 'closes a hello for another world with 4003' on a real socket and 'closes with 4003 for another world' at the connection level both pass. T-0018 done; depends on none. Notes: no destructible-piece ids in the bake yet (destruction not built); the card text is 'The map has been updated'. See verify/2026-12-08-atharv-m5pro.md |
-| V-NET-019 | P0 | Protocol versioning | OPEN |  | 2026-12-07 |  |
+| V-NET-019 | P0 | Protocol versioning | VERIFIED |  | 2026-12-09 | Checked at dev 8782b502 (atharv-m5pro, 12-08 21:52) against existing tests; the row had no task. vitest 105/105 in server connection, shared protocol and saltline socket/status-ui tests: 'closes with 4002 for another protocol version' (hello with PROTOCOL_VERSION + 1 -> 4002 VERSION_MISMATCH, counted as rejected.protocol); closeInfo(4002) = 'A new version is available', action reload; closePolicy(4002) = reload; a second 4002 after the self-reload shows the Reload card (showReloadNeeded) and stops the link; offerReload shows Reload / Back to title. Real socket: net:abuse hello-shape, protocol 999 and 0 -> 4002 'protocol mismatch'. Depends on V-NET-018 (VERIFIED). Note: card text lacks 'of FolkTown'. See verify/2026-12-08-atharv-m5pro.md |
 | V-NET-020 | P0 | Server tick budget | OPEN |  | 2026-12-07 |  |
 | V-NET-021 | P0 | Input queue and clock dilation | OPEN |  | 2026-12-07 |  |
 | V-NET-022 | P0 | Movement validated by construction | IN_PROGRESS | T-0027 | 2026-12-07 |  |

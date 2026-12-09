@@ -219,19 +219,96 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
     `dev`. The F3 overlay (`net/netdebug.js`) shows no build id, and I found no title-screen footer with one.
   - No test compares them. The repo has one tag, `v1.0.0`, on `main`.
 
+### Re-check: V-GAME-008 (random VERIFIED pick over all 10 while dev is idle; CPU only)
+
+- **Why this check.** At 01:17 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A random
+  draw (`crypto.randomInt`) over all 10 VERIFIED requirements picked V-GAME-008 (crouching). Its last re-check was on
+  12-08 at 17:47, on the same sha (12-08 report).
+- **Results, the same as on 12-08:**
+  - `.agyfleet/verifier-tools/vgame008-probe.mjs .devbuild --campus 40000`: every section passes, rc 0, and the output
+    matches the 12-08 run line for line except the campus timing.
+    - A crouched player passes under the 1.3 m beam that stops a standing one at z 1.32.
+    - Under a 1.5 m ceiling a released crouch holds for 2 s. Walking out stands the player at most 4 ticks (0.067 s)
+      after the capsule is clear.
+    - On the campus bake, `World.headroom` and the client's `headroomClear` agree with a linear scan at all 40,000
+      positions.
+  - `npx vitest run packages/sim/test/saltline/vision-movement.test.ts`: 21/21.
+  - Logs: `.agyfleet/verifier-data/8782b502/vgame008-probe-t25.txt` and `vgame008-vitest-t25.txt` (branch
+    `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-008 stays VERIFIED.** T-0004 is done, and V-GAME-004 is MERGED, not REGRESSED.
+- **Timing note.** The campus section took 16.2 s today and 45.5 s on 12-08. The 12-08 run came before the 23:25
+  restart from the desktop session, so the background session slowed Node as well as headless Chrome. Compare Node
+  timings only within one session.
+
+### OPEN rows checked while dev is idle: the T-0029 HUD rows (V-GAME-030, -031, -032, -033, -036): not scored
+
+- **Why these.** They are P0 rows with a `[cpu]` line about the DOM HUD. T-0029 (open, unclaimed) names all five, so
+  none of them can be VERIFIED before it is done. The point is to tell its worker what today's HUD does.
+- **Method.** The new `.agyfleet/verifier-tools/hud-t0029-probe.mjs` builds the real HUD on a small fake DOM: `sT(ctx)`
+  in `packages/saltline/src/game/hud.js`.
+  - `fake-dom.mjs` is the DOM. `vite-hooks.mjs` lets plain Node import the Vite modules.
+  - The probe steps `X.update(dt)` frame by frame and reads back what the HUD wrote to its elements.
+  - Setup: 1920×1080, camera fov 74, and the M4A1 with a 30-round magazine (`game/hands.js:1597`).
+  - Output: `.agyfleet/verifier-data/8782b502/hud-t0029-probe.txt`.
+- **V-GAME-032 kill feed:** "Six eliminations within 2 s leave exactly the 4 newest lines visible; each line disappears
+  4.2 s after it appeared." **Passes on today's HUD.**
+  - Six lines at 0, 0.4 … 2.0 s leave exactly lines 3–6 in `.h-feed`. Lines 1 and 2 go as lines 5 and 6 arrive.
+    `feed()` (`hud.js:290-297`) sets `life: 4.2` and drops the oldest while there are more than 4.
+  - Lines 3–6 leave the DOM 4.217 s after they appeared at 60 Hz, 4.233 s at 30 Hz, 4.201 s at 144 Hz, and
+    4.202–4.223 s with ±50 % frame jitter. That is always within one frame of 4.2 s.
+  - Lines from the offline `enemy:killed` and `match:kill` events behave the same. Online lines go through the same
+    `feed()` (`net/match-ui.js:399`).
+  - Two details for T-0029:
+    - A line gets class `out` at +3.6 s (`life < 0.6`, `hud.js:470-474`), and the CSS fades it over 0.5 s
+      (`index.html:140,145`). So it is invisible from +4.1 s, 0.1 s before it leaves the DOM.
+    - The update loop returns early while the HUD is hidden (`hud.js:322`), so lines don't age then.
+  - Not in the line, but in the requirement:
+    - The weapon is text (`M4A1`), and the headshot is a `HEADSHOT` tag.
+    - Only the `YOU` name is highlighted, in `--signal-hot` `#e6d2a8`, not Old Gold `#cfb991` (`index.html:18,142`).
+- **V-GAME-036 low ammo:** "With the M4A1 at 8 rounds the HUD state reports the low-ammo flag; at 9 rounds it does
+  not." **Fails.**
+  - `hud.js:412` sets the flag at `ammo <= Math.ceil(magSize * 0.27)`. For a 30-round magazine that is 9 (9/30 =
+    30 %), so 9 rounds shows `Low ammo` too.
+  - `Math.floor`, or `ammo / magSize <= 0.27`, fixes it.
+  - Not in the line: the prompt says `Low ammo`, not `Reload`. With no ammo and no reserve it says
+    `Empty — Q swaps`, not `No ammo`.
+- **V-GAME-033 crosshair:** "The crosshair gap in pixels matches the projected current spread at 10 m within 1 px at
+  1080p and 74° FOV." **Fails by 4 px.**
+  - `hud.js:379-390` uses the right projection: tan(spread) / tan(fov / 2) × height / 2. It then adds 4 px, rounds to
+    0.5 px and clamps to 4–70 px.
+  - Over spreads of 0.002–0.08 rad the gap is 3.77–4.23 px wider than the projection (at 0.012 rad: 12.5 against
+    8.6 px).
+  - The 70 px clamp doesn't matter for the M4A1. Its widest hip spread is hip 0.0125 + move 0.013 + bloom 0.0065 + air
+    0.022 = 0.054 rad, which is 38.7 px.
+  - Not in the line: sprinting adds 10 px instead of hiding the crosshair. ADS hides it.
+- **V-GAME-031 damage direction:** "[cpu] A shot from directly behind yields an arc centred within 5° of the bottom of
+  the ring." **Passes on today's HUD.**
+  - A `player:hit` from 10 m behind, at six yaws, gives `rotate(±180deg)`: exactly the bottom. The arc path is centred
+    on the top of the ring (`hud.js:58-65`).
+  - I did not run the `[gpu]` line (the vignette at 20 health).
+  - Not in the lines: the arc lasts 1.5 s, not 1.2 s (`hud.js:203`). The post shader's low-health vignette starts at
+    55 % health and is full at 12 % (`game/audio.js:2733`); the requirement says below 35.
+- **V-GAME-030 hit markers:** "[cpu] A sim test producing body, head, armour and kill hits emits marker events of the
+  four types within one tick of the server hit." **Fails (not built).**
+  - Markers exist only in the client HUD, as `hit`, `weak` and `kill` (`hud.js:171`, `net/match-ui.js:394`).
+  - There is no armour type and no sim-side marker event.
+  - Offline, a headshot gets the plain `hit` marker: `game/audio.js:2826` sets `weak` only for the `weak` part.
+    Online it gets `weak`.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
-  V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176 and V-OPS-008 stay OPEN (see above),
-  and V-GAME-020 stays VERIFIED (re-check above). Still 10 VERIFIED: V-DONE-008,
-  V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
+  V-GAME-032, V-GAME-033 and V-GAME-036 stay OPEN (see above). V-GAME-020 and V-GAME-008 stay VERIFIED (re-checks
+  above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
+  V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020 probe and tests, and ran the server, map and nav probes and tests (CPU
-only).
+checks read code, re-ran the V-GAME-020 and V-GAME-008 probes and tests, and ran the server, map, nav and HUD probes
+and tests (CPU only).
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -287,3 +364,9 @@ only).
   and a test that audits the fields. For V-OPS-008, one build id (tag plus commit) set in both builds
   (`FT_VERSION` and `VITE_BUILD_ID`), shown in the F3 overlay and a title-screen footer, and a test that compares
   them with `/healthz`.
+- **Planner and T-0029's worker (V-GAME-030, -031, -032, -033, -036).**
+  - Today's HUD already passes the `[cpu]` lines of V-GAME-032 and V-GAME-031 (see above). T-0029 has to keep them
+    passing while it adds the icons, the Old Gold lines and the 1.2 s arc.
+  - V-GAME-036 needs `Math.floor` at `hud.js:412`. V-GAME-033 needs the 4 px offset gone at `hud.js:383`; the 4–70 px
+    clamp is outside the M4A1's range (7.5–38.7 px at the hip).
+  - When T-0029 merges, I re-run `hud-t0029-probe.mjs` along with its tests.

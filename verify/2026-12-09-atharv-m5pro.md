@@ -2194,16 +2194,143 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   modules lifted per child with no pad, 293 in `cordova`. 8.52 % of the pad nodes moved after their pad was made. A
   planner gap, below; no owner question.
 
+### OPEN row checked while dev is idle: V-NPC-026 (server Bots): not scored
+
+- **Why this check.** At 14:57 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so another
+  OPEN row: V-NPC-026 (P0). It depends on V-NPC-014, IN_PROGRESS under T-0058, which names this row's DanBot soak as out
+  of scope; no other task names it. Requirement: "Online, a combat-mode Room is topped up with Bots to its fill target
+  (`BOT_FILL`, default 8, up to 16) while any person holds a Seat, and a Bot leaves when a person joins; Free Roam Rooms
+  get no Bots. The Room creator chooses the Bots' difficulty (Normal by default). On the DanBot game server a Bot costs
+  at most 0.05 ms per Tick on average." Acceptance (`docs/final-vision.md:4170-4171`): [cpu] "server tests assert fill,
+  eviction order, the difficulty setting, that it reaches the Bots' tuning, and that a Free Roam Room is never filled";
+  [cpu] "a soak of 8 Rooms of 16 Bots on the DanBot game server keeps the Bots' share ≤ 0.05 ms per Bot per Tick and
+  late Ticks at or below 1.5 % (the DanBot limit in §2 and §12)".
+- **This machine.** On battery (44 % at 14:57, 42 % at 16:20), powermode 2. Both lines are [cpu]. Line 2 names the
+  DanBot game server, which agents may not touch, so its numbers below come from the same rooms run in-process on this
+  Mac and are information only.
+- **Line 1, the server tests.** `packages/server/test/bots.test.ts` and `config.test.ts` pass, 37 of 37 (13.7 s). They
+  cover the fill and the eviction order: "fills a room up to the target with named bots, and empties it at 0"
+  (`bots.test.ts:132`), "removes a bot for each person who joins, and adds one back when they leave" (`:154`), "removes
+  the newest bots first when the target drops" (`:172`), "in tdm removes from the bigger team first" (`:184`) and "a
+  person joining a full room takes the newest bot seat, and the bots catch up" (`:198`); and `BOT_FILL`'s default of 8
+  (`config.test.ts:25`) and its limit of 16 (17 throws, `:114`). The code agrees: with nobody seated the target is 0,
+  otherwise `BOT_FILL` (`room.ts:1015-1024`, `config.ts:236`), and a person joining a full room takes the seat
+  `botToEvict` picks, the newest Bot, from the bigger team in tdm (`room.ts:458-474`, `:1047-1069`;
+  `server/src/bots.ts:165-186`). No test covers the line's other three parts, and none of them is built:
+  - **The difficulty setting.** Nothing on the server or in the protocol carries one. A create join is
+    `{kind: 'create', private, mode?}` (`shared/src/net/protocol.ts:282`), and `validateJoin` rebuilds it from those
+    fields alone (`:482-487`), so any other field is dropped without an error. Through the codec, a create hello with
+    `difficulty: 'hard'` and one with `botDifficulty: 'easy'` were both accepted, and came out as
+    `{"kind":"create","private":false,"mode":"tdm"}` and `{"kind":"create","private":true}`. `RoomOptions`
+    (`server/src/contracts.ts:207-233`) and `openRoom`'s factory call (`server/src/rooms.ts:606-614`) carry no
+    difficulty either, and "difficult" appears nowhere in `packages/server/src`, `packages/server/test` or
+    `packages/shared/src`. The client refuses a `difficulty` address flag online (`saltline/src/net/online.js:62`).
+  - **That it reaches the Bots' tuning.** `RoomBots.create` gives each Bot the room's director, the match's movement
+    tuning, a think interval and a phase, and no `tune` (`server/src/bots.ts:195-206`), so every Bot takes
+    `options.tune ?? BOT_TUNE` (`sim/src/saltline/bots.ts:562`), one frozen object (`:180`). The probe below seated 8
+    Bots with `fillBots` in a room from the server's factory: all 8 hold `BOT_TUNE` itself, and `BotTune` has no
+    difficulty key. `BOT_TUNE`'s reaction (0.45 s), far and near spread (0.07 and 0.028), sight range (45 m), burst
+    cooldown (0.9–1.9 s) and attackers on one target (2) are V-NPC-014's Normal, so every server Bot plays Normal.
+    - Information for V-NPC-014: with more than 5 Bots alive the director allows 3 attackers on one target
+      (`maxTokensCrowd` and `crowd`, `sim/src/saltline/bots.ts:155-156`, `:410`), a number none of V-NPC-014's
+      difficulties has (1 / 2 / 4). A room at the default fill of 8 is in that state whenever 6 of its Bots are alive.
+  - **Free Roam.** The server has no Free Roam room. The protocol's modes are `ffa` and `tdm` (`MatchMode`,
+    `shared/src/net/protocol.ts:16`), and a hello asking for `free-roam` or `sandbox` is refused ("CodecError:
+    hello.join.mode: expected 'ffa' or 'tdm'", for a create and for a quick join; `:454-458`). Every room the server
+    opens is topped up whenever a person holds a seat (`room.ts:1015-1024`), so "a Free Roam Room is never filled" has
+    nothing to test.
+- **Line 2's shape.** "8 Rooms of 16 Bots" can't come from the fill rule: Bots fill a room only while a person holds a
+  seat, and a room has 16 seats, so a filled room holds at most 15 Bots beside that person. The probe seats 16 Bots
+  directly (`fillBots(room, 16)`), as bots-only rooms.
+- **Line 2 on this Mac (information).** A new probe, `vnpc026-bots.mjs`, builds 8 rooms with the server's own factory
+  (`createRoomFactory`, as `server/src/main.ts:78` does, with the committed collision bake and the bridged nav), seats
+  16 Bots in each and steps all 8 once per tick for 5 simulated minutes after a 5 s warm-up (18,000 ticks; seed 26026).
+  It uses the server's match rules with no warm-up and with score and time limits no match reaches, so each room keeps
+  one arena throughout. The room times its own bots phase (Bot thinking and the fill, `room.ts:719-726`, `:786-790`, the
+  phase `/metrics` reports); the probe divides it by the Bots seated (128 of 128 every tick) and times the whole tick
+  around the 8 rooms. Three runs, tdm twice and ffa once:
+
+  | Per tick, 8 rooms of 16 Bots | tdm, run 1 | tdm, run 2 | ffa |
+  |---|---|---|---|
+  | Bots phase per Bot, average | 0.0053 ms | 0.0053 ms | 0.0020 ms |
+  | Bots phase per Bot, p99 and max | 0.0832, 0.1812 ms | 0.0831, 0.1771 ms | 0.0234, 0.1321 ms |
+  | Whole tick, average | 0.828 ms | 0.827 ms | 0.448 ms |
+  | Whole tick, p99 and max | 10.845, 23.404 ms | 10.810, 22.849 ms | 3.578, 17.148 ms |
+  | Bots' share of the tick | 81.6 % | 81.6 % | 56.7 % |
+  | Ticks over 8 ms | 600 | 599 | 75 |
+  | Ticks over the 16.7 ms period | 7 (0.039 %) | 6 (0.033 %) | 2 (0.011 %) |
+  | Late by the server ticker's rule | 0 | 0 | 0 |
+  | Late if ticks took 2× as long | 80 (0.444 %), 1 skipped | 73 (0.406 %), 1 skipped | 7 (0.039 %), 0 skipped |
+  | Late if ticks took 3× as long | 637 (3.539 %), 25 skipped | 629 (3.494 %), 24 skipped | 68 (0.378 %), 4 skipped |
+
+  - The average is far inside 0.05 ms per Bot per Tick here, but it hangs on the arena. In tdm, room 1, on `slayter`
+    (centre (−718, −507)), spent 9,195.4 ms in its bots phase, 0.0319 ms per Bot per Tick, 75.5 % of all 8 rooms' bots
+    time; the other seven cost 0.0011–0.0033 ms, `statue` the most. In ffa the same room cost 0.0085 ms. Per room in tdm
+    run 1 (run 2 is within 1 %, with the same counts):
+
+  | Room | Arena | Bots phase | Per Bot per Tick | Path searches | Their time | Retries with no circle | Their time |
+  |---|---|---|---|---|---|---|---|
+  | 0 | `lawson` | 315.6 ms | 0.0011 ms | 5,633 | 144.7 ms | 0 | 0.0 ms |
+  | 1 | `slayter` | 9,195.4 ms | 0.0319 ms | 9,056 | 9,026.2 ms | 2,462 | 7,146.7 ms |
+  | 2 | `honors` | 392.6 ms | 0.0014 ms | 5,621 | 167.7 ms | 2 | 0.0 ms |
+  | 3 | `founders` | 322.8 ms | 0.0011 ms | 5,796 | 112.0 ms | 2 | 0.0 ms |
+  | 4 | `lawson` | 326.5 ms | 0.0011 ms | 5,700 | 150.4 ms | 0 | 0.0 ms |
+  | 5 | `stadium` | 350.2 ms | 0.0012 ms | 5,920 | 196.7 ms | 0 | 0.0 ms |
+  | 6 | `lawson` | 324.8 ms | 0.0011 ms | 5,560 | 152.0 ms | 0 | 0.0 ms |
+  | 7 | `statue` | 945.2 ms | 0.0033 ms | 6,896 | 689.4 ms | 227 | 51.1 ms |
+
+  - Path searches are the cost: 87.4 % of the tdm bots phase (10,639.1 ms in 50,182 calls; 87.3 % in run 2) and 97.2 %
+    of the time in the ticks over 8 ms (62.9 % and 96.0 % in ffa). A Bot plans inside its arena circle and, when that
+    search fails, searches again with no circle (`sim/src/saltline/bots.ts:1280-1281`). The search skips a goal in
+    another component of the nav grid at once (`nav.ts:288-289`), but the components are the whole grid's, which a
+    circle doesn't change ("a circle only closes cells"). So when the only way to a goal leaves the circle, A* first
+    expands everything it can reach inside the circle, fails, and then searches the campus grid of 2,075 by 2,675 cells,
+    with no cap on the cells either search expands (`astar`, `nav.ts:624-675`). In tdm, 2,693 such retries took
+    7,197.8 ms, 68 % of all search time, and 2,462 of them (7,146.7 ms) were in room 1. The longest search, 13.9 ms
+    (13.7 ms in run 2), expanded 68,564 cells from (−715.8, −580.6) to (−715.1, −445.6), inside `slayter`'s arena, with
+    no circle. In ffa: 1,048 retries, 1,714.1 ms of 2,875.9 ms, 1,042 of them in room 1.
+  - The same kind of cost was found before: "Before the server's nav fix, Bots searching between disconnected nav areas
+    made 1.46% of Ticks late" (`docs/build-status.md:636`). That fix skips searches between components; searches that
+    only the arena circle makes fail are not skipped.
+  - Late Ticks: replayed over the measured ticks, the server ticker's rule (late when a tick starts more than half a
+    period after it was due, `ticker.ts:170`; after 4 catch-up ticks the backlog is skipped, `:119`, `:191-198`) finds
+    no late Tick in any run. DanBot is not this Mac: a whole Tick there costs about 13 times as much per player
+    (`docs/build-status.md:641`), mostly in TLS sends, with the simulation close to the local figures (`:647`), and
+    about 0.15 % of its Ticks start late with nobody playing (`:653`), so how much slower these Bots run there is
+    unknown. As a what-if only: if every tick took 2× as long, 0.41–0.44 % of the tdm ticks would be late (0.04 % in
+    ffa); at 3×, 3.49–3.54 %, over the line's 1.5 % (0.38 % in ffa). Only a soak on DanBot can score line 2.
+  - No Bot errors, step exceptions or log warnings in any run.
+- **Which difficulties (asked in `QUESTIONS.md`).** The rows disagree about the set the room setting would offer.
+  V-NPC-014 has Easy, Normal and Hard, with "the same names and numbers" online (`docs/final-vision.md:4089`);
+  V-GAME-038 has Normal, Hard and Brutal for online bot fill (`:3335`), with Hard at 0.38 s and 3 attackers against
+  V-NPC-014's 0.30 s and 4, and Bot health of 115 and 130, which V-NPC-013 rules out ("Bots get no extra health, damage
+  or speed on any difficulty", `:4082`); V-NET-008 (`:5152`) and V-UI-006 (`:5652`) have Standard, Hard and Brutal. The
+  tasks follow different rows: T-0058 (claimed) Easy, Normal and Hard in `sim/src/saltline/bot-combat-ai.ts`; T-0026 (in
+  review) normal, hard and brutal presets in `sim/src/saltline/bots.ts`, the file the server's Bots run; T-0056 (in
+  review) all four as a room setting. Asked at 16:13 (`QUESTIONS.md`, 2026-12-09T21:13:13Z).
+- Logs: `vnpc026-bots-t51.txt` and `.json` (tdm, run 1), `vnpc026-bots-t51b.*` (tdm, run 2), `vnpc026-bots-t51-ffa.*`
+  and `vnpc026-tests-t51.txt` in `.agyfleet/verifier-data/8782b502/`; the probe `vnpc026-bots.mjs` in
+  `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
+  `node --no-warnings .agyfleet/verifier-tools/vnpc026-bots.mjs --mode tdm --json <file>` (about 25 s; 17 s for ffa).
+  The search counts (calls, failures, retries, cells) were the same in both tdm runs, and the averages differ by under
+  1 %.
+- **Verdict: V-NPC-026 stays OPEN.** Line 1's tests pass for the fill and the eviction order, but the difficulty
+  setting, its reaching the Bots' tuning and Free Roam rooms are not built: the server drops a difficulty field, every
+  Bot runs `BOT_TUNE` (Normal's numbers), and the protocol has no Free Roam mode. Line 2 needs DanBot. On this Mac 8
+  rooms of 16 Bots average 0.0053 ms per Bot per Tick in tdm with no late Ticks, but on one arena, `slayter`, a room
+  costs 0.0319 ms per Bot per Tick, from path searches retried over the whole campus. The difficulties are an owner
+  question (asked in `QUESTIONS.md`); the rest is a planner gap, below.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008 and V-TER-005 stay OPEN (see above). V-GAME-020,
-  V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay
-  VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005,
-  V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005 and V-NPC-026 stay OPEN (see above).
+  V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and
+  V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002,
+  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2217,22 +2344,24 @@ tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture 
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
 this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms), the V-TER-008 seam probe, the V-TER-005 road
-probe and the V-MAP-030 ground probe (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check),
-not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four
-devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`,
-the whole-map collision audit and the audit over 31 squares with and without the corrections for V-TER-015 and over 6
-for V-MAP-159, and read the nav grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression:
-that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory,
-the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the
-photos without a pose, the type-default heights, the furniture without a collider, the rooms the bots can't reach, the
-OSM furniture the game doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the
-live join limit without `--joins-per-ip`, the soak's bots stuck over 10 s or on blocked cells, the terrain's missing
-strip, slots, T-junctions and apron over the bog, the roads' grade breaks and edge steps, or the modules' ground gaps
-and moved pads: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022,
-V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005 and V-MAP-030 have never been
-verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500
-probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap
-from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+probe, the V-MAP-030 ground probe and the V-NPC-026 server bot tests and probe (CPU only). The two V-GAME-002 part B
+FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
+V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
+`pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit over 31 squares with and
+without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two pages for V-INT-009. The
+missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the
+bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the
+hotspot holes, the trees without a collider, the photos without a pose, the type-default heights, the furniture without
+a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the open gap rows, `net:abuse`'s 29
+of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip`, the soak's bots stuck over 10 s
+or on blocked cells, the terrain's missing strip, slots, T-junctions and apron over the bog, the roads' grade breaks and
+edge steps, the modules' ground gaps and moved pads, or the server Bots' missing difficulty and Free Roam rooms and
+their path-search bursts: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013,
+V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-MAP-030 and
+V-NPC-026 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is
+still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node
+bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is
+the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -2611,3 +2740,24 @@ from it is not a regression either: `--check` allows it by design (T-0018), and 
   - A depth for "clipping deeper than its foundation": the massing is buried up to 7.29 m on its uphill side (41
     footprints over 2.5 m, and at 4 the ground is above the roof), and no line limits it.
   - V-MAP-087's [cpu] line reuses this check, so it waits for it.
+- **Owners and planner, V-NPC-026 (P0, no task; after V-NPC-014; difficulties asked in `QUESTIONS.md`).**
+  - Owners: one set of difficulties for the menu, the URL and the room setting, and whether a difficulty may change
+    health and regeneration (V-NPC-014 and V-NPC-013 against V-GAME-038, V-NET-008 and V-UI-006; see the V-NPC-026
+    section). Meanwhile T-0058, T-0026 and T-0056 build three different sets.
+  - A server difficulty path, once the set is settled: a `create` join field the codec validates (it drops unknown
+    fields now, `protocol.ts:482-487`), carried in `RoomOptions` (`contracts.ts:207-233`) from `openRoom`
+    (`rooms.ts:606-614`) to the `tune` each Bot gets in `RoomBots.create` (`server/src/bots.ts:195-206`), Normal by
+    default, with server tests for each value and the default. No task touches the server or the protocol for it: T-0058
+    and T-0056 stop at the sim, and V-NPC-014's second line needs the same room setting.
+  - Free Roam rooms on the server: a mode in `MatchMode` and the hello (`protocol.ts:16`, `:454-458`) whose rooms
+    `topUpBots` leaves empty (`room.ts:1015-1024`), with a test that one is never filled. T-0010's
+    `defaultOnlineBots: 0` and T-0055's rules are sim data only.
+  - The soak: "8 Rooms of 16 Bots" can't come from the fill rule (at most 15 Bots beside one person), so the line should
+    say how they are seated (directly, as `vnpc026-bots.mjs` does, or 15 Bots and one client per room). The late-Tick
+    share should come from DanBot's `/metrics`, in a run by someone who may use DanBot.
+  - The path-search bursts: the component skip (`nav.ts:288-289`) can't see the arena circle, and A* has no cap
+    (`:624-675`), so on `slayter` a Bot's failed search inside the circle and its retry over the whole campus cost up to
+    13.9 ms. Components per circle, or a cap with a fallback, would bound them. Information on this Mac (no late Ticks),
+    but a slower host multiplies them: at 3× the same rule makes about 3.5 % of tdm ticks late.
+  - For T-0058: `maxTokensCrowd` gives 3 attackers on one target once more than 5 Bots are alive
+    (`sim/src/saltline/bots.ts:155-156`, `:410`), against Normal's 2.

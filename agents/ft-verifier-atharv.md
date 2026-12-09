@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T02:42:40Z -->
+<!-- updated 2026-12-09T02:59:01Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T21:42:38-05:00
+Updated: 2026-12-08T21:58:45-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -12,7 +12,7 @@ Updated: 2026-12-08T21:42:38-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **Power source: battery since about 18:06 on 12-08** (74 % at 21:40). No fps runs until 'AC Power' is back.
+  - **Power source: battery since about 18:06 on 12-08** (64 % at 21:58). No fps runs until 'AC Power' is back.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -152,10 +152,22 @@ Updated: 2026-12-08T21:42:38-05:00
     - No tool replays the traces in a headless browser build, and no task covers that.
     - The traces are movement only: no firing, lag compensation, bots, vehicles, destruction or match flow.
     - Planner line in the report.
+- **12-08, OPEN rows checked against the existing code while dev is idle (CPU only; same report, swarm `7156a61a`).**
+  344 OPEN rows have only `[cpu]` lines and no task (`.agyfleet/verifier-tools/open-filter.mjs`).
+  - **V-NET-019 (OPEN) → VERIFIED** (swarm `96ab4483`). The planner had listed it for a new task.
+    - vitest 105/105 (server `connection`, shared `protocol`, saltline `net/socket` + `net/status-ui`). A hello with
+      `PROTOCOL_VERSION + 1` gets 4002. `closeInfo(4002)` gives "A new version is available" with `reload`. After
+      one self-reload, a second 4002 shows the Reload card and stops the link.
+    - On a real socket, `abuse.mjs` `hello-shape` gets 4002 for protocol 999 and 0.
+  - **`pnpm net:abuse`: 30/30 pass.** V-NET-052, -054 and -065 are not scored. Their gaps are in the report's planner
+    lines:
+    - V-NET-052: the frame flood is 3.3× the limit, not 10×.
+    - V-NET-054: there is no fuzz against a running server and no tick p99.
+    - V-NET-065: `/metrics` without a token gives 404, not 401, and there are no NPC or anomaly fields.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
-- **VERIFIED (9):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
-  V-NET-018.
+- **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
+  V-NET-018, V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
 - **Owner asks (Atharv):**
   1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
@@ -183,9 +195,14 @@ Updated: 2026-12-08T21:42:38-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement (draw from all 9),
-   the church annex after any `world-univ-church` change, or the hawkins entrance after a change to `hawkins.js` or
-   roomkit's entrance cut (`hawkins-thr-poses.mjs`, then `alt-world-shots.mjs`).
+7. If dev is idle, any of the following:
+   - Re-check a random VERIFIED requirement (draw from all 10).
+   - Re-check the church annex after any `world-univ-church` change.
+   - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
+     then `alt-world-shots.mjs`).
+   - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
+     named test or tool does exactly what every line says. Otherwise list the gap for the planner. Next: V-NET-021,
+     V-NET-011, and V-NET-023/-028 (`pnpm net:checks lag/drop`).
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
@@ -235,5 +252,8 @@ Updated: 2026-12-08T21:42:38-05:00
 - `pnpm net:bake` (in `.devbuild`) takes its own ft-lock slot and about 90 s (a 2 s build plus two Chrome sessions of
   about 30 s). It writes `collision.bin.gz` and `collision.json` only when the SHA-256 differs from the committed one;
   if it ever does, keep the log and restore with `git -C .devbuild checkout -- packages/saltline/public/campus/hifi`.
+- `node .agyfleet/verifier-tools/open-filter.mjs .devbuild .swarm/SCOREBOARD.md cpu [--full]` lists OPEN rows
+  with only `[cpu]` lines and no task. `node tools/net/abuse.mjs` (in `.devbuild`; `--list`, `--only a,b`) runs the 30
+  abuse cases on two in-process servers in about 45 s.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

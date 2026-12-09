@@ -202,6 +202,8 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   - The terrain bake flattens each zone footprint's pad to its perimeter median and blends it over 4 m
     (`packages/map-tools/src/alt-bake-terrain.py`, header), and every zone collider has `baseY` 0.
   - The hotspot modules place their own geometry, so the check has to cover them as well as the zone massing.
+  - (Added at 14:45.) Measured with a probe since: the zone massing meets the ground, and the modules have gaps; see the
+    V-MAP-030 section below.
 - **V-NET-062, privacy without accounts** (P1). The line: "A data audit of the server's persisted files and log
   schema finds no field outside the listed set, and finds a retention job that deletes entries older than 30
   days." **Fails: there is no retention job.**
@@ -1960,7 +1962,8 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   in 128 m tiles within 520 m of the camera, whenever the camera is less than 300 m above the ground (`roads.js:1-3`,
   `:24-26`, `:825-826`), so they are drawn at all five 400 m poses (eye heights 30 to 75 m). Their open edges stand 6 cm
   over the terrain, which runs on beneath them: a step (V-TER-005, below), not a hole. Plazas and building pads are
-  V-MAP-030's ground gaps, which this probe does not measure.
+  V-MAP-030's ground gaps, which this probe does not measure; the V-MAP-030 probe below measures the buildings and their
+  pads, not the plazas (added at 14:45).
 - Logs: `vter008-seams-vex15-t48.txt` and `.json` in `.agyfleet/verifier-data/8782b502/`; the probe `vter008-seams.mjs`
   in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
   `node .agyfleet/verifier-tools/vter008-seams.mjs .devbuild 1.5 --json <file>` (under 1 s).
@@ -2080,6 +2083,117 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   secondary road. Every asphalt edge beside the terrain stands 6 cm over it by construction. A planner gap, below; no
   owner question.
 
+### OPEN row checked while dev is idle: V-MAP-030 (buildings sit on the ground): not scored
+
+- **Why this check.** At 13:36 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so another
+  OPEN row: V-MAP-030 (P0; it depends on V-MAP-029, OPEN, above). The 01:02 check (above) found no tool for it, the
+  V-TER-008 and V-TER-005 checks left the building pads to it, and no task names it. Requirement: "Every building,
+  plaza, stair and slab meets the terrain with no gap or float over 5 cm and no clipping deeper than its foundation, on
+  slopes as well as flat ground." Acceptance (`docs/final-vision.md:797`): [cpu] "A node check samples each building
+  footprint perimeter every 2 m against the baked terrain and reports gaps over 5 cm; the report is empty."
+- **This machine.** On battery (54 % at 13:36, 46 % at 14:45), powermode 2. The line is [cpu], so nothing was left out.
+- **No such check exists.** None of the repo's 82 test files reads a footprint's base (`footprintBaseY`,
+  `liftFootprint`, `footprintMinY`, `liftBase` or `.plinth`). Of its 115 tool files only `tools/cpu-check.mjs` does: a
+  sanity check of `footprintBaseY` on a square at WALC (`:286-287`) and the base of a test interior (`:380`). Neither
+  samples an outline against the ground.
+- **What I ran.** A new probe, `vmap030-ground.mjs`, builds the game's world in Node with the repo's own harness
+  (`runInProcessBakeSession`, `tools/net/collision-bake-node.mjs`): the page's hifi build with every module built at
+  load. The page builds 11 modules later (`lod.defer`), but all 11 place themselves on the terrain (terrainAware) and
+  flatten nothing, so building them at load changes no ground. The world has 230 modules, 1,568 zone footprints replaced
+  by them and 3,843 zone footprints drawn as massing. Five grounds: the ground mesh as drawn near the camera (2 m
+  triangles over `renderHeightAt`), that sampler itself, physics (`heightAt`), the committed collision bake and the
+  offline terrain bake as packed, all at the default vertical exaggeration of 1.5. The constants are read from the
+  source. A gap over 5 cm fails.
+- **A. Zone massing: no gaps.** Each zone footprint is lifted to the median of the terrain on its outline
+  (`terrain.js:237`, `:273-281`), after the module pads and the road grading (`hifi/index.js:193-198`, `:210`, `:228`),
+  and `env/ctx-massing.js` draws its walls from yb = base − plinth (`:509`), where the plinth is min(14, max(2,
+  base − the lowest ground on the outline + 0.4)) m (`terrain.js:278`, `:284`). At 129,718 stations every 2 m or less on
+  the 3,843 outlines (21,851 on the 2 m level, 5,133 in the blend, 102,734 on the ring) and at 482,821 every 0.5 m or
+  less, no wall bottom is more than 5 cm above any of the five grounds: 0 gaps. Every wall bottom is at least 0.21 m
+  below the ground mesh and 0.38 m below the other grounds (half of them 2.00 m or more below the mesh, 95 % at least
+  1.35 m). The 2 courtyard holes' walls: 203 stations, 0 gaps. Plinths: 3,629 at the 2 m floor, none at the 14 m cap,
+  the largest 8.14 m. The drawn massing mesh agrees: of its 24,270 footprint vertices, 24,224 sit at base − plinth
+  within 1 mm, 46 lower (a vertex shared with an adjoining footprint whose wall starts lower) and none higher.
+- **Burial (information).** The line gives no depth for "clipping deeper than its foundation". The highest ground on a
+  footprint's outline is above its base by up to 7.29 m (p50 0.25 m, p95 1.48 m), by over 2.5 m at 41 footprints, and
+  above the roof at 4, all far east on the ring level: way/870017901 (7.29 m, 5.7 m tall, at (1258.5, −1764.0)),
+  way/868435936 (6.86 m, 5.4 m tall, at (1262.8, −2276.8)), way/1211923966 (5.15 m, 4.7 m tall, at (1042.2, 3146.8)) and
+  way/1121116552 (4.58 m, 4.4 m tall, at (1289.5, −1472.3)).
+- **B. Module geometry: gaps.** The modules draw their own geometry, so for them the probe looks at what is drawn: at
+  each station, the lowest drawn triangle within a 0.6 m square around it, as height above the local ground mesh (over
+  5 cm is a gap; nothing within 3 m above the ground is "nothing"). Stations every 2 m or less on three sets of
+  outlines: M, the massing footprints again, as a check of the method; S, the modules' building solids (their collision
+  outlines: 2,122 that are not elevated, at least 2.5 m tall and at least 20 m², on the edges whose outward side is
+  open); and R, the 1,568 zone footprints the modules replace. "Own" counts only the station's own module (or the
+  massing, or the replacing module), "any" every module and the massing. Invisible objects and the 6 vehicle, prop and
+  aircraft modules are left out.
+
+  | Stations on | Measured against | Stations | Meet | 5–25 cm | 25–50 cm | 0.5–1 m | 1–3 m | Gaps | Nothing |
+  |---|---|---|---|---|---|---|---|---|---|
+  | M, massing outlines | massing mesh, or any | 129,718 | 129,718 | 0 | 0 | 0 | 0 | 0 | 0 |
+  | S, module solids | own module | 83,686 | 80,824 | 380 | 254 | 41 | 201 | 876 | 1,986 |
+  | S, module solids | any mesh | 83,686 | 80,879 | 380 | 250 | 35 | 191 | 856 | 1,951 |
+  | R, replaced footprints | replacing module | 91,392 | 81,904 | 421 | 273 | 62 | 116 | 872 | 8,616 |
+  | R, replaced footprints | any mesh | 91,392 | 87,381 | 591 | 296 | 93 | 221 | 1,201 | 2,810 |
+
+  - A station meets the ground when the lowest geometry in its square is at most 5 cm above the ground, or below it. The
+    square also catches doors, colonnades, open ground floors and outlines that don't follow the drawn walls, so not
+    every gap or "nothing" is a floating wall: the spots below are for review, not verdicts.
+  - The M rows check the method: the massing mesh's lowest geometry in each square is within 5 cm of the analytic wall
+    bottom at 116,019 stations, lower by up to the slope across the square at 13,527, lower still at 172 (another
+    footprint's wall in the square, up to 1.75 m) and never higher.
+  - By module kind (S, any mesh): the 149 modules that place themselves on the terrain (terrainAware) have 315 gaps in
+    73,709 stations (0.43 %); the 28 lifted whole (box diagonal 160 m or less) 2 in 2,467 (0.08 %); the 47 lifted per
+    child (larger) 539 in 7,510 (7.18 %).
+  - 60 of the 214 modules with stations have S or R gaps (any mesh). The most S gaps: `cordova` 293 (up to +0.47 m),
+    `airport-hangars` 99, `alexander-field` 59 (up to +2.10 m), `union` 59, `walc` 54, `windsor` 37 (up to +2.52 m),
+    `arms` 27 and `wiley` 26 (up to +2.82 m). The largest, one station per solid: `grissom#2` +2.90 m at (266.6, 102.9),
+    `wiley#13` and `wiley#14` +2.82 m at (−566.1, −265.7) and (−579.2, −242.9), `windsor#20` to `windsor#22` +2.52 m
+    near (−605.4, 59.8), `alexander-field#25` +2.10 m at (−2309.1, −1103.3) and `lilly#55` +1.73 m at (−299.3, 437.2).
+  - V-MAP-087 (P1) reuses this check for `frieda-parker`, `tss` and `krach` (`docs/final-vision.md:1165`). `krach` has
+    19 S gaps in 103 stations, up to +0.16 m. `frieda-parker` and `tss` get no stations at all: each of their solids
+    (164 and 129) is elevated (63 and 48), under 2.5 m tall (20 and 5) or under 20 m² (81 and 76), and no replaced zone
+    footprint is put down to them, so this probe measures nothing there.
+  - Nothing within 0.6 m (any mesh): 1,951 S stations, most in `stewart` (180 of 390), `aquatic` (169 of 302), `lambert`
+    (137 of 349) and `lilly` (130 of 450); and 2,810 R stations, most in `ae-west-d` (487 of 2,563) and `cary-quad` (325
+    of 654), where nothing is drawn on the replaced outline (8,616 counting the replacing module alone).
+- **B′. The per-child lift.** `liftModule` lifts a module whose box is over 160 m across child by child: a child 160 m
+  across or less goes to the median of the ground on its own box's outline and gets a flattened pad, while a larger
+  child rides at the median on the module box's outline with no pad (`hotspots.js:267`, `:271`, `:273`), and a child
+  marked `liftWith` takes its sibling's lift, also with no pad (`:275`). In 7 of the 47 such modules no child got a pad,
+  so all of each rides at its module median over ground nobody flattened: `cordova` (median −0.56 m), `union` (−2.90 m),
+  `lilly`, `birck`, `honors`, `phys` and `elliott`. Their 2,436 S stations hold 401 of the 539 per-child gaps (cordova
+  293, union 59, lilly 20, birck 12, honors 11, phys 6, elliott 0), and at 354 of them (cordova 291, union 50) the
+  ground dips below the median and the geometry starts at it. In the other 40 modules, 123 of the 138 gaps stand on
+  ground at or above the pad level, so the geometry itself starts higher: `walc` has 54 of the 138 (up to +0.10 m),
+  `windsor` 37 (up to +2.52 m) and `krach` 19 (up to +0.16 m). The 28 modules lifted whole have 2 gaps, both on ground
+  at or above their pad.
+- **C. Pads moved after they were made.** The probe logs every `terrain.flattenPoly` call while the world is built (a
+  wrapper set on the terrain object when `hifi/index.js:133` stores it; A and B came out the same with and without it):
+  429 calls, 2 of them hidden sinks, which lower only the physics ground; 188 while the modules are built, before the
+  first pad; the 104 pads `liftModule` made, each matched to its module's pad rect; and after them 9 calls from module
+  files (afterLift hooks) and 128 from roomkit's microtasks (`roomkit/index.js:314`), which run after every pad: 1 site
+  relevel (`:321`), 103 shell flattens (`:326`) and 24 door aprons (`:333`). Read at the 2 m grid nodes inside them, the
+  pads are off their level by more than 5 cm at 12,170 of 142,788 nodes (8.52 %): 4,447 of 40,263 in 19 of the 28
+  whole-module pads, from −2.70 to +1.17 m, and 7,723 of 102,525 in 44 of the 69 per-child pads, from −1.48 to +1.62 m
+  (positive: the ground is above the pad). Every one has a last writer: a later module's pad at 6,923 (`smith`,
+  `whistler` and `hansen` over `biochem` at 1,388; later pads over `engineering-fountain` at 1,050 of its 1,122 nodes,
+  `frny` 411 and `hovde` 401), a later sibling pad at 1,185 (946 in `nelson`), roomkit at 1,851, `aquatic`'s own hook at
+  716 (it sinks the ground under its decks and dry basins to base − 0.6 and base − 2.7 m, `aquatic.js:209-212`) and a
+  graded road corridor at 1,495. `potr` passes `relevel` (`potr.js:491`), and its relevel lifts its site back up inside
+  Lambertus' pad (the comment at `roomkit/index.js:316-318`: that pad is at −1.58 m under Potter's east wing and plaza,
+  Potter's base −0.77 m), so the ground is up to 0.81 m above `world-lambertus`' pad at 763 nodes. Plazas, stairs and
+  slabs stand on these pads; the line doesn't sample them, and neither did I.
+- Logs: `vmap030-ground-t50.txt` and `.json` in `.agyfleet/verifier-data/8782b502/`; the probe `vmap030-ground.mjs` in
+  `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
+  `node .agyfleet/verifier-tools/vmap030-ground.mjs .devbuild --json <file>` (about 15 s and 3.5 GB; three runs gave the
+  same numbers).
+- **Verdict: V-MAP-030 stays OPEN.** No check is in the repo. The zone massing meets the ground everywhere (0 gaps at
+  129,718 stations on five grounds). The modules don't: at 856 S stations (and 1,201 R) the lowest geometry within 0.6 m
+  is 5 cm to 3 m above the ground, in 60 modules, though some of these are doors or colonnades. 401 of them are in the 7
+  modules lifted per child with no pad, 293 in `cordova`. 8.52 % of the pad nodes moved after their pad was made. A
+  planner gap, below; no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
@@ -2102,23 +2216,23 @@ mutation check of the release gate), and ran the server, map, terrain, tree, nav
 tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
-this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms), the V-TER-008 seam probe and the V-TER-005 road
-probe (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless
-Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it
-loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit
-and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav
-grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since
-V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
-harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the
-type-default heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game
-doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without
-`--joins-per-ip`, the soak's bots stuck over 10 s or on blocked cells, the terrain's missing strip, slots, T-junctions
-and apron over the bog, or the roads' grade breaks and edge steps: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001,
-V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016,
-V-NPC-075, V-TER-008 and V-TER-005 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
-interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as
-V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design
-(T-0018), and the world id is the Chrome bake's.
+this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms), the V-TER-008 seam probe, the V-TER-005 road
+probe and the V-MAP-030 ground probe (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check),
+not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four
+devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`,
+the whole-map collision audit and the audit over 31 squares with and without the corrections for V-TER-015 and over 6
+for V-MAP-159, and read the nav grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression:
+that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory,
+the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the
+photos without a pose, the type-default heights, the furniture without a collider, the rooms the bots can't reach, the
+OSM furniture the game doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the
+live join limit without `--joins-per-ip`, the soak's bots stuck over 10 s or on blocked cells, the terrain's missing
+strip, slots, T-junctions and apron over the bog, the roads' grade breaks and edge steps, or the modules' ground gaps
+and moved pads: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022,
+V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005 and V-MAP-030 have never been
+verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500
+probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap
+from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -2168,8 +2282,9 @@ V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression
   Bittinger and the pitches) need openings such as gates, or must stop counting as walkable ground. The 4.28 ha
   and 1.16 ha islands in the south need a look.
 - **Planner, V-MAP-168 and V-MAP-030 (P0, no task).** A per-module budget check of near and far triangles, draws,
-  texture sizes and asset bytes (in Node, or headless like `interior-budget.mjs`). And a ground-gap check that
-  samples footprint perimeters every 2 m against `terrain-rg16`, for the zone massing and the hotspot modules.
+  texture sizes and asset bytes (in Node, or headless like `interior-budget.mjs`). And a ground-gap check that samples
+  footprint perimeters every 2 m against `terrain-rg16`, for the zone massing and the hotspot modules (more in the
+  V-MAP-030 item at the end, added at 14:45).
 - **Planner, V-NET-062 and V-OPS-008 (P1, no task).** For V-NET-062, a retention job for anything kept over 30 days
   and a test that audits the fields. For V-OPS-008, one build id (tag plus commit) set in both builds
   (`FT_VERSION` and `VITE_BUILD_ID`), shown in the F3 overlay and a title-screen footer, and a test that compares
@@ -2476,3 +2591,23 @@ V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression
     offline bake (`alt-bake-terrain.py` has none; `grade.js` clamps against the padded ground); σ 6.93 m (1,286 roads)
     and 12.96 m (7) fall just outside 7–12 m. And paths: the requirement grades them, but `grade.js` and the line cover
     roads only.
+- **Planner, V-MAP-030 (P0, no task; after V-MAP-029).**
+  - The check in the repo, with a failing exit (a test or a `pnpm` script). For the zone massing it can be analytic, as
+    part A is (base − plinth against the ground on the outline), and it passes today. The modules need their drawn
+    geometry: `vmap030-ground.mjs` (branch `agy/ft-verifier-atharv`) measures it in about 15 s, but needs a rule for
+    doors, colonnades and open ground floors before its gaps can fail a build.
+  - What "building footprint" and "baked terrain" mean for a module. Outlines from the collision solids miss modules
+    built from small or raised pieces: `frieda-parker` and `tss` get no stations, and V-MAP-087 needs them; the module's
+    own `footprints` or the zone footprint it replaces would cover them. And the ground to read is the final one, after
+    the pads and grading, not the offline terrain bake, which predates them.
+  - The per-child lift: a module over 160 m across lifts each child up to 160 m across on its own pad and anything
+    larger at the module median with no pad (`hotspots.js:267`, `:271-273`). 7 modules got no pad at all, and at 354 of
+    their gaps the geometry sits at the median over lower ground (291 in `cordova`). A pad under such a child, or a lift
+    per part, would remove them.
+  - Pads changed after they are made: later modules' pads (6,923 nodes), later sibling pads (1,185), roomkit's
+    microtasks (1,851, among them `potr`'s relevel, up to 0.81 m over `world-lambertus`' pad at 763 nodes) and road
+    grading (1,495). Pads that don't overlap, or one settling pass after all of them, and the check run on the final
+    ground.
+  - A depth for "clipping deeper than its foundation": the massing is buried up to 7.29 m on its uphill side (41
+    footprints over 2.5 m, and at 4 the ground is above the roof), and no line limits it.
+  - V-MAP-087's [cpu] line reuses this check, so it waits for it.

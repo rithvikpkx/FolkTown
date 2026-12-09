@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T16:33:08Z -->
+<!-- updated 2026-12-09T17:29:24Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T11:33:02-05:00
+Updated: 2026-12-09T12:29:23-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -538,6 +538,24 @@ Updated: 2026-12-09T11:33:02-05:00
     again and again (its counter up to 789) and jumps 1 m, which clears none of them, and the re-plan on the same grid
     sends the bot the same way; an INVESTIGATE bot keeps its goal. T-0045's soak resets on 3-D movement of 0.5 m, so a
     jumping bot never counts. Planner gap item in the report; no owner question.
+- **12-09 12:29: OPEN row V-TER-008 (seamless terrain), not scored** (report section, swarm `ac96be82`). dev idle; on
+  battery, so CPU only: the [gpu] orbit captures were not run. Verdict: stays OPEN (P0, no task; T-0007 names it in one
+  of its tests; depends on V-TER-001, OPEN).
+  - [cpu] line as written (adjacent tile edges within 1 cm): no repo check (`cpu-check.mjs:269-289` checks heights, not
+    mesh edges). New probe `vter008-seams.mjs` rebuilds `chunkedTerrainGround` (`ground.js:352`) in Node at vex 1.5
+    (under 1 s). Same-step chunks match exactly, but where steps meet the T-junction gaps reach 1.61, 2.56, 3.34 and
+    6.07 m (steps 2/4 to 16/32): FAIL as written. The skirts cover all of them once the steps settle; while the build
+    budget catches up or a far block hands back, up to 103 vertices (steps 2/32) go past the skirt.
+  - The requirement fails on: (A) the apron's 640 m lattice starts at the grid's north-west corner and the grid is 24
+    chunks deep, so nothing draws x −4352..2048, z 3584..3840 (1.638 km², 134 m past `zone.ring`), with 119 far
+    buildings and 157 trees over it; `env/ctx-far.js` has the same rule. (B) On the north, west and east sides the apron
+    edge (vertices 640 m apart) is up to 20.92 m above the step-16 chunk edge, an open slot from inside the grid, in the
+    frame at all five 400 m poses (up to 4.10 rows at `lb-far`); the strip from A is in the frame at `ra-sw-far` and
+    `fpc-far`. (F) No chunk covers the `PLAY_LOBES` beyond the grid (0.191 km²): the apron is more than 5 cm above the
+    walking ground at 52.0 % of the points (up to 10.87 m) and above the Celery Bog module's own ground at 52.2 % of
+    those it covers.
+  - Planner gap item in the report (repo check, lattice, apron edge, lobes, T-junction stitching, where the [gpu]
+    captures should look); no owner question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -584,11 +602,11 @@ Updated: 2026-12-09T11:33:02-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
-     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -015, V-AUD-001, V-INT-009, V-NPC-075.
-     P0 rows with no task and no write-up yet: V-DONE-010, plus five that other tasks name only as reading or out of
-     scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
-     open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the
-     SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
+     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -008, -015, V-AUD-001, V-INT-009,
+     V-NPC-075. P0 rows with no task and no write-up yet: V-DONE-010, plus five that other tasks name only as reading or
+     out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
+     (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only
+     the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
      `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
      question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
@@ -688,6 +706,12 @@ Updated: 2026-12-09T11:33:02-05:00
     `vnpc075-spots.mjs` (commands under Traps) and compare with `verifier-data/8782b502/vnpc075-*-t47.*`. V-NPC-075
     needs the row's own soaks (Sandbox with 128 Bots and High battle intensity, Free Roam with Full campus life and peak
     traffic) in `pnpm verify:cpu` or a nightly job, checking every condition.
+28. When `packages/saltline/src/campus/ground.js`, `terrain.js`, `env/ctx-far.js`, `PLAY_LOBES` or the far plane in
+    `hifi/index.js`, `hotspots/ctx-celery-bog.js`, the terrain packs, `terrain.json` or `zone.ring` change (T-0007
+    merging, say): re-run `vter008-seams.mjs` (command under Traps; also at the new vex if the default changes) and
+    compare with `verifier-data/8782b502/vter008-seams-vex15-t48.*`. V-TER-008 needs a seam check in the repo, no strip
+    without ground, no slot along the grid's sides, the lobes covered, and on AC the [gpu] orbit captures at the five
+    400 m poses with no sky through the ground.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -890,6 +914,12 @@ Updated: 2026-12-09T11:33:02-05:00
   is the last tick within 1 m, so a bot that got away looks fast there: read the per-spell `fast`, `air` and `maxStuck`.
   The `noNav` the spots file prints is the bake's physics flag, not the grid's (the maps show the grid). Don't edit the
   probe while a run loop is going.
+- `vter008-seams.mjs` (V-TER-008), from the workspace:
+  `node .agyfleet/verifier-tools/vter008-seams.mjs .devbuild 1.5 --json <out>.json > <out>.txt` (the second argument is
+  the vertical exaggeration; under 1 s). It reads the ground constants from the source and exits 2 when one cannot be
+  read; otherwise rc 0, so read the parts (A to F, as in the 12-09 report). The terrain is bare (no pad flattening or
+  street grading), part D checks only terrain between the camera and a slot (not buildings, trees or haze), and part F
+  reads the bog module's ground and `lod` from its source.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

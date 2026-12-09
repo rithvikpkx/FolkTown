@@ -1662,16 +1662,92 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   affect play, performance or security, and 8 of the 9 backlog items are open by their own Revisit cells. This row
   describes the finished game, so OPEN is expected today. No task names it: a planner gap, not an owner question.
 
+### OPEN row checked while dev is idle: V-OPS-016 (abuse resistance): not scored
+
+- **Why this check.** At 10:09 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. All 10
+  VERIFIED rows were re-checked today, so OPEN rows until tomorrow: V-OPS-016 (P0, no task; it depends on V-OPS-003,
+  IN_PROGRESS under T-0016). Requirement: "The live server resists flooding, malformed messages, oversized frames, speed
+  and teleport cheats, and connection floods from one address. It closes offending connections with the documented codes
+  and keeps serving everyone else." Acceptance (`docs/final-vision.md:6300`): [cpu] "`pnpm net:abuse` passes 30/30
+  checks against the live server."
+- **This machine.** On battery (74 % at 10:09, 72 % at 10:25), powermode 2. CPU only: every server in these runs was on
+  127.0.0.1, started by the tool or by my wrapper.
+- **No agent may run the line.** `.swarm/README.md:66` keeps agents off the live game server, and test servers are the
+  integrator's. The live command (`docs/multiplayer.md:664`) is
+  `pnpm net:abuse --url wss://folktown.duckdns.org:8624 --metrics-token <token>`. The only live result on record is
+  `docs/build-status.md:635`, written on 2 December (`f47f6a4a`): "30 of 30 cases pass locally, and 15 of 15 passed
+  against the deployed server." It doesn't say which 15.
+- **30/30 can't pass against any running server.** `tools/net/abuse.mjs:2065` never runs `drain` against `--url`: the
+  case starts the drain itself, through the in-process server or a SIGTERM to the process it spawned (`:1915-1916`). So
+  29 is the most a `--url` run can pass. The tool still exits 0 when cases are skipped ("0 all passed or skipped",
+  `docs/multiplayer.md`). The documented live command skips more: without `--alt-url`, `--xff`, `--away-s` or
+  `--client-builds` it skips `build`, `rooms-full`, `room-reserve`, `away`, `keepalive`, `sockets`, `capacity` and
+  `drain`. `--xff` needs the server to trust the tester's address as a proxy (`EXTRA_TRUSTED_PROXIES` in the deploy),
+  and `--alt-url` needs a second server set up like the tool's "alt" (one room, build `abuse-ok`, a 1 s keepalive, loose
+  join limits), which no doc lists.
+- **And the documented command would fail `joins` on the live server as documented.** `docs/multiplayer.md:578` says the
+  live server allows 20 connections per address in any 10 s (`SERVER_ENV_MAX_JOINS_PER_IP`; known-gaps row 74 too),
+  written in `1d6b030f` (2 December 18:42, after the 15 of 15 run recorded at 16:05). `abuse.mjs` assumes 10 unless
+  given `--joins-per-ip` (`:2450`), and the documented command doesn't pass it, so it expects a 429 on the 11th upgrade.
+  Against the bundle with `MAX_JOINS_PER_IP=20` the documented options failed `joins`; with `--joins-per-ip 20` it
+  passed (runs below).
+- **The runs** (this Mac, the server at `8782b502`; rc 0 unless noted):
+  - `node tools/net/abuse.mjs` (two in-process servers): 30 passed, 0 failed, 0 skipped, in 45.7 s.
+  - `--spawn` (the bundle from `pnpm --filter @folktown/server build`, run as two processes): 30 passed, 0 failed, 0
+    skipped, in 54.5 s.
+  - `--url` against that bundle, which my wrapper `vops016-url.mjs` starts as main and alt with the `--spawn` settings
+    and stops afterwards (never the live server or a test server). With every option (`--alt-url`, `--xff`,
+    `--metrics-token`, `--away-s 10`): 29 passed, 0 failed, 1 skipped (`drain`, "never against --url"), in 52.4 s. Both
+    servers exited with code 0 and logged no ERROR line.
+  - `--url` with only `--metrics-token`, as the documented live command: 22 passed, 0 failed, 8 skipped (`build`,
+    `rooms-full`, `room-reserve`, `away`, `keepalive`, `sockets`, `capacity` and `drain`), in 6.8 min, 306 s of it
+    waiting for this host's earlier rooms to close.
+  - `--url --only joins` against the bundle started with `MAX_JOINS_PER_IP=20`, the live value: with the documented
+    options `joins` failed ("upgrade 11: open and not seated", rc 1); with `--joins-per-ip 20` it passed ("20 upgrades
+    from one address, the next got 429, one 10.25 s later opened", 10.3 s, rc 0).
+- **What the cases show** (about the same in every run): every flood closed with 4007 after 4.06 to 4.71 s. A flood of 8
+  commands per 16 ms moved a player at 6.40 m/s at most, the honest sprint speed, and fired 20 or 21 rounds in about
+  1.9 s, under the 720 rpm cap (about 27 in that time). Of 18 bad frames, 14 got 1002, 1 got 1007 and 3 got 1009. The
+  201st socket got 4008, the 11th upgrade from one address in 10 s (at the default limit) and the 33rd socket from one
+  address got 429, and a foreign or null Origin got 403.
+- **The requirement's parts against the cases:**
+  - Flooding: `rates`. Malformed messages: `hello-shape`, `frames` and `pre-hello-limits`. Oversized frames: `frames`
+    and `pre-hello-limits`. Speed cheats: `speed` and `fire-rate`. Connection floods from one address: `joins`,
+    `sockets`, `capacity`, `room-limit` and `private-limit`.
+  - Teleport cheats: no case. A client sends commands, never positions, and row 71 of `docs/known-gaps.md` says
+    "Movement, attack rate and ammo are the server's own, so speed, teleport and rapid-attack cheats don't work." T-0027
+    (in review since 7 December, `492ae483`) adds two cases: `forged-state` (forged position, health, hit, damage and
+    snapshot frames get 1002 and change nothing) and `invalid-commands`. That makes 32 cases, so "30/30" goes out of
+    date when it merges.
+  - Keeps serving everyone else: after every case the tool checks that `/healthz` answers and the sockets went back to
+    the baseline (against `--url` a socket mismatch only warns, `abuse.mjs:37`). `room-limit` and `private-limit` still
+    seat Quick Play after a refusal, `room-reserve` still opens a public room, and `keepalive` checks that a second
+    socket stays open. But no case keeps an honest player from another address seated through a flood and counts the
+    snapshots that player receives.
+  - The documented codes: every close code the suite expects is in `docs/multiplayer.md`. The close-code table lists
+    1000, 1002, 1009, 1011, 1012 and 4000 to 4008, and the Limits table lists 1007 and 1009. The HTTP refusals are not
+    documented: 403 for a foreign or null Origin, 400 for a bad upgrade, and 429 past `MAX_JOINS_PER_IP` or
+    `MAX_SOCKETS_PER_IP` appear nowhere in the doc. Its settings table gives those limits and names a code (4008) only
+    for `MAX_CONNECTIONS`.
+- Logs: `vops016-abuse-local-t46.txt`, `-spawn-t46.txt`, `-url-all-t46.txt`, `-url-doc-t46.txt`, `-url-joins20-t46.txt`
+  and `-url-joins20-flag-t46.txt` in `.agyfleet/verifier-data/8782b502/`, and the wrapper `vops016-url.mjs` (with
+  `--env` for main's settings) in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-OPS-016 stays OPEN.** Every guard the suite checks holds on this Mac: 30/30 in-process and as the built
+  bundle. But the line can't be met as written. It names the live server, which agents may not touch, and it asks for
+  30/30, which no `--url` run can reach: 29 at most, and 32 cases once T-0027 merges. The documented live command would
+  also fail `joins` at the documented live limit unless it adds `--joins-per-ip 20`. Asked in `QUESTIONS.md`; the
+  planner gap is below.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158 and V-DONE-009 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002,
-  V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked
-  today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
-  V-GAME-021, V-NET-018 and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009 and V-OPS-016 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016,
+  V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were
+  re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
+  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1682,20 +1758,22 @@ probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the 
 (V-NET-019 also with `net:abuse`'s hello cases and a mutation check) and the V-DONE-008 lint, scan and tests (with a
 mutation check of the release gate), and ran the server, map, terrain, tree, nav, HUD, footstep and audio probes and
 tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
-check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts) and
-`net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In
-headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every
-file it loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision
-audit and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read
-the nav grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed
-since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
+check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
+`net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
+this Mac; CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless
+Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it
+loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit
+and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav
+grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since
+V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
 harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the
 type-default heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game
-doesn't draw or the open gap rows: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015,
-V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158 and V-DONE-009 have never been verified (the 12-01
-`docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
-`net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
-regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url` or its `joins` FAIL at the live join limit without
+`--joins-per-ip`: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022,
+V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009 and V-OPS-016 have never been verified (the 12-01 `docs/hotspot-holes.md`
+predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
+"unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
+allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1992,3 +2070,14 @@ regression either: `--check` allows it by design (T-0018), and the world id is t
     drop. The Google data export needs a row of its own, or an owner's drop.
   - The check in the repo with a failing exit (a test next to `tools/vision-check.test.ts`, or a `pnpm` script);
     `vdone009-gaps.mjs` (branch `agy/ft-verifier-atharv`) could be adopted once the files carry categories and a status.
+- **Owners and planner, V-OPS-016 (P0, no task; asked in `QUESTIONS.md`).**
+  - Who runs the line: an owner, live, with the output kept; or the line names a test server (the integrator's) or
+    `pnpm net:abuse --spawn`.
+  - What "30/30" means: `drain` never runs against `--url` (`tools/net/abuse.mjs:2065`), and T-0027 makes 32 cases. One
+    wording: "every case that can run against `--url` passes, and `drain` passes with `--spawn`". If the run is live,
+    `docs/multiplayer.md:664` should give the options it needs (at least `--joins-per-ip 20`, or `joins` fails at the
+    live limit), or list the cases it leaves out.
+  - A bystander case: an honest player from another address stays seated and keeps receiving snapshots through the
+    `rates`, `joins`, `sockets` and `capacity` floods.
+  - `docs/multiplayer.md` should document the HTTP refusals: 403 (Origin), 400 (a bad upgrade) and 429 (joins and
+    sockets per address).

@@ -500,23 +500,93 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   IN_PROGRESS (T-0045 in review), not REGRESSED. I have asked the owners to confirm this reading (see the asks
   below). If `/` or the client wrappers count, V-GAME-016 is REGRESSED.
 
+### OPEN rows checked while dev is idle: V-MAP-175 and V-MAP-173 (bake size, server memory, assets): not scored
+
+- **Why these.** At 02:48 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. Both rows
+  have one `[cpu]` line and no task (I grepped `tasks/`), and no report has looked at them yet. V-MAP-175 (P1)
+  depends on V-MAP-029 and V-MAP-173 (P0) on V-MAP-168, both OPEN.
+- **Method.** The acceptance command as written, `pnpm net:bench`, and three new probes in
+  `.agyfleet/verifier-tools/`: `vmap175-collision-mem.mjs` (loads the bake through the server's `world.ts` in Node
+  and measures memory), `vmap175-bake-sections.py` (deflates each section of the bake on its own) and
+  `vmap173-assets.mjs` (scans the shipped tree, then lists every request of a headless load through
+  `tools/chrome.mjs`). The logs are in `.agyfleet/verifier-data/8782b502/` (branch `agy/ft-verifier-atharv`):
+  `vmap175-bakecheck-t30.txt`, `vmap175-collision-mem-t30.txt`, `vmap175-bake-sections-t30.txt`, `netbench-t30.txt`
+  and `vmap173-assets-t30.txt`.
+- **V-MAP-175 compact collision data (P1):** "`node tools/net/collision-bake.mjs --check` reports the compressed
+  bake size ≤6 MB and a server load test reports collision memory ≤200 MB." **Fails: the bake is 14.6 MB, and
+  neither tool reports the figure the line asks for.**
+  - `--check` exits 0 in 16 s (one headless session, 22,500 of 22,500 probes exact) and prints "ok:
+    packages/saltline/public/campus/hifi/collision.bin.gz is current (sha256 c1ea2c88…)". It shows no size and
+    checks no budget (`tools/net/collision-bake.mjs:705-718`).
+  - The committed `collision.bin.gz` (bake `c1ea2c885429`) is 14,639,186 B, 2.44 times 6 MB; raw 28,736,607 B. The
+    tool already keeps the smallest of its terrain encodings (`:731-748`), here delta.
+  - Each section deflated on its own at level 9: terrain 10,128,845 B (69 %), prisms 2,224,137 B (15 %), boxes
+    2,170,143 B (15 %; 104,728 boxes at 53 B each raw) and nav 111,121 B (1 %). The terrain alone is over 6 MB.
+  - The bake has grown from 11.83 MB at `03626bc8` to 13.82 MB at `2fc31d23` and 14.64 MB now. Terrain nodes
+    (4,569,245) and nav cells (5,550,625) haven't changed in that time, so the growth is boxes and prisms.
+  - Memory: no tool prints a collision-memory figure. `vmap175-collision-mem.mjs` loads the bake with the server's
+    `loadCollisionWorld` (111 ms):
+    - RSS grows by 236.4 MiB (248 MB) and stays there after 3 s and full GCs;
+    - the world itself keeps 75.3 MiB (79 MB) live: heap +48.7 MiB and ArrayBuffers +26.5 MiB, of which the terrain
+      levels are 17.4 MiB, the nav `blocked` array 5.3 MiB (one byte a cell) and the box footprints 3.8 MiB, in
+      472,602 objects;
+    - the rest is freed decode memory that macOS leaves in RSS: releasing the world only takes RSS back to 298 MiB;
+    - so the load peak is over 200 MB and what the world holds is well under. The line doesn't say which one
+      counts; the size half fails either way.
+  - The requirement (not the acceptance line) also has the client stream collision by region. It doesn't: online,
+    `fetchCampus` (`packages/saltline/src/net/online.js:289-310`) downloads the whole bake before joining.
+- **`pnpm net:bench` exits 1 on this Mac** (for information: `[perf]` rows are scored only on the M1). 4 rooms of 8
+  people and 8 bots, tdm, live rules, 5 simulated minutes: tick avg 0.103 ms and p99 0.290 ms, 0 late ticks of
+  18,000 and 10.98 KB/s down per person, all within budget. But: "memory at the end RSS 420 MB, heap 96 of 198 MB,
+  external 155 MB budget RSS < 200: OVER" (421 MB after a full GC, 305 MB with only the world loaded). The 200 MB
+  is the PLAN's budget for 4 full rooms (`tools/net/bench-server.mjs:37-38`). V-PERF-035 allows 400 MB for 8 full
+  rooms on DanBot. T-0053 (review) runs `net:bench` first in its V-NET-066 pre-deploy suite, which stops there on
+  this Mac.
+- **V-MAP-173 compressed assets (P0):** "A node check scans the shipped asset tree and confirms no JPEG or PNG
+  texture is loaded at runtime by the map and the total size is ≤500 MB." **Fails: the map loads 216 JPEG and PNG
+  files, and the repo has no such check.**
+  - The size passes. `packages/saltline/dist` holds 764 files, 149,147,217 B: .jpg 256 files 57.3 MB, .ktx2 120
+    files 40.6 MB, .gz 3 files 18.2 MB (the collision bake and two terrain heightmaps), .js 16.0 MB, .png 6 files
+    6.6 MB, .webp 34 files 6.1 MB and .glb 16 files 2.5 MB.
+  - The default page (`index.html?q=medium&noaudio=1`; storage cleared, Play pressed, then 10 s): ready in 10.0 s,
+    747 requests, 412 of them .jpg or .png for 216 different files (51.5 MB), none .ktx2. 407 of the 412 come
+    before Play. 194 files are requested more than once: by the `<img>`, then by
+    `fetch(url, { cache: 'force-cache' })` for `createImageBitmap` (`campus/hifi/prewarm.js:216`), which the HTTP
+    cache answers. 0 console errors.
+  - Most load through `loadTex`, a plain TextureLoader unless `?ktx2=1` is set (`campus/hifi/ktx2.js:1-3`,
+    `:78-79`): for example the ground sets (`campus/ground.js:182`), the roofs atlas (`campus/env/roofs.js:39`) and
+    the hotspot kits (`campus/hotspots/lib/common.js:43`).
+  - With the opt-in `?ktx2=1` (a trial, off by default; `docs/build-status.md:480`), 116 .ktx2 files load (117
+    manifest hits, 0 failures), but 207 .jpg requests remain, for 109 files (22 MB):
+    - 80 are `loadTex` misses, with no KTX2 copy or one with the other flip: Krannert 10, Beering 9, the academic
+      core 9, Wetherill 7, Hicks 7, Math 6, Brown 6, Stanley Coulter 6, Lilly 5, Rawls 5 and 10 in five other
+      folders.
+    - The other 29 come from loaders that skip `loadTex`, such as the sky's own TextureLoader
+      (`campus/env/sky.js:130`). `campus/walk/leaves-albedo.jpg` and `campus/hotspots/union/limestone-buff.jpg` have
+      KTX2 copies and still load as JPEG.
+  - Meshes (the requirement, not the acceptance line): 14 of the 16 GLBs use meshopt, but
+    `models/weapons/m4a1_tactical.glb` (0.6 MB) and `pistol_tactical.glb` (0.2 MB) are uncompressed.
+- **Verdict: both stay OPEN.**
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
   V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
-  V-GAME-014 and V-DONE-004 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007 and V-GAME-016 stay VERIFIED
-  (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
-  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-014, V-DONE-004, V-MAP-175 and V-MAP-173 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007 and
+  V-GAME-016 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007,
+  V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
 checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007 and V-GAME-016 probes and tests, and ran the server,
-map, nav, HUD and footstep probes and tests (CPU only). In headless Chrome I repeated the V-GAME-007 jump and the
-V-GAME-016 rescue and loaded the game as four devices. The missing rescue damage on `/` is not a regression: that
-code has not changed since V-GAME-016 was verified.
+map, nav, HUD and footstep probes and tests and `net:bench` (CPU only). In headless Chrome I repeated the V-GAME-007
+jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads and ran the collision
+bake check. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
+verified. Nor are the bake size, the JPEG textures or `net:bench`'s memory: V-MAP-175, V-MAP-173 and V-PERF-035 have
+never been verified. The committed bake is still current (22,500 probes exact), as V-NET-018 needs.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -627,3 +697,22 @@ code has not changed since V-GAME-016 was verified.
   and `liveWorld()` (`net/local-player.js:162-221`) should forward `terrain`, `groundY` and `groundHeight`, with a
   test that steps `stepPlayer` through `surfaceWorld(bake.world)` at a low campus point. T-0008 should also carry a
   test that a single-player player moved 5 m under the ground ends on it with 88 health.
+- **Planner, V-MAP-175 (P1, no task).**
+  - `collision-bake.mjs` should print the compressed size and fail over 6,000,000 B, both when baking and in
+    `--check`.
+  - The bake then has to shrink to 41 % of its size. The terrain alone is 10.1 of its 14.6 MB (fewer or coarser
+    levels, or a better coding), and the boxes and prisms take 4.4 MB as f64 columns.
+  - A server load test (`net:bench`, say) should print a collision-memory line: heap plus ArrayBuffers around
+    `loadCollisionWorld`, and the RSS peak. Say which one the 200 MB means; here the peak is 248 MB and the world
+    holds 79 MB.
+  - The requirement's client streaming by region isn't started: `fetchCampus` downloads the whole bake.
+- **Planner, `net:bench` memory (V-PERF-035; T-0053).** It exits 1 here on its own 200 MB budget for 4 full rooms:
+  RSS 420 MB at the end, 305 MB with only the world loaded. V-PERF-035 allows 400 MB for 8 full rooms. T-0053's
+  pre-deploy suite runs `net:bench` first, so on this Mac it fails at step 1. Either the server's memory or the
+  budget has to change.
+- **Planner, V-MAP-173 (P0, no task).**
+  - A node check like `vmap173-assets.mjs`: the shipped tree's size and GLB compression, and the requests of a
+    headless load, failing on any .jpg or .png texture.
+  - KTX2 by default, KTX2 copies of the 80 textures `loadTex` misses today, and the other JPEG loaders (the sky and
+    28 more with `?ktx2=1`) moved onto `loadTex`.
+  - meshopt for the two weapon GLBs.

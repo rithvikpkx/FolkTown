@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T12:47:52Z -->
+<!-- updated 2026-12-09T13:09:38Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T07:47:39-05:00
+Updated: 2026-12-09T08:09:29-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -422,6 +422,23 @@ Updated: 2026-12-09T07:47:39-05:00
   - Also corrected in place at 07:09 (swarm `32e22075`): the V-GAME-021 section and its gap item first said that no
     server test checks fall damage; `room.test.ts:1480-1504` drops a seat from 30 m and expects a lethal fall. The gap
     stands (no test pins 16 and 12 m/s for a production room).
+- **12-09 08:07: random VERIFIED re-check, V-DONE-008 stays VERIFIED; owner ask** (report section, swarm `bb8129f5`; ask
+  `c94e53b8`). It was the last of the 12-09 draws: all 10 VERIFIED rows were re-checked today.
+  - Neither `docs/final-vision.md` (`3c6fa189`) nor `vision-lint.mjs` (`60069fc1`) changed since 12-08. The acceptance
+    line passes (07:57, rc 0): 880 requirements, 0 DECISION NEEDED, 0 errors, 4 human-only warnings; below its header
+    the output is 12-08's line for line. `vdone008-scan.mjs` with and without `--all` is byte for byte 12-08's. vitest
+    `vision-lint.test.ts` and `vision-check.test.ts`: 18/18.
+  - New mutation check (`vdone008-mutation.mjs .devbuild`, 07:59, rc 0, 19/19 as expected), on temp copies of the
+    vision: the lint catches 9 of 18 open-decision variants (the two forms the vision once defined, with `**` or `*`, no
+    space, an indent, an alert's second line, and inside a code fence, which its decision pass does not skip). It misses
+    8 blockquotes (among them `> Decision needed:`, `> **Open decision:**`, a nested `> >` and a `- >` list item) and a
+    plain paragraph. The scan catches all 18. Planner gap item in the report (a test gap, not a defect): since
+    `3c6fa189` the vision no longer says what an open-decision blockquote looks like.
+  - Owner ask (13:07Z): V-INT-002 (`final-vision.md:2062`) still lays generated interiors out from the footprint, floor
+    count, storey height, entrances and type, seeded by the OSM id, "themed, not faithful", while the 12-07 decisions
+    (`DECISIONS.md:6-7`) and `tools/plans/README.md:3-4` build them from the FMS floor plans (47 layouts on dev).
+    V-DONE-008 says a later decision is made by editing the requirement: should V-INT-002 be edited? No score depends on
+    it (V-INT-002's three [cpu] lines test neither the inputs nor faithfulness).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -440,11 +457,11 @@ Updated: 2026-12-09T07:47:39-05:00
    mode. High Power baseline: `8782b502` (bench 77.9 / 82, arena CPU 2× mean 48.9, arena ready 6.6 s, cold ready
    36.7 s with 8.65 MB). Low Power baseline: `8782b502`; automatic: `2fc31d23`. More than 10 % down is a regression.
 2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run
-   `zsh .agyfleet/verifier-tools/baseline-chain.sh <sha8>` (verify:gpu, arena 1× and CPU 2×; the cold visit only
-   with `COLD=1`, paused until the owners answer the Chrome-launcher question), compare, and LIGHT-review any new
-   roomkit batch with `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow
-   environment use `READY_MS=40000 HOLD_MS=5000` and say so. If `docs/final-vision.md` changed, run
-   `vision-lint.mjs --release` and `vdone008-scan.mjs .devbuild`.
+   `zsh .agyfleet/verifier-tools/baseline-chain.sh <sha8>` (verify:gpu, arena 1× and CPU 2×; the cold visit only with
+   `COLD=1`, paused until the owners answer the Chrome-launcher question), compare, and LIGHT-review any new roomkit
+   batch with `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow environment use
+   `READY_MS=40000 HOLD_MS=5000` and say so. If `docs/final-vision.md` or `tools/swarm/vision-lint.mjs` changed, run
+   `vision-lint.mjs --release`, `vdone008-scan.mjs .devbuild` and `vdone008-mutation.mjs .devbuild`.
 3. When T-0005 is re-merged: pose-budget exits 0 twice with identical numbers; the ctx-* promises are awaited;
    `tools/pose-budget.test.ts` 4/4.
 4. When T-0003 is re-merged: main and shadow draws separate; memory measured or n/a; `--only S1`; an unrunnable scenario
@@ -458,9 +475,9 @@ Updated: 2026-12-09T07:47:39-05:00
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass. The network-log scan reads a
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
-   - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09 so
-     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021;
-     left: V-DONE-008; on 12-10 draw over all 10 again).
+   - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09:
+     all 10 done, in the order V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
+     V-GAME-005, V-GAME-021, V-DONE-008; from 12-10 draw over all 10 again, with `crypto.randomInt`).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -489,17 +506,18 @@ Updated: 2026-12-09T07:47:39-05:00
     C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
-    07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z), §3.4–§3.12 tiers (12-09 11:38Z) and
-    V-MAP-022 p90 (12-09 12:39Z) questions. Note any answer in the report. If the launchers are allowed: run
-    `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag exist) and resume the
-    cold visit with `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED with
-    the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they
-    answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache
-    (no network needed). If they answer the V-TER-015 question, count their scope with `vter015-trees.mjs` (and
-    `vter015-audit-check.py` for which trees are drawn). If they answer the tiers question, set `ROW_MEDIUM` and
-    `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they answer the V-MAP-022 question, score the
-    spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a tree flag; add their tree rule if they
-    choose it) and re-run both seeds.
+    07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z), §3.4–§3.12 tiers (12-09 11:38Z), V-MAP-022
+    p90 (12-09 12:39Z) and V-INT-002 room-kit (12-09 13:07Z) questions. Note any answer in the report. If the launchers
+    are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag
+    exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for movement rows, score
+    V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021
+    the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the
+    seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count their scope with
+    `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn). If they answer the tiers question, set
+    `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they answer the V-MAP-022
+    question, score the spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a tree flag; add their
+    tree rule if they choose it) and re-run both seeds. If they answer the V-INT-002 question, note it in the report and
+    judge V-INT-002's layouts by it (plan-driven, or as written) when that row is checked; no score changes now.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -605,6 +623,12 @@ Updated: 2026-12-09T07:47:39-05:00
 - `vdone008-scan.mjs`: `node .agyfleet/verifier-tools/vdone008-scan.mjs .devbuild [--all]` (rc 0 = no blockquote, no
   unexplained undecided marker, every decision fact stated; `--all` prints every matched sentence). Avoid `grep -o`
   with wide `.{0,N}` context on the 6,592-line vision: it hangs.
+- `vdone008-mutation.mjs`: `node .agyfleet/verifier-tools/vdone008-mutation.mjs .devbuild [--keep]` (rc 0 when all
+  19 cases end as expected and the repo's vision hash is unchanged). It inserts a control and 18 open-decision variants
+  under V-WX-001's Requirement in temp copies (`os.tmpdir()`, `ftv-vdone008-*`, deleted unless `--keep`) and runs the
+  lint (draft and `--release`) and `vdone008-scan.mjs` on each. Today: lint 9 caught and 10 missed (with the control),
+  scan 18 caught. If the lint learns more forms, update the expectations in the tool. Reference output:
+  `verifier-data/8782b502/vdone008-mutation-t41.txt`.
 - `vgame008-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame008-probe.mjs
   .devbuild [--campus N]` (rc 0 = all pass; `--campus 40000` takes about 16 s, 46 s in the background session).
 - `hud-t0029-probe.mjs`: `node --no-warnings --import ./.agyfleet/verifier-tools/vite-hooks-register.mjs

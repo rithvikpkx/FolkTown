@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T09:00:50Z -->
+<!-- updated 2026-12-09T09:14:53Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T04:00:44-05:00
+Updated: 2026-12-09T04:14:46-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -314,6 +314,15 @@ Updated: 2026-12-09T04:00:44-05:00
   - The road grading has no ±1.2 m clamp (`alt-bake-terrain.py:122-126`, a V-TER-005 gap; planner list). The owners are
     asked whether line 1 skips pad and road cells, compares with 3DEP smoothed to 2 m, or stays literal, and whether all
     500 points must pass.
+- **12-09 04:14: random VERIFIED re-check, V-NET-018 stays VERIFIED** (report section, swarm `d8ef834e`).
+  - `pnpm net:bake` twice in `.devbuild` (04:07, 04:08; on AC, Chrome at full speed, 37 s a run): both print "unchanged"
+    with sha256 `c1ea2c88…9769a`, both sessions identical, 22,500/22,500 probes exact, rc 0, tree clean. With headers
+    and timings masked, the logs equal 12-08's line for line. Protocol tests 98/98 (the two 4003 tests and the
+    close-code map).
+  - Informational: `node tools/net/collision-bake-node.mjs --check` (T-0018; Node v24.22.3) exits 0 in 13 s (3.39 GB
+    RSS) only through its cross-libm path: 1,724 roof boxes differ by up to 2.27e-13 m and 22,420/22,500 probes are
+    exact (max 1.02e-11 m). Chrome 158 reproduces the committed bytes on this Mac and Node does not, so the gap is not
+    only Darwin vs glibc libm, as T-0018 and T-0032 assume (report gap item for the planner and T-0032's reviewer).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -351,8 +360,8 @@ Updated: 2026-12-09T04:00:44-05:00
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09 so
-     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002; left: V-DONE-008, V-GAME-005, V-GAME-021,
-     V-NET-018, V-NET-019).
+     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018; left: V-DONE-008, V-GAME-005,
+     V-GAME-021, V-NET-019; on 12-10 draw over all 10 again).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -487,9 +496,12 @@ Updated: 2026-12-09T04:00:44-05:00
 - `vgame005-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame005-probe.mjs
   .devbuild` (rc 0 = all pass; under 1 s with the campus bake). Runs with wall contact or rescues are listed, not
   gated.
-- `pnpm net:bake` (in `.devbuild`) takes its own ft-lock slot and about 90 s (a 2 s build plus two Chrome sessions of
-  about 30 s). It writes `collision.bin.gz` and `collision.json` only when the SHA-256 differs from the committed one;
-  if it ever does, keep the log and restore with `git -C .devbuild checkout -- packages/saltline/public/campus/hifi`.
+- `pnpm net:bake` (in `.devbuild`) takes its own ft-lock slot and about 37 s on AC in the desktop session (a 1 s build
+  plus two Chrome sessions of about 12 s), or about 90 s when Chrome is throttled. It writes `collision.bin.gz` and
+  `collision.json` only when the SHA-256 differs from the committed one; if it ever does, keep the log and restore with
+  `git -C .devbuild checkout -- packages/saltline/public/campus/hifi`. `node tools/net/collision-bake-node.mjs --check`
+  (no Chrome; about 13 s, 3.4 GB RSS) passes here through its cross-libm path, so 22,420/22,500 exact probes is normal
+  on this Mac, not a regression; only a non-zero exit is.
 - `node .agyfleet/verifier-tools/open-filter.mjs .devbuild .swarm/SCOREBOARD.md cpu [--full]` lists OPEN rows
   with only `[cpu]` lines and no task. `node tools/net/abuse.mjs` (in `.devbuild`; `--list`, `--only a,b`) runs the 30
   abuse cases on two in-process servers in about 45 s.

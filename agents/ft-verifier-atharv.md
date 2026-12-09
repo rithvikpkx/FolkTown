@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T08:30:22Z -->
+<!-- updated 2026-12-09T09:00:50Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T03:30:21-05:00
+Updated: 2026-12-09T04:00:44-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -300,6 +300,20 @@ Updated: 2026-12-09T03:30:21-05:00
     command at the Union spawn (error mean 2.2 m, 4–6 snaps a run) and after 69 % of them at Krach, and there it
     differs by render rate. If the owners count the client paths, V-GAME-002 becomes REGRESSED along with V-GAME-016
     (report asks).
+- **12-09 04:00: OPEN row V-TER-001 (survey terrain) checked while dev is idle, not scored; owner ask** (report section,
+  swarm `ef7f85b6`; ask `ecda0605`).
+  - Line 1 (500 random points within 0.25 m of 3DEP at true scale) has no repo check, and T-0007 (open, P0) neither
+    fetches nor bakes the DEM. My `vter001-probe.mjs` (seed `0xbe5ee44c`, 600 3DEP answers, all at 1 m): 477/500 within.
+    Natural ground 347/349 (309/309 below 15 % slope); a least-squares fit finds low-pass smoothing (σ_eff 1.42 m: the
+    bake's 1 m Gaussian, the fetch's resamplings and the 2 m grid) and no offset. Pads miss by up to 3.90 m (flattened
+    to the perimeter median) and graded roads by up to 0.83 m.
+  - Line 2: `terrain-pack.mjs --check` exits 0 and the 12 m ring reaches 1,054–1,060 m past the detailed area, but the
+    play lobes are not on the 2 m grid: Celery Bog 5 % at 2 m and 6.7 % on no level (edge-clamped, up to −2.71 m off),
+    Lilly 0 % at 2 m and 95 % on no level. T-0007's test "covers detailed area, lobes, and ring" will fail on the lobes
+    unless the terrain is re-baked.
+  - The road grading has no ±1.2 m clamp (`alt-bake-terrain.py:122-126`, a V-TER-005 gap; planner list). The owners are
+    asked whether line 1 skips pad and road cells, compares with 3DEP smoothed to 2 m, or stays literal, and whether all
+    500 points must pass.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -346,8 +360,9 @@ Updated: 2026-12-09T03:30:21-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142, -165,
      -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022, -026,
-     -031, -039, V-DONE-004. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09
-     report) until the owners answer the Chrome-launcher question.
+     -031, -039, V-DONE-004, V-TER-001. open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep
+     `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the
+     12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -360,11 +375,13 @@ Updated: 2026-12-09T03:30:21-05:00
     `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
     exponential air drag, check section C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
-    arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045) and movement-rows build
-    (12-09 07:40Z) questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs
-    --only lag,drop` (informational until the loss option and the quality flag exist) and resume the cold visit with
-    `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED with the 12-09 browser
-    evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way.
+    arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
+    07:40Z) and V-TER-001 line 1 (12-09 08:56Z) questions. Note any answer in the report. If the launchers are allowed:
+    run `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag exist) and resume
+    the cold visit with `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED
+    with the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they
+    answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache
+    (no network needed).
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -386,6 +403,11 @@ Updated: 2026-12-09T03:30:21-05:00
     (≤ 6,000,000 B) and a load test to print collision memory. When textures, `ktx2.js` or the KTX2 default change, or
     a task lands for V-MAP-173: re-run `vmap173-assets.mjs` (rc 0 = no .jpg/.png on the default page and the tree
     ≤ 500 MB). Re-run `pnpm net:bench` when the server or T-0053 changes (rc 1 today: RSS 420 MB).
+18. When the terrain changes (`terrain.json`, the `.h16.gz` packs, `alt-bake-terrain.py` or `campus/terrain.js`) or
+    T-0007 merges: re-run `vter001-probe.mjs` (seed `0xbe5ee44c` with its cache for a like-for-like run, plus a fresh
+    seed) and `node tools/terrain-pack.mjs --check` in `.devbuild`. V-TER-001 needs a repo check that does line 1 and
+    the 2 m level over both lobes. T-0007's lobe coverage test should fail until the terrain is re-baked. After a
+    re-bake also re-check V-GAME-016, -005 and -002, and V-NET-018 with `pnpm net:bake`.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -473,5 +495,11 @@ Updated: 2026-12-09T03:30:21-05:00
   abuse cases on two in-process servers in about 45 s.
 - `node .agyfleet/verifier-tools/vnet021-queue-probe.mjs .devbuild` copies `clock.test.ts` to a temporary test in
   `.devbuild` (deleted in a `finally`), runs one probe test (about 3 s) and prints the depth shares per setting.
+- `vter001-probe.mjs`: `node .agyfleet/verifier-tools/vter001-probe.mjs .devbuild [n=500] [m=100] [seed|-] [cache.json]`
+  (`-` = random seed; rc 1 on FAIL; about 27 s for 600 3DEP getSamples answers over the network, under 1 s from a cache
+  such as `.agyfleet/verifier-data/8782b502/vter001-usgs-be5ee44c.json`, which it reads and then rewrites with the same
+  content). `node .agyfleet/verifier-tools/vter001-smooth.mjs x,z ...` rebuilds the bake's σ 1 m chain from 3DEP at the
+  given points. Python's `urllib` fails SSL verification against the USGS host here: use node fetch, and never turn
+  verification off.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

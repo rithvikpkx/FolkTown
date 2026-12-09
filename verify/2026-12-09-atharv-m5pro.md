@@ -453,22 +453,70 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
     the non-goal "No phone or tablet touch play" (`docs/final-vision.md:6411`), I take that to mean touchscreen
     laptops, so I have not asked the owners.
 
+### Re-check: V-GAME-016 (random VERIFIED pick over all 10 while dev is idle; sim, test and browser)
+
+- **Why this check.** At 02:30 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A
+  random draw (`crypto.randomInt`) over all 10 VERIFIED requirements picked V-GAME-016 (out-of-world rescue). Its
+  last re-check was on 12-07, on dev `1c302fb0` (12-07 report). Acceptance: [cpu] "Teleporting a player 5 m under
+  the ground returns them to a walkable surface within 2.1 s with 88 health left from 100."
+- **Sim, tests and campus bake: the same as on 12-07.**
+  - `.agyfleet/verifier-tools/vgame016-probe.mjs .devbuild`: rc 0, 0 failed checks, and below the header the output
+    is identical to the 12-07 run. 5 m and 50 m under flat ground, a heightfield and a slab: rescued on tick 1 with
+    88 health, still 88 on tick 126 (2.1 s). Out of bounds: rescued on tick 1. Pinched: rescued on tick 120. No
+    false rescues in 10 s. A rescue at 10 health eliminates.
+  - `npx vitest run packages/sim/test/saltline/vision-movement.test.ts`: 21/21, including both V-GAME-016 tests.
+  - `vgame016-campus.mjs .devbuild` (bake `c1ea2c885429`): identical to the 12-07 run on `8782b502` apart from the
+    load time. The server World rescues 5 m under all 10 points with 88 health and never rescues a player standing
+    still. The client wrapper still dies standing at the 7 low and mid-low points and misses the rescue under the 2
+    high ones (the P0 gap in the 12-07 report).
+- **Browser.** `vgame016-browser.mjs` and `vgame016-browser-at.mjs`: headless Chrome via `tools/chrome.mjs`,
+  1440×900, q=medium, Play pressed, `__G.player` sampled every frame, 0 console errors in all six runs. `rafprobe.mjs`
+  just before: rAF 60 Hz, worst frame 16.8 ms.
+  - `/?core=shared` (the `packages/sim` mover), spawn (8, −0.19, 0) moved 5 m down: **PASS.** Back on the surface on
+    the next frame (16.7 ms), 88 health at 2.1 s, one drop of 12.
+  - `/?core=shared`, standing still at (−575, 615), terrain −2.21 m: dies, as on 12-07. 9 drops of 12 from 20 ms on,
+    16 health at 2.1 s, dead at 2.69 s.
+  - `/?core=shared`, 5 m under (−3015, −865), terrain 22.10 m: no rescue, as on 12-07. Back on the surface after
+    20.3 ms with 100 health.
+  - **New: `/` (the default single-player page, the old Saltline mover), 5 m under the spawn, under (−575, 615) and
+    under (−3015, −865): no rescue in any of the three.** The first sample is already on the surface (the game's
+    frame ran before my sampler's), health stays 100 for the whole 3–4 s, and there are 0 drops.
+- **Correction to the 12-07 report.** It said "the server and the default single-player game are fine", but `/` was
+  only tested standing still. The old mover never deals the 12 damage:
+  - Its capsule move takes the terrain height as the floor (`packages/saltline/src/game/mats.js:2405`,
+    `F = Kn.terrain(x, z)`) and puts feet below it straight back on it (`:2423-2424`, `C <= F` sets `M.y = F` and
+    on-ground), with no damage and no event.
+  - Its own rescue (`game/audio.js:2650-2658`: back to `lastSafe`, 12 damage, `player:rescued`) fires only below
+    `Kn.seaY − 2.2`. On campus `seaY` is −300 (`campus/hifi/index.js:139`), so only below −302.2 m.
+  - It has no stuck timer, and it clamps x and z to 0.4 m inside the bounds (`audio.js:2634`) at no cost.
+  - None of this code has changed since V-GAME-016 was verified on `2fc31d23` (`git log 2fc31d23..8782b502` on
+    `audio.js`, `mats.js`, `campus/hifi/index.js`, `net/local-player.js` and `packages/sim/src` is empty).
+- Logs: `.agyfleet/verifier-data/8782b502/vgame016-probe-t29.txt`, `vgame016-vitest-t29.txt`,
+  `vgame016-campus-t29.txt`, `vgame016-browser-t29.txt`, `rafprobe-t29.txt` and the per-frame samples in
+  `vgame016-samples-t29/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-016 stays VERIFIED,** for the same reason as V-GAME-002 on 12-08. The rescue lives in
+  `packages/sim`, where the acceptance line passes as written, and per V-GAME-001 (OPEN; T-0008 open) `/` keeps the
+  old Saltline single-player code until an owner signs off on the TS-rules build. T-0004 is done, and V-GAME-015 is
+  IN_PROGRESS (T-0045 in review), not REGRESSED. I have asked the owners to confirm this reading (see the asks
+  below). If `/` or the client wrappers count, V-GAME-016 is REGRESSED.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
   V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
-  V-GAME-014 and V-DONE-004 stay OPEN (see above). V-GAME-020, V-GAME-008 and V-GAME-007 stay VERIFIED (re-checks
-  above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
-  V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-014 and V-DONE-004 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007 and V-GAME-016 stay VERIFIED
+  (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
+  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008 and V-GAME-007 probes and tests, and ran the server, map, nav,
-HUD and footstep probes and tests (CPU only). In headless Chrome I repeated the V-GAME-007 jump and loaded the game
-as four devices.
+checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007 and V-GAME-016 probes and tests, and ran the server,
+map, nav, HUD and footstep probes and tests (CPU only). In headless Chrome I repeated the V-GAME-007 jump and the
+V-GAME-016 rescue and loaded the game as four devices. The missing rescue damage on `/` is not a regression: that
+code has not changed since V-GAME-016 was verified.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -570,3 +618,12 @@ as four devices.
   with a copy or share link and never makes the renderer or `#view`. The detection is suggested above. Add a
   headless test like `vdone004-devices.mjs` for an iPhone, an Android tablet and a desktop control. If V-UI-015's
   touch controls are meant for touchscreen laptops, the check must let those through; they report a fine pointer.
+- **Owners, which build the movement rows are scored on.** Asked in `QUESTIONS.md`. I score V-GAME-002, -005,
+  -016 and -021 on `packages/sim`, the rules the server runs. For V-GAME-016 that leaves two gaps a player can meet:
+  `/` never deals the 12 damage (correction above), and the `?core=shared` hook misses it where the ground is 4 m or
+  more above 0. Online, the server deals it, but the client's prediction disagrees in the same places (12-07
+  report). Unless you say otherwise, these stay VERIFIED; if the client paths count, V-GAME-016 becomes REGRESSED.
+- **Planner, V-GAME-016 client paths (P0, still no task).** The 12-07 wrapper fix is still unfiled: `surfaceWorld()`
+  and `liveWorld()` (`net/local-player.js:162-221`) should forward `terrain`, `groundY` and `groundHeight`, with a
+  test that steps `stepPlayer` through `surfaceWorld(bake.world)` at a low campus point. T-0008 should also carry a
+  test that a single-player player moved 5 m under the ground ends on it with 88 health.

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T19:47:33Z -->
+<!-- updated 2026-12-09T21:23:19Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T14:47:27-05:00
+Updated: 2026-12-09T16:23:14-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -612,6 +612,35 @@ Updated: 2026-12-09T14:47:27-05:00
     own afterLift hook 716 and road grading 1,495.
   - Planner gap item in the report (repo check, what footprint and terrain mean for a module, the per-child lift, pads
     changed after they are made, a burial depth, V-MAP-087); no owner question.
+- **12-09 16:23: OPEN row V-NPC-026 (server Bots), not scored; owner ask** (report section, swarm `cec2fae9`; ask, swarm
+  `b6c89d82`). dev idle; on battery, but both lines are [cpu], so nothing was left out. Line 2 names the DanBot game
+  server, so its numbers here come from this Mac and are information only. Verdict: stays OPEN (P0, no task; depends on
+  V-NPC-014, IN_PROGRESS under T-0058).
+  - Line 1 (server tests for the fill, the eviction order, the difficulty setting, that it reaches the Bots' tuning, and
+    that a Free Roam Room is never filled): `bots.test.ts` and `config.test.ts` in `packages/server/test` pass, 37 of
+    37, but cover only the fill and the eviction order (the newest Bot first, from the bigger team in tdm). The other
+    three parts are not built. Difficulty: a create join is `{kind, private, mode?}` and `validateJoin` drops any other
+    field (`shared/src/net/protocol.ts:282`, `:482-487`); `RoomOptions` and `openRoom` carry none. Tuning:
+    `RoomBots.create` passes no `tune` (`server/src/bots.ts:195-206`), so every Bot runs the frozen `BOT_TUNE`, which
+    has V-NPC-014's Normal numbers. Free Roam: `MatchMode` is `ffa` or `tdm` (`protocol.ts:16`), a `free-roam` hello is
+    refused, and `topUpBots` fills every room (`room.ts:1015-1024`).
+  - Line 2 on this Mac (new probe `vnpc026-bots.mjs`: 8 rooms from the server's `createRoomFactory`, 16 Bots in each
+    seated with `fillBots`, 18,000 ticks after a 5 s warm-up): tdm averages 0.0053 ms per Bot per Tick in both runs (p99
+    0.083 ms, max 0.18 ms), ffa 0.0020 ms; the whole tick averages 0.83 ms in tdm (p99 10.8 ms, max 23.4 ms) and 0.45 ms
+    in ffa. No tick was late by the server ticker's rule in any run. The fill rule seats at most 15 Bots beside one
+    person, so the probe seats the 16 directly.
+  - Arena dependence: in tdm, room 1 on `slayter` costs 0.0319 ms per Bot per Tick (75.5 % of the 8 rooms' bots time),
+    the other seven 0.0011–0.0033 ms. Path searches are 87.4 % of the bots phase: a search that fails inside the arena
+    circle is retried with no circle over the whole 2,075 by 2,675 grid (`sim/src/saltline/bots.ts:1280-1281`), because
+    the component skip (`nav.ts:288-289`) can't see the circle and A* has no cap (`:624-675`). Longest search 13.9 ms
+    (68,564 cells). What-if only: with every tick 3× as long, 3.49–3.54 % of the tdm ticks would be late (the line
+    allows 1.5 %); 2× gives 0.41–0.44 %.
+  - Owner ask at 16:13 (`QUESTIONS.md`, 2026-12-09T21:13:13Z): five P0 rows give different difficulty sets (V-NPC-014
+    Easy, Normal and Hard; V-GAME-038 Normal, Hard and Brutal, with Bot health of 115 and 130, which V-NPC-013 rules
+    out; V-MODE-005 uses Brutal; V-NET-008 and V-UI-006 Standard, Hard and Brutal), and T-0058, T-0026 and T-0056 build
+    three different sets.
+  - Planner gap item in the report (a server difficulty path, Free Roam rooms, how the soak seats its Bots and DanBot's
+    `/metrics`, the path-search bursts, `maxTokensCrowd` for T-0058).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -659,12 +688,11 @@ Updated: 2026-12-09T14:47:27-05:00
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
      -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -005, -008, -015, V-AUD-001, V-INT-009,
-     V-NPC-075. P0 rows with no task and no write-up yet: V-DONE-010, plus five that other tasks name only as reading or
-     out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
-     (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only
-     the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
-     `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
-     question.
+     V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus four that other tasks name only as
+     reading or out of scope: V-INT-002 and -023 (blocked T-0015), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008, open)
+     and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD
+     (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`,
+     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -680,17 +708,19 @@ Updated: 2026-12-09T14:47:27-05:00
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
     07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z), §3.4–§3.12 tiers (12-09 11:38Z), V-MAP-022
-    p90 (12-09 12:39Z) and V-INT-002 room-kit (12-09 13:07Z) questions. Note any answer in the report. If the launchers
-    are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag
-    exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for movement rows, score
-    V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021
-    the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the
-    seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count their scope with
-    `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn). If they answer the tiers question, set
-    `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they answer the V-MAP-022
-    question, score the spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a tree flag; add their
-    tree rule if they choose it) and re-run both seeds. If they answer the V-INT-002 question, note it in the report and
-    judge V-INT-002's layouts by it (plan-driven, or as written) when that row is checked; no score changes now.
+    p90 (12-09 12:39Z), V-INT-002 room-kit (12-09 13:07Z) and bot-difficulty (12-09 21:13Z) questions. Note any answer
+    in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss
+    option and the quality flag exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for
+    movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read
+    V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs`
+    and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count
+    their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn). If they answer the
+    tiers question, set `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they
+    answer the V-MAP-022 question, score the spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a
+    tree flag; add their tree rule if they choose it) and re-run both seeds. If they answer the V-INT-002 question, note
+    it in the report and judge V-INT-002's layouts by it (plan-driven, or as written) when that row is checked; no score
+    changes now. If they answer the bot-difficulty question, note it in the report and judge V-NPC-026's line 1 (and
+    V-NPC-014 and V-GAME-038 when they are checked) by their set; no score changes now.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -784,6 +814,13 @@ Updated: 2026-12-09T14:47:27-05:00
     every module (its own `footprints` or the zone footprint it replaces), a pad under the per-child modules' large
     children, the pads settled before the check reads the final ground, and a depth for "clipping deeper than its
     foundation".
+31. When `packages/server/src/bots.ts`, `room.ts`, `rooms.ts`, `contracts.ts`, `config.ts` or `ticker.ts`,
+    `packages/shared/src/net/protocol.ts`, `packages/sim/src/saltline/bots.ts` or `nav.ts`, or the arenas in the bake
+    change, when T-0058, T-0056, T-0026, T-0010, T-0055 or T-0020 merges, or when the owners answer the bot-difficulty
+    question: re-run the server's `bots.test.ts` and `config.test.ts` and `vnpc026-bots.mjs` (tdm twice and ffa once;
+    commands under Traps) and compare with `verifier-data/8782b502/vnpc026-*-t51*`. V-NPC-026 needs a difficulty field
+    the codec keeps, carried to each Bot's `tune` (Normal by default), a Free Roam mode whose rooms are never filled,
+    server tests for all three, and a soak on DanBot run by someone who may use it.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1007,6 +1044,17 @@ Updated: 2026-12-09T14:47:27-05:00
   The S outlines come from the collision solids (not elevated, at least 2.5 m tall and 20 m²), so they miss modules
   built from small or raised pieces (`tss`, `frieda-parker`). The 0.6 m square also catches doors and colonnades: its
   spots are for review, not verdicts. Positive part C values mean the ground is above the pad.
+- `vnpc026-bots.mjs` (V-NPC-026), from the workspace:
+  `node --no-warnings .agyfleet/verifier-tools/vnpc026-bots.mjs --mode tdm --json <out>.json > <out>.txt` (about 25 s;
+  `--mode ffa` about 17 s); the server tests:
+  `(cd .devbuild && npx vitest run packages/server/test/bots.test.ts packages/server/test/config.test.ts)` (about 14 s).
+  The probe builds 8 rooms with the server's `createRoomFactory` (committed collision bake, bridged nav) and seats 16
+  Bots in each with `fillBots(room, 16)`, so the rooms hold Bots only; it times path searches by wrapping `findPath` on
+  `Nav.prototype`. With `--rules live` (the default) it uses the server's match rules with no warm-up and with score and
+  time limits no match reaches, so each room keeps one arena; `--rules default` uses them unchanged. The search counts
+  were the same in both tdm runs (seed 26026), and the average times differed by under 1 %. It exits 2 when a source
+  shape it relies on is missing; otherwise rc 0, so read the tables. The what-if rows (2× and 3×) multiply this Mac's
+  tick times and are not DanBot.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

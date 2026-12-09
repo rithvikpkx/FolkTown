@@ -1068,15 +1068,65 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: V-GAME-005 stays VERIFIED.** Both lines pass in the test and in the probe, with the 12-08 numbers. T-0004
   is done, and V-GAME-004, which it depends on, is MERGED, not REGRESSED.
 
+### OPEN row checked while dev is idle: V-MAP-013 (reference photo library): not scored
+
+- **Why this row.** At 06:28 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was a re-check (V-GAME-005), so this one is an OPEN row. V-MAP-013 is P0, no task names it (grep of `tasks/`)
+  and its only line is [cpu]. It depends on V-MAP-011, which is OPEN (written up today) and does not block a score.
+- **The line** (`docs/final-vision.md:685`): [cpu] "A node check counts photos per id against the tier minimum and
+  verifies each photo has a pose entry (x, y, z, yaw, pitch, fov)." The Requirement (`:683`) wants at least 12 real
+  photographs per hero building and 3 per medium building, under `reference/hifi/<id>/` or `reference/alt/<id>/`, with
+  the camera position and heading of each photo recorded.
+- **Tool:** `.agyfleet/verifier-tools/vmap013-photos.mjs <checkout>` (new; 0.4 s; rc 1 = FAIL). Hero ids are the 159
+  backticked ids of the §3.4–§3.12 Requirement texts that have a hotspot module, as in the V-MAP-021 write-up; medium
+  buildings are the zone's 1,400 colliders with `tier: medium`. It counts the image files in each id folder (subfolders
+  included, distinct by sha1, leaving out names that say rendering, plan, overlay, grid or diagram). It also walks every
+  tracked JSON, CSV and YAML file for an object that names a photo and holds a pose.
+- **Fails (not built): no photo has a pose entry.**
+  - None of the 1,483 images under the two folders has one. The 295 tracked JSON, CSV and YAML files hold 901 camera
+    poses, but these are render poses keyed by shot name (`tools/hifi-poses/*.json`, `tools/hotspot-poses.json` and the
+    nine `reference/hifi-v2/interiors/*/poses.json`), and none names a photo.
+  - The only per-photo pose logger is `reference/hifi/g5-farwest/sv.mjs:14`. For each Street View frame it fetches, it
+    writes x, z, heading, pitch and fov (no y) to `sv/log.json`; neither the log nor the frames are in the repo. The 33
+    `reference/hifi-v2/exteriors/<id>/style-sheet.md` files give each photo a compass face (for example
+    `union/style-sheet.md:8-17`), not a pose.
+  - No tool counts photos per id or reads photo poses (git grep of `tools/`, `scripts/` and `packages/map-tools/`).
+- **The counts fail too.**
+  - V-MAP-021 makes every building named in §3.4–§3.12 hero (`:737`), but rows there put 24 of the 159 ids at "medium
+    tier or better" (lines 883, 920, 1016, 1028, 1079, 1188, 1306, 1313, 1326, 1339, 1389, 1395 and 1401) and 4 at
+    "medium or low tier" (line 1408). Asked in `QUESTIONS.md`. Both readings fail.
+  - With all 159 at 12, 44 reach it and 115 do not. With the rows' tiers (12 for hero, 3 for medium, none for low), 48
+    reach their minimum. Of the 131 ids the rows leave hero, 44 have 12 or more and 34 have no folder or no image. None
+    of the 24 medium ids has 3: `cov-chas` and `cov-haas` have 2; `cov-crtn`, `cov-tel` and `props-police` have 1; the
+    rest have none.
+  - Signature landmarks: `belltower` (14), `ross-ade` (15), `elliott` (22), `arms` (28) and `mackey` (34) have 12 or
+    more. `union` has 6, `engineering-fountain` and `hovde` have 11 each and `university-hall` has none. The Unfinished
+    Block P has no id (V-MAP-134, `:1488`).
+  - Some photos sit under other names. `reference/hifi/walc/` holds only `make-textures.py`; WALC's 8 photos are in
+    `reference/hifi-v2/exteriors/walc/`. University Hall's are in `reference/alt/univ/`, and others are in
+    `alt/psych-sci`, `alt/agmall`, `alt/fst`, `alt/dp` and so on. Counting those folders and
+    `reference/hifi-v2/exteriors/<id>/` as well, 64 of the 159 reach their row-tier minimum.
+  - Medium buildings: none of the 1,400 colliders has a folder. Their ids are OSM ids such as `way/71497486`. The 36
+    folders that are not a hero id hold hero photos under another name (`alt/univ`, `alt/psych-sci`), buildings with no
+    id in §3.4–§3.12 (`alt/bailey`, `alt/dudley`, `alt/city-hall`) or whole areas (`alt/downtown`, `alt/dorms-w`,
+    `alt/greek`, `alt/campus`). None is named by a zone id, and nothing records which building an area photo shows. The
+    zone's 1,400 `medium` colliders also include the hero footprints (V-MAP-021 write-up), so the medium list waits on
+    V-MAP-021.
+  - Not checked: what each photo shows (four elevations, every main entrance, a roof or aerial view, two material
+    close-ups, a night shot). The file names do not say it reliably, and the line does not ask for it.
+- Log: `.agyfleet/verifier-data/8782b502/vmap013-photos-t38.txt` (branch `agy/ft-verifier-atharv`).
+- **Verdict: OPEN, not scored.** The pose half is not built, and the counts fall short under either reading of the
+  tiers.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
-  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029 and V-TER-015 stay OPEN (see above). V-GAME-020,
-  V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019 and V-GAME-005 stay VERIFIED (re-checks above).
-  Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
-  V-NET-018 and V-NET-019.
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015 and V-MAP-013 stay OPEN (see above).
+  V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019 and V-GAME-005 stay VERIFIED
+  (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
+  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1091,11 +1141,11 @@ devices, listed every file it loads, ran the collision bake check, ran `pnpm net
 `hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31 squares with and without the
 corrections. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
 verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the
-audit's counts, the hotspot holes or the trees without a collider: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001,
-V-AUD-001, V-MAP-029 and V-TER-015 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
-interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as
-V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design
-(T-0018), and the world id is the Chrome bake's.
+audit's counts, the hotspot holes, the trees without a collider or the photos without a pose: V-MAP-175, V-MAP-173,
+V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015 and V-MAP-013 have never been verified (the 12-01
+`docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
+`net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
+regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1296,3 +1346,13 @@ V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression
     the trees, and a whole-map run would settle the other 81 misses.
   - The foliage half (hides players, lets bullets through) has no acceptance line.
   - `docs/alt/context.md:58-61` is out of date: it says the extra trees have no collision and stop at the zone bounds.
+- **Planner, V-MAP-013 (P0, no task).** A pose record for each photo, for example a `poses.json` in each id folder keyed
+  by file name, with x, y, z, yaw, pitch and fov in the campus frame (`sv.mjs`'s log has all but y), and the node check.
+  The photos must sit under the hotspot id: move WALC's from `hifi-v2/exteriors/walc/`, University Hall's from
+  `alt/univ/`, and so on. Medium buildings need an id each (the zone's OSM id) and a folder; which buildings are medium
+  waits on V-MAP-021's tiers and the owners' answer below.
+- **Owners, tiers of the buildings named in §3.4–§3.12 (asked in `QUESTIONS.md`).** V-MAP-021 makes every named building
+  hero, but the rows of 24 named ids ask only for "medium tier or better", and line 1408 puts four at "medium or low
+  tier". Is the hero tag (12 photos for V-MAP-013, a score of 4 for V-MAP-012) meant for those 28 too, or does the row
+  set their tier? And do the named props and spaces (`props-*`, the fountains, the malls, `wang-fence`, `dn-signage`)
+  need V-MAP-013's 12 photos?

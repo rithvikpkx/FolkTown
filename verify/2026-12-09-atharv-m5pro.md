@@ -53,16 +53,33 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   - I follow the rule as written until the owners answer (`QUESTIONS.md`). Both rows fail on code gaps before any
     run, so a run would not change either score today.
 
+### Re-check: V-GAME-020 (random VERIFIED pick over all 10 while dev is idle; CPU only)
+
+- **Why this check.** At 00:24 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A random
+  draw (`crypto.randomInt`) over all 10 VERIFIED requirements picked V-GAME-020 (hit volumes and headshots). Its last
+  re-check was on 12-08 at 15:48, on the same sha (12-08 report).
+- **Results, the same as on 12-08:**
+  - `.agyfleet/verifier-tools/vgame020-probe.mjs`: 28/28 checks pass, rc 0, and the output is byte-identical to the
+    12-08 run. Rays through the head centre from every side and range register HEAD for exactly 57.2, the volume
+    edges are exact, and 400 cosmetic descriptors leave the volumes unchanged.
+  - `npx vitest run packages/sim/test/saltline/vision-movement.test.ts packages/saltline/test/net/hit-volumes.test.ts`:
+    27/27 (21 + 6).
+  - Logs: `.agyfleet/verifier-data/8782b502/vgame020-probe-t22.txt` and `vgame020-vitest-t22.txt` (branch
+    `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-020 stays VERIFIED.** It has no dependencies. Line 2 still passes only by construction: body
+  presets (V-ID-015) and selfie heads (V-ID-012) are still OPEN, so it needs a re-check when either lands.
+
 ### Requirements
 
-- No score changes. V-NET-023 and V-NET-028 stay OPEN (see above). Still 10 VERIFIED: V-DONE-008, V-GAME-002,
-  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+- No score changes. V-NET-023 and V-NET-028 stay OPEN (see above), and V-GAME-020 stays VERIFIED (re-check above).
+  Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
+  V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
-None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. This
-section only read code.
+None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
+checks read code and re-ran the V-GAME-020 probe and tests (CPU only).
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 

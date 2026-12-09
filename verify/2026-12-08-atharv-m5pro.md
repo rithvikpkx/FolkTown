@@ -2,10 +2,11 @@
 
 Same machine and setup as [2026-12-07](2026-12-07-atharv-m5pro.md). That report holds the baselines and the 12-08
 re-run of `8782b502`. Since the 12-08 reboot, headless Chrome on this machine runs about 5× slow (see "Re-run 12-08"
-there). Until the session is restarted from the desktop, this report carries CPU checks and labelled functional checks
-only.
+there). Until the session was restarted from the desktop (12-08 23:25), this report carried CPU checks and labelled
+functional checks only. The last section, "High Power baseline after the desktop restart", has fps and load numbers
+again.
 
-## dev `8782b502` (unchanged since 12-07 13:02; Low Power Mode at 15:43, High Power by 16:30; battery from 18:06)
+## dev `8782b502` (unchanged since 12-07 13:02; Low Power 15:43, High Power by 16:30; battery 18:06, AC by 23:27)
 
 ### Re-check: V-GAME-021 (random VERIFIED pick while dev is idle; CPU only, so the slow browser does not matter)
 
@@ -684,6 +685,93 @@ only.
 - **Evidence** is on branch `agy/ft-verifier-atharv`, under `.agyfleet/verifier-data/8782b502/`:
   `vnet021-011-vitest-verbose.txt` and `vnet021-queue-probe.txt`.
 
+### High Power baseline after the desktop restart (AC, healthy browser), 23:29–23:41
+
+- **Why this run.** Atharv restarted this agyfleet session from the logged-in desktop at 23:25 and resumed me at
+  23:27 (`MESSAGES.md`): AC power (charging, 71 % at 23:43) and High Power (`powermode 2`). dev was still
+  `8782b502`, `tasks/merged/` was empty and `perf/` had no report. So the next job was the High Power baseline promised
+  under "Gaps and owner asks": until now, this sha's only fps numbers were taken in Low Power Mode.
+- **The browser is healthy again.** The headless Chrome now runs in the desktop session (`lsappinfo`: `sess=100002`;
+  at 18:49 it was `sess=100001`). Both times it registers as `type="BackgroundOnly"`, so the session made the
+  difference, not the type. `rafprobe.mjs`:
+
+  | rafprobe | 16:31 and 18:49 (background session) | 23:28 (desktop session) |
+  | --- | --- | --- |
+  | empty rAF, capped | 23.5–25.4 Hz, worst frame 67–100 ms | 60 Hz, worst frame 16.8 ms |
+  | 16 ms timeouts, median (p90) | 41.7–52.3 ms (76–78 ms) | 17.0 ms (17.1 ms) |
+  | rAF with a WebGL clear, capped | 21.7–24.5 Hz | 60 Hz |
+  | JS loop of 10⁸ steps | 711–713 ms | 391 ms |
+  | empty rAF, uncapped | 12.9–13.0 Hz | 57.7 Hz |
+
+  Plain JS also ran 1.8× slower in the background session, so the scheduler held the processes back, not only the
+  timers.
+- **Before the run:** GPU 0–24 % and load average 1.4–1.7 (the owner's GPU job had finished).
+- **Run:** `.agyfleet/verifier-tools/baseline-chain.sh 8782b502`, 23:29:37–23:41:08, rc 0, on the same `.devbuild`
+  build as the 12-07 runs. It runs verify:gpu (`--no-build`), then `alt-world-shots.mjs` (1×) and `arena-perf.mjs`
+  (CPU 2×) at q=medium, 1440×900, then the cold trace at 2.4 Mbit/s + 30 ms. Same tools and settings as both 12-07
+  baselines.
+
+| Measure | `2fc31d23` automatic (12-07, AC) | `8782b502` Low Power (12-07, AC) | `8782b502` High Power |
+| --- | --- | --- | --- |
+| verify:gpu | PASS, 157 s | PASS, 183 s | **PASS, 158 s** |
+| bench-shooter / bench-walk fps | 76.5 / 81 | 54.9 / 57.1 | **77.9 / 82** |
+| arena 1×, 14 poses | 59.9–60.2 fps | 59.9–60.2 fps | **59.9–60.2 fps** |
+| arena ready, no throttle (1× / CPU 2× run) | 7.0 / 6.7 s | 9.2 / 9.1 s | **6.6 / 6.6 s** |
+| arena CPU 2×, mean of 14 poses (lowest) | 47.4 (krach 37.0) | 39.0 (krach 29.5) | **48.9 (krach 39.0)** |
+| cold visit: ready | 36.0 s | 41.0 s | **36.7 s** |
+| cold visit: MB before ready | 8.46 | 9.27 | **8.65** |
+| cold visit: all requests / MB | 762 / 64.50 | 757 / 64.18 | **757 / 64.18** |
+
+- **verify:gpu:** every scenario booted, with 0 console errors and 0 failed hotspot modules; 88 interiors have boxes.
+  Terrain bell −0.19, slayter 25.64; sun 6.50 `#ffecd1`; 5 probes; the shooter spawns on the ground (−3.6 / −3.6).
+  The benches drew 829 / 2.35 M (shooter) and 910 / 2.63 M (walk) calls / tris, a little more than at `2fc31d23`
+  (811 / 2.32 M and 902 / 2.62 M), so the higher fps is not from drawing less.
+- **Arena CPU 2×** (`arena-perf.mjs`; the first two columns are from the 12-07 report):
+
+  | Pose | `2fc31d23` automatic | `8782b502` Low Power | `8782b502` High Power | Δ against `2fc31d23` automatic |
+  | --- | --- | --- | --- | --- |
+  | belltower-n | 46.2 | 38.9 | 49.1 | +6.3 % |
+  | belltower-s | 40.2 | 32.5 | 41.9 | +4.2 % |
+  | belltower-e | 46.3 | 37.7 | 47.4 | +2.4 % |
+  | belltower-w | 40.9 | 32.6 | 42.3 | +3.4 % |
+  | union | 54.2 | 45.0 | 54.4 | +0.4 % |
+  | founders | 43.2 | 33.8 | 42.9 | −0.7 % |
+  | lawson | 43.5 | 35.9 | 45.6 | +4.8 % |
+  | honors | 40.1 | 31.3 | 41.5 | +3.5 % |
+  | krach | 37.0 | 29.5 | 39.0 | +5.4 % |
+  | stadium | 60.0 | 54.3 | 60.0 | 0.0 % |
+  | cary | 59.4 | 48.7 | 60.0 | +1.0 % |
+  | slayter | 51.9 | 44.4 | 55.5 | +6.9 % |
+  | statue | 48.4 | 40.6 | 51.0 | +5.4 % |
+  | third-west | 51.7 | 40.7 | 53.5 | +3.5 % |
+  | **mean** | **47.4** | **39.0** | **48.9** | **+3.2 %** |
+
+  No frame took over 50 ms (the worst was 33.5 ms; in Low Power krach and honors had two each). 0 console errors.
+  The draw calls at a pose vary between runs of the same build (here belltower-s 983 → 1223 and stadium 397 → 516
+  against the Low Power run; between the two `2fc31d23` runs on 12-07, belltower-s went 1225 → 982). They depend on
+  what has streamed in when each pose is sampled, so I compare fps only.
+- **Cold visit** (`tools/load/trace.mjs` at 2.4 Mbit/s + 30 ms, then `tools/load/report.mjs`):
+  - Ready after 36.7 s (levelReadyAt 36,532 ms, of which the level build took 32,642 ms). First frame at 36.6 s.
+    Every request had finished by 232.9 s. No request errors.
+  - Before ready: 323 requests, 8.65 MB (js: 307 files, 4.41 MB; models/data: 6 files, 4.09 MB). At ready 215
+    requests are still in flight (48.62 MB in the end, 206 of them images).
+  - Boot stages: `terrain` (network-bound) 13,429 ms against 13,413 ms at `2fc31d23`; `hotspots` (CPU-bound) 14,430 ms
+    against 13,695 ms at `2fc31d23` and 17,033 ms in Low Power. That is +5 % for 13 more interiors (75 → 88).
+  - Against `2fc31d23` (+0.7 s, +0.19 MB): the 0.19 MB is the module growth the 12-07 report found (js 4.22 → 4.41
+    MB). `/campus/ctx/veg.bin` again finishes after ready (34.3 → 39.7 s), as at `2fc31d23`.
+- **Shots.** I looked at the shooter HUD, the bell tower walk and the ARMS atrium from this run. They render as in
+  the 12-07 `8782b502` shots, so I add none.
+- **Verdict: no regression.** Against `2fc31d23` in automatic mode, the closest like-for-like numbers: bench +1.8 % and
+  +1.2 %, arena CPU 2× +3.2 % (founders, −0.7 %, is the only pose that drops), cold ready +0.7 s. Against `8782b502`
+  in Low Power: bench +42 % and +44 %, arena CPU 2× +25.3 %. On this Mac, High Power on AC performs like automatic
+  mode, so the 12-07 drop was all Low Power Mode, as the A/B control there showed.
+- **New reference for later dev shas** (High Power, AC, this report): bench 77.9 / 82 fps, arena CPU 2× mean 48.9,
+  arena ready 6.6 s, cold ready 36.7 s with 8.65 MB before ready. I'll compare later shas only against numbers taken
+  in the same mode.
+- **Evidence** is on branch `agy/ft-verifier-atharv`, under `.agyfleet/verifier-data/8782b502/`: `hp/` (verify:gpu
+  log and report, arena logs and JSON, the trace JSON and its report, the chain log),
+  `light/rafprobe-9-2328-ac-aqua.txt` and `light/lsappinfo-2328-headless-aqua.txt`.
+
 ### Requirements
 
 - **V-NET-018 → VERIFIED** and **V-NET-019 (OPEN) → VERIFIED** (see above). That makes 10 VERIFIED requirements:
@@ -694,22 +782,24 @@ only.
 - **V-NET-017 stays MERGED.** I re-scored it MERGED with a note: the Node half passes, but nothing runs the traces in
   a headless browser build.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
+- The High Power baseline changes no score. It gives the fps reference for later shas.
 
 ### Regressions
 
 None. dev has not changed, the CPU checks above match the 12-07 numbers, the collision bake still reproduces the
-committed world id, and the hawkins entrance looks as it did at `2fc31d23`.
+committed world id, and the hawkins entrance looks as it did at `2fc31d23`. The High Power baseline matches or beats
+`2fc31d23` in automatic mode on the bench and arena means (founders, the one arena pose that drops, is 0.7 % lower).
+Its cold visit is 0.7 s (2 %) slower, with 13 more interiors.
 
 ### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text and movement notes)
 
 - **P0, still open:** the V-GAME-016 client wrappers in `net/local-player.js:162-221` drop `terrain`, `groundY` and
   `groundHeight`.
-- **Owner (Atharv), session:** restart this agyfleet session from the logged-in desktop: `agyctl stop
-  ft-verifier-atharv`, check that `tmux -L agyfleet ls` reports no server, then `agyctl start ft-verifier-atharv`.
-  Until then this machine reports no fps or load numbers. The 18:48 restart again came up in the background session.
-- **Owner (Atharv), power:** done: High Power since between 15:43 and 16:30 (`powermode 2`). Once the session is
-  restarted, I'll re-take the `8782b502` baseline in High Power and compare fps only against numbers from the same
-  mode.
+- **Owner (Atharv), session:** done, thanks: restarted from the desktop at 23:25, and the browser is healthy (see
+  the High Power baseline). After a reboot, the watchdog's `@reboot` restart puts the session in the background
+  session again, so it then needs the same restart from the desktop.
+- **Owner (Atharv), power:** done: High Power since between 15:43 and 16:30 (`powermode 2`). The `8782b502` baseline
+  is re-taken in High Power (see its section), and I compare fps only against numbers from the same mode.
 - **Owners, V-GAME-021 text:** the "10 m deals about 39" example (see above).
 - **Owners, V-INT-043 vs §9.7 (V-NPC-062 to V-NPC-066):** the Bechtel robots differ in count, hack time, fight time,
   health, respawn, Free Roam scope and Moonship behaviour (see the V-DONE-008 re-check; asked in `QUESTIONS.md`).

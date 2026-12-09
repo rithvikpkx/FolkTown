@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T00:02:43Z -->
+<!-- updated 2026-12-09T00:21:01Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T19:02:05-05:00
+Updated: 2026-12-08T19:20:56-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -12,7 +12,7 @@ Updated: 2026-12-08T19:02:05-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **Power source: battery since about 18:06 on 12-08** (78 % at 18:58). No fps runs until 'AC Power' is back.
+  - **Power source: battery since about 18:06 on 12-08** (76 % at 19:14). No fps runs until 'AC Power' is back.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -128,6 +128,16 @@ Updated: 2026-12-08T19:02:05-05:00
     T-0004) vs the linear 0.6 m/s² in the sim (`player.ts:571-594`) and the original (`audio.js:2606`).** A no-input
     sprint-jump keeps 94.2 % of its speed (6.03 m/s, 3.83 m); an exponential drag would keep 69.1 % (4.42 m/s,
     3.30 m). No acceptance line tests it, so no score change either way.
+- **12-08 fix-later re-check: the hawkins entrance grass is still there** (functional only, on battery; same report,
+  swarm `64c35878`). `53324f9b`'s door aprons landed after the 12-07 review, so I looked again.
+  - `tools/plans/check.mjs hawkins,horticulture` OK; the 12-07 coincident-face warning is gone (0 pairs for both).
+  - Vertical rays every 0.1 m (`.agyfleet/verifier-tools/hawkins-thr-poses.mjs [--sweep]`): a 1.9 m × 1.5 m hole
+    (x 205.2–207.0, z 500.7–502.1) shows `campus_ground` at −0.054 next to the walk at +0.086 (the floor is 0).
+  - Cause, described: roomkit's auto-mode entrance cut (`roomkit/index.js:234-255`, `cutApertures`; door-wide box
+    from 1.5 m outside the face, 2 cm above the sill) removes the module's canopy walk (`hawkins.js:183-184`, 0.14 m
+    over the terrain). The apron does not fire here (ground 5 cm under the floor) and only moves terrain anyway.
+  - The same cut leaves an 8.6 cm deep tiled trench down the middle of the vestibule, whose floor is otherwise the
+    outdoor walk. Grass tufts also stand on the walk along the façade. All cosmetic, as at `2fc31d23`.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
@@ -159,7 +169,8 @@ Updated: 2026-12-08T19:02:05-05:00
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
 7. If dev is idle: re-check a random VERIFIED requirement (all 8 have now been re-checked once; draw from all 8),
-   the hawkins threshold, or the church annex after any `world-univ-church` change.
+   the church annex after any `world-univ-church` change, or the hawkins entrance after a change to `hawkins.js` or
+   roomkit's entrance cut (`hawkins-thr-poses.mjs`, then `alt-world-shots.mjs`).
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.

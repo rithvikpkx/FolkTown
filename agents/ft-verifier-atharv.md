@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T10:57:41Z -->
+<!-- updated 2026-12-09T11:21:14Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T05:57:32-05:00
+Updated: 2026-12-09T06:21:07-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -371,6 +371,15 @@ Updated: 2026-12-09T05:57:32-05:00
   - Asked the owners which trees the line counts: the drawn trees inside the physics bounds, every drawn tree a bullet
     can reach (behind the lobe walls too), or every tree, as written. The foliage half has no acceptance line, and
     `docs/alt/context.md:58-61` is out of date (it says the extra trees have no collision).
+- **12-09 06:21: random VERIFIED re-check, V-GAME-005 stays VERIFIED** (report section, swarm `6b06ee6e`).
+  - vision-movement 21/21 as on 12-08. `vgame005-probe.mjs` rc 0, its output byte for byte the 12-08 18:57 run's:
+    6.4 m/s at tick 12 and a stop at tick 15 in all 152 runs per tuning (runtime `DEFAULT_TUNING`,
+    `createVisionTuning()`, `VISION_TUNING`), no drop faster than 40 m/s, and the campus spawn and 11 arenas unchanged.
+  - New mutation check (`vgame005-mutation.mjs`, 06:11-06:14, rc 0 = every outcome as expected): the test catches the
+    six `DEFAULT_MOVE_TUNING` constants and the loss of the fall clamp. It misses braking at `accelGround`, air control
+    at `accelGround`, a runtime `DEFAULT_TUNING` move table of its own (accel 20 would need 0.32 s) and a changed `Room`
+    default tuning; the six golden-trace tests in `determinism.test.ts`, one bot test and three `room.test.ts` tests
+    catch those. So every change tried fails a test under `packages/`, all of which `pnpm test` runs; no gap item.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -408,8 +417,8 @@ Updated: 2026-12-09T05:57:32-05:00
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09 so
-     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019; left: V-DONE-008,
-     V-GAME-005, V-GAME-021; on 12-10 draw over all 10 again).
+     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005; left:
+     V-DONE-008, V-GAME-021; on 12-10 draw over all 10 again).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -431,8 +440,9 @@ Updated: 2026-12-09T05:57:32-05:00
 10. Re-run `vgame008-probe.mjs .devbuild --campus 40000` when `World.headroom`, `net/headroom.js` or the crouch code in
     `player.ts` changes (rc 0; campus grid = linear scan = `headroomClear`).
 11. Re-run `vgame005-probe.mjs .devbuild` when the movement code in `player.ts`, `DEFAULT_TUNING`, `tuningForMode`,
-    `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
-    exponential air drag, check section C after the change.
+    `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap), then
+    `vgame005-mutation.mjs .devbuild` (command under Traps). If the owners choose an exponential air drag, check section
+    C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
     07:40Z), V-TER-001 line 1 (12-09 08:56Z) and V-TER-015 scope (12-09 10:56Z) questions. Note any answer in the
@@ -566,6 +576,12 @@ Updated: 2026-12-09T05:57:32-05:00
   a time, runs the V-NET-019 tests (and `abuse --only hello-shape` for the control, M1 and M3) and restores each file
   with `git checkout --`. Re-run it after net, protocol, socket, status-ui or lobby changes; once a lobby test exists,
   M5 should fail it, so update its expected outcome.
+- `node .agyfleet/verifier-tools/vgame005-mutation.mjs .devbuild` (about 2 min 15 s, most of it two `packages/server`
+  runs; rc 0 = every VM and PROBE outcome as expected, 1 = one differed, 2 = a dirty file or a replacement that no
+  longer matches) makes 11 one-line changes to the movement constants and code in `.devbuild` one at a time. It runs
+  vision-movement and `vgame005-probe.mjs` on each and, when the test passes (and for the control), the rest of
+  `packages/` (all but the server, then the server; information only), and restores each file with `git checkout --`. If
+  the vision test starts catching M5, M6, M7 or M11, or the probe M6 or M11, update their expected outcomes.
 - `vter001-probe.mjs`: `node .agyfleet/verifier-tools/vter001-probe.mjs .devbuild [n=500] [m=100] [seed|-] [cache.json]`
   (`-` = random seed; rc 1 on FAIL; about 27 s for 600 3DEP getSamples answers over the network, under 1 s from a cache
   such as `.agyfleet/verifier-data/8782b502/vter001-usgs-be5ee44c.json`, which it reads and then rewrites with the same

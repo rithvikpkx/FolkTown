@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T13:37:29Z -->
+<!-- updated 2026-12-09T14:14:53Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T08:37:22-05:00
+Updated: 2026-12-09T09:14:46-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -454,6 +454,24 @@ Updated: 2026-12-09T08:37:22-05:00
     bus shelter) also have drawn wall cells with no collider. The other 45 show no `hifi_street` record. Planner gap
     item in the report: colliders for the furniture itself, a per-object report with a failing exit, and bot and shot
     tests. For V-MAP-158: `street.js` draws no bollards (44 nodes).
+- **12-09 09:10: OPEN row V-INT-009 (interior nav), not scored** (report section, swarm `faf6439f`). dev idle; all 10
+  VERIFIED rows were re-checked today. Verdict: stays OPEN (P0, no task; V-INT-002 and V-INT-013, both OPEN, block it).
+  - Line 1 as written (a route from outside the main entrance to the centre of every room, on both grids): new
+    `vint009-nav.mjs` (6 s) builds the 44 room-kit modules (47 layouts) as `check.mjs` does and judges the 3,293
+    ground-floor rooms on the bake's grid (single-player) and on `new Nav(grid, world)` (server): 34.7 % / 43.4 % pass,
+    and no layout has every room on either grid (closest: owen 172 of 173). The 1.4 m margin and the 2 m cells close
+    rooms under 2.8 m wide (centre blocked in 949 / 920 of 1,830), and the 1 m door discs open only the door's cell:
+    41 % / 47 % of the 2,309 doors of 0.9 m or more connect both sides. meredith and world-univ-church are islands cut
+    off from the campus on both grids. Upper storeys are `noNav` (`plan.js:785`, `:832`), so no floor above the ground
+    is on either grid. The geometry itself walks: `check.mjs` on all 47 layouts passes its 637 checks, and its flood
+    reaches 98.3 % of the rooms.
+  - Grid agreement, new `vint009-grid.mjs` (headless Chrome, 108 s): the `eager=1` page's grid is the bake cell for
+    cell, 0.023 % off the server grid (its 1,286 bridged cells). The default page builds its 11 deferred modules after
+    ready, so it is 1.66 % off at 2 s and 0.80 % (1.11 % of the open cells) at 40 s. Per building the bake and the
+    server grid differ by over 1 % in 26 of 47 (max 6.0 %, bcc). The line doesn't say which 1 %.
+  - Line 2 (32 bots on one interior reach every floor within 120 s) has no tool. Planner gap item in the report: door
+    corridors, a smaller margin or finer cells indoors with one grid for both, per-storey nav layers, a line-2 harness
+    and a pinned 1 %.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -500,13 +518,14 @@ Updated: 2026-12-09T08:37:22-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -159, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036,
-     V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet:
-     V-INT-009, V-NPC-075, V-DONE-009, -010 and V-OPS-016, and V-MAP-158's [cpu] line (`vmap159-furniture.mjs` lists the
-     `zone.street` kinds `street.js` does not draw), plus five that other tasks name only as reading or out of scope:
-     V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008, open) and
-     V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it
-     missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`,
-     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
+     V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with no task and no
+     write-up yet: V-NPC-075, V-DONE-009, -010 and V-OPS-016, and V-MAP-158's [cpu] line (`vmap159-furniture.mjs` lists
+     the `zone.street` kinds `street.js` does not draw), plus five that other tasks name only as reading or out of
+     scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
+     open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the
+     SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
+     `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
+     question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -575,6 +594,11 @@ Updated: 2026-12-09T08:37:22-05:00
     `footprint-fixes.json` changes, or a task lands for V-MAP-022: re-run `vmap022-heights.mjs .devbuild` (rc 1 today,
     927 defaults) and `vmap022-lidar.mjs` with seeds 638180783 (`all`) and 482482165 (`lidar`), commands under Traps.
     Compare with `verifier-data/8782b502/vmap022-*-t40.txt`.
+23. When `roomkit/plan.js` or `prep.js`, the layouts, `modes/nav.js`, `packages/sim/src/saltline/nav.ts`, the nav
+    carving in `campus/hifi/index.js` or the bake changes, or a task lands for V-INT-009: re-run `vint009-nav.mjs` and
+    `vint009-grid.mjs` (commands under Traps) and compare with `verifier-data/8782b502/vint009-nav-t43.txt` and
+    `vint009-grid-t43.txt`. V-INT-009 needs a route to every room on both grids, the 1 % pinned, nav on every floor and
+    a line-2 bot-match tool.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -738,9 +762,20 @@ Updated: 2026-12-09T08:37:22-05:00
   `mkdir -p /tmp/ftv-lazperf && cd /tmp/ftv-lazperf && npm init -y && npm i --cache /tmp/ftv-npm-cache laz-perf`. The
   EPT tiles (USGS public S3, Node fetch) cache in `/tmp/ftv-ept` (53 MB today); a cold 30-building run fetches about
   40 MB.
+- `vint009-nav.mjs`: `(cd .devbuild && tools/hifi/ft-lock.sh node --experimental-transform-types --no-warnings
+  ../.agyfleet/verifier-tools/vint009-nav.mjs . [ids,comma] [-v])` (6 s; rc 0 unless it throws, so read the totals). It
+  builds the room-kit modules through `tools/plans/lib/shim.mjs`, which writes a temporary
+  `tools/.roomkit-shim-<pid>.mjs` in `.devbuild` and deletes it, and it ends with `process.exit(0)`: the built modules
+  leave timers that keep Node alive for about 80 s. `vint009-grid.mjs`: `(cd .devbuild && tools/hifi/ft-lock.sh node
+  --experimental-transform-types --no-warnings ../.agyfleet/verifier-tools/vint009-grid.mjs)` (about 108 s; rc 0;
+  `QUERIES` defaults to `q=medium&noaudio=1;q=medium&noaudio=1&eager=1` and `WAITS` to `2,40`, seconds after `__ready`).
+  The default page builds a deferred module only once the camera is within 1,100 m (`hotspots.js:615`), so its grid
+  changes after ready; the `eager=1` page builds them all during the load.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)
   and note it here, or write the check in Node, as `vmap022-lidar.mjs` does.
-- `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
-  `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.
+- `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that `&`
+  jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python. A command
+  substitution that comes back empty, as in `grep -n x $(grep -rl y dir)`, leaves the outer command reading stdin, and
+  it hangs.

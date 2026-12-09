@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T12:43:00Z -->
+<!-- updated 2026-12-09T12:47:52Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T07:42:59-05:00
+Updated: 2026-12-09T07:47:39-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -469,7 +469,9 @@ Updated: 2026-12-09T07:42:59-05:00
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036,
      V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet:
-     V-MAP-159, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042, -044.
+     V-MAP-159, V-INT-009, V-NPC-075, V-DONE-009, -010 and V-OPS-016, plus five that other tasks name only as reading
+     or out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
+     (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47).
      open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip
      the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
      answer the Chrome-launcher question.

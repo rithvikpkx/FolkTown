@@ -647,26 +647,94 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   3 recorded matches and 10 render-rate seeds. If the client paths count, line 2 fails for the online client on low
   ground (Union, Krach and the other 12-07 low arenas), where its per-tick prediction depends on the render rate.
 
+### OPEN row checked while dev is idle: V-TER-001 (survey terrain): not scored
+
+- **Why this row.** At 03:39 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was a re-check, so this one is an OPEN row. V-TER-001 (P0, no dependencies) is the survey that ten rows build on
+  (V-TER-002, -004, -005, -006, -008, -010, -011, -023, -024 and -025), and no report has looked at it yet. T-0007
+  (open, P0, unclaimed) lists it, but only for the 2.0 exaggeration and a coverage test, so V-TER-001 can't be VERIFIED
+  before T-0007 is done anyway. Acceptance: [cpu] "A node check samples 500 random points in the detailed area and
+  confirms baked heights match 3DEP within 0.25 m (at true vertical scale)." [cpu] "`tools/terrain-pack.mjs` output
+  covers the detailed area, lobes and ring with no missing tiles."
+- **Method.** A new probe, `.agyfleet/verifier-tools/vter001-probe.mjs`, and `node tools/terrain-pack.mjs --check`.
+  - Baked height: the page's own sampler (`createTerrain` in `campus/terrain.js` over the `.h16.gz` packs) at true
+    scale, plus `datumNAVD88`. 3DEP: USGS `3DEPElevation/ImageServer` `getSamples`, bilinear, at the same latitude and
+    longitude. That is the service `alt-fetch-dem.py` fetched the bake's DEM from. Every answer came from the 1 m layer.
+  - Each point is classed by the bake's conditioning (`packages/map-tools/src/alt-bake-terrain.py`). It is a pad point
+    if one of the four 2 m nodes it reads lies within 6.42 m of a zone collider (the 4 m blend, half a cell and the
+    `all_touched` raster), a road point if within width/2 + 6 m of a road the bake grades, and natural otherwise.
+  - Seed `0xbe5ee44c` (`crypto.randomInt`): 500 points in the detailed area (x −3350..800, z −1460..2450) and 100 in the
+    two play lobes, 600 3DEP answers in 27 s.
+  - Logs in `.agyfleet/verifier-data/8782b502/` (branch `agy/ft-verifier-atharv`): `vter001-probe-t32.txt`,
+    `vter001-probe-t32b.txt` (the same run from the cache, with the fit below), `vter001-usgs-be5ee44c.json` (the 600
+    answers, so a re-run needs no network), `vter001-smooth-t32.txt` and `vter001-terrain-pack-check-t32.txt`.
+- **Line 1: Fails. The repo has no such check, and my probe finds 23 of the 500 points more than 0.25 m off.** Nothing
+  under `tools/`, `packages/*/src` or the tests compares the bake with 3DEP. The bake script only prints its heights at
+  12 named places and one transect (`alt-bake-terrain.py:37-39`, `:219-222`).
+
+  | Ground | Within 0.25 m | p90 of the error | Largest |
+  |---|---|---|---|
+  | natural | 347/349 | 0.050 m | 0.349 m |
+  | building pad | 43/57 | 0.599 m | 3.899 m |
+  | graded road | 80/84 | 0.136 m | 0.830 m |
+  | pad and road | 7/10 | 1.045 m | 1.045 m |
+  | all | 477/500 (mean −0.008 m) | 0.111 m | 3.899 m |
+
+  - The 21 misses on pads and roads are the conditioning doing its job: a pad is flattened to the median height of its
+    outline, and a road follows its smoothed profile. The worst is at the edge of the West Lafayette Junior-Senior High
+    School pad, (250.3, −912): +3.90 m (baked 200.66 m, 3DEP 196.77 m, on a 100 % slope in the baked grid). Next come
+    two unnamed buildings: way/301841257 at (−1076.2, −622.7), −2.44 m, and way/301842861 at (−538.9, −684.7), −1.12 m.
+    The worst road point is −0.83 m, on an unnamed road at (−2112.1, 488.6).
+  - Natural ground misses twice, on steep banks: (589.1, −1378.8) by +0.35 m on a 25 % slope, and (501.4, −964.4) by
+    −0.26 m on a 40 % one. Below 15 % it is 309/309 within, max 0.17 m. This is the 2 m grid's low-pass, not an error. A
+    least-squares fit over the 349 natural points finds the bake as smooth as 3DEP under a Gaussian of σ 1.42 m (the
+    bake's 1 m Gaussian, the DEM fetch's two bilinear resamplings and the grid's own bilinear), with no horizontal
+    offset (6 cm) and no datum offset (−4 mm). Taking the fit out drops the rms from 0.043 to 0.028 m and leaves 348/349
+    within. At the two misses, rebuilding the bake's σ 1 m chain from 3DEP (`vter001-smooth.mjs`) gives +0.22 of the
+    +0.35 m and −0.19 of the −0.26 m. The remainder is the same at all four nodes (+0.11 to +0.14 m, and −0.07 to
+    −0.08 m) and has the sign of the bank's overall curvature, as extra smoothing would give.
+  - So the line as written can't pass on any bake built this way: V-TER-005 lets roads sit up to 1.2 m from bare earth,
+    pads have to be flat, and a 2 m grid can't hold a 40 % bank to 0.25 m. I have asked the owners which points the
+    check should skip (see the asks below).
+- **Line 2: Fails for the lobes.** `terrain-pack --check` passes ("every pack holds its PNG's heights", rc 0). The packs
+  are two whole levels, not tiles, so coverage means the levels' extents:
+  - Detailed area: the 2 m level (`terrain-rg16`) spans x −3410..860, z −1520..2510, the area plus 60 m on every side,
+    so the 60 m blend to the ring lies outside the area.
+  - Ring: the 12 m level (`terrain-ring-rg16`) spans x −4410..1854, z −2520..3504, 1,054–1,060 m beyond each edge of the
+    detailed area (V-MAP-004 wants 1 km). `terrain.json` has blend 60 and `datumNAVD88` 189.95, as the requirement says.
+  - Lobes (V-MAP-003, `docs/final-vision.md:605`, the same rectangles as `hifi/index.js:51`): the requirement puts them
+    on the 2 m grid, but the bake's fine box is the detailed area plus 60 m (`alt-bake-terrain.py:28`) and its ring
+    stops at z −2520 (`:29`). Celery Bog (x −2600..−1200, z −2600..−1400, 168 ha) is 5.0 % at 2 m, 5.0 % in the blend,
+    83.3 % at 12 m only and 6.7 % on no level, where the sampler clamps the ring's edge. Lilly Nature Center
+    (x −2050..−1600, z −2900..−2500, 18 ha) is 5 % at 12 m and 95 % on no level. Of the 100 lobe points, 2 are on the
+    2 m level. 61 of the 82 on the 12 m level are within 0.25 m of 3DEP (worst 0.93 m), and 3 of the 13 clamped ones
+    (worst 2.71 m, at Lilly). `hifi/index.js:48-50` says the same: "the fine terrain ends at z -1520 and the ring's 12 m
+    terrain is edge-clamped north of z -2520".
+- **Seen in passing (V-TER-005, not scored).** The bake smooths each road's profile with a Gaussian of 4 samples at up
+  to 2 m (about σ 8 m, inside the 7–12 m V-TER-005 asks for), but never clamps it to ±1.2 m from bare earth
+  (`alt-bake-terrain.py:122-126`).
+- **Verdict: V-TER-001 stays OPEN.**
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
   V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
-  V-GAME-014, V-DONE-004, V-MAP-175 and V-MAP-173 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007,
-  V-GAME-016 and V-GAME-002 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005,
-  V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-014, V-DONE-004, V-MAP-175, V-MAP-173 and V-TER-001 stay OPEN (see above). V-GAME-020, V-GAME-008,
+  V-GAME-007, V-GAME-016 and V-GAME-002 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002,
+  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests, and ran
-the server, map, nav, HUD and footstep probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs
+checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests, and ran the
+server, map, terrain, nav, HUD and footstep probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs
 were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
 V-GAME-016 rescue, loaded the game as four devices, listed every file it loads and ran the collision bake check. The
-missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are
-the bake size, the JPEG textures or `net:bench`'s memory: V-MAP-175, V-MAP-173 and V-PERF-035 have never been
-verified. The committed bake is still current (22,500 probes exact), as V-NET-018 needs.
+missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the
+bake size, the JPEG textures, `net:bench`'s memory or the terrain's misses: V-MAP-175, V-MAP-173, V-PERF-035 and
+V-TER-001 have never been verified. The committed bake is still current (22,500 probes exact), as V-NET-018 needs.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -804,3 +872,17 @@ verified. The committed bake is still current (22,500 probes exact), as V-NET-01
   - KTX2 by default, KTX2 copies of the 80 textures `loadTex` misses today, and the other JPEG loaders (the sky and
     28 more with `?ktx2=1`) moved onto `loadTex`.
   - meshopt for the two weapon GLBs.
+- **Owners, V-TER-001 line 1 (asked in `QUESTIONS.md`).** The bake conditions pads and roads by design, and the 2 m grid
+  smooths steep banks, so 500 points within 0.25 m of 3DEP can't all pass (477/500 today; natural ground 347/349).
+  Should the check skip ground a pad or road touches, compare with 3DEP smoothed to the 2 m grid, or stay as written?
+  And must all 500 points pass, or a share such as 99 %?
+- **Planner, V-TER-001 (P0; T-0007 covers only the 2.0 exaggeration and a coverage test).**
+  - A repo node check for line 1, like `vter001-probe.mjs`: seeded points, the page's sampler at true scale, and the
+    3DEP `getSamples` answers committed as a cache so the test needs no network. Add the skip rule once the owners
+    answer.
+  - A 2 m grid over both lobes, and a ring that reaches past z −2900 so no lobe ground is clamped: a wider fine box in
+    `alt-fetch-dem.py` and `alt-bake-terrain.py`, or a third level for the lobes. Neither T-0007 nor `pnpm net:bake`
+    re-runs the DEM fetch and bake, so this needs its own task. Until it lands, T-0007's own test that "terrain-pack
+    covers detailed area, lobes, and ring" fails on the lobes. It changes the collision bake, the golden traces and the
+    packs, and it adds to the bake that V-MAP-175 already finds too big.
+  - V-TER-005: clamp each road's smoothed profile to ±1.2 m from bare earth in `alt-bake-terrain.py`.

@@ -1,5 +1,6 @@
+<!-- updated 2026-12-09T12:03:21Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T06:40:43-05:00
+Updated: 2026-12-09T07:03:15-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -392,6 +393,18 @@ Updated: 2026-12-09T06:40:43-05:00
   - Asked the owners whether the hero tag of V-MAP-021 (`:737`, every building named in §3.4–§3.12) covers the 24 ids
     that their rows put at "medium tier or better" and the four Chauncey blocks at "medium or low tier" (`:1408`), or
     whether the row sets the tier, and whether named props and spaces need 12 photos.
+- **12-09 06:59: random VERIFIED re-check, V-GAME-021 stays VERIFIED; one planner gap item** (report section, swarm
+  `7b404762`).
+  - vision-movement 21/21 as on 12-08. `vgame021-probe.mjs` (the 12-08 version) rc 0, its 37 lines byte for byte 12-08's
+    `vgame021-probe.txt`: 16 m/s deals 21 and 12 m/s 0; a 6 m drop lands at 15.925 m/s for 20.475 with both tunings.
+  - New mutation check (`vgame021-mutation.mjs`, 06:53-06:55, rc 0): the test catches the threshold, the scale and a
+    landing that no longer applies its damage. A runtime `DEFAULT_TUNING` move table of its own passes the test but
+    fails `player.test.ts`'s landing test and four golden traces. A changed `Room` default tuning (`room.ts:372`) passes
+    all 65 test files under `packages/`, so the report asks the planner for a `room.test.ts` landing at 16 and 12 m/s.
+  - Extended `vgame021-probe.mjs` (46 lines, about 2.8 s; its first 36 lines unchanged): the line with each tuning's own
+    move table, for `DEFAULT_TUNING`, `createVisionTuning()` and a room built like `main.ts:78` on the campus collision
+    world (it prints that `main.ts` line). With it the mutation check (06:57-06:59, rc 0) shows the probe catching all
+    five changes. Reference output: `verifier-data/8782b502/vgame021-probe-t39b.txt`.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -429,8 +442,8 @@ Updated: 2026-12-09T06:40:43-05:00
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09 so
-     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005; left:
-     V-DONE-008, V-GAME-021; on 12-10 draw over all 10 again).
+     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021;
+     left: V-DONE-008; on 12-10 draw over all 10 again).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -499,6 +512,11 @@ Updated: 2026-12-09T06:40:43-05:00
     `vmap013-photos.mjs .devbuild` (on `8782b502`: no photo has a pose, 48 of the 159 hero ids reach their row-tier
     minimum and 44 reach 12). V-MAP-013 needs a repo node check that counts photos per id against the tier minimum and
     finds a pose (x, y, z, yaw, pitch, fov) for every photo.
+21. When `computeFallDamage`, the landing in `stepPlayer` (`player.ts:637-645`), the fall fields of
+    `DEFAULT_MOVE_TUNING`, `DEFAULT_TUNING`, the `Room`'s tuning (`room.ts:372`) or `main.ts`'s `createRoomFactory` call
+    changes: re-run `vgame021-probe.mjs .devbuild` (rc 0; compare with `verifier-data/8782b502/vgame021-probe-t39b.txt`;
+    if `main.ts` passes a tuning, make the probe build its room the same way) and `vgame021-mutation.mjs .devbuild`
+    (command under Traps). If a room fall-damage test lands (the 12-09 gap item), M5's REPO stage 2 should catch it.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -600,6 +618,13 @@ Updated: 2026-12-09T06:40:43-05:00
   vision-movement and `vgame005-probe.mjs` on each and, when the test passes (and for the control), the rest of
   `packages/` (all but the server, then the server; information only), and restores each file with `git checkout --`. If
   the vision test starts catching M5, M6, M7 or M11, or the probe M6 or M11, update their expected outcomes.
+- `node .agyfleet/verifier-tools/vgame021-mutation.mjs .devbuild` (about 2 min 15 s, most of it two `packages/server`
+  runs; rc 0 = every VM and PROBE outcome as expected, 1 = one differed, 2 = a dirty file or a replacement that no
+  longer matches) makes five one-line changes in `.devbuild` one at a time: the fall-damage threshold and scale, the
+  landing's `hurt` call, `DEFAULT_TUNING`'s move table and the `Room`'s default tuning. It runs vision-movement and
+  `vgame021-probe.mjs` on each and, when the test passes (and for the control), the rest of `packages/` (information
+  only), and restores each file with `git checkout --`. The probe takes about 2.8 s, as it loads the campus collision
+  world for its room.
 - `vter001-probe.mjs`: `node .agyfleet/verifier-tools/vter001-probe.mjs .devbuild [n=500] [m=100] [seed|-] [cache.json]`
   (`-` = random seed; rc 1 on FAIL; about 27 s for 600 3DEP getSamples answers over the network, under 1 s from a cache
   such as `.agyfleet/verifier-data/8782b502/vter001-usgs-be5ee44c.json`, which it reads and then rewrites with the same

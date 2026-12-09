@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T05:54:45Z -->
+<!-- updated 2026-12-09T06:10:38Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T00:54:40-05:00
+Updated: 2026-12-09T01:10:32-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -217,6 +217,16 @@ Updated: 2026-12-09T00:54:40-05:00
     by any command batch, and counts warm-up and scoreboard (`rooms.ts:252-257`, `:844-858`).
   - V-NET-050 (P0), V-NET-006 and V-NET-012 are not built; V-MAP-165 has no play-bounds check and lacks named views.
   - Server vitest (rooms, lagcomp, room, connection) 182/182.
+- **12-09 01:10: OPEN rows V-MAP-011, -021, -030, -142, -168, -176, V-NET-062 and V-OPS-008 checked; none scored**
+  (report section, swarm `c00826c7`; no task names any of them). New tools on branch `agy/ft-verifier-atharv`:
+  `vmap-registry-probe.mjs` (zone tiers, coverage.md, landmarks, §3.4–§3.12 ids vs modules) and
+  `vmap176-nav-islands.mjs` (campus nav components before and after the server's bridging, 3 s).
+  - V-MAP-011, -142, -168, -030 and V-OPS-008 are not built. The `landmarks` block has 3 entries (1 of 159 hero ids).
+  - V-MAP-021: no check. All 5412 colliders have one tier (4012 low, 1400 medium) but none is `hero`; all 159
+    hotspot ids named in §3.4–§3.12 have a module.
+  - V-MAP-176 fails: 826 nav components after bridging; the main one is 99.234% of walkable area. The walled fields
+    (Ross Alexander, Folk Field, Bittinger, pitches) and a 4.28 ha patch at (710, 2338) are islands.
+  - V-NET-062 fails: no retention job; the only persisted file is the drain state file.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -257,9 +267,9 @@ Updated: 2026-12-09T00:54:40-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, V-MAP-165. Skip the twelve rows that
-     need `net:checks`, `net:tabs` or
-     `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
+     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142,
+     -165, -168, -176, V-OPS-008. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in
+     the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.

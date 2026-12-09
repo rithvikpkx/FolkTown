@@ -351,21 +351,52 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   - `data/names.json` maps West Lafayette to Folktown. T-0051 builds its own string table and audit and must stay
     inside `ui/campus-maps.js` and its test, so these strings would still be there after it merges.
 
+### Re-check: V-GAME-007 (random VERIFIED pick over all 10 while dev is idle; sim, test and browser)
+
+- **Why this check.** At 01:57 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A random
+  draw (`crypto.randomInt`) over all 10 VERIFIED requirements picked V-GAME-007 (jumping, coyote time and input
+  buffer). Its last re-check was on 12-07, on dev `2fc31d23` (12-07 report).
+- **Results, the same as on 12-07:**
+  - `.agyfleet/verifier-tools/vgame007-probe.mjs .devbuild`: rc 0, and below the header the output is identical to
+    the 12-07 run. The runtime `DEFAULT_TUNING` and the tests' `createVisionTuning()` give the same numbers.
+    - Standing jump: launch 6.1307 m/s, peak 0.9993 m on tick 19, 38 ticks in the air. PASS (0.98–1.02).
+    - Coyote time: walking off a 3 m ledge, a press 1–7 ticks (0.117 s) after the first airborne tick jumps and 8
+      ticks does not, at all six start offsets. The test's 0.11 s is tick 7 (fires) and 0.14 s is tick 8 (refused).
+    - Buffer: a 3 m drop lands on tick 33. A press up to 7 ticks before tick 34 (the first tick that can jump) jumps
+      on tick 34, and 8 ticks before does not. The test's 0.12 s lead is 7 ticks and 0.14 s is 8.
+    - Crouched under a 1.4 m ceiling there is no jump; the open-air control jumps.
+  - `npx vitest run packages/sim/test/saltline/vision-movement.test.ts`: 21/21, including both V-GAME-007 tests.
+  - In the browser (`.agyfleet/verifier-tools/vgame007-browser.mjs`): headless Chrome via `tools/chrome.mjs` at
+    1440×900, one Space tap, `__G.player` sampled every frame, 0 console errors in every run. `rafprobe.mjs` just
+    before: rAF 60 Hz, worst frame 16.8 ms.
+    - `/?core=shared` (the `packages/sim` mover, `net/local-player.js`): apex 0.9993 m in all three runs. Runs 2 and
+      3 also match 12-07 on air time and top upward speed: 633 ms and 6.131 m/s.
+    - Run 1 read 667 ms and 5.781 m/s. Its first airborne sample was already two ticks into the jump: 5.781 is the
+      launch speed less one tick of gravity (6.131 − 21/60). In all four shooter runs headless Chrome skipped 11–13
+      of about 172 frames (mostly one every 17–21 frames; run 1 also had one 67 ms gap), so frame-sampled air time
+      and top speed move by a frame or two between runs. The apex did not.
+    - `/` after Play (the old single-player mover, `audio.js` `Nt`): apex 0.9995 m and 633 ms (0.9993 m on 12-07).
+    - `?walk=1` (the look-judging page, with its own mover outside V-GAME-007): apex 0.850 m, as on 12-07.
+  - Logs: `.agyfleet/verifier-data/8782b502/vgame007-probe-t27.txt`, `vgame007-vitest-t27.txt`,
+    `vgame007-browser-t27.txt`, `rafprobe-t27.txt` and the per-frame samples in `vgame007-samples-t27/` (branch
+    `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-007 stays VERIFIED.** T-0004 is done, no open task names it, and V-GAME-005 is VERIFIED, not
+  REGRESSED. The 12-07 wording note still applies: at 60 Hz both windows are 7 ticks (0.117 s).
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
   V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021 and V-UI-039 stay OPEN (see
-  above). V-GAME-020 and V-GAME-008 stay VERIFIED (re-checks
-  above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
-  V-GAME-021, V-NET-018 and V-NET-019.
+  above). V-GAME-020, V-GAME-008 and V-GAME-007 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008,
+  V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020 and V-GAME-008 probes and tests, and ran the server, map, nav and HUD probes
-and tests (CPU only).
+checks read code, re-ran the V-GAME-020, V-GAME-008 and V-GAME-007 probes and tests, ran the server, map, nav and
+HUD probes and tests (CPU only), and repeated the V-GAME-007 jump in headless Chrome.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 

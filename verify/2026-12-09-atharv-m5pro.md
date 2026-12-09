@@ -1171,15 +1171,116 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: V-GAME-021 stays VERIFIED.** The line passes in the test and in the probe, with the 12-08 numbers, and also
   with the tuning a production room steps with. T-0004 is done, and V-GAME-005, which it depends on, is VERIFIED.
 
+### OPEN row checked while dev is idle: V-MAP-022 (true heights): not scored
+
+- **Why this row.** At 07:15 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was a re-check (V-GAME-021), so this one is an OPEN row. V-MAP-022 is P0, no task names it (grep of `tasks/`)
+  and its only line is [cpu]. It depends on V-MAP-021, which is OPEN (written up today) and does not block a score.
+- **The line** (`docs/final-vision.md:745`): [cpu] "A node check over the zone counts height sources and fails if any
+  detailed-area building has source `default`; a spot check of 30 buildings against LiDAR agrees within 0.5 m." The
+  Requirement (`:743`) wants eave and roof heights from LiDAR ("3DEP p90 within the footprint, ±0.3 m of survey"), OSM
+  levels × 3.6 m only where LiDAR is missing, and no type-default height in the detailed area. That area (V-MAP-003,
+  `:605`) is x −3350…+800, z −1460…+2450, plus the Celery Bog lobe (x −2600…−1200, z −2600…−1400) and the Lilly lobe
+  ("x −2050…−1600 to z −2900", read here as z −2900…−2600).
+- **No check in the repo.** The zone bake (`packages/map-tools/src/alt-bake-zone.py`) gives each collider an `hsrc`:
+  `lidar` from campus.json's `heightLidar`, `osm` from a height tag, `levels` (`lv * 3.6 + rl * 2.5`, plus 0.8 m on
+  kinds outside `HOUSEY`, `:126-133`), otherwise `default` from `DEFAULT_H` (`:118-122`, 6.5 m for kinds it does not
+  list), and `fix` from `footprint-fixes.json` (`:164`, `:208`). It prints `Counter(hsrc)` over all colliders (`:220`)
+  and fails on nothing. `tools/alt-world/bldg-lidar.py` measures the buildings in a box but checks nothing. No test
+  checks height sources (git grep): only the zone, the bake, three hotspot files, `env/ctx-massing.js`, `bldg-lidar.py`
+  and docs name `hsrc`; no test file names `DEFAULT_H` or `building:levels`; the two that load the zone
+  (`campus/index.test.ts`, `weapons-rig.test.ts`) check no heights; and `packages/map-tools/src/map.test.ts:8-13` checks
+  only that `heightLidar` is set where a sample exists.
+- **Part 1, tool:** `.agyfleet/verifier-tools/vmap022-heights.mjs <checkout>` (new; rc 1 = FAIL). It reads
+  `data/zones/hifi-campus.json`, places each collider by the bake's vertex-mean centroid and counts `hsrc` per region.
+  It also lists the defaults by kind, size and tier, and the ids that hotspot files name.
+- **Part 1 fails: 927 detailed-area buildings use a type default** (rc 1).
+  - The zone has 5,412 colliders: 1,359 `lidar`, 39 `fix`, 52 `levels`, 1 `osm` and 3,961 `default`
+    (`docs/alt/world.md:14` still says 5 fixes and 3,995 defaults). Of the 2,179 in the detailed area, 1,189 are
+    `lidar`, 39 `fix`, 23 `levels`, 1 `osm` and 927 `default`: 641 in the box (of 1,886 buildings) and 286 in the Celery
+    Bog lobe (of 293; the other 7 are `levels`). The Lilly lobe holds no building. The ring outside holds 3,034 more
+    defaults, which the line does not count; 19 of them have a corner inside the detailed area.
+  - Of the 927, 719 carry the bake's house flag, 37 have a name and 289 are tier medium. By kind: `yes` 382 (6.5 m),
+    `house` 356 and `detached` 69 (7.5 m), `apartments` 43 (12 m), `university` 23 (14 m), `residential` 20 (8 m), then
+    garages, hangars, sheds, schools and two each of industrial, stadium and dormitory. 618 footprints are under 260 m²,
+    255 are 260–1,000 m² and 54 are larger.
+  - The largest: an unnamed `stadium` relation (relation/8706157, 17,750 m², 25 m), the Purdue Football Performance
+    Complex (way/128488700, 6.5 m), Lynn Hall of Veterinary Medicine (14 m), an apartment block in the Celery Bog lobe
+    (way/449547866, 12 m), Saab West Lafayette (8 m), the Physical Facilities Service Building, the Wade Utility Plant
+    and Bowen Laboratory (14 m each), and Harrison and McCutcheon Halls (15 m).
+  - Even the campus box of the repo's own LiDAR pass (x −1350…340, z −900…760; `docs/alt/world.md:162-166`) still has 26
+    defaults: the stadium relation, Harrison, McCutcheon and Hansen Halls, a `school` (way/301841610), six `yes` and
+    eleven `residential` buildings between x −640 and −275, z −895 and −760, and four houses. That pass measured the
+    box's default, levels and OSM-height buildings but skipped the 32 that a hotspot replaces at runtime (`:164`), and
+    `:590` says every non-hotspot building in the box now has a LiDAR or storey height. 12 of the 26 ids appear in
+    hotspot files.
+  - Hotspots: a module replaces a zone building at runtime by id, by its `replaces` list or by covering more than 30 %
+    of it (`packages/saltline/src/campus/hifi/hotspots.js:730-733`). 232 of the 927 ids appear as literals under
+    `packages/saltline/src/campus/hotspots/` (the cover rule is not modelled); leaving those out still leaves 695. The
+    line counts the zone, where all 927 say `default`. The one hotspot data file with height sources,
+    `hotspots/data/alt-academic-eng-dp.json`, has 122 `default` entries of its own (47 `lidar`, 26 `levels`, 17
+    `cover`).
+- **Part 2, tool:** `.agyfleet/verifier-tools/vmap022-lidar.mjs <checkout> <cache> <laz-perf dir> <seed> [n] [pool]`
+  (new). It reads the USGS 3DEP Indiana 2017 point cloud that `heights.py` and `bldg-lidar.py` use (the public EPT
+  `IN_Statewide_Opt2_B2_2017` on S3), decodes it with `laz-perf` from npm and draws n colliders with a seeded shuffle.
+  For each it computes both "p90 within the footprint" statistics the repo uses, and scores the zone's roof (`topY`,
+  plus the rise on the six hip roofs; none was drawn) against each within 0.5 m:
+  - returns p90, as `bldg-lidar.py` takes it: the non-ground returns inside the footprint shrunk by 0.75 m (classes 7, 9
+    and 18 dropped), minus the median ground return 4–20 m outside;
+  - DSM p90, as `heights.py` takes it (the source of `heightLidar`, `:3-4`, `:20`, `:70`): p90 of the highest return in
+    each 1 m cell the footprint touches, minus the median bare-earth cell within 15 m of its bbox.
+  - A building with under 10 ground returns, 20 or fewer inside, or `cover` under 0.5 has no usable LiDAR and is not
+    scored (none so far). Check of the port: for the four buildings `docs/alt/world.md:162` quotes, returns p90 gives
+    the doc's numbers (Wang 23.8, Lyles-Porter 17.0, FUSE 20.0, Dauch 14.9), and DSM p90 gives 23.9, 17.2, 20.3 and 14.8
+    against the zone's 23.9, 17.2, 20.2 and 14.8.
+- **Part 2 fails: 19 of 30 agree by returns p90, 23 of 30 by DSM p90** (seed 638180783 over all 2,179; 176 EPT nodes,
+  39.5 MB; every building had usable LiDAR, cover 0.57–0.97).
+  - By height source (returns / DSM): `default` 5/11 and 5/11, `lidar` 14/18 and 18/18, `levels` 0/1 and 0/1.
+  - The six defaults that miss both: Harrison Hall (15.0 m against 20.9 / 21.1), way/278460782 (6.5 against 7.3 / 7.0),
+    way/1089876883 (6.5 against 18.8 / 20.1), way/450613474 (a house, 7.5 against 6.4 / 6.4), way/1097001904 (6.5
+    against 19.8 / 21.3) and way/1097000916 (6.5 against 5.1 / 5.0). The Niswonger Aviation Technology Building
+    (`levels`, 8.0 m) misses with 8.6 / 8.9, although the 2017 flight covers it (cover 0.97): the bake uses levels
+    wherever campus.json has no `heightLidar`.
+  - The four `lidar` misses by returns p90 agree by DSM p90 (Helen R. Johnson Hall: 12.0 against 8.2 / 11.9;
+    way/860903232, way/1121116092 and way/1089873414).
+  - Trees: eight rows have p98 more than 2.5 m over p90, or p90 over 10.5 m on a house or a footprint under 260 m² (the
+    test of `docs/alt/world.md:165`). Without them, returns p90 gives 18/22. Seven of the 11 misses are among them,
+    including Harrison Hall and two 130–150 m² `yes` buildings whose p50 is 7.7 and 5.3 m but p90 18.8 and 19.8 m: there
+    p90 may be canopy and the 6.5 m default nearer the roof. The other four misses (way/278460782, way/860903232,
+    way/450613474 and way/1097000916) are not tree rows.
+- **Control: 30 `lidar` buildings** (seed 482482165): returns p90 20/30, DSM p90 27/30 with a median |diff| of 0.06 m.
+  So the zone's `lidar` heights are `heights.py`'s DSM p90, and the port reproduces them. The three DSM misses
+  (way/1121116136 +0.73 m, way/968223042 −0.61 m, way/1089875327 +1.57 m) may come from the grid origin or footprint
+  edits (not followed up). Seven of the ten returns-p90 misses are tree rows under 260 m², and on six of them the zone
+  height is within 0.5 m of p98 or above it: way/1089875352 (69 m², p50 5.4 m) is 23.0 m, way/1117019143 (116 m², p90
+  7.6 m) is 16.8 m and the detached house way/860896153 (p50 7.2 m) is 20.3 m. way/1089875353 (51 m², p50 3.4 m)
+  "agrees" at 17.6 m against a p90 of 17.2 m.
+- **Tree context:** among the detailed area's `lidar` heights, 127 of the 326 dwellings (house, detached, semidetached)
+  are over 10.5 m (up to 23.0 m), and so are 315 of the 795 footprints under 260 m². The repo's own LiDAR pass used
+  p50 + 1.5 m for such buildings and kept houses to 4–9.5 m (`docs/alt/world.md:165`; 18 entries in
+  `packages/map-tools/data/footprint-fixes.json` give that reason), but `heights.py`, which made the `lidar` heights,
+  takes strict p90. Which statistic the line means decides the spot check. Today it fails under both, because of the
+  defaults. Asked in `QUESTIONS.md`.
+- **Side notes.** 14 of the 23 detailed-area `levels` heights are 0.8 m over levels × 3.6 m (the bake's allowance for
+  non-house kinds, `alt-bake-zone.py:132`) and 9 are exact; the Requirement says levels × 3.6 m. The one `osm` building
+  (way/301841838, 4 m from `height=4`) uses a source the Requirement does not list. Not checked: "±0.3 m of survey", and
+  eave heights apart from roofs (the line tests neither).
+- Logs: `.agyfleet/verifier-data/8782b502/vmap022-heights-t40.txt`, `vmap022-lidar-all-t40.txt` (the sample),
+  `vmap022-lidar-lidar-t40.txt` (the control) and `vmap022-lidar-portcheck-t40.txt` (`--ids` with the four buildings),
+  and both tools in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`). The EPT tiles are cached outside the
+  repo; `laz-perf` 0.0.7 sits in `/tmp/ftv-lazperf` (npm, no sudo).
+- **Verdict: OPEN, not scored.** 927 detailed-area buildings use a type default, and the spot check agrees on 19 or 23
+  of 30, depending on the p90.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
-  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015 and V-MAP-013 stay OPEN (see above).
-  V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005 and V-GAME-021 stay
-  VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
-  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and V-MAP-022 stay OPEN (see
+  above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005 and V-GAME-021
+  stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
+  V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1188,17 +1289,18 @@ None. dev has not changed since the 12-08 report, whose High Power baseline and 
 checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-GAME-005 and V-GAME-021
 probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests
 (V-NET-019 also with `net:abuse`'s hello cases and a mutation check), and ran the server, map, terrain, tree, nav, HUD,
-footstep and audio probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see
-that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the
-game as four devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice, and ran
-`hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31 squares with and without the
-corrections. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
-verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the
-audit's counts, the hotspot holes, the trees without a collider or the photos without a pose: V-MAP-175, V-MAP-173,
-V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015 and V-MAP-013 have never been verified (the 12-01
-`docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
-`net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
-regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+footstep and audio probes and tests, the V-MAP-022 height count and LiDAR spot check, and `net:bench` (CPU only). The
+two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
+V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
+collision bake check, ran `pnpm net:bake` twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and, for
+V-TER-015, the audit over 31 squares with and without the corrections. The missing rescue damage on `/` is not a
+regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures,
+`net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the trees without
+a collider, the photos without a pose or the type-default heights: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001,
+V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and V-MAP-022 have never been verified (the 12-01 `docs/hotspot-holes.md`
+predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
+"unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
+allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1417,3 +1519,20 @@ regression either: `--check` allows it by design (T-0018), and the world id is t
   `main.ts:78`. A `room.test.ts` case that builds a room as `main.ts` does and lands a seat at 16 m/s (21 damage) and at
   12 m/s (0) would close it. For comparison, three `room.test.ts` tests catch a change of the room's ground acceleration
   (V-GAME-005's mutation check).
+- **Planner, V-MAP-022 (P0, no task).**
+  - The node check: count `hsrc` over the detailed area (the box and both lobes) and fail on `default`. The bake already
+    prints the counts (`alt-bake-zone.py:220`); `.agyfleet/verifier-tools/vmap022-heights.mjs` does it for the verifier.
+  - LiDAR heights for the 927 defaults: `bldg-lidar.py` takes any box (`docs/alt/world.md:590`), and 901 of them lie
+    outside the campus box it ran on, 286 in the Celery Bog lobe. For the 232 that hotspot files name, either measure
+    them too or have the check leave out what a module replaces (an owner call: the line counts the zone).
+  - `levels` only where LiDAR is missing: Niswonger has cover 0.97 but keeps a levels height. The bake's levels formula
+    (`alt-bake-zone.py:132`: +0.8 m, and 2.5 m per roof level) is not the Requirement's levels × 3.6 m.
+  - A tree rule in `heights.py` or corrections in `footprint-fixes.json`: strict p90 puts 127 of the detailed area's 326
+    `lidar` dwellings over 10.5 m (the owners' answer below decides which rule).
+  - The spot check: `.agyfleet/verifier-tools/vmap022-lidar.mjs` (Node and `laz-perf`, no Python) reads the same EPT and
+    could be adopted.
+- **Owners, V-MAP-022's p90 (asked in `QUESTIONS.md`).** On small buildings under trees, "p90 within the footprint"
+  measures the canopy: way/1089875352 (69 m², p50 5.4 m) has 23.0 m in the zone. Should the spot check and the heights
+  use strict p90 (of returns, as `bldg-lidar.py` takes it, or of 1 m DSM cells, as `heights.py` does) or the repo's tree
+  rule (p50 + 1.5 m, houses 4–9.5 m, `docs/alt/world.md:165`)? Until then the verifier reports both p90s and flags tree
+  rows.

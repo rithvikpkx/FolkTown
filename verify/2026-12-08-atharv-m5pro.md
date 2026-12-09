@@ -5,7 +5,7 @@ re-run of `8782b502`. Since the 12-08 reboot, headless Chrome on this machine ru
 there). Until the session is restarted from the desktop, this report carries CPU checks and labelled functional checks
 only.
 
-## dev `8782b502` (unchanged since 12-07 13:02; mains power; Low Power Mode at 15:43, High Power by 16:30)
+## dev `8782b502` (unchanged since 12-07 13:02; Low Power Mode at 15:43, High Power by 16:30; battery from 18:06)
 
 ### Re-check: V-GAME-021 (random VERIFIED pick while dev is idle; CPU only, so the slow browser does not matter)
 
@@ -359,6 +359,82 @@ only.
 - **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame008-vitest.txt`
   and `vgame008-probe.txt`.
 
+### Re-check: V-GAME-005 (sixth VERIFIED pick while dev is idle; on battery, CPU only)
+
+- **Why this check.** At 18:48 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report.
+  V-GAME-005 (acceleration and air control) was the last VERIFIED requirement not yet re-checked. It was scored
+  VERIFIED on 12-07 at `2fc31d23` through T-0004, from `vision-movement.test.ts` (21/21).
+  - The requirement: ground acceleration 34 m/s², ground deceleration 26 m/s², air acceleration 9 m/s² with 0.6 /s
+    air drag, gravity 21 m/s² and terminal fall speed 40 m/s.
+  - Its two [cpu] lines: from rest, sprint input reaches 6.4 m/s within 0.2 s, and releasing all input stops the
+    player within 0.25 s; a player dropped from 200 m never exceeds 40 m/s downward.
+- **This machine.** On battery since about 18:06 (78 % at 18:58), still High Power (`powermode 2`). agyfleet restarted
+  the session at 18:48, and the new headless Chrome again came up in the background session (`lsappinfo`: session
+  100001, `BackgroundOnly`; the desktop Chrome is in session 100002). It is still throttled: capped rAF 25.4 Hz,
+  `timeout16` median 52.3 ms. So no fps numbers, and the session ask below stands.
+- **Tests.** `vision-movement.test.ts` at `8782b502`: 21/21 pass.
+- **Independent probe** (`.agyfleet/verifier-tools/vgame005-probe.mjs`, rc 0). It steps the sim as the server does
+  (stepPlayer + stepWeapon at 60 Hz). Each check runs with the runtime `DEFAULT_TUNING` (`room.ts:372`,
+  `prediction.ts:138`, `local-player.js:233`), with `createVisionTuning()` and with `VISION_TUNING`; all three print
+  the same results.
+  - **Constants:** 34 / 26 / 9 / 0.6 / 21 / 40, sprint 6.4 and primary mobility 1 in all three, and in `tuningForMode`
+    for all 9 mode ids. The old `/` mover's `Nt` (`audio.js`) has the same values, the literal 0.6 for air drag and
+    the same −40 clamp.
+  - **Acceptance 1: PASS.** On flat ground, 152 runs per tuning: 19 yaws × 4 sprint inputs (forward, and diagonals
+    with 0.5 and 0.7 strafe) × release to nothing or to the sprint button alone.
+    - The sim's speed and the measured displacement both reach 6.4 m/s at tick 12 (0.2000 s) and never go over it.
+      Each tick adds 34/60 m/s, to 3e-15.
+    - Both reach 0 at tick 15 (0.2500 s), falling by 26/60 m/s every tick (to 3e-15), with no reversal. The player
+      slides 0.735 m.
+    - Releasing on the very tick 6.4 is reached also stops at tick 15.
+  - **Acceptance 2: PASS.** Drops of 200 m at 3 points, and with 6.4 m/s horizontal speed, sprint held, crouch held
+    and jump pressed every second tick, plus one drop of 1000 m. The downward displacement never exceeds 40.000 m/s.
+    It is terminal from tick 115 (1.917 s), and the player lands at tick 358 (5.967 s), or 1558 for 1000 m.
+    - Gravity is applied in two halves, and only the first is clamped (`player.ts:611-612`, `:628`). So the stored
+      `vel.y` peaks at 40.175 while the movement never exceeds 40 m/s. The sim test also measures the movement.
+  - **Air control** (no acceptance line; information):
+    - A sprint-jump with no input in the air: 37 air ticks (0.617 s), losing 0.01 m/s per tick, so the player lands at
+      6.03 m/s (94.2 %) after 3.83 m. That is a linear drag of 0.6 m/s² (see the note below).
+    - Walk input after a standing jump gains 0.15 m/s per tick (9 m/s²) and reaches 3.8 m/s after 26 air ticks.
+    - Sprint held in the air keeps 6.4 m/s. Backward input brings 6.25 m/s down to 0.85 m/s before landing.
+- **Campus bake** (`c1ea2c885429`, 104,728 boxes). At the spawn (8, 0) and the 11 arena centres: sprint 20 ticks, then
+  stop, at 8 yaws, on the server's bake `World` and on the client's `surfaceWorld` wrapper; plus a 200 m drop at each.
+  - All 88 server runs and 84 client runs with no wall contact reach 6.4 at tick 12 and stop at tick 15. The 8 server
+    runs that touched a wall (spawn 1, Union 4, Founders 1, Lawson 1, statue 1) also reach 6.4 at tick 12, and stop
+    early, at the wall. The client runs match them, apart from Union.
+  - Every 200 m drop peaks at 40 m/s and lands at tick 358, except the client at Union.
+  - The client at Union (ground at −1.22) is the known V-GAME-016 wrapper gap. The player is rescued twice while
+    settling and twice more while sprinting, so never reaches 6.4 m/s there, and the drop lands at tick 538 after 9
+    rescues.
+- **The default single-player mover, by model** (`/`: `audio.js` `N`, the same 34 / 26 approach, stepped once per
+  frame with `J = min(frame dt, 0.05)`). The times are whole frames, so at some frame rates they run over by part of a
+  frame:
+
+  | fps | Reach 6.4 | Stop |
+  |---|---|---|
+  | 24 | 0.208 s | 0.250 s |
+  | 30 | 0.200 s | 0.267 s |
+  | 48 | 0.208 s | 0.250 s |
+  | 50 | 0.200 s | 0.260 s |
+  | 64 | 0.203 s | 0.250 s |
+  | 75 | 0.200 s | 0.253 s |
+  | 90 | 0.189 s | 0.256 s |
+  | 20, 60, 72, 100, 120, 144, 165, 240 | 0.200 s or less | 0.250 s or less |
+
+  The acceptance lines name the sim, and the sim passes. This matters for V-GAME-001: once T-0008's worker runs
+  single-player on the sim, these times no longer depend on the frame rate.
+- **Verdict: V-GAME-005 stays VERIFIED** (no score change).
+- **Notes (none is a failure):**
+  - **Owners, air drag unit.** The requirement says "0.6 /s air drag", which reads as an exponential rate (per
+    second), and T-0004 copied it. The sim (`player.ts:571-594`) and the original (`audio.js:2606`) both slow a
+    player with no air input by 0.6 m/s every second, in a straight line: a sprint-jump keeps 94.2 % of its speed.
+    An exponential 0.6 /s would keep 69.1 % (4.42 m/s, 3.30 m). No acceptance line tests it. Asked in `QUESTIONS.md`.
+  - **Planner, zero margin.** At 60 Hz both times are met exactly: 12 ticks = 0.2000 s and 15 ticks = 0.2500 s
+    (continuous 0.188 s and 0.246 s). One more tick before input takes effect would fail both lines; the sim test
+    catches that.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame005-vitest.txt`,
+  `vgame005-probe.txt`, `light/rafprobe-8-1849-batt.txt` and `light/lsappinfo-1849-headless.txt`.
+
 ### Requirements
 
 - **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
@@ -369,13 +445,13 @@ only.
 
 None. dev has not changed, and the CPU checks above match the 12-07 numbers.
 
-### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text notes and a crouching note)
+### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text and movement notes)
 
 - **P0, still open:** the V-GAME-016 client wrappers in `net/local-player.js:162-221` drop `terrain`, `groundY` and
   `groundHeight`.
 - **Owner (Atharv), session:** restart this agyfleet session from the logged-in desktop: `agyctl stop
   ft-verifier-atharv`, check that `tmux -L agyfleet ls` reports no server, then `agyctl start ft-verifier-atharv`.
-  Until then this machine reports no fps or load numbers.
+  Until then this machine reports no fps or load numbers. The 18:48 restart again came up in the background session.
 - **Owner (Atharv), power:** done: High Power since between 15:43 and 16:30 (`powermode 2`). Once the session is
   restarted, I'll re-take the `8782b502` baseline in High Power and compare fps only against numbers from the same
   mode.
@@ -387,3 +463,7 @@ None. dev has not changed, and the CPU checks above match the 12-07 numbers.
 - **Planner, V-GAME-008 (info):** the uncrouch test treats rotated prisms as their AABB, so a crouched player can stay
   crouched near a rotated low slab with room to stand (about 540 m² sampled on the bake; see the V-GAME-008 re-check).
   A fix would change `World.headroom` and `net/headroom.js` together, since the bake tool compares the two.
+- **Owners, V-GAME-005 text:** "0.6 /s air drag" versus the 0.6 m/s² linear drag in the sim and the original (see
+  the V-GAME-005 re-check; asked in `QUESTIONS.md`).
+- **Planner, V-GAME-005 (info):** both acceptance times are met with no margin at 60 Hz, and the `/` mover runs over
+  them at some frame rates (see the V-GAME-005 re-check).

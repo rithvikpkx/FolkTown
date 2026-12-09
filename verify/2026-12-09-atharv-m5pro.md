@@ -568,25 +568,105 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
     `models/weapons/m4a1_tactical.glb` (0.6 MB) and `pistol_tactical.glb` (0.2 MB) are uncompressed.
 - **Verdict: both stay OPEN.**
 
+### Re-check: V-GAME-002 (random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 03:15 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A
+  `crypto.randomInt` draw over all 10 VERIFIED requirements gave V-GAME-016, already re-checked at 02:30 on the same
+  dev, so I redrew without replacement among the six not yet re-checked today (V-DONE-008, V-GAME-002, V-GAME-005,
+  V-GAME-021, V-NET-018 and V-NET-019), as on 12-08. From now on a day's draws are all without replacement. This
+  gave V-GAME-002 (P0; T-0004 done, T-0008 open; V-GAME-001 is OPEN, not REGRESSED). Acceptance: [cpu] "Replaying a
+  recorded 5-minute match from its seed and input log reproduces the final scoreboard and every player position to
+  within 1 mm." [cpu] "Running the simulation at render rates of 30, 60 and 144 fps produces the same per-tick state
+  for the same inputs."
+- **Tests: as on 12-08.** `npx vitest run` over the sim determinism and vision-movement tests, the netcode
+  prediction and client tests and the server room and ticker tests: 6 files, 134 passed, 3 skipped.
+- **Probe, default seeds: identical to 12-08.** `vgame002-probe.mjs .devbuild all` passes. Part A records an
+  18,000-tick (5 min) TDM match in the production server room and replays it from seed + input log, in-process and
+  in a fresh child process. The match has 12 bots and five people, at most four at once: clients at 30, 60 and 144
+  fps, one on a rough link who leaves and one who joins late, with two away spells, a detach and a reattach.
+  18,000/18,000 tick hashes are equal, positions are 0 m off over 288,000 seat-ticks and the 42:25 final scoreboard
+  is the same; seed + 1 diverges from tick 1. A new `vgame002-diff.py` masks timings and pids and finds 0 of 49 lines
+  different from the 12-08 output, link digests and packet counts included.
+- **Fresh seeds, line 1: two 10-minute matches** (`VG2_SEED_A`, `VG2_MODE_A`, `VG2_TICKS=36000`).
+  - TDM `0xdecd37cb` at Union: both replays match all 36,000 tick hashes and all 576,000 seat-ticks (0 m), deep
+    state 60/60, final 47:38. Seed + 1 ends 12:6 at Slayter, with players up to 1.33 km apart.
+  - FFA `0x2fd74e68`: the match at Slayter ends at tick 21,135 (seat 1 wins, 30-12) and the next one starts at the
+    statue. Both replays reproduce that scoreboard, the final one and every position exactly. Seed + 1 diverges by
+    up to 967 m.
+- **Fresh seeds, line 2: 10 seeds** (`VG2_SEED_B`). A solo room plays the same 1,500 commands while the client
+  renders at 30, 60 and 144 fps (±20 % frame jitter and rare 60–200 ms hitches). The client runs the production
+  `Predictor` three ways: on the bake world (`raw`), on the online client's `surfaceWorld()` (`surface`), and seeded
+  once and never corrected (`pure`).
+
+  | Seed | Arena | Server, per command | `raw` and `pure`, beyond the flag | `surface` |
+  |---|---|---|---|---|
+  | default | Bell Tower | 1500/1500 the same at all rates | 0 differ | as `raw` |
+  | `0xffb8aba6` | Union & Stewart | 1500/1500 | 0 | wrong on 1500/1500 |
+  | `0xf79994e3` | Bell Tower | 1500/1500 | 0 | as `raw` |
+  | `0xc876c57c` | Lawson | 1500/1500 | 0 | as `raw` |
+  | `0x1be9ad5f` | statue | 1500/1500 | 0 | as `raw` |
+  | `0xaa8264bb` | Lawson | 1500/1500 | 0 | as `raw` |
+  | `0x1ec15ad2` | Honors | 1500/1500 | 0 | as `raw` |
+  | `0xcd1f18ae` | Cary | 1500/1500 | 0 | as `raw` |
+  | `0x4106242e` | Cary | 1500/1500 | 0 | as `raw` |
+  | `0x9171e9bc` | Krach | 1500/1500 | 0 | wrong on 1037–1041 |
+
+  - The server's state after each command is byte-identical across the three rates for all 10 seeds. `raw` and
+    `pure` agree across rates and with the server except in the spawn-protection flag (12-08: the client doesn't
+    run `stepMatch`, so it can't predict `invulnerable`). All 10 runs exit 0.
+- **Three probe bugs, fixed today; none of them hid a failure.**
+  - The probe always exited 0, whatever its verdict. Every earlier run, including those behind the 12-07 and 12-08
+    reports, printed PASS, so no earlier claim changes, but "rc 0" meant nothing until today. It now exits 1 on FAIL.
+  - Part B failed when a predicted state differed across rates only in the spawn-protection flag, which depends on
+    when the snapshot that clears it lands between frames. Union seed `0xffb8aba6` hit this (seq 7). The flag is now
+    counted apart, as it already was against the server; any other field still fails.
+  - Part B failed when the client never predicted a command at one rate. For statue seed `0x1be9ad5f` at 60 fps, a
+    160 ms hitch on the first frame meant that the first own state the client saw (snapshot tick 10) already acked
+    seqs 1–3. The `Predictor` keeps unacked commands and replays them on its first state (at 30 and 144 fps it
+    does), but a command acked before that is never predicted. Such seqs are now counted apart. The state the client
+    adopted is byte-identical to the server's after seq 3, and all 1,497 later seqs agree across rates.
+    `VG2_TRACE=<n>` prints the start-up frames.
+- **New end-to-end evidence for the 12-07 client wrapper gap.** `surfaceWorld()` (`net/local-player.js:195-221`)
+  passes on no terrain, so the online client's `Predictor` stands on y 0 wherever the ground is lower. On 12-07 I
+  saw this only by stepping the sim through a copy of its fields (`vgame016-campus.mjs`), with no online session.
+  Here the real `surfaceWorld()` runs inside the production `Predictor`, corrections included.
+  - Union seed `0xffb8aba6`, spawn on terrain at −2.65 m: wrong after every command. The error at each ack averages
+    2.22–2.24 m (p99 4.56–5.19 m). 693 of the 694 acks measured at 30 fps need a correction (734 of 738 at 60, 728
+    of 734 at 144), and 6, 4 and 6 of them snap (over 2 m). Only 652 of the 1,500 predicted states agree across
+    the three rates (118 of the first drawn ones).
+  - Krach seed `0x9171e9bc`, ending at −2.08 m: wrong after 69 % of commands (1,037–1,041 of 1,500), error mean
+    1.10–1.13 m, p99 2.24 m, max 2.44 m. 494–513 acks a run need a correction, none of them a snap, and 587 of the
+    1,500 states agree across rates.
+  - On the other eight seeds, `surface` equals `raw`: those paths stay on ground at or above 0 or on boxes.
+- Logs: `.agyfleet/verifier-data/8782b502/vgame002-vitest-t31.txt`, `vgame002-probe-t31.txt`,
+  `vgame002-probe-seeds-t31.txt` (line 1 seeds, first Union run), `vgame002-partb-seeds-t31.txt` (7 seeds before the
+  last fix), `vgame002-partb-seeds-t31b.txt` (the table) and `vgame002-partb-trace-1be9ad5f-t31.txt` (branch
+  `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-002 stays VERIFIED,** on the `packages/sim` reading the owners have been asked to confirm (see
+  the asks below). The server room and the production `Predictor` on the bake world pass both lines as written, for
+  3 recorded matches and 10 render-rate seeds. If the client paths count, line 2 fails for the online client on low
+  ground (Union, Krach and the other 12-07 low arenas), where its per-tick prediction depends on the render rate.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
   V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
-  V-GAME-014, V-DONE-004, V-MAP-175 and V-MAP-173 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007 and
-  V-GAME-016 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007,
-  V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-014, V-DONE-004, V-MAP-175 and V-MAP-173 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007,
+  V-GAME-016 and V-GAME-002 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005,
+  V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007 and V-GAME-016 probes and tests, and ran the server,
-map, nav, HUD and footstep probes and tests and `net:bench` (CPU only). In headless Chrome I repeated the V-GAME-007
-jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads and ran the collision
-bake check. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
-verified. Nor are the bake size, the JPEG textures or `net:bench`'s memory: V-MAP-175, V-MAP-173 and V-PERF-035 have
-never been verified. The committed bake is still current (22,500 probes exact), as V-NET-018 needs.
+checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests, and ran
+the server, map, nav, HUD and footstep probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs
+were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
+V-GAME-016 rescue, loaded the game as four devices, listed every file it loads and ran the collision bake check. The
+missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are
+the bake size, the JPEG textures or `net:bench`'s memory: V-MAP-175, V-MAP-173 and V-PERF-035 have never been
+verified. The committed bake is still current (22,500 probes exact), as V-NET-018 needs.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -692,11 +772,19 @@ never been verified. The committed bake is still current (22,500 probes exact), 
   -016 and -021 on `packages/sim`, the rules the server runs. For V-GAME-016 that leaves two gaps a player can meet:
   `/` never deals the 12 damage (correction above), and the `?core=shared` hook misses it where the ground is 4 m or
   more above 0. Online, the server deals it, but the client's prediction disagrees in the same places (12-07
-  report). Unless you say otherwise, these stay VERIFIED; if the client paths count, V-GAME-016 becomes REGRESSED.
+  report). Unless you say otherwise, these stay VERIFIED. If the client paths count, V-GAME-016 becomes REGRESSED,
+  and so does V-GAME-002: online, on low ground, the client's prediction then depends on the render rate (re-check
+  above).
 - **Planner, V-GAME-016 client paths (P0, still no task).** The 12-07 wrapper fix is still unfiled: `surfaceWorld()`
   and `liveWorld()` (`net/local-player.js:162-221`) should forward `terrain`, `groundY` and `groundHeight`, with a
   test that steps `stepPlayer` through `surfaceWorld(bake.world)` at a low campus point. T-0008 should also carry a
   test that a single-player player moved 5 m under the ground ends on it with 88 health.
+  - What it costs online today (V-GAME-002 re-check above): at the Union spawn the client's prediction is wrong
+    after every command, 2.2 m on average with 4–6 snaps a run, and at Krach after 69 % of them.
+  - A check that counts corrections or snaps (V-NET-023's `net:checks lag`, for one) should play a low arena such
+    as Union or Krach.
+  - After the fix, `VG2_SEED_B=0xffb8aba6 … vgame002-probe.mjs .devbuild partB` should show `surface` equal to
+    `raw`.
 - **Planner, V-MAP-175 (P1, no task).**
   - `collision-bake.mjs` should print the compressed size and fail over 6,000,000 B, both when baking and in
     `--check`.

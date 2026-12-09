@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T10:02:26Z -->
+<!-- updated 2026-12-09T10:21:52Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T05:02:19-05:00
+Updated: 2026-12-09T05:21:45-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -345,6 +345,16 @@ Updated: 2026-12-09T05:02:19-05:00
     (fly tower 5,902), B 318, C 0, where the 12-01 `docs/hotspot-holes.md` says 0/0/0. The probe volumes predate the
     walk-in interiors, the ray test skips instanced meshes, and the tool covers 2 of 159 heroes with no hole size
     (planner item).
+- **12-09 05:21: random VERIFIED re-check, V-NET-019 stays VERIFIED** (report section, swarm `a2010da5`).
+  - vitest 105/105 as on 12-08 (the 4002 handshake test with `PROTOCOL_VERSION + 1`, both close-code tables,
+    `afterClose`, the link's guard test, `offerReload`). `abuse.mjs --only hello-shape,hello-world` 2/2 and
+    `--only build` pass, and a temporary copy whose `protocol 0` hello sends `PROTOCOL_VERSION + 1` passes too: a real
+    server answers the line's own value with 4002 'protocol mismatch' (copy deleted).
+  - Mutation check (`vnet019-mutation.mjs`, rc 0 = every outcome as expected): breaking the version check, 4002's
+    `reload` action or the link's card fails tests; a changed reason text is caught only by `abuse`; removing the
+    lobby's `status.offerReload(code)` (`lobby.js:688`) fails nothing, as no test imports `lobby.js` (gap item for the
+    planner). Correction to the 12-08 section: the guard test covers a 4002 after a welcome; a stale client refused at
+    its hello gets the card from the lobby (`failed()` then `offerReload`).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -382,8 +392,8 @@ Updated: 2026-12-09T05:02:19-05:00
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09 so
-     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018; left: V-DONE-008, V-GAME-005,
-     V-GAME-021, V-NET-019; on 12-10 draw over all 10 again).
+     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019; left: V-DONE-008,
+     V-GAME-005, V-GAME-021; on 12-10 draw over all 10 again).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -531,6 +541,11 @@ Updated: 2026-12-09T05:02:19-05:00
   abuse cases on two in-process servers in about 45 s.
 - `node .agyfleet/verifier-tools/vnet021-queue-probe.mjs .devbuild` copies `clock.test.ts` to a temporary test in
   `.devbuild` (deleted in a `finally`), runs one probe test (about 3 s) and prints the depth shares per setting.
+- `node .agyfleet/verifier-tools/vnet019-mutation.mjs .devbuild` (about 20 s; rc 0 = every outcome as expected, 1 = one
+  differed, 2 = a dirty file or a replacement that no longer matches) makes five one-line changes in `.devbuild` one at
+  a time, runs the V-NET-019 tests (and `abuse --only hello-shape` for the control, M1 and M3) and restores each file
+  with `git checkout --`. Re-run it after net, protocol, socket, status-ui or lobby changes; once a lobby test exists,
+  M5 should fail it, so update its expected outcome.
 - `vter001-probe.mjs`: `node .agyfleet/verifier-tools/vter001-probe.mjs .devbuild [n=500] [m=100] [seed|-] [cache.json]`
   (`-` = random seed; rc 1 on FAIL; about 27 s for 600 3DEP getSamples answers over the network, under 1 s from a cache
   such as `.agyfleet/verifier-data/8782b502/vter001-usgs-be5ee44c.json`, which it reads and then rewrites with the same

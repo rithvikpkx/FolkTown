@@ -1955,9 +1955,12 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
     bog's surface). At the Lilly Nature Center (−1874.8, −2789.3) and the amphitheatre (−1789.3, −2758.6) it is 2.60 and
     2.04 m below, so an eye 1.7 m above the ground at the Nature Center (35.8 m) is above the apron at the boardwalk's
     start (31.58 m) and sees the apron's top face there, not the boardwalk.
-- **Roads, plazas and pads.** Roads are painted in the ground shader and the street beds are graded into the terrain, so
-  there is no road mesh to meet. Plazas and building pads are V-MAP-030's ground gaps, which this probe does not
-  measure.
+- **Roads, plazas and pads.** (Corrected at 13:25; I first wrote that roads are only painted in the ground shader, so
+  there is no road mesh to meet.) The ground shader paints every road, but `hifi/roads.js` also draws them as ribbons,
+  in 128 m tiles within 520 m of the camera, whenever the camera is less than 300 m above the ground (`roads.js:1-3`,
+  `:24-26`, `:825-826`), so they are drawn at all five 400 m poses (eye heights 30 to 75 m). Their open edges stand 6 cm
+  over the terrain, which runs on beneath them: a step (V-TER-005, below), not a hole. Plazas and building pads are
+  V-MAP-030's ground gaps, which this probe does not measure.
 - Logs: `vter008-seams-vex15-t48.txt` and `.json` in `.agyfleet/verifier-data/8782b502/`; the probe `vter008-seams.mjs`
   in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
   `node .agyfleet/verifier-tools/vter008-seams.mjs .devbuild 1.5 --json <file>` (under 1 s).
@@ -1967,16 +1970,126 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   in the frame at each of the five 400 m poses, and the apron above the bog's ground over 52 % of the play area beyond
   the grid. The [gpu] line was not run. A planner gap, below; no owner question.
 
+### OPEN row checked while dev is idle: V-TER-005 (graded roads): not scored
+
+- **Why this check.** At 12:44 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so another
+  OPEN row: V-TER-005 (P1; it depends on V-TER-001, OPEN, above), which the V-TER-001 and V-TER-008 checks touched in
+  passing. No task names it. Requirement: "Roads and paths are graded smoothly along their length (Gaussian smoothing
+  over 7–12 m, clamped to ±1.2 m from bare earth), level across their width apart from the crown, and meet the terrain
+  at their edges with no step over 3 cm." Acceptance (`docs/final-vision.md:1725`): [cpu] "A node check walks every road
+  centreline at 1 m steps and confirms no grade change over 2% per metre and no edge step over 3 cm."
+- **This machine.** On battery (58 % at 12:44, 55 % at 13:25), powermode 2. The line is [cpu], so nothing was left out.
+- **No such check exists.** None of the repo's 82 test files or 115 JavaScript and TypeScript tools mentions
+  `gradeRoads`, `prepRoads`, `grade.js` or `roads.js`. One Python tool names `roads.js` in a comment, for its 0.06 m
+  lift (`tools/alt-dorms-north-pave.py:41`).
+- **What I ran.** A new probe, `vter005-roads.mjs`, builds the game's world in Node with the repo's own harness
+  (`runInProcessBakeSession`, `tools/net/collision-bake-node.mjs`): the page's hifi build with every module built at
+  load, as the server's collision bake builds it (the page builds its deferred modules later). Its terrain matches the
+  committed collision bake's (0 m apart at 50,195 points). The probe takes the road objects the page draws
+  (`hifi/roads.js`: all 2,398 roads, 342.9 km, 23 of them bridges and 952 with curbs) and walks each centreline from its
+  start at 1 m steps, with the constants read from the source. Heights are the game's, at the default vertical
+  exaggeration of 1.5. The grade change at a station is (y(s+1) − y(s)) − (y(s) − y(s−1)) and fails over 0.02. Stations
+  fall into classes by what shapes the ground under them: the 2 m level, which `hifi/grade.js` grades at load
+  (`grade.js:41`); the 60 m blend band to the ring; the 12 m ring level, which nothing grades at load; roads drawn
+  inside a module's padded box (0.8 m around its solids), which `grade.js` skips (`:81`) but the road layer draws; and
+  roads left to a module, which the road layer doesn't draw (`roads.js:222`). The first four are the world's roads,
+  "world stations" below.
+- **A. Grade change: FAIL.** Of 317,991 world stations, 3,306 (1.04 %) change grade by more than 2 % per metre, on 851
+  of 2,317 roads (36.73 %), in 958 squares of 64 m. With the heights divided by the exaggeration, 1,478 (0.46 %) still
+  do. By the terrain under the centreline, with the junction zones from `prepRoads` (jd is the distance past a
+  junction's radius; the zone columns give each class's fails there and their share of its stations there):
+
+  | Ground under the centreline | Stations | Over 2 % per m | In a junction | Within 6 m of one | Open road | Max |
+  |---|---|---|---|---|---|---|
+  | 2 m level, graded | 160,721 | 1,695 (1.05 %) | 699 (3.45 %) | 786 (3.61 %) | 210 (0.18 %) | 0.978 |
+  | blend band (60 m) | 6,651 | 86 (1.29 %) | 25 (3.90 %) | 14 (2.29 %) | 47 (0.87 %) | 0.203 |
+  | ring level (12 m), not graded | 148,396 | 1,400 (0.94 %) | 132 (0.80 %) | 127 (0.73 %) | 1,141 (1.00 %) | 0.208 |
+  | module's padded box, drawn | 2,223 | 125 (5.62 %) | 21 (8.90 %) | 37 (14.98 %) | 67 (3.85 %) | 0.946 |
+  | all world stations | 317,991 | 3,306 (1.04 %) | 877 (2.33 %) | 964 (2.41 %) | 1,465 (0.61 %) | 0.978 |
+
+  - On the graded level the profile is smooth along open road (210 fails in 118,728 stations). Its fails gather where
+    roads meet: 1,485 of the 1,695 are in a junction or within 6 m of one, where `grade.js` averages the meeting roads'
+    profiles, each smoothed on its own (`:83-84`, `:92`). On the packed terrain (as the offline terrain bake left it,
+    before the pads and grading) this level had 2,441 fails (1.52 %), so the pads and grading together remove 31 % of
+    them.
+  - Nothing grades the ring level's roads at load: 1,052 of its 1,400 fails (75 %) are within 1 m of a line of the 12 m
+    grid, where the bilinear sampler's slope jumps; about 31 % of stations would be that close by chance.
+  - Module pads. At load and before `grade.js` (`hifi/index.js:196`, `:210`), `liftModule` flattens each module's box,
+    plus 0.5 m, to its base height with a 5 m blend beyond it (`hifi/hotspots.js:243-256`, `FLAT_BLEND` at `:225`; part
+    by part for a module over 160 m across, `:273`), and 26 files under `campus/hotspots/` flatten more ground
+    themselves (for example the pad in `hawkins.js:58`), on every level (`campus/terrain.js:317`). The covers `grade.js`
+    skips reach 0.8 m past the solids (`hotspots.js:1065`), so the rest of a blend falls on roads that `grade.js` then
+    grades, its change clamped to 1.2 m of the padded ground (`grade.js:93`). The final terrain is 1.2 m or more above
+    or below the packed terrain at 400 stations near 13 modules (the pads; `grade.js` alone stays under 1.2 m): up to
+    4.598 m above at (232.5, 480.9) beside `hawkins`, and 4.315 m below at (830.7, 2519.8) on Wabash Avenue, on the ring
+    level, beside `cov-far-singles`. Of the world fails, 56 are at or next to such a station. In the padded boxes the
+    fails rise from 52 before the pads to 125. The worst station anywhere is (587.5, 518.4), a service drive at South
+    Chauncey Avenue, 3.1 m from the `ctx-b-rise` box: 0.978 per metre (19.7 % to 117.5 %), with the ground there 3.606 m
+    below the packed terrain.
+  - The drawn centre (the ribbon's centre at hy + LIFT + crown at its vertices, at most 2 m apart, straight between
+    them; bridges on their decks) fails at 2,621 of 321,129 stations (0.82 %), max 1.056. The crown, 0 inside a junction
+    and full 6 m past its radius (`roads.js:169`, `:213-216`), and the chords between vertices add 1,029 fails where the
+    terrain passes. Bridge decks: 0 of 3,603.
+  - Bridge ends. Of the 46 deck ends, 42 continue into another road, and at 36 of them the grade changes by more than
+    2 % per metre (max 1.067): a deck is a straight line between the terrain at its two ends plus a sine of up to 0.6 m
+    (`roads.js:172-173`), while its approach follows the terrain. For example at (−602.1, 3413.7) an unnamed deck at
+    −0.1 % meets an unnamed primary road at 24.6 %, and Union Street at (1042.0, 165.6) goes from −6.6 % to 11.5 %. At 5
+    ends the surface steps by more than 3 cm. At (1584.1, 233.8) and (1586.6, 225.3) two unnamed decks end, at ground
+    height, on a vertex inside the decks of Old US Highway 231 and of an unnamed secondary road, which are 1.03 m above
+    the ground there (steps of 1.029 and 1.027 m). At (1038.0, 176.1), (1673.6, 1140.1) and (1312.8, 219.5) the crown
+    differs across the joint by −0.039, −0.058 and −0.056 m (the next road is narrower at the first, and inside a
+    junction or its crown ramp at the others).
+- **B. Edge step: FAIL by construction.** The asphalt is drawn at hy + LIFT + crown with LIFT 0.06 m (`roads.js:26`,
+  `:216`) and the crown 0 at the edge, and the edge has no side face, so the asphalt stands 6 cm over the ground beyond
+  it at every vertex. Between vertices the edge is straight: +0.057 to +0.063 m over the sampler at the midpoints (5th
+  to 95th percentile; −0.255 to +0.836 m at the extremes), and −0.142 to +0.289 m over the 2 m ground mesh at the
+  vertices. All 131,355 edge pieces beside terrain step more than 3 cm (250.39 km: 145.71 on the 2 m level, 5.19 in the
+  blend and 99.49 on the ring); at 39 (0.07 km) the ground is above the edge. Beside parking lots and plazas, drawn at
+  +0.04 and +0.042 m (`:484`), the step is about 2 cm, and 224 of 24,277 pieces (46.73 km) exceed 3 cm. Edges against
+  another carriageway (38.60 km) or a module (7.29 km) were not measured. On the 952 curbed roads the edge is a 15 cm
+  curb (`:458`) whose top, at hy + 0.21 m, falls straight to the ground behind it, along 299.60 km of sides; where those
+  roads have no curb (junction gaps, 61.65 km; sides over another road, 5.57 km) the asphalt edge is open as above.
+  Junction corner fans and curb returns were not walked.
+- **C. Level across the width (the requirement; the line doesn't test it).** Each of the ribbon's seven section vertices
+  takes the terrain's height at its own place (`roads.js:447-448`), so a road tilts with the ground. Terrain cross-fall
+  at the open-road samples: on the graded level p50 0.02 %, p95 1.14 %, over 2 % at 2.16 %; in the blend p95 7.66 %
+  (29.61 % over 2 %); on the ring p50 2.58 %, p95 15.71 % (57.92 % over 2 %); in the padded boxes p95 10.42 % (36.99 %
+  over 2 %).
+- **D. Smoothing and clamp (the requirement).** `grade.js` takes the mean of five samples across the carriageway every
+  2 m (`:60`) and smooths it with three box passes of radius r (`:63`), σ = 2√(r(r+1)): 6.93 m for r 3 (1,286 roads,
+  196.8 km, half-widths 2.5 to 4.95 m), 8.94 and 10.95 m, and 12.96 m for r 6 (7 roads, 1.6 km, half-widths 8 to
+  11.55 m), so the narrowest and widest roads fall just outside 7–12 m. It smooths the terrain of the offline bake
+  (`alt-bake-terrain.py`), whose road corridors already follow a profile smoothed with σ 8 m (`:125-126`); together
+  about σ 10.6 to 15.2 m. Its change is clamped to 1.2 m of the ground it finds, after the pads; the offline bake
+  doesn't clamp (V-TER-001, above). Bare earth (the 3DEP cache, `data/raw/alt-world/dem`) is not in the repo, so I did
+  not measure the distance from it; V-TER-001 found the offline bake's road points (84 of its 500) up to 0.83 m from
+  3DEP, before the pads and grading.
+- **E. Paths (the requirement; the line walks roads only).** `grade.js` grades roads only (`:11`, `:47`); footways,
+  cycleways and pedestrian ways are drawn at hy + 0.05 m (cycleways +0.045, `roads.js:237`). Under the 3,564 paved paths
+  the page draws (253.9 km), 11,492 of 216,006 stations (5.32 %) change grade by more than 2 % per metre: 7.05 % on the
+  2 m level (max 1.622), 5.80 % in the blend and 1.64 % on the ring.
+- **Correction.** In V-TER-008 (above) I wrote that there is no road mesh for the terrain to meet. There is: the ribbons
+  of B. That bullet now says so (corrected at 13:25).
+- Logs: `vter005-roads-t49.txt` and `.json` in `.agyfleet/verifier-data/8782b502/`; the probe `vter005-roads.mjs` in
+  `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
+  `node .agyfleet/verifier-tools/vter005-roads.mjs .devbuild --json <file>` (about 14 s and 3.7 GB; two runs gave
+  identical output).
+- **Verdict: V-TER-005 stays OPEN.** No check is in the repo, and the line fails as written on both counts. 3,306 world
+  stations (1.04 %) change grade by more than 2 % per metre, mostly at junctions on the graded level, at the ring's grid
+  lines and beside module pads, with 1 m steps where two decks end inside the decks of Old US Highway 231 and a
+  secondary road. Every asphalt edge beside the terrain stands 6 cm over it by construction. A planner gap, below; no
+  owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075 and V-TER-008 stay OPEN (see above). V-GAME-020, V-GAME-008,
-  V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED
-  (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007,
-  V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008 and V-TER-005 stay OPEN (see above). V-GAME-020,
+  V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay
+  VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005,
+  V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1989,22 +2102,23 @@ mutation check of the release gate), and ran the server, map, terrain, tree, nav
 tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
-this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms) and the V-TER-008 seam probe (CPU only). The two
-V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
-V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
-collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit
-over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two
-pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016
-was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds,
-the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the type-default
-heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the
-open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip`,
-the soak's bots stuck over 10 s or on blocked cells, or the terrain's missing strip, slots, T-junctions and apron over
-the bog: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075 and V-TER-008 have never been verified (the 12-01
-`docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
-`net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
-regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms), the V-TER-008 seam probe and the V-TER-005 road
+probe (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless
+Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it
+loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit
+and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav
+grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since
+V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
+harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the
+type-default heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game
+doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without
+`--joins-per-ip`, the soak's bots stuck over 10 s or on blocked cells, the terrain's missing strip, slots, T-junctions
+and apron over the bog, or the roads' grade breaks and edge steps: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001,
+V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016,
+V-NPC-075, V-TER-008 and V-TER-005 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
+interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as
+V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design
+(T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -2343,3 +2457,22 @@ regression either: `--check` allows it by design (T-0018), and the world id is t
   - The [gpu] captures should look at the grid's sides and the south strip: from `mk-far` and `lb-far` the north slot
     near (−1456, −2560) is in the frame, and from `ra-sw-far` and `fpc-far` the east slot near (2048, 1632) and the
     south strip.
+- **Planner, V-TER-005 (P1, no task; after V-TER-001).**
+  - The check in the repo, with a failing exit (a test or a `pnpm` script). `vter005-roads.mjs` (branch
+    `agy/ft-verifier-atharv`) could be adopted; it takes about 14 s.
+  - The edge step: with LIFT 0.06 m (`roads.js:26`) every open asphalt edge stands 6 cm over the ground, twice what the
+    line allows. And whether a curb counts: on 299.60 km of curbed sides the curb top is 0.21 m over the ground behind
+    it, which the line as written fails.
+  - Junctions on the graded level: profiles that agree where roads meet (1,485 of the level's 1,695 fails are in a
+    junction or within 6 m of one, `grade.js:83-84`, `:92`).
+  - The ring level's roads (about 148 km of stations): `grade.js` grades only the 2 m level (`:41`), and the 12 m
+    sampler kinks at every grid line.
+  - Module pads and roads: the pads' blends (`liftModule`'s 5 m, `hotspots.js:225`, `:254`, and the modules' own) run
+    onto roads outside the 0.8 m covers and move the ground under 400 stations by 1.2 to 4.6 m (13 modules), which
+    `grade.js`'s 1.2 m clamp can't undo; the worst grade change, 0.978 per metre at (587.5, 518.4), is one of them.
+  - Bridges: a deck that ends on a vertex inside another deck (the two 1.03 m steps near (1585, 230)), crowns that
+    differ across a deck's end, and deck ends whose grade breaks against the approach (36 of 42).
+  - The requirement's clamp and σ: "±1.2 m from bare earth" needs bare earth in reach of a check and a clamp in the
+    offline bake (`alt-bake-terrain.py` has none; `grade.js` clamps against the padded ground); σ 6.93 m (1,286 roads)
+    and 12.96 m (7) fall just outside 7–12 m. And paths: the requirement grades them, but `grade.js` and the line cover
+    roads only.

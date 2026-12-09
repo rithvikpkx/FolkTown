@@ -1118,26 +1118,77 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: OPEN, not scored.** The pose half is not built, and the counts fall short under either reading of the
   tiers.
 
+### Re-check: V-GAME-021 (random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 06:48 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was an OPEN row (V-MAP-013), so this one is a re-check. A `crypto.randomInt` draw between the two VERIFIED
+  requirements not yet re-checked today (V-DONE-008 and V-GAME-021) gave V-GAME-021 (P0; T-0004 is done; it depends on
+  V-GAME-005, VERIFIED and re-checked above). Acceptance (`docs/final-vision.md:3218`): [cpu] "A drop that lands at
+  16 m/s deals 21 damage; a drop landing at 12 m/s deals 0."
+- **This machine.** On AC (80 %), High Power. Everything here runs in Node.
+- **vitest: 21 of 21 passed, as on 12-08** (06:50, `packages/sim/test/saltline/vision-movement.test.ts`). The V-GAME-021
+  block (`:1050-1086`) checks `computeFallDamage` at 16, 12 and 13 m/s with `VISION_MOVE_TUNING` (`:1052-1054`). On a
+  rig built with `createVisionTuning()` it lands a player through `stepPlayer` at exactly 16 m/s (21 damage, health 79)
+  and 12 m/s (0, health 100) (`:1057-1077`), and drops one from 3.9 m unhurt (`:1080-1084`).
+- **Probe: the same output as on 12-08** (`.agyfleet/verifier-tools/vgame021-probe.mjs`, 06:50, rc 0, "acceptance lines:
+  PASS"; its 37 lines are byte for byte those of 12-08's `vgame021-probe.txt`). `computeFallDamage` gives 0 at 12 and
+  13 m/s and 21 at 16. With the runtime `DEFAULT_TUNING` and with `createVisionTuning()`, a 6 m drop lands at 15.925 m/s
+  for 20.475 damage, the lowest drop that hurts is 3.993 m, and a 200 m drop never moves down faster than 40 m/s in a
+  tick.
+- **Mutation check (new; `.agyfleet/verifier-tools/vgame021-mutation.mjs`, 06:53-06:55, rc 0).** It works like the
+  V-GAME-005 one above, with five one-line changes, each undone and checked clean. The control passes everything.
+  - Threshold 12 instead of 13 (`player.ts:134`) or 6 per m/s instead of 7 (`:135`) in `DEFAULT_MOVE_TUNING`: the test
+    and the probe catch both (16 m/s deals 28, or 18).
+  - A landing that no longer applies the damage it computes (`player.ts:643`): the test catches it (its 16 m/s landing
+    deals 0). The probe passed: it gated only `computeFallDamage` with its default table and the 200 m drop, and printed
+    the drops' damage (all 0) as information.
+  - The runtime `DEFAULT_TUNING` with a move table of its own at 6 per m/s (`tuning.ts:35`; `DEFAULT_MOVE_TUNING` and
+    the vision tunings unchanged): the test and the probe pass. Five tests outside the server catch it:
+    `player.test.ts`'s "hurts on a landing faster than the damage speed" (`:467-480`; it steps `DEFAULT_TUNING` and
+    expects `DEFAULT_MOVE_TUNING`'s 7 per m/s: its 10 m drop dealt 44.85, not 52.325) and the four course and harbour
+    golden-trace tests in `determinism.test.ts`.
+  - The server `Room`'s default tuning at 6 per m/s (`packages/server/src/room.ts:372`; the sim's tables unchanged):
+    nothing caught it. The test, the probe and all 65 test files under `packages/` passed. Production builds its rooms
+    this way (`createRoomFactory({ world, fillBots })`, `main.ts:78`, so a room takes `DEFAULT_TUNING`), and `Room.step`
+    steps every seat with that tuning (`room.ts:717`, `:763`). No server test checks fall damage (none of the 13
+    mentions `fallDamage` or `landSpeed`), and none imports `main.ts`. Gap item below.
+- **Probe extended (06:57).** It now also checks the line with each tuning's own move table: `computeFallDamage` at 16
+  and 12 m/s, and a `stepPlayer` landing at exactly 16 and 12 m/s set up like the test's. It does this for
+  `DEFAULT_TUNING`, `createVisionTuning()` and a room built as `main.ts:78` builds it, on the campus collision world.
+  All three pass: 21 damage and health 79 at 16 m/s, 0 and 100 at 12 m/s. Its first 36 lines are still the 12-08 ones
+  byte for byte. It copies `main.ts`'s factory call rather than running `main.ts`, so it prints that line: a tuning
+  passed there would change the output, not the verdict. Run again with it (06:57-06:59, rc 0), the mutation check shows
+  the probe catching all five changes.
+- **Note, as on 12-08 (not a failure).** The Requirement's examples still don't quite match its formula at gravity 21:
+  a 10 m drop deals 52.325, not about 39 (39 takes 8.193 m), and a 4 m drop deals 0.875, not nothing
+  (`verify/2026-12-08-atharv-m5pro.md:38-45`). The line is what is scored.
+- Logs: `.agyfleet/verifier-data/8782b502/vgame021-vitest-t39.txt`, `vgame021-probe-t39.txt` (the 12-08 probe),
+  `vgame021-probe-t39b.txt` (the extended probe, the reference from now on), `vgame021-mutation-t39.txt` (with the 12-08
+  probe) and `vgame021-mutation-t39b.txt` (with the extended one), and the tools `vgame021-probe.mjs` and
+  `vgame021-mutation.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-GAME-021 stays VERIFIED.** The line passes in the test and in the probe, with the 12-08 numbers, and also
+  with the tuning a production room steps with. T-0004 is done, and V-GAME-005, which it depends on, is VERIFIED.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015 and V-MAP-013 stay OPEN (see above).
-  V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019 and V-GAME-005 stay VERIFIED
-  (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
+  V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005 and V-GAME-021 stay
+  VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
   V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002 and V-GAME-005 probes and tests
-(V-GAME-005 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests (V-NET-019 also with
-`net:abuse`'s hello cases and a mutation check), and ran the server, map, terrain, tree, nav, HUD, footstep and audio
-probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not
-regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four
-devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice, and ran
+checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-GAME-005 and V-GAME-021
+probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests
+(V-NET-019 also with `net:abuse`'s hello cases and a mutation check), and ran the server, map, terrain, tree, nav, HUD,
+footstep and audio probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see
+that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the
+game as four devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice, and ran
 `hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31 squares with and without the
 corrections. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was
 verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the
@@ -1356,3 +1407,10 @@ regression either: `--check` allows it by design (T-0018), and the world id is t
   tier". Is the hero tag (12 photos for V-MAP-013, a score of 4 for V-MAP-012) meant for those 28 too, or does the row
   set their tier? And do the named props and spaces (`props-*`, the fountains, the malls, `wang-fence`, `dn-signage`)
   need V-MAP-013's 12 photos?
+- **Planner, V-GAME-021 (P0, VERIFIED; a test gap, not a defect).** No test pins the fall damage of the tuning
+  production rooms step with. The vision test reads `VISION_MOVE_TUNING`, `player.test.ts` and the golden traces step
+  `DEFAULT_TUNING`, and no server test checks fall damage. A different default tuning in `room.ts:372` passes all 65
+  test files under `packages/` (the V-GAME-021 mutation check above), and no test runs `main.ts:78`. A `room.test.ts`
+  case that builds a room as `main.ts` does and lands a seat at 16 m/s (21 damage) and at 12 m/s (0) would close it.
+  For comparison, three `room.test.ts` tests catch a change of the room's ground acceleration (V-GAME-005's mutation
+  check).

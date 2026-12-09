@@ -1738,16 +1738,131 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   also fail `joins` at the documented live limit unless it adds `--joins-per-ip 20`. Asked in `QUESTIONS.md`; the
   planner gap is below.
 
+### OPEN row checked while dev is idle: V-NPC-075 (soak with no failures): not scored
+
+- **Why this check.** At 10:33 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. All 10
+  VERIFIED rows were re-checked today, so OPEN rows until tomorrow: V-NPC-075 (P0, no task; it depends on V-NPC-007 and
+  V-NPC-024, IN_PROGRESS under T-0039 and T-0058). Requirement: "A 60-minute headless Sandbox run with 128 Bots and High
+  battle intensity, and a 60-minute headless Free Roam run with Full campus life and peak traffic, each end with no NaN
+  positions, no NPC outside the nav, no stuck NPC over 10 s, no unhandled error, and the same final state hash on two
+  runs with one seed." Acceptance (`docs/final-vision.md:4506`): [cpu] "`pnpm verify:cpu` (or a nightly job) runs both
+  soaks and checks every condition above".
+- **This machine.** On battery (72 % at 10:33, 65 % at 11:30), powermode 2. CPU only.
+- **Nothing on dev runs either soak, and the modes don't exist.** `pnpm verify:cpu` is
+  `vitest run && pnpm --filter @folktown/saltline build && node tools/cpu-check.mjs` (`package.json:24`), and
+  `tools/cpu-check.mjs` checks the terrain, the hotspot modules and the capsule physics; it has no soak. The repo has no
+  `.github` directory, so there is no CI or nightly job either. The server's match modes are FFA and TDM
+  (`MatchModeName`, `packages/sim/src/saltline/match.ts:24`), with at most 16 players (`MAX_PLAYERS`,
+  `packages/shared/src/net/protocol.ts:166`). 'sandbox' and 'free-roam' appear only in `GameModeId`
+  (`packages/sim/src/saltline/tuning.ts:133-142`, "for health-regeneration rules"), and nothing models battle intensity,
+  campus life or traffic.
+- **The dependencies' tasks stop short of it.** T-0039 (V-NPC-007, in review, `eb8332e3`) adds
+  `packages/sim/src/saltline/npc.ts` with `createHeadlessNpcSession` (Sandbox with 32 Bots, Free Roam with the 64 NPCs
+  of "Full campus life", FFA up to 128) and `runHeadlessFfa128`, and tests two pairs of 10-minute (36,000-tick) runs for
+  equal hashes and a 128-Bot FFA to a winner. But `npc.ts` imports only `rng.ts`, `types.ts` and `vec.ts`, so its NPCs
+  are a model of their own, not the game's bots, movement, collision or nav: they walk toward goals picked inside a
+  circle of 140 m (420 m in Free Roam) with no collision world. No test checks for NaN, the nav or stuck NPCs. T-0058
+  (V-NPC-024, claimed, no branch yet) plans the 5 s / 10 s progress detector (its item 5: replan, then a nearby
+  alternative goal) and a 30-minute 128-Bot soak against `collision.bin.gz` "(using lightweight per-bot goal stepping so
+  the Vitest test completes in `< 5 s` CPU time)".
+- **What I ran instead.** A new probe, `vnpc075-soak.mjs`, soaks the closest thing dev has: one server room from the
+  factory `main.ts` uses (`createRoomFactory`, `packages/server/src/room.ts`), its 16 seats all server bots
+  (`fillBots`), stepped headless at 60 Hz for 60 simulated minutes (216,000 ticks) under the real match rules (warm-up,
+  live, scoreboard, next arena) on a tick clock. On every tick it checks each bot for a non-finite position, velocity or
+  health; for feet in play on a blocked cell of the bots' own bridged nav (`navFor`), with the distance to the nearest
+  open cell, or on an open cell cut off from the main component; for spells of over 10 s within 1 m of one point in
+  warm-up or live, counting apart the spells in which the bot wanted to move at over 0.6 m/s (or was heading back into
+  the arena) for at least 90 % of the ticks ("pushing" below; the others include standing on purpose); and for the
+  room's `botErrors`, warnings and errors in its log, and exceptions. It hashes the match, every player's state and each
+  bot's random state, mode and target every 600 ticks and at the end. FFA and TDM, seed 75075 twice and 75076 once: 2.6
+  to 2.7 s to load the bake, then 4.9 to 11.9 s per run.
+- **The runs** (`8782b502`, rc 0 for all six; the four numbers are FFA 75075, FFA 75076, TDM 75075 and TDM 75076):
+  - Play: in each hour FFA ended 5 matches, with 1,807 and 1,790 eliminations, and TDM 9 and 8 matches, with 714 and 668
+    eliminations. The bots were in play for 90.5 to 96.5 % of seat ticks.
+  - Same seed, same state: both runs of seed 75075 gave the same hash at all 360 checkpoints and at the end (FFA
+    `f4b2529a8ed89e10`, TDM `e69bf9c86a033002`). No NaN, no exception, no `botErrors` and no warning or error in the
+    room's log in any of the six runs. Both pass for these rooms.
+  - Stuck over 10 s: FAIL in every run. Pushing spells over 10 s: 33, 29, 153 and 151; over 60 s: 6, 9, 21 and 12; the
+    longest 520.9, 350.8, 223.9 and 323.1 s.
+  - Outside the nav, read as feet on a blocked cell: FAIL. 2.16, 1.87, 0.71 and 2.10 % of in-play samples; 59,273,
+    47,232, 16,697 and 56,429 samples more than 0.5 m from an open cell (6,477 of them over 2 m, all in TDM 75076); the
+    most 1.37, 1.64, 1.37 and 3.53 m. No sample was on an open cell cut off from the main component.
+- **Stalled and jumping, not running in place.** In 29 of the 33 pushing spells, 26 of 29, 120 of 153 and 126 of 151 the
+  bot was above 0.6 m/s (below which `unstick` never resets its count) for under a tenth of the ticks: 2,321, 2,032,
+  4,649 and 3,928 of the 2,422, 2,076, 5,365 and 4,283 pushing seconds. Only one spell in the four runs (13 s,
+  TDM 75076) was above it for half its ticks. The median spell was in the air for 69 to 74 % of its ticks, and the bots'
+  stuck counter (`stuckCount`, which only a tick above 0.6 m/s resets) reached 789, 449, 351 and 253 in one spell. So
+  the bots' own stuck check fires again and again, and they jump for minutes. The probe's snapshot of a run's longest
+  spell is its last tick within 1 m, so a bot that got away shows a high speed and a counter of 0 there; the per-spell
+  numbers in the logs are what count.
+- **Where they get stuck** (the places with the most pushing time; `vnpc075-spots-t47.txt` maps the bots' grid there and
+  lists the colliders within 3 m, with the distance to each one's bounding rectangle):
+  - Krach, (-539.6, -27.2): one spell of 408.2 s in FFA 75075 (the counter at 691; 0.9 m walked in all), 402.7 s in two
+    spells in FFA 75076 and 180.7 s in three in TDM 75076. The bot is pressed against the west face of a `fix` post (x
+    -539.25 to -539, z -27.5 to -26.5, 3.9 m tall above the floor) that stands inside its open grid cell. In the five
+    snapshots of bots stuck there the goals lay 31 to 131 m away at smaller x, yet the next waypoint was always
+    (-535, -27), the centre of the second cell to the east, and the straight line to it crosses the post.
+  - Honors, (-452.1, -26.8): one INVESTIGATE spell of 520.9 s in FFA 75075, never above 0.6 m/s, the counter at 789.
+    Thin wall segments 4 m tall stand 0.34 to 0.78 m from the bot; its cell is open.
+  - Honors, (-389.5, 26.3): 144.9 s in three spells (FFA 75075). A wall 4.2 m tall (x -400.26 to -388.96, z 26.96 to
+    27.16) runs through the middle of the bot's open cell, and the next waypoint, (-389, 41), lies beyond it.
+  - Union, (93.3, 308.6) and (90.8, 304.2), on a floor at y -5.43: 258.5 s in 13 spells (TDM 75075) and 1,153.9 s in 41
+    (TDM 75076; the longest 278.6 s, until the match ended). A wall 21.5 m long and 3.9 m tall (z 307.95 to 308.25)
+    stands 0.35 m from the first; the grid is open all around.
+  - Statue, near (-190, -740): in all four runs, 99.5, 186.7, 1,154.1 and 733.4 s in 8, 12, 52 and 42 spells, in open
+    cells at ground level among walls 2 to 3.8 m tall, the nearest 0.25 to 0.58 m away. Near (-230, -742): up to 596.9 s
+    (three spells, FFA 75076).
+  - Belltower, (100.6, -79.7): 2,723.2 s in 46 spells in TDM 75075 (the longest 223.9 s, the counter at 351), in an open
+    corridor one to three cells wide, with short wall pieces 2.4 and 4.1 m tall 0.65 and 0.87 m away. In TDM 75076,
+    429.8 s in nine spells at (100.3, -76.4).
+  - Slayter, (-729, -498.5): in all four runs, 586.6, 463.7, 210.8 and 401.3 s (the counter at up to 452), in a blocked
+    cell in a corner of `fix` prisms and boxes.
+- **Why `unstick` doesn't free them** (`packages/sim/src/saltline/bots.ts:1389-1413`). When a bot wants over 0.6 m/s but
+  moves at under 0.3 of the lower of that and the walking speed (3.8 m/s, `packages/sim/src/saltline/player.ts:107`, so
+  1.14 m/s for a running bot) for 0.5 s, `unstick` counts a stuck event, re-plans, makes an ENGAGE/MOVE bot pick a new
+  spot and a roaming bot drop its goal, and jumps from the second event on. Only a tick that doesn't count as stuck and
+  is above 0.6 m/s resets the count (`:1411-1413`). A jump rises 1 m (`jumpApex`, `player.ts:118`), which clears none of
+  these walls and posts, and the new plan is made on the same grid, which at the open-cell places above doesn't hold
+  them, so it sends the bot the same way: at Krach the next waypoint stayed (-535, -27) for every goal. An INVESTIGATE
+  bot's goal doesn't change at all: it heads for the last shot it heard (`investigate`, `:969-976`), and `listen`
+  re-alerts it at each shot it hears (`:868-890`, run every tick for a bot that isn't engaging, `:727`; `alert` restarts
+  the 9 to 13 s timer, `:603-612`). Nothing marks a cell or an edge as blocked. At the Belltower seven TDM 75075 spells
+  (10.6 to 62.7 s) never took the counter past 3 and spent under 5 % of their ticks in the air: moments of speed (above
+  0.6 m/s for 18 to 38 % of the ticks) kept resetting it. What V-NPC-024 asks for is what's missing: progress toward the
+  goal over 5 s, a replan, then a nearby alternative goal. The speed test was not the gap here: only 1 of the 366
+  pushing spells was above 0.6 m/s for half its ticks.
+- **Where they leave the nav.** The grid blocks a cell when its centre lies inside a footprint or within 1.4 m of its
+  edge (within a trunk's radius plus 1 m for trees; `FOOT_R` and `TREE_R`, `packages/saltline/src/modes/nav.js:6`), so a
+  bot beside a wall the grid holds is on a blocked cell without touching it, and all but TDM 75076's 6,477 samples are
+  within 2 m of an open cell. Slayter and the Statue hold at least 85 % of the samples over 0.5 m in every run. At
+  Slayter 72 to 100 % of the arena's samples over 0.5 m are in one cell, (-729, -499), the corner above. At the Statue
+  the farthest samples of three runs are on floors 15 to 17 m above the terrain (y 26.5, 24.5 and 31.9, the last 3.53 m
+  from an open cell in TDM 75076). The grid has no storeys, so a bot upstairs is judged by the cell under it (see
+  V-INT-009 above).
+- **T-0045's soak can't see these bots.** T-0045 (V-GAME-011 and V-GAME-015, in review, `34670464`) has a 30-minute soak
+  with 8 of the game's bots and `stepPlayer` (`packages/sim/test/saltline/collision-integrity.test.ts:734-737`), but its
+  stuck counter restarts when the bot is 0.5 m from its anchor in 3-D (`:874`) or commands no move (`:864`). A jump
+  lifts the bot 1 m, so a bot that jumps in place, as these do for about 70 % of the time, restarts it on every jump.
+- Logs: `vnpc075-soak-ffa-s75075-a-t47`, `-ffa-s75075-b-t47`, `-ffa-s75076-a-t47` and the same three for `tdm` (`.txt`
+  and `.json`), and `vnpc075-spots-t47.txt`, in `.agyfleet/verifier-data/8782b502/`; the probe `vnpc075-soak.mjs` and
+  `vnpc075-spots.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`). The `noNav` the spots file
+  prints on every collider is the bake's physics flag, which the page sets on all hotspot and fix colliders; the maps
+  show what the grid holds.
+- **Verdict: V-NPC-075 stays OPEN.** Nothing runs either soak, and neither mode exists. On today's 16-bot rooms the
+  probe meets the no-NaN, no-error and same-hash conditions, but bots are stuck against a goal for over 10 s in every
+  run (up to 520.9 s), and they stand on blocked cells, which fails "outside the nav" if that means a blocked cell. A
+  planner gap, below; no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009 and V-OPS-016 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016,
-  V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were
-  re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
-  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016 and V-NPC-075 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007,
+  V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above):
+  all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
+  V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1760,20 +1875,21 @@ mutation check of the release gate), and ran the server, map, terrain, tree, nav
 tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
-this Mac; CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless
-Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it
-loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit
-and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav
-grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since
-V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
-harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the
-type-default heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game
-doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url` or its `joins` FAIL at the live join limit without
-`--joins-per-ip`: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022,
-V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009 and V-OPS-016 have never been verified (the 12-01 `docs/hotspot-holes.md`
-predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
-"unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
-allows it by design (T-0018), and the world id is the Chrome bake's.
+this Mac), and the V-NPC-075 soak probe (six headless 60-minute bot rooms; CPU only). The two V-GAME-002 part B FAILs
+were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
+V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
+`pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit over 31 squares with and
+without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two pages for V-INT-009. The
+missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the
+bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the
+hotspot holes, the trees without a collider, the photos without a pose, the type-default heights, the furniture without
+a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the open gap rows, `net:abuse`'s 29
+of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip` or the soak's bots stuck over 10 s
+or on blocked cells: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022,
+V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016 and V-NPC-075 have never been verified (the 12-01
+`docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
+`net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
+regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -2081,3 +2197,16 @@ allows it by design (T-0018), and the world id is the Chrome bake's.
     `rates`, `joins`, `sockets` and `capacity` floods.
   - `docs/multiplayer.md` should document the HTTP refusals: 403 (Origin), 400 (a bad upgrade) and 429 (joins and
     sockets per address).
+- **Planner, V-NPC-075 (P0, no task; after V-NPC-007 and V-NPC-024).**
+  - A soak job in `pnpm verify:cpu` or a nightly job; nothing provides either. `vnpc075-soak.mjs` could be a start: a
+    16-bot hour takes 5 to 12 s here.
+  - The modes it soaks and the sim it steps: Sandbox with 128 Bots and High battle intensity, and Free Roam with Full
+    campus life and peak traffic, with the game's bots and movement against the collision bake. T-0039's model and
+    T-0058's "lightweight per-bot goal stepping" never meet these colliders.
+  - Stuck measured as ground-plane progress toward the goal, which neither a jump (T-0045's 3-D 0.5 m reset,
+    `collision-integrity.test.ts:874`) nor a moment of speed resets.
+  - For T-0058's tests: the places above, where colliders the grid doesn't hold cross open cells on the bots' paths; an
+    escalation (an alternative goal, or marking the blocked cell or edge) so that a re-plan doesn't send the bot the
+    same way; and the INVESTIGATE bot, whose goal `unstick` never changes and new shots keep renewing.
+  - What "outside the nav" means: a blocked cell (which the 1.4 m margin makes common beside walls), a distance from the
+    nearest open cell, or off the main component; and whether a bot on an upper floor counts.

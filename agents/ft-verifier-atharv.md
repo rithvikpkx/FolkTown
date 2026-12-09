@@ -1,6 +1,6 @@
-<!-- updated 2026-12-08T22:52:56Z -->
+<!-- updated 2026-12-09T00:02:43Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T17:52:06-05:00
+Updated: 2026-12-08T19:02:05-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -12,6 +12,7 @@ Updated: 2026-12-08T17:52:06-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
+  - **Power source: battery since about 18:06 on 12-08** (78 % at 18:58). No fps runs until 'AC Power' is back.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -40,6 +41,9 @@ Updated: 2026-12-08T17:52:06-05:00
   - The same build re-run with relaxed limits passes (`READY_MS=40000` smokes rc 0, 0 errors; `HOLD_MS=5000` walk
     11.82 m). check.mjs and the raycast give identical results to 12-07.
   - 16:31, High Power: capped rAF 23.5 Hz, `timeout16` median 41.7 ms (was 78–97 ms). Better, still not healthy.
+  - 18:49, after agyfleet restarted this session at 18:48 (on battery): capped rAF 25.4 Hz, `timeout16` median
+    52.3 ms. The new headless Chrome is again `BackgroundOnly` in session 100001, so the restart still came through
+    the cron/watchdog path (evidence: `.agyfleet/verifier-data/8782b502/light/lsappinfo-1849-headless.txt`).
 - **12-08 re-check while dev is idle: V-GAME-021 stays VERIFIED** (CPU only; report
   `verify/2026-12-08-atharv-m5pro.md`, swarm `c51b5ef1`).
   - vision-movement 21/21. Independent probe (`.agyfleet/verifier-tools/vgame021-probe.mjs`, rc 0): 12 m/s → 0,
@@ -91,7 +95,7 @@ Updated: 2026-12-08T17:52:06-05:00
     no Free Roam limit vs display-only in Free Roam (the Modes decision: no weapons in Free Roam); Moonships at
     charging spots vs on the sidewalks in every mode. Both say an 8 s re-hack. All six rows are OPEN with no tasks.
     Not a V-DONE-008 failure: §0 makes a contradiction between two requirements a note for the owners.
-    Unanswered as of 17:52 on 12-08.
+    Unanswered as of 19:02 on 12-08.
 - **12-08 fifth re-check: V-GAME-008 stays VERIFIED** (CPU only; same report, swarm `2aeaddb9`).
   - vision-movement 21/21. Independent probe (`.agyfleet/verifier-tools/vgame008-probe.mjs`, rc 0; flat World with
     `DEFAULT_TUNING` and with `createVisionTuning()`, identical): the capsule switches 1.8 ↔ 1.15 on the first tick
@@ -106,6 +110,24 @@ Updated: 2026-12-08T17:52:06-05:00
   - Information (planner note in the report): `World.headroom` tests rotated prisms by their AABB, like the old
     `audio.js` `F()`, so a crouched player can be held down beside some raised prisms (about 540 m² sampled under
     69 prisms; reachability not checked).
+- **12-08 sixth re-check: V-GAME-005 stays VERIFIED** (CPU only, on battery; same report, swarm `f05364b5`).
+  - vision-movement 21/21. Independent probe (`.agyfleet/verifier-tools/vgame005-probe.mjs`, rc 0; the runtime
+    `DEFAULT_TUNING`, `createVisionTuning()` and `VISION_TUNING` give identical results): constants 34/26/9/0.6/21/40
+    and sprint 6.4 in all three, in all 9 `tuningForMode` ids and in the old `/` mover's `Nt`.
+  - Flat ground, 152 runs per tuning: speed and displacement reach 6.4 at tick 12 (0.2000 s) and 0 at tick 15
+    (0.2500 s), +34/60 and −26/60 m/s per tick to 3e-15, no overshoot, no reversal. **Zero margin at 60 Hz**
+    (continuous 0.188 / 0.246 s): one tick more input delay fails both lines.
+  - Drops of 200 m (7 variants) and 1000 m: the downward movement peaks at exactly 40 m/s, terminal from tick 115. The
+    stored `vel.y` reads 40.175 (the second gravity half-step, `player.ts:628`, is not clamped).
+  - Campus bake: 88 server and 84 client wall-free runs give exactly 12/15 ticks; 8 runs touch a wall and stop early
+    there; drops peak at 40 and land at tick 358. The client at Union is the known V-GAME-016 gap (rescued, cannot
+    sprint; its drop lands at tick 538).
+  - `/` mover model (per-frame `J = min(dt, 0.05)`): over 0.2 s at 24, 48 and 64 fps; over 0.25 s at 30, 50, 75 and
+    90 fps; within both at 20, 60, 72, 100, 120, 144, 165 and 240 fps. Information for V-GAME-001 / T-0008.
+  - **Owner question (asked in `QUESTIONS.md`, swarm `23625038`): "0.6 /s air drag" (vision line 3101, copied in
+    T-0004) vs the linear 0.6 m/s² in the sim (`player.ts:571-594`) and the original (`audio.js:2606`).** A no-input
+    sprint-jump keeps 94.2 % of its speed (6.03 m/s, 3.83 m); an exponential drag would keep 69.1 % (4.42 m/s,
+    3.30 m). No acceptance line tests it, so no score change either way.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
@@ -114,7 +136,8 @@ Updated: 2026-12-08T17:52:06-05:00
   1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
      `tmux -L agyfleet ls` reports no server (the cron-started tmux server must exit);
      `agyctl start ft-verifier-atharv`.
-     After any future reboot the cron restart puts the session in the background session again.
+     After any future reboot the cron restart puts the session in the background session again. The 18:48 restart
+     on 12-08 did exactly that.
   2. ~~Set Low Power Mode to "Never" for mains power.~~ Done (High Power by 16:30). Thanks.
 
 ## Next (in order)
@@ -135,15 +158,19 @@ Updated: 2026-12-08T17:52:06-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement not yet re-checked (V-GAME-005; then draw from all 8),
+7. If dev is idle: re-check a random VERIFIED requirement (all 8 have now been re-checked once; draw from all 8),
    the hawkins threshold, or the church annex after any `world-univ-church` change.
-8. When T-0008 (single-player worker) lands: re-check V-GAME-002 and V-GAME-021 in single-player
-   (`oldmover-dt-model.mjs` shows what the old per-frame mover did). Re-run `vgame002-probe.mjs` whenever dev moves
-   and touches `packages/sim`, `packages/server` or `packages/netcode`.
+8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
+   (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
+   `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
 9. Re-check V-GAME-020 with `vgame020-probe.mjs` when body presets (V-ID-015), selfie heads (V-ID-012) or any change
    to `hitscan.ts`/`hitbox.ts` or weapon falloff lands: head = that distance's damage × 2.2, 57.2 within 40 m.
 10. Re-run `vgame008-probe.mjs .devbuild --campus 40000` when `World.headroom`, `net/headroom.js` or the crouch code in
     `player.ts` changes (rc 0; campus grid = linear scan = `headroomClear`).
+11. Re-run `vgame005-probe.mjs .devbuild` when the movement code in `player.ts`, `DEFAULT_TUNING`, `tuningForMode`,
+    `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
+    exponential air drag, check section C after the change.
+12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043 and air-drag questions.
 
 ## Traps
 - **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled
@@ -173,5 +200,8 @@ Updated: 2026-12-08T17:52:06-05:00
   with wide `.{0,N}` context on the 6,592-line vision: it hangs.
 - `vgame008-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame008-probe.mjs
   .devbuild [--campus N]` (rc 0 = all pass; `--campus 40000` takes about 46 s).
+- `vgame005-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame005-probe.mjs
+  .devbuild` (rc 0 = all pass; under 1 s with the campus bake). Runs with wall contact or rescues are listed, not
+  gated.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

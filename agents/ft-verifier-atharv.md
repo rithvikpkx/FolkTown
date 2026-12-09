@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T14:44:47Z -->
+<!-- updated 2026-12-09T15:04:08Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T09:44:41-05:00
+Updated: 2026-12-09T10:04:02-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -487,6 +487,21 @@ Updated: 2026-12-09T09:44:41-05:00
     flagpoles 13.6 m apart (`memorial-mall.js:41`, and OSM's through `street.js`); the bake's ring stops at z −2,460, so
     the Lilly lobe gets no street nodes. Bike rack per entrance (information): OSM has parking within 30 m of 138 of the
     382 academic and dormitory entrances, `street.js` a rack within 30 m of 4. Planner gap item in the report.
+- **12-09 10:10: OPEN row V-DONE-009 (no open gaps), not scored** (report section, swarm `653560f4`). dev idle; on
+  battery, so Node only. Verdict: stays OPEN (P0, no task, depends on nothing; it describes the finished game, so OPEN
+  is expected).
+  - [cpu] line as written (a check parses `docs/known-gaps.md` and `docs/refinements-backlog.md` and finds no open rows
+    in the play, performance, security or privacy categories and no unchecked backlog items): nothing in the repo reads
+    either file. New `vdone009-gaps.mjs` (under a second, rc 1) parses every table row and checkbox. known-gaps (last
+    change `fb11a31d`, 12-06): 64 rows in two tables with no category or status column (a fixed gap's row is deleted),
+    so all 64 are open; row 120 has 4 of 5 cells. Backlog (last change `f47f6a4a`, 12-02): 9 items, no checkboxes, 8
+    open by their Revisit cell (only item 5 says Done); the "Google data export" section is outside the table.
+  - The categories are my reading (held in the tool; a new row shows as unread and keeps rc 1): play 29, performance 16,
+    security 6, privacy 0, so 48 of 64 count; without the 3 kept on purpose (88, 101, 102) and the 8 whose "What a
+    player sees" starts with "Nothing" or "None", 37. Row 91 is stale (`modes/nav.js:224` compares the two ends' parts
+    before it searches, as row 120 says). Every open backlog item already has a requirement (list in the report), but
+    the backlog doesn't record it; none names impersonation (item 2) or publishing the map data under the ODbL (item 8),
+    and the Google export has none. Planner gap item in the report.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -533,11 +548,11 @@ Updated: 2026-12-09T09:44:41-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033,
-     -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with no task and
-     no write-up yet: V-NPC-075, V-DONE-009, -010 and V-OPS-016, plus five that other tasks name only as reading or out
-     of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
-     open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the
-     SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
+     -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with no
+     task and no write-up yet: V-NPC-075, V-DONE-010 and V-OPS-016, plus five that other tasks name only as reading or
+     out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
+     (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only
+     the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
      `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
      question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
@@ -619,6 +634,11 @@ Updated: 2026-12-09T09:44:41-05:00
     `verifier-data/8782b502/vmap158-osm-main-t44.txt`. V-MAP-158 needs an object within 2 m of every node (planters,
     bollards and repair stations drawn, covered nodes drawn by their modules) and the [gpu] shots of the Bell Tower
     plaza, PMU front and WALC plaza against photographs.
+25. When `docs/known-gaps.md`, `docs/refinements-backlog.md` or `modes/nav.js` changes, or a task lands for V-DONE-009:
+    re-run `vdone009-gaps.mjs` (command under Traps) and compare with `verifier-data/8782b502/vdone009-gaps-t45.txt`.
+    Classify new rows (listed as unread) in the tool's READING first, and re-read rows whose text changed. V-DONE-009
+    needs a check in the repo with a failing exit, a category and a status that the check can read in both files, and no
+    open row or item left.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -800,6 +820,12 @@ Updated: 2026-12-09T09:44:41-05:00
   heuristic (flat triangles 0.3 to 3.5 m up, within 2 m): it misses poles and counts ledges. For a module's own pole or
   phone: `vmap158-near.mjs .devbuild <modules> <x> <z> [r] [--tall|--tris]` (`--tris` counts triangles near the point,
   for merged meshes). Both end with `process.exit`, as the built modules leave timers.
+- `vdone009-gaps.mjs`: `node .agyfleet/verifier-tools/vdone009-gaps.mjs .devbuild [-v]` (under a second; rc 1 while an
+  open row is in the four categories or unread, or a backlog item or checkbox is open; 2 when a doc is missing). The
+  categories are the verifier's READING (a table in the tool, not the docs'): say so in the report, and edit it when
+  rows are added or rewritten; a category column in the doc replaces it. A backlog item is closed when its status
+  (Revisit) cell starts with Done, Dropped, Built or "Turned into". The spot checks (SPOT) grep the code for rows 91 and
+  59 and backlog item 8. rc 1 is expected until the docs change.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

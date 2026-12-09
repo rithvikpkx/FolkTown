@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T06:31:11Z -->
+<!-- updated 2026-12-09T06:50:25Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T01:31:03-05:00
+Updated: 2026-12-09T01:50:19-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -238,6 +238,19 @@ Updated: 2026-12-09T01:31:03-05:00
   - V-GAME-036 fails: `Math.ceil(magSize * 0.27)` at `hud.js:412` flags 9 of 30 rounds; the cues read "Low ammo"
     and "Empty — Q swaps". V-GAME-033 fails: the gap is about 4 px too wide (`+ 4` at `hud.js:383`) and sprinting
     widens it instead of hiding it. V-GAME-030 is not built (markers are hit, weak and kill only).
+- **12-09 01:55: OPEN UI rows checked (none scored), two owner asks, one correction** (report section, swarm
+  `ffd7d639`; asks `9fd74740` and `83c6ed18`).
+  - New `hud-ui-probe.mjs`: today's damage arc meets V-UI-022's angles (0°, 90° and 225°; 36 cases, 0° off) and
+    V-UI-021's three marker classes (`hit`, `weak`, `kill`). Neither row has the unit test its line asks for, and the
+    three hit sounds share the `impact_enemy` id.
+  - Not built: V-UI-026 (one static intro card), V-UI-031 (no distance, badge, killer health or Spectate; the
+    ELIMINATION event carries no distance), V-OPS-021 and V-UI-039 (no Credits screen).
+  - V-UI-045 note for the planner: `hud.js:605`, `:607`, `:620` and `:698` say "Purdue" and "West Lafayette", and
+    T-0051's guardrail keeps it out of `hud.js`.
+  - Asked: V-GAME-031 against V-UI-022 (1.2 s vs 1.5 s, 35 vs 30 HP; T-0029 uses 1.2 s and 35), and V-OPS-021's
+    "Purdue University" disclaimer against V-UI-045's no-"Purdue" audit.
+  - Corrected the V-GAME-030 bullet of the 12-09 report: an offline headshot gets `weak` too
+    (`game/enemies.js:1023`, `:1755`), not `hit`.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -279,8 +292,9 @@ Updated: 2026-12-09T01:31:03-05:00
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142,
-     -165, -168, -176, V-OPS-008, V-GAME-030, -031, -032, -033, -036. Skip the twelve rows that need `net:checks`,
-     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
+     -165, -168, -176, V-OPS-008, -021, V-GAME-030, -031, -032, -033, -036, V-UI-021, -022, -026, -031, -039. Skip
+     the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
+     answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
@@ -291,8 +305,9 @@ Updated: 2026-12-09T01:31:03-05:00
 11. Re-run `vgame005-probe.mjs .devbuild` when the movement code in `player.ts`, `DEFAULT_TUNING`, `tuningForMode`,
     `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
     exponential air drag, check section C after the change.
-12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021 and Chrome-launcher
-    questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
+12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
+    arc-and-vignette (V-GAME-031 against V-UI-022) and disclaimer (V-OPS-021 against V-UI-045) questions. Note any
+    answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
     (informational until the loss option and the quality flag exist) and resume the cold visit with `COLD=1`.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
@@ -302,6 +317,11 @@ Updated: 2026-12-09T01:31:03-05:00
     the flag at 8 of 30 rounds and not at 9; V-GAME-033 needs the gap within 1 px of the spread projected at 10 m.
     V-GAME-030 needs body, head, armour and kill markers from a sim test. V-GAME-030 and V-GAME-031 also have `[gpu]`
     lines for shots on this Mac: the gold marker 50 ms after a headshot, and the vignette at 20 health but not at 100.
+    Check the arc time and the vignette threshold against the owners' answer to the arc-and-vignette question, and
+    re-run `hud-ui-probe.mjs` (V-UI-021 and V-UI-022 pass once a repo test does what their lines say).
+15. When T-0051 merges: verify V-UI-033, V-UI-034 and V-UI-045, and run its audit over the `hud.js` title and intro
+    strings too (`hud.js:605`, `:607`, `:620`, `:698`). V-UI-045 fails while "Purdue" or "West Lafayette" is there,
+    unless the owners exempt the disclaimer (that question covers only the disclaimer string).
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -341,6 +361,12 @@ Updated: 2026-12-09T01:31:03-05:00
   FAIL). It builds the real HUD (`sT` in `game/hud.js`) on the fake DOM in `fake-dom.mjs`, with `?minimap=2d`
   because the 3D minimap needs WebGL. `vite-hooks.mjs` handles JSON imports, `?raw`, `?url`, assets, CSS and
   `import.meta.env`, so other saltline browser modules can be driven the same way.
+- `hud-ui-probe.mjs` runs the same way (swap the file name; about 0.2 s, exits 0). It checks the V-UI-022 arc
+  angles and the V-UI-021 marker classes, and greps the repo tests for both.
+- `python3 .agyfleet/verifier-tools/vrow.py .devbuild/docs/final-vision.md V-XXX-NNN ...` prints each row's
+  requirement, acceptance lines, priority and dependencies. `open-filter.mjs` reads the SCOREBOARD tasks column,
+  which is empty for open tasks such as T-0029 and T-0051, so grep `.swarm/tasks/` for the id before writing "no
+  task".
 - `vgame005-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame005-probe.mjs
   .devbuild` (rc 0 = all pass; under 1 s with the campus bake). Runs with wall contact or rescues are listed, not
   gated.

@@ -489,16 +489,104 @@ only.
   `check-hawkins-horticulture.txt`, `hawkins-thr.txt` and `hawkins-thr-sweep.txt`. The poses come from
   `.agyfleet/verifier-tools/hawkins-thr-poses.mjs`.
 
+### Scored while dev is idle: V-NET-018, world identity and collision bake (on battery, CPU only): VERIFIED
+
+- **Why this check.** At 19:29, and again at 21:00, dev was still `8782b502`, `tasks/merged/` was empty and `perf/`
+  had no report. V-NET-018 and V-NET-017 (below) are P0 and have been MERGED since 12-07, and their tasks (T-0018,
+  T-0017) are done. Both acceptance lines are `[cpu]`, but no verifier had scored either requirement yet.
+- **This machine.** On battery (75 % falling to 74 %), High Power. The headless browser is still throttled, which
+  doesn't matter here: the bake's output is bytes, and the other checks run in Node.
+- **Acceptance:** "[cpu] `pnpm net:bake` is reproducible: two runs give the same SHA-256. A protocol test with a wrong
+  world id receives the world-mismatch close code."
+- **I ran `pnpm net:bake` twice in `.devbuild` at `8782b502`,** at 19:32 and at 21:00. The two runs agreed on every
+  line of output:
+  - The Saltline build took 1.9 s. Then two headless Chrome sessions (`?bake=1&prewarm=0`) were ready in 29–32 s
+    and exported identical bytes.
+  - Counts: 104,728 boxes (51,470 prisms, 501,038 footprint coordinates), 33 strings, 4,569,245 terrain nodes,
+    5,550,625 nav cells, 1 spawn, 11 arenas and 0 dropped. These match the committed `collision.json`.
+  - Probes: all 22,500 matched the port loaded from the bake exactly (max error 0). They were 8,000 moves, 8,000
+    rays, 1,500 ground heights, 1,500 line-of-sight tests, 1,000 headroom tests, 500 walks and 2,000 nav cells.
+  - Each run picked the delta encoding (14,639,186 B gzipped) and printed "unchanged: … already holds this bake
+    (sha256 `c1ea2c88…9769a`)". So neither run wrote a file, and `git status` stayed clean.
+  - That SHA-256 is the world id of the bake Ojas committed in `8782b502`. So the four sessions in my two runs and
+    Ojas's committed bake all give the same SHA-256.
+  - As a cross-check, I unzipped the committed `collision.bin.gz` (to 28,736,607 B) and hashed it: `c1ea2c88…`. That
+    equals the `sha256` field in `collision.json`. The server hashes the unzipped bake the same way and refuses to
+    start if the two disagree (`packages/server/src/world.ts:120-124`).
+- **Protocol tests (vitest): 98 of 98 passed** in `packages/server/test/http.test.ts`, `connection.test.ts` and
+  `packages/shared/test/net/protocol.test.ts`. Three of them cover the wrong world id:
+  - "websocket > closes a hello for another world with 4003" (`http.test.ts`) starts a real server on a port with
+    world `ab…ab`. A `ws` client sends a hello with world `cd…cd`, and the server closes it with 4003
+    (`WORLD_MISMATCH`).
+  - "hello > closes with 4003 for another world, and accepts a hash prefix" (`connection.test.ts`) tests the same
+    at the connection level, and checks that the refusal is counted under `rejected.world`.
+  - The close-text test (`protocol.test.ts`) maps 4003 to "The map has been updated", with a reload
+    (`protocol.ts:135`).
+- **Notes for the planner.** None of these is part of the acceptance line, and none blocks the score:
+  - The requirement says the bake covers "the ids of every destructible piece". The bake has no destruction data
+    yet: neither `bake.ts` nor `bake-export.js` has any. That is because destruction isn't built yet (T-0060 is
+    open). The V-DES work will have to add piece ids to the bake, which will change the world id.
+  - The requirement calls the refusal card "Game updated — Reload". The client's card says "The map has been
+    updated" and has a Reload button (`status-ui.js:362`); it appears after the page has reloaded once by itself
+    within the guard window. The wording is the only difference.
+  - The pure-Node bake for Linux (T-0018) is not byte-identical to the browser bake across platforms. Its task note
+    reports differences of up to 1.53e-13 m on 658 roof angles. The world id comes from the browser bake, so this
+    doesn't affect the check.
+- **Verdict: VERIFIED.** Both parts of the line pass, T-0018 is done, and V-NET-018 depends on no other
+  requirement.
+
+### Scored while dev is idle: V-NET-017, determinism and golden traces (CPU only): stays MERGED
+
+- **Acceptance:** "[cpu] `golden-traces --check` passes on Node, and in a headless browser build, for every recorded
+  trace."
+- **On Node, it passes.**
+  - `node tools/net/golden-traces.mjs --check` exited with rc 0 in 1.3 s. It reported all three fixtures current:
+    course (12,925 ticks), harbour (10,800) and campus (10,800).
+  - vitest `packages/sim/test/saltline/determinism.test.ts`: 15 of 15 passed, none skipped. For each trace it checks
+    that:
+    - the fixture is well formed and was recorded from the current original code;
+    - the port stays within 1e-6 m on every tick, and matches the original bit for bit;
+    - the port replays identically on a freshly built world;
+    - the trace exercises the movement rules.
+- **In a headless browser build, no such check exists.**
+  - `golden-traces.mjs` runs only in Node: it drives the original controller, compares JSON text, and has no
+    browser mode.
+  - The port's replay is `determinism.test.ts`, which runs only in Node vitest; `vitest.config.ts` has no browser
+    project.
+  - Neither `tools/net/browser-checks.mjs` nor any other tool replays a trace in a built page.
+  - T-0017, the task linked to V-NET-017, fixed test flakes and the 1-ULP Linux diff. Its acceptance has no browser
+    replay, and no other task names V-NET-017.
+- **Coverage.** The requirement text, though not the acceptance line, lists what the traces must cover. All three are
+  movement traces:
+  - course: steps, stairs, ceilings, a tunnel, towers, prisms and the map bounds;
+  - harbour: sea rescues and eliminations;
+  - campus: the committed bake.
+
+  Firing, lag compensation, bots, vehicles, destruction and match flow have no golden trace yet.
+- **Verdict: stays MERGED.** The Node half passes, but the browser half has no tool, so the line can't pass yet.
+  V-NET-016, which it depends on, is OPEN, not REGRESSED.
+  - I re-scored it MERGED with a note, so the scoreboard shows the gap.
+  - Suggested task for the planner: replay every recorded trace with `packages/sim` inside a Vite build in headless
+    Chrome (through `tools/chrome.mjs`), and compare it bit for bit with the Node replay. One form would be
+    `golden-traces --check --browser`.
+  - Traces for the other systems are further work under V-NET-017.
+- **Evidence for both requirements is on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`:
+  - `vnet018-netbake-run1.txt` and `vnet018-netbake-run2.txt`;
+  - `vnet018-protocol-vitest.txt` and `vnet018-protocol-vitest-verbose.txt`;
+  - `vnet017-golden-check.txt`.
+
 ### Requirements
 
-- **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
-  V-GAME-016, V-GAME-020, V-GAME-021.
+- **V-NET-018 → VERIFIED** (see above). That makes 9 VERIFIED requirements: V-DONE-008, V-GAME-002, V-GAME-005,
+  V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021 and V-NET-018.
+- **V-NET-017 stays MERGED.** I re-scored it MERGED with a note: the Node half passes, but nothing runs the traces in
+  a headless browser build.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
-None. dev has not changed, the CPU checks above match the 12-07 numbers, and the hawkins entrance looks as it did at
-`2fc31d23`.
+None. dev has not changed, the CPU checks above match the 12-07 numbers, the collision bake still reproduces the
+committed world id, and the hawkins entrance looks as it did at `2fc31d23`.
 
 ### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text and movement notes)
 
@@ -525,3 +613,7 @@ None. dev has not changed, the CPU checks above match the 12-07 numbers, and the
 - **Planner, hawkins entrance (cosmetic, fix later):** roomkit's entrance cut removes the module's raised walk for
   1.5 m outside the main door (grass shows) and down the middle of the vestibule (a tiled trench). See the hawkins
   re-check.
+- **Planner, V-NET-017 (P0):** no tool replays the golden traces in a headless browser build, so the acceptance line
+  can't pass. The three traces also cover movement only. See the V-NET-017 section.
+- **Planner, V-NET-018 (info):** the bake has no destructible-piece ids yet. The V-DES tasks should add them, which
+  will change the world id. See the V-NET-018 section.

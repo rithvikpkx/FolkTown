@@ -715,26 +715,72 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   (`alt-bake-terrain.py:122-126`).
 - **Verdict: V-TER-001 stays OPEN.**
 
+### Re-check: V-NET-018 (random VERIFIED pick while dev is idle; CPU and the Chrome bake)
+
+- **Why this check.** At 04:06 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was an OPEN row (V-TER-001), so this one is a re-check. A `crypto.randomInt` draw without replacement among the
+  five VERIFIED requirements not yet re-checked today (V-DONE-008, V-GAME-005, V-GAME-021, V-NET-018 and V-NET-019) gave
+  V-NET-018 (P0; T-0018 done; no dependencies). T-0032, in review since 12-07, changes only the pure-Node bake's
+  `--check` and its test, not what the line asks. Acceptance: [cpu] "`pnpm net:bake` is reproducible: two runs give the
+  same SHA-256. A protocol test with a wrong world id receives the world-mismatch close code."
+- **This machine.** On AC (80 %), High Power, in the desktop session, so headless Chrome ran at full speed. On 12-08 it
+  was on battery and throttled.
+- **`pnpm net:bake`, twice in `.devbuild` at `8782b502` (04:07 and 04:08): the same as on 12-08.**
+  - Each run built Saltline (0.7 and 0.9 s). Then two headless Chrome sessions were ready in 11.9–12.1 s and exported
+    identical bytes. A run took 37 s (12-08: 87–90 s).
+  - Counts, encoding and probes are unchanged: 104,728 boxes (51,470 prisms, 501,038 footprint coordinates), 33 strings,
+    4,569,245 terrain nodes, 5,550,625 nav cells, 1 spawn, 11 arenas and 0 dropped. The delta encoding won (14,639,186 B
+    gzipped, against 15,259,269 B shuffled), and 22,500 of 22,500 probes were exact (max error 0).
+  - Both runs printed "unchanged: … already holds this bake (sha256 `c1ea2c88…9769a`)", exited 0 and left `git status`
+    clean. With headers and timings masked, both logs equal both 12-08 logs line for line. So eight Chrome sessions over
+    two days and Ojas's committed bake all give the same SHA-256.
+  - The committed `collision.bin.gz` (14,639,186 B) unzips to 28,736,607 B whose SHA-256 is `c1ea2c88…`, the `sha256` in
+    `collision.json`. The client checks the downloaded bake against that field before using it (`net/online.js:315-318`)
+    and sends it as `world` in its hello (`:665`). The server refuses to start if the two disagree
+    (`packages/server/src/world.ts:120-125`).
+- **Protocol tests: 98 of 98 passed, as on 12-08** (`http.test.ts`, `connection.test.ts` and `protocol.test.ts`).
+  "websocket > closes a hello for another world with 4003" runs a real server and a `ws` client, and "hello > closes
+  with 4003 for another world, and accepts a hash prefix" tests the connection. The close-code tests map 4003
+  (`WORLD_MISMATCH`, `protocol.ts:102`) to "The map has been updated" with a reload (`protocol.ts:135`).
+- **Seen in passing (not scored): on this Mac too, the pure-Node bake differs from the Chrome bake.**
+  `node tools/net/collision-bake-node.mjs --check` (T-0018's tool; Node v24.22.3, V8 13.6) exits 0 in 12.8 s with a
+  3.39 GB peak RSS, but only through its cross-libm path. Terrain, nav, spawns and arenas are bit-identical, and 1,724
+  of the 104,728 roof boxes differ by up to 2.27e-13 m. 22,420 of the 22,500 probes are exact against the committed bake
+  (moves 7,948/8,000, rays 7,979/8,000, ground 1,498/1,500, walks 495/500), and the other 80 are off by at most
+  1.02e-11 m, far inside the 1 mm tolerance. The tool's comment (`collision-bake-node.mjs:725-729`), T-0018's note and
+  T-0032 all put the gap between Darwin-arm64 and glibc-x86_64 libm. Here Chrome 158 reproduces the committed bytes and
+  Node does not, on the same Mac, so Node and Chrome differ as well. The world id comes from the Chrome bake, so the
+  score doesn't change.
+- **As on 12-08 (notes, not part of the line):** the bake still has no destructible-piece ids (T-0060 is open), and the
+  card says "The map has been updated" where the requirement says "Game updated — Reload" (`status-ui.js:362`).
+- Logs: `.agyfleet/verifier-data/8782b502/vnet018-netbake-t33-run1.txt`, `vnet018-netbake-t33-run2.txt`,
+  `vnet018-protocol-vitest-t33.txt` and `vnet018-bakenode-check-t33.txt` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-NET-018 stays VERIFIED.** Both parts of the line pass, T-0018 is done, and the row depends on no other
+  requirement.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
   V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025,
   V-GAME-014, V-DONE-004, V-MAP-175, V-MAP-173 and V-TER-001 stay OPEN (see above). V-GAME-020, V-GAME-008,
-  V-GAME-007, V-GAME-016 and V-GAME-002 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002,
-  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-GAME-007, V-GAME-016, V-GAME-002 and V-NET-018 stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008,
+  V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests, and ran the
-server, map, terrain, nav, HUD and footstep probes and tests and `net:bench` (CPU only). The two V-GAME-002 part B FAILs
-were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
-V-GAME-016 rescue, loaded the game as four devices, listed every file it loads and ran the collision bake check. The
-missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the
-bake size, the JPEG textures, `net:bench`'s memory or the terrain's misses: V-MAP-175, V-MAP-173, V-PERF-035 and
-V-TER-001 have never been verified. The committed bake is still current (22,500 probes exact), as V-NET-018 needs.
+checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016 and V-GAME-002 probes and tests and the
+V-NET-018 protocol tests, and ran the server, map, terrain, nav, HUD and footstep probes and tests and `net:bench` (CPU
+only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I
+repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran
+the collision bake check and ran `pnpm net:bake` twice. The missing rescue damage on `/` is not a regression: that code
+has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory or the
+terrain's misses: V-MAP-175, V-MAP-173, V-PERF-035 and V-TER-001 have never been verified. The committed bake is still
+current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's
+2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the
+Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -886,3 +932,7 @@ V-TER-001 have never been verified. The committed bake is still current (22,500 
     covers detailed area, lobes, and ring" fails on the lobes. It changes the collision bake, the golden traces and the
     packs, and it adds to the bake that V-MAP-175 already finds too big.
   - V-TER-005: clamp each road's smoothed profile to ±1.2 m from bare earth in `alt-bake-terrain.py`.
+- **Planner and T-0032's reviewer, V-NET-018 (info).** T-0032 (in review) treats the committed bake as the Darwin-arm64
+  result and the pure-Node gap as a Linux one. On this Mac, Node v24.22.3 also takes the cross-libm path against the
+  Chrome bake: 1,724 roof boxes up to 2.27e-13 m apart, and 80 of 22,500 probes inexact (at most 1.02e-11 m). So its
+  grazing-edge rule can fire on a Mac as well. `--check` exits 0 here today on `8782b502`.

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T15:05:03Z -->
+<!-- updated 2026-12-09T15:28:39Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T10:05:02-05:00
+Updated: 2026-12-09T10:28:34-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -502,6 +502,24 @@ Updated: 2026-12-09T10:05:02-05:00
     before it searches, as row 120 says). Every open backlog item already has a requirement (list in the report), but
     the backlog doesn't record it; none names impersonation (item 2) or publishing the map data under the ODbL (item 8),
     and the Google export has none. Planner gap item in the report.
+- **12-09 10:28: OPEN row V-OPS-016 (abuse resistance), not scored** (report section, swarm `bb7644f0`). dev idle; on
+  battery, so CPU only. Verdict: stays OPEN (P0, no task; depends on V-OPS-003, IN_PROGRESS under T-0016).
+  - [cpu] line as written (`pnpm net:abuse` passes 30/30 checks against the live server): agents may not touch the live
+    server (`.swarm/README.md:66`), and no `--url` run can pass 30, because `drain` never runs against `--url`
+    (`abuse.mjs:2065`; the case drains through the in-process server or a SIGTERM to its own child, `:1915-1916`). The
+    only live record: `docs/build-status.md:635` (`f47f6a4a`, 12-02), "15 of 15 passed against the deployed server".
+  - Runs at `8782b502` on this Mac (rc 0 unless noted): in-process 30/30 (45.7 s); `--spawn` 30/30 (54.5 s, after
+    `pnpm --filter @folktown/server build`); `--url` against the bundle that new `vops016-url.mjs` spawns on 127.0.0.1
+    and stops: with every option 29 passed and 1 skipped (`drain`, 52.4 s), and with only `--metrics-token`, as the
+    documented live command (`docs/multiplayer.md:664`), 22 passed and 8 skipped (6.8 min).
+  - The documented live command would fail `joins` live: `docs/multiplayer.md:578` says the live server allows 20 joins
+    per address in any 10 s (written in `1d6b030f`, 12-02 18:42, after the 15/15 run), and `abuse.mjs` assumes 10
+    without `--joins-per-ip` (`:2450`). `--only joins` against the bundle with `--env MAX_JOINS_PER_IP=20`: FAIL
+    "upgrade 11: open and not seated" (rc 1); with `--joins-per-ip 20` PASS.
+  - Gaps: no teleport case (clients send no positions; known-gaps row 71), but T-0027 (in review, `492ae483`) adds
+    `forged-state` and `invalid-commands`, making 32 cases; no case keeps an honest bystander seated through a flood;
+    the HTTP refusals 403, 400 and 429 are not in `docs/multiplayer.md`. Owner question in `QUESTIONS.md` (15:28:06Z);
+    planner gap item in the report.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -547,12 +565,12 @@ Updated: 2026-12-09T10:05:02-05:00
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
-     -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033,
-     -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with no
-     task and no write-up yet: V-NPC-075, V-DONE-010 and V-OPS-016, plus five that other tasks name only as reading or
-     out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
-     (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only
-     the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
+     -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
+     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with
+     no task and no write-up yet: V-NPC-075 and V-DONE-010, plus five that other tasks name only as reading or out of
+     scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
+     open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the
+     SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
      `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
      question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
@@ -639,6 +657,13 @@ Updated: 2026-12-09T10:05:02-05:00
     Classify new rows (listed as unread) in the tool's READING first, and re-read rows whose text changed. V-DONE-009
     needs a check in the repo with a failing exit, a category and a status that the check can read in both files, and no
     open row or item left.
+26. When `packages/server/src`, `tools/net/abuse.mjs` or `docs/multiplayer.md` changes (T-0027 merging, say), the owners
+    answer the V-OPS-016 question or a task lands for it: rebuild the server bundle, re-run `net:abuse` in-process, with
+    `--spawn` and through `vops016-url.mjs` (commands under Traps) and compare with
+    `verifier-data/8782b502/vops016-abuse-*-t46.txt`. With T-0027 the suite has 32 cases. Until
+    `docs/multiplayer.md:664` changes, also re-run the `joins` pair
+    (`--env MAX_JOINS_PER_IP=20 -- --metrics-token abuse --only joins`, with and without `--joins-per-ip 20`). V-OPS-016
+    needs a live run by an owner (or a reworded line) with every case passing.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -826,6 +851,13 @@ Updated: 2026-12-09T10:05:02-05:00
   rows are added or rewritten; a category column in the doc replaces it. A backlog item is closed when its status
   (Revisit) cell starts with Done, Dropped, Built or "Turned into". The spot checks (SPOT) grep the code for rows 91 and
   59 and backlog item 8. rc 1 is expected until the docs change.
+- `net:abuse` (V-OPS-016), from `.devbuild`: `node tools/net/abuse.mjs` (two in-process servers, about 46 s); `--spawn`
+  (about 55 s, ports 9151 and 9181; build first with `pnpm --filter @folktown/server build`);
+  `node ../.agyfleet/verifier-tools/vops016-url.mjs [--alt] [--env K=V]... -- <abuse args>` (spawns the bundle on 9152
+  and 9182, `--env` adds a setting to main, runs `--url` against it, stops it).
+  `--alt -- --xff --metrics-token abuse --away-s 10` takes about 55 s; `-- --metrics-token abuse` takes minutes, since
+  without `--xff` each room case waits about 61 s for this host's earlier rooms to close. Never point `--url` at the
+  live server or a test server (README:66). Skips still exit 0: read the summary line.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

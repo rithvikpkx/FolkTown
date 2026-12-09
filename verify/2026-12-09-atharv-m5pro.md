@@ -1333,15 +1333,99 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: V-DONE-008 stays VERIFIED.** Its one line passes with the 12-07 numbers, T-0001 is done, and it depends on
   nothing.
 
+### OPEN row checked while dev is idle: V-MAP-159 (solid furniture): not scored
+
+- **Why this check.** At 08:18 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was a re-check (V-DONE-008), so this one is an OPEN row, the next on my list of P0 rows with no task: V-MAP-159
+  (it depends on V-MAP-158, which is OPEN). Requirement: "Every furniture object taller than 0.3 m, including thin
+  posts, sign poles, lamp posts and bollards, collides with players, bots, vehicles and bullets." Acceptance
+  (`docs/final-vision.md:1658`): [cpu] "`tools/collision-audit/audit.mjs` reports zero furniture objects above 0.3 m
+  without colliders."
+- **This machine.** On AC (80 %), High Power. The data check runs in Node; the audit below ran in headless Chrome
+  through `tools/hifi/ft-lock.sh`.
+- **The line can't be run as written.** `audit.mjs` reports standing places and cells for each 64 m square, not objects.
+  It has no furniture class and no 0.3 m threshold, and it exits 0 whatever it finds (no exit code anywhere in it;
+  totals at `audit.mjs:197-203`). Its flood tests a player's body only (0.5 to 1.7 m above the feet, `page.js:8-9`), not
+  bots, vehicles or bullets. So I wrote a data check for the count the line asks for, and used the audit to see whether
+  what it counts is drawn.
+- **Furniture is walk-through by design today.** Known gap 113 (`docs/known-gaps.md:71`, 3 Dec), "Low geometry and thin
+  posts have no collision": the audit's corrections give a collider only to drawn geometry at least a metre high in one
+  piece, so benches, bike racks and low walls are left out, "and so is anything that fits in half a metre square (sign
+  and lamp posts, porch columns)"; "The player walks through those". The code agrees:
+  - `fixes.mjs:406-409` keeps thin posts walk-through ("they would only snag the player"), and `:333-337` says "a lamp
+    stays walk-through". `page.js:368-378` counts a wall from 4 slabs (a metre) up: "Less is a bench or a low wall".
+  - No collider comes from `packages/saltline/src/campus/hifi/street.js`, which places the world layer's lamps, benches,
+    bins, bike racks, hydrants, flagpoles, fountains, picnic tables, bus shelters and phones (`:47`, `:80-93`), from
+    `env/furniture.js` (their prototypes) or from `hifi/roads.js` (its street lamps, signal masts and stop signs,
+    `roads.js:342-433`).
+  - What the bake has for street furniture comes from `collision-fixes.json` `world.add` (`collision-fixes.js:14`:
+    "boxes and prisms that belong to no module (street furniture, what is left of a massing collider)"). Its 3,511
+    shapes are all at least 1 m high.
+- **The data check (new; `.agyfleet/verifier-tools/vmap159-furniture.mjs`, under 1 s, rc 1).** It loads the committed
+  bake the way the server does (`packages/server/src/world.ts` `loadCollisionWorld`: `c1ea2c885429`, 104,728 boxes and
+  prisms). It replays `street.js`'s placement loop (`:80-93`, cut from the source, with `noRoads` as `hifi/index.js:313`
+  sets it) over the 2,567 `zone.street` nodes, and turns each prototype's box from `env/furniture.js` by the yaw the
+  loop gives it. Every prototype is over 0.3 m (picnic tables 0.76 m to flagpoles 9.14 m). It does not replay the
+  hotspot covers (`hotspotCovers`, `hifi/index.js:201`), which need the built modules, so its 721 objects are a superset
+  of what is drawn. An object has a collider when a box or prism that is not `playerOnly` reaches into its box between
+  0.3 m above the bake's terrain and its top (5 cm samples). That collider is "small" when it is about the object's size
+  (no side over 3 m or the object's longest side + 1 m, whichever is more), "large" when only bigger ones reach in (a
+  building, a wall shape). Control: all 4,168 zone-tree trunk boxes (0.7 m) are found as small colliders.
+  - **Play area** (`zone.bounds` and the two `PLAY_LOBES`, `hifi/index.js:51`): 532 objects, **468 with no collider**:
+    lamps 150 of 151, bike racks 159 of 175, benches 77 of 86, bins 51 of 62, picnic tables 7 of 14, phones 12 of 12,
+    hydrants 7 of 7, flagpoles 2 of 2, the fountain, and 2 of 22 bus shelters. 46 have a small collider (20 bus
+    shelters, 7 picnic tables, 7 bins, 6 racks, 5 benches and a lamp) and 18 only large ones.
+  - **Walled** (behind the lobe walls, `hifi/index.js:143-147`): 13 objects, none with a collider. **Outside the physics
+    bounds:** 176, 166 with none.
+  - Not placed by `street.js`: the 1,544 crossings, 193 stop signs and signals (left to `roads.js`, `street.js:82`), and
+    297 nodes of kinds it has no prototype for (turning 84, gate 66, yield 49, bollard 44, pole 43, lift gate 7, post
+    box 2, manhole 1, vending 1).
+- **Does the game's own audit see the same? Yes, wherever it sees the furniture drawn.** I ran
+  `tools/hifi/ft-lock.sh node tools/collision-audit/audit.mjs --out /tmp/ftv-audit-t42 --squares <rectangle>`
+  (`--resume` after the first) over 6 squares of 64 m (08:26–08:29, rc 0 each): five of the eight with the most
+  play-area objects with no collider in the data check (320,320, 384,320, −512,−512, −128,−192 and −64,192), and 128,320
+  for a bus shelter and two benches the bake classes small. It audits the world as it ships, with the interiors built. A
+  new script, `.agyfleet/verifier-tools/vmap159-audit-check.py`, takes the audit's `walk` records (a place where a body
+  can stand today, with drawn solid in its own cell 0.5 to 1.7 m above the feet, `page.js:9`, `:493-495`) and `wall`
+  records whose mesh is in the furniture's group `hifi_street` (`street.js:72`), inside each object's turned box grown
+  by 0.18 m. It judges the 98 objects whose grown box lies wholly in the audited squares.
+  - **53 show drawn furniture, and a body stands inside every one of them:** 9 of 9 benches, 30 of 60 bike racks, 8 of
+    10 lamps, 2 of 2 picnic tables, 2 of 15 bins, the flagpole and the bus shelter. 10 of them (the 8 lamps, the
+    flagpole and the bus shelter) also have drawn cells a metre or more in one piece next to reachable ground with no
+    collider in them. None of the 30 `hifi_street` wall records in the six squares has a collider.
+  - The three judged objects the bake classes small that show up drawn can be walked into too: the bus shelter at
+    (185.2, 353.8), with 13 standing places inside it, and the benches at (151.5, 343.9) and (150.1, 344.2). At the
+    benches the small collider is a 0.25 × 0.5 m `fix` box (84139 in the audit's `cols.json`) where the two seats
+    overlap. So "small" counts colliders near an object, not objects that collide.
+  - The other 45 (30 racks, 13 bins and 2 lamps) show no `hifi_street` record. Either a hotspot module covers their
+    place (`street.js` leaves those to the module), or a body can't reach them, or the 0.25 m voxels miss them; the
+    check can't tell which. One bin, at (−89.4, −168.7), has a `dsai` mesh at it.
+- **Not tested one by one: bots, vehicles and bullets.** The bake also carries the bots' nav grid
+  (`packages/server/src/world.ts:55`), and a shot stops at the first collider the world's raycast finds
+  (`packages/sim/src/saltline/hitscan.ts:93`), so these 468 objects have no collider to stop either one. Module
+  furniture and `roads.js`'s lamps and signs were not counted.
+- **For V-MAP-158 (noted, not checked).** `street.js` has no prototype for bollards, which both rows name, so the 44
+  bollard nodes in `zone.street` are not drawn by the world layer. `zone.street` has no kind for planters, newspaper
+  boxes or bike repair stations. Whether a module draws any of these was not checked.
+- Logs: `.agyfleet/verifier-data/8782b502/vmap159-furniture-t42.txt`, `vmap159-dump-t42.jsonl` (every placed object with
+  its box and collider class), `vmap159-audit-t42.txt` and `vmap159-collision-audit-t42.txt` (the run logs), and the
+  tools `vmap159-furniture.mjs` and `vmap159-audit-check.py` in `.agyfleet/verifier-tools/` (branch
+  `agy/ft-verifier-atharv`).
+- **Verdict: V-MAP-159 stays OPEN.** Its line needs a report `audit.mjs` doesn't make. By the data check, 468 of the 532
+  `street.js` objects in the play area have no collider, and wherever the audit sees one drawn, a body stands inside it.
+  Known gap 113 keeps furniture walk-through on purpose; V-MAP-159 (P0) asks for the opposite, and the vision wins, so
+  this is a planner gap, not an owner question. V-MAP-158 (OPEN) blocks it as well. No task names the row.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
-  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and V-MAP-022 stay OPEN (see
-  above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and
-  V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002,
-  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022 and V-MAP-159 stay
+  OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005,
+  V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED:
+  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
+  V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1351,18 +1435,18 @@ checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-G
 probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests
 (V-NET-019 also with `net:abuse`'s hello cases and a mutation check) and the V-DONE-008 lint, scan and tests (with a
 mutation check of the release gate), and ran the server, map, terrain, tree, nav, HUD, footstep and audio probes and
-tests, the V-MAP-022 height count and LiDAR spot check, and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were
-probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016
-rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake`
-twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31 squares with and
-without the corrections. The missing rescue damage on `/` is not a regression: that code has not changed since
-V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
-harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose or the
-type-default heights: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and
-V-MAP-022 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is
-still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node
-bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is
-the Chrome bake's.
+tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, and `net:bench` (CPU only). The
+two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
+V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
+collision bake check, ran `pnpm net:bake` twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and the
+audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159. The missing rescue damage
+on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG
+textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the
+trees without a collider, the photos without a pose, the type-default heights or the furniture without a collider:
+V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022 and V-MAP-159 have
+never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current
+(22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m
+gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1612,3 +1696,13 @@ the Chrome bake's.
     decision" in any case on a blockquote line, with a test per form.
   - Its decision pass also reads inside code fences (`:134-137`), which matters only if the vision ever quotes an
     example.
+- **Planner, V-MAP-159 (P0, no task; after V-MAP-158).**
+  - Colliders for the furniture itself, of its own shape and height: what `street.js` and `roads.js` place (from the
+    prototypes in `env/furniture.js`; a lamp, a sign pole or a bollard as a thin post) and the modules' own furniture.
+    That closes known gap 113 for furniture and drops `fixes.mjs`'s thin-post rule (`:406-409`) for it. Then re-bake and
+    re-record the golden traces (the steps at `docs/build-status.md:545`).
+  - The per-object report the line needs, with a failing exit: `audit.mjs`, or a data check like
+    `vmap159-furniture.mjs`, lists every furniture object over 0.3 m with its collider and exits 1 on any without. Today
+    the audit counts cells and exits 0.
+  - Tests for the line's other subjects: a bot's nav and a shot (`hitscan.ts:93`) stopped at a bench and at a lamp post,
+    and vehicles once they exist.

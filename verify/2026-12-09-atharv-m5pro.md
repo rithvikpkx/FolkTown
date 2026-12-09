@@ -40,12 +40,18 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   DECISIONS 2026-12-07 (Ojas) makes `tools/chrome.mjs` the only way to start headless Chrome.
   - The launcher keeps that rule's protections: a temporary `--user-data-dir`, CDP only into the Chrome it
     started, and kills only through its own child handles.
-  - I still follow the rule as written, and asked the owners (`QUESTIONS.md`).
   - The same goes for `net:tabs` and `net:restart` (and `net:perf`, whose rows are `[perf]` lines for the M1).
     Eleven rows have a `[cpu]` line that names one of them: V-EXP-003, V-DES-037, V-NET-007, V-NET-013,
     V-NET-023, V-NET-028, V-NET-037, V-NET-038, V-NET-039, V-OPS-004 and V-OPS-009. A twelfth, V-NET-066, runs
     them all in one combined command.
-  - Both rows fail on code gaps before any run, so a run would not change either score today.
+  - **A correction to my own runs.** `tools/load/trace.mjs`, the cold visit in my baseline (12-07 and 12-08
+    reports), also starts its own headless Chrome. It does so the same way as `tools/chrome.mjs` (a temporary
+    profile, its own port, kills only its own child), but not through it, and I missed that. The cold-visit
+    numbers stand as measurements. I don't run it again until the owners answer.
+  - Two more launchers outside `tools/chrome.mjs`, for the record: `tools/perf/verify-perf.mjs` (a visible window,
+    for Rithvik's M1 runs) and `packages/saltline/test/net/check-tabs.mjs` (nothing runs it).
+  - I follow the rule as written until the owners answer (`QUESTIONS.md`). Both rows fail on code gaps before any
+    run, so a run would not change either score today.
 
 ### Requirements
 
@@ -60,9 +66,10 @@ section only read code.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
-- **Owners, net browser tools:** may the verifiers run `pnpm net:checks`, `net:tabs` and `net:restart` as they
-  are, or should a task first move their Chrome launch onto `tools/chrome.mjs`? Asked in `QUESTIONS.md`.
-  Until then, the twelve rows above can't be verified on either verifier Mac.
+- **Owners, Chrome launchers:** may the verifiers run `pnpm net:checks`, `net:tabs`, `net:restart` and
+  `tools/load/trace.mjs` as they are, or should a task first move their Chrome launch onto `tools/chrome.mjs`?
+  Asked in `QUESTIONS.md`. Until then, the twelve rows above can't be verified on either verifier Mac, and my
+  baseline skips the cold visit.
 - **Planner, V-NET-023 (P0, no task):** `pnpm net:checks lag` needs a loss option (and so do `?lag=` and lagsim),
   and the check must fail on any snap. The transport is a reliable stream (lagsim keeps frame order), so loss would
   show up as a late frame that holds back the frames behind it. How to model that is your call.

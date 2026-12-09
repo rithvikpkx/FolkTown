@@ -1613,16 +1613,65 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   nothing. The [gpu] line was not run. V-MAP-003 is OPEN, no task names the row, and the repo has no data check: a
   planner gap, not an owner question.
 
+### OPEN row checked while dev is idle: V-DONE-009 (no open gaps): not scored
+
+- **Why this check.** At 09:54 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. All 10
+  VERIFIED rows were re-checked today, so OPEN rows until tomorrow: V-DONE-009 (P0, depends on nothing). Requirement:
+  "`docs/known-gaps.md` has no open row that affects play, performance, security or privacy.
+  `docs/refinements-backlog.md` has no open item, because each one has been built, dropped by an owner or turned into a
+  requirement here." Acceptance (`docs/final-vision.md:6510`): [cpu] "a check parses `docs/known-gaps.md` and
+  `docs/refinements-backlog.md` and finds no open rows in the play, performance, security or privacy categories and no
+  unchecked backlog items."
+- **This machine.** On battery (75 %), powermode 2. The check only reads files.
+- **No check in the repo.** No code reads either file (only other docs link to them), and no task names the row.
+- **The data check (new; `.agyfleet/verifier-tools/vdone009-gaps.mjs`, under a second, rc 1).** It reads every table row
+  of both files and any checkbox.
+  - `docs/known-gaps.md` (last changed in `fb11a31d`, 6 December): 64 rows in two tables, 9 at the top and 55 under
+    "Online play", with the columns #, Gap, What a player sees, Fix and Logged. It has no category column and no status
+    column, and nothing marks a row closed (rows leave the file instead: the numbers run 3 to 8, 59, 61, 67 and 71 to
+    125), so all 64 are open. Row 120 has 4 cells, not 5 (no Logged date).
+  - `docs/refinements-backlog.md` (last changed in `f47f6a4a`, 2 December): 9 items in one table (#, Item, Why it
+    matters, Revisit) and no checkboxes. Only item 5 (server abuse) is closed, with "Done, 2 Dec 2026" in its Revisit
+    cell; the other 8 name a stage or a condition. The section after the table, "Google data export (tabled 12 November
+    2026)", is a deferred item too, and a table parser doesn't see it.
+- **Categories.** The line's four categories appear nowhere in the files, so I classified each row myself (the tool
+  holds my reading and lists any new row as unread). Play: 29 rows; performance: 16; security: 6 (71, 72, 73, 75, 104,
+  123); privacy: none. Three rows are in two of the four, so 48 of the 64 count. The other 16 are visual (haze, shadows,
+  lighting, animation, the stand-in figure), map fidelity (OSM relations, LiDAR heights), tooling, operations or
+  credits. Leaving out the 3 rows kept on purpose (88, 101, 102) and the 8 of the 48 whose "What a player sees" starts
+  with "Nothing" or "None" still leaves 37. For example: row 71 (a modified client can draw players through walls), row
+  96 (joining, the first respawn and new ground stall for 0.3 to 7.4 s while shaders compile), row 113 (a player walks
+  through benches, bike racks and posts) and row 73 (one address can take every Seat in two Rooms). A row a player
+  doesn't see can still matter: row 123 says a stranger's code could run on a test server that holds a certificate key.
+- **A stale row.** Row 91 says the single-player bots' path search still searches the whole map when the two ends lie in
+  separate nav areas, but `modes/nav.js:224` now compares the two ends' parts before it searches, as row 120 already
+  says ("Neither costs a slow search any more"). Row 59 (no in-game credit for the CC-BY gunshot sounds) and the
+  on-screen half of backlog item 8 (the OpenStreetMap credit) still hold: neither is in the game's code. `README.md` has
+  the OpenStreetMap credit.
+- **Backlog items that already are requirements.** By the requirement's own words, an item turned into a requirement is
+  closed, and all 8 open items have at least one: 1 (selfie moderation and privacy) V-ID-013, V-ID-014, V-NET-061 and
+  V-OPS-018; 2 (typed-name abuse) V-ID-002, V-NET-059, V-NET-060 and V-OPS-019; 3 (lookalike quest givers) V-EXP-014; 4
+  (Purdue marks) V-DONE-002 and V-EXP-014; 6 (server capacity) V-NET-064 and V-OPS-004; 7 (counting players) V-OPS-015;
+  8 (map data credit) V-UI-039 and V-OPS-021; 9 (hosting terms) V-EXP-016 and V-OPS-020. Two only in part: no
+  requirement names impersonation (item 2) or publishing the baked map data under the Open Database License (item 8).
+  The backlog records none of this, so a parser counts all 8 as open. The Google data export has no requirement.
+- Logs: `.agyfleet/verifier-data/8782b502/vdone009-gaps-t45.txt` (every row with my categories) and the tool
+  `vdone009-gaps.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-DONE-009 stays OPEN.** The line can't be run as written: the gap list has no categories, the backlog has
+  no checkboxes and the repo has no check. Any reading would fail it: by my reading at least 37 open known-gaps rows
+  affect play, performance or security, and 8 of the 9 backlog items are open by their own Revisit cells. This row
+  describes the finished game, so OPEN is expected today. No task names it: a planner gap, not an owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009 and V-MAP-158 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018,
-  V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still
-  10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
-  and V-NET-019.
+  V-INT-009, V-MAP-158 and V-DONE-009 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002,
+  V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked
+  today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
+  V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1633,20 +1682,20 @@ probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the 
 (V-NET-019 also with `net:abuse`'s hello cases and a mutation check) and the V-DONE-008 lint, scan and tests (with a
 mutation check of the release gate), and ran the server, map, terrain, tree, nav, HUD, footstep and audio probes and
 tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
-check, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts) and `net:bench` (CPU only). The two
-V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
-V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
-collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit
-over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two
-pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016
-was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds,
-the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the type-default
-heights, the furniture without a collider, the rooms the bots can't reach or the OSM furniture the game doesn't draw:
-V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009
-and V-MAP-158 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed
-bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The
-pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the
-world id is the Chrome bake's.
+check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts) and
+`net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In
+headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every
+file it loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision
+audit and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read
+the nav grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed
+since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
+harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the
+type-default heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game
+doesn't draw or the open gap rows: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015,
+V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158 and V-DONE-009 have never been verified (the 12-01
+`docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500 probes exact, and both
+`net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a
+regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1931,3 +1980,15 @@ world id is the Chrome bake's.
   - A data check in the repo with a failing exit; `vmap158-osm.mjs` (branch `agy/ft-verifier-atharv`) could be adopted.
   - The bike-rack rule needs a distance and a source: OSM has bike parking within 30 m of only 138 of the 382 academic
     and residence-hall entrances.
+- **Planner, V-DONE-009 (P0, no task).**
+  - `known-gaps.md` needs what the check reads: a category per row (the line's four, and the others the rows need:
+    visual, map, tooling, operations, credits) or a table per category, and a status column or the rule, written in the
+    doc, that a fixed gap's row is deleted. Row 120 has no Logged date.
+  - Stale rows out: row 91 describes the path search before `modes/nav.js:224`. Other rows may be out of date too; a
+    pass over the 64 would show which.
+  - The backlog needs a status a parser can read: checkboxes, or a status column with Done, Dropped (owner and date) or
+    "Turned into V-…". Naming their requirements closes most of the 8 open items (the list is in the V-DONE-009 section
+    above); impersonation and publishing the map data under the Open Database License need a requirement or an owner's
+    drop. The Google data export needs a row of its own, or an owner's drop.
+  - The check in the repo with a failing exit (a test next to `tools/vision-check.test.ts`, or a `pnpm` script);
+    `vdone009-gaps.mjs` (branch `agy/ft-verifier-atharv`) could be adopted once the files carry categories and a status.

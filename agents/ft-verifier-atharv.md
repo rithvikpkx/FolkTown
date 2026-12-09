@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T18:28:17Z -->
+<!-- updated 2026-12-09T19:47:33Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T13:28:04-05:00
+Updated: 2026-12-09T14:47:27-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -581,6 +581,37 @@ Updated: 2026-12-09T13:28:04-05:00
     Corrected in place (13:25).
   - Planner gap item in the report (repo check, edge step and curbs, junctions, ring roads, module pads, bridge ends,
     clamp, σ and paths); no owner question.
+- **12-09 14:47: OPEN row V-MAP-030 (buildings sit on the ground), not scored** (report section, swarm `62240574`). dev
+  idle; on battery, but the line is [cpu], so nothing was left out. Verdict: stays OPEN (P0, no task; depends on
+  V-MAP-029, OPEN).
+  - [cpu] line as written (each building footprint perimeter sampled every 2 m against the baked terrain, no gap over
+    5 cm): no repo check (none of the 82 test files reads a footprint's base; `tools/cpu-check.mjs` only sanity-checks
+    `footprintBaseY` on a square at WALC and a test interior's base). New probe `vmap030-ground.mjs` builds the world in
+    Node with the repo's `runInProcessBakeSession` (every module at load; the page's 11 deferred modules place
+    themselves on the terrain and flatten nothing) and reads five grounds at vex 1.5: the 2 m ground mesh,
+    `renderHeightAt`, `heightAt`, the committed collision bake and the packed offline terrain bake.
+  - (A) Zone massing: 0 gaps on all five grounds at 129,718 stations every 2 m or less on the 3,843 massing footprints
+    (and at 482,821 every 0.5 m or less); the walls start at base − plinth, at least 0.21 m below the ground mesh.
+    Burial (the line gives no depth): the highest ground on an outline is up to 7.29 m above the base, over 2.5 m at 41
+    footprints, and above the roof at 4, all on the ring level far east.
+  - (B) Module geometry: the lowest drawn triangle within a 0.6 m square of the station is 5 cm to 3 m above the ground
+    mesh at 856 of 83,686 stations on the modules' collision-solid outlines (S, any mesh) and at 1,201 of 91,392 on the
+    1,568 zone footprints they replace (R), in 60 of the 214 modules with stations. Some are doors or colonnades, so the
+    spots are for review. By kind: terrainAware 315 gaps in 73,709 stations (0.43 %), lifted whole 2 in 2,467, lifted
+    per child 539 in 7,510 (7.18 %). Most: `cordova` 293, `airport-hangars` 99, `alexander-field` 59, `union` 59, `walc`
+    54, `windsor` 37. Largest: `grissom#2` +2.90 m at (266.6, 102.9), `wiley#13` and `#14` +2.82 m, `windsor#20` to
+    `#22` +2.52 m.
+  - (B′) The per-child lift: 7 of the 47 modules over 160 m across got no pad at all (`cordova`, `union`, `lilly`,
+    `birck`, `honors`, `phys`, `elliott`). They ride at the module median (`hotspots.js:267`) and hold 401 of the 539
+    per-child gaps; at 354 the ground dips below the median (291 in `cordova`). V-MAP-087's modules: `krach` has 19 S
+    gaps in 103 stations (up to +0.16 m); `frieda-parker` and `tss` get no stations (every solid is elevated, under
+    2.5 m tall or under 20 m²), so the probe measures nothing there.
+  - (C) Pads moved after they were made (log of all 429 `flattenPoly` calls): 12,170 of 142,788 pad nodes (8.52 %) are
+    off their pad's level by more than 5 cm. Last writers: later modules' pads 6,923, later sibling pads 1,185,
+    roomkit's microtasks 1,851 (`potr`'s relevel, up to 0.81 m over `world-lambertus`' pad at 763 nodes), `aquatic`'s
+    own afterLift hook 716 and road grading 1,495.
+  - Planner gap item in the report (repo check, what footprint and terrain mean for a module, the per-child lift, pads
+    changed after they are made, a burial depth, V-MAP-087); no owner question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -744,6 +775,15 @@ Updated: 2026-12-09T13:28:04-05:00
     `verifier-data/8782b502/vter005-roads-t49.*`. V-TER-005 needs a check in the repo, smooth profiles through junctions
     and bridge ends, the ring's roads graded, pads kept off the roads, no edge step over 3 cm (or a curb the owners
     accept) and a ±1.2 m clamp to bare earth.
+30. When `packages/saltline/src/campus/terrain.js` (`liftFootprint`, `footprintBaseY`, `footprintMinY`, `flattenPoly`),
+    `env/ctx-massing.js`, `facades.js`, `hifi/farlayer.js`, the load order in `hifi/index.js`, `hifi/hotspots.js`
+    (`liftModule`, `postProcess`, `SPRAWL`, `FLAT_BLEND`), roomkit's afterLift microtasks, `hifi/grade.js`, a module
+    file with `afterLift` or `flattenPoly`, the terrain packs or `collision.bin.gz` change, or a task names V-MAP-030 or
+    V-MAP-087: re-run `vmap030-ground.mjs` (command under Traps) and compare with
+    `verifier-data/8782b502/vmap030-ground-t50.*`. V-MAP-030 needs a check in the repo with a failing exit, outlines for
+    every module (its own `footprints` or the zone footprint it replaces), a pad under the per-child modules' large
+    children, the pads settled before the check reads the final ground, and a depth for "clipping deeper than its
+    foundation".
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -959,6 +999,14 @@ Updated: 2026-12-09T13:28:04-05:00
   road that shares the end vertex, not `near()`, which picks crossing roads. Heights are at vex 1.5. It exits 2 when a
   constant cannot be read from the source; otherwise rc 0, so read parts A to E. The source is under
   `packages/saltline/src/campus/hifi/`, not `src/hifi/`.
+- `vmap030-ground.mjs` (V-MAP-030), from the workspace:
+  `node .agyfleet/verifier-tools/vmap030-ground.mjs .devbuild --json <out>.json > <out>.txt` (about 15 s and 3.5 GB). It
+  builds the world with the repo's `runInProcessBakeSession` and logs every `terrain.flattenPoly` call through one-shot
+  setters on `globalThis.__G` and then `G.terrain`, so a change to how the harness or `hifi/index.js` stores them stops
+  it. It exits 2 when a constant, source line or the log cannot be read; otherwise rc 0, so read parts A, B, B′ and C.
+  The S outlines come from the collision solids (not elevated, at least 2.5 m tall and 20 m²), so they miss modules
+  built from small or raised pieces (`tss`, `frieda-parker`). The 0.6 m square also catches doors and colonnades: its
+  spots are for review, not verdicts. Positive part C values mean the ground is above the pad.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

@@ -1,6 +1,5 @@
-<!-- updated 2026-12-09T11:21:14Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T06:21:07-05:00
+Updated: 2026-12-09T06:40:43-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -380,6 +379,19 @@ Updated: 2026-12-09T06:21:07-05:00
     at `accelGround`, a runtime `DEFAULT_TUNING` move table of its own (accel 20 would need 0.32 s) and a changed `Room`
     default tuning; the six golden-trace tests in `determinism.test.ts`, one bot test and three `room.test.ts` tests
     catch those. So every change tried fails a test under `packages/`, all of which `pnpm test` runs; no gap item.
+- **12-09 06:37: OPEN row V-MAP-013 (reference photo library) checked while dev is idle, not scored; owner ask** (report
+  section, swarm `e8807b10`; ask `6489f5c1`; no task names the row).
+  - New `vmap013-photos.mjs` (0.4 s, rc 1). The pose half is not built: none of the 1,483 images under `reference/hifi/`
+    and `reference/alt/` has a pose entry. The 901 camera poses in the 295 tracked JSON, CSV and YAML files are render
+    poses keyed by shot name, and the only per-photo logger, `reference/hifi/g5-farwest/sv.mjs:14`, records no y and its
+    log is not in the repo.
+  - Counts of the 159 hero ids (the backticked §3.4–§3.12 ids with a hotspot module): with all at 12 photos, 44 reach
+    it; with the rows' own tiers, 48 reach their minimum (64 when alias folders such as `alt/univ` and
+    `reference/hifi-v2/exteriors/<id>/` count too). None of the 24 ids at "medium tier or better" has 3, and none of the
+    zone's 1,400 medium colliders has a folder. `union` has 6, `university-hall` none (its photos are in `alt/univ`).
+  - Asked the owners whether the hero tag of V-MAP-021 (`:737`, every building named in §3.4–§3.12) covers the 24 ids
+    that their rows put at "medium tier or better" and the four Chauncey blocks at "medium or low tier" (`:1408`), or
+    whether the row sets the tier, and whether named props and spaces need 12 photos.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -424,13 +436,13 @@ Updated: 2026-12-09T06:21:07-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -029, -030, -142,
-     -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022,
-     -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet: V-MAP-013,
-     -022, -159, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042, -044.
-     open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip
-     the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
-     answer the Chrome-launcher question.
+     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -029, -030,
+     -142, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021,
+     -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet:
+     V-MAP-022, -159, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042,
+     -044. open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id.
+     Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the
+     owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -445,13 +457,15 @@ Updated: 2026-12-09T06:21:07-05:00
     C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
-    07:40Z), V-TER-001 line 1 (12-09 08:56Z) and V-TER-015 scope (12-09 10:56Z) questions. Note any answer in the
-    report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss option
-    and the quality flag exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for
-    movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read
-    V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs`
-    and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count
-    their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn).
+    07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z) and §3.4–§3.12 tiers (12-09 11:38Z)
+    questions. Note any answer in the report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop`
+    (informational until the loss option and the quality flag exist) and resume the cold visit with `COLD=1`. If the
+    owners count the client paths for movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and
+    `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their
+    rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the
+    V-TER-015 question, count their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are
+    drawn). If they answer the tiers question, set `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match
+    and re-run it.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -481,6 +495,10 @@ Updated: 2026-12-09T06:21:07-05:00
 19. When the bake, `ctx/veg.bin`, `vegetation.js`, `env/trees.js`, the zone props or `collision-fixes.json` change:
     re-run `vter015-trees.mjs .devbuild` (34,363 without a collider on `8782b502`; 114 in the play area) and, for new
     play-area misses, the audit on their squares with and without `--raw`, then `vter015-audit-check.py`.
+20. When `reference/hifi/`, `reference/alt/` or a photo-pose file changes, or a task lands for V-MAP-013: re-run
+    `vmap013-photos.mjs .devbuild` (on `8782b502`: no photo has a pose, 48 of the 159 hero ids reach their row-tier
+    minimum and 44 reach 12). V-MAP-013 needs a repo node check that counts photos per id against the tier minimum and
+    finds a pose (x, y, z, yaw, pitch, fov) for every photo.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -606,5 +624,13 @@ Updated: 2026-12-09T06:21:07-05:00
   files (`audit.mjs --out <dir> --squares x0,z0,x1,z1 [--resume] [--raw]`, about 30 s a rectangle) to the trees. With
   the corrections on, a trunk inside its box leaves no record, so only a `--raw` run shows that the check sees drawn
   trunks.
+- `node .agyfleet/verifier-tools/vmap013-photos.mjs .devbuild` (0.4 s; rc 1 = FAIL) counts the photos per hero id (row
+  tiers in its hand-made `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` sets, line numbers of `8782b502` in its comment) and walks
+  the tracked JSON, CSV and YAML files for photo poses. Its RESULT line calls the row-tier count "lenient"; the separate
+  "lenient view" line adds alias folders and `reference/hifi-v2/exteriors/<id>/`.
+- `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
+  The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
+  `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)
+  and note it here, or write the check in Node.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

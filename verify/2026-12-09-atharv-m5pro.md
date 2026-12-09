@@ -1272,15 +1272,76 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 - **Verdict: OPEN, not scored.** 927 detailed-area buildings use a type default, and the spot check agrees on 19 or 23
   of 30, depending on the p90.
 
+### Re-check: V-DONE-008 (random VERIFIED pick while dev is idle; CPU only)
+
+- **Why this check.** At 07:56 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. The last
+  check was an OPEN row (V-MAP-022), so this one is a re-check. V-DONE-008 was the one VERIFIED requirement not yet
+  re-checked today, so there was nothing to draw between. Its acceptance (`docs/final-vision.md:6504`) is one [cpu]
+  line: "`node tools/swarm/vision-lint.mjs docs/final-vision.md --release` exits 0 and reports no open-decision
+  blockquotes." Neither file has changed since the 12-08 re-check (`verify/2026-12-08-atharv-m5pro.md:233-281`):
+  `docs/final-vision.md` last changed in `3c6fa189` and `tools/swarm/vision-lint.mjs` in `60069fc1`.
+- **This machine.** On AC (80 %), High Power. Everything here runs in Node.
+- **Acceptance line: PASS, as on 12-07 and 12-08** (07:57, rc 0): 880 requirements (P0 340, P1 396, P2 144),
+  0 DECISION NEEDED, 0 errors and 4 human-only warnings (V-MAP-019, V-DONE-014, V-DONE-015, V-DONE-017). Below its
+  header line, the output is the 12-08 file line for line.
+- **vitest: 18 of 18 passed** (08:00): `tools/swarm/vision-lint.test.ts` (7) and `tools/vision-check.test.ts` (11). One
+  case in each pins the release error, on `> DECISION NEEDED (Q3): …` (`vision-lint.test.ts:46-51`, which also checks
+  that a draft allows it) and on `> **DECISION NEEDED**: …` (`vision-check.test.ts:164-167`). And
+  `vision-check.test.ts:323-340` lints the real vision with `release: true` and expects no errors and 0 DECISION NEEDED
+  (it ran; nothing was skipped).
+- **Wider net: the same output as on 12-08** (`.agyfleet/verifier-tools/vdone008-scan.mjs`, 07:57, rc 0, with and
+  without `--all` byte for byte the 12-08 files): no blockquote of any kind, 4 benign undecided-marker lines, all 45
+  facts of the 13 §0 decisions stated in requirements, and the same 6 flagged sentences, read on 12-08 (all benign).
+- **Mutation check of the gate (new; `.agyfleet/verifier-tools/vdone008-mutation.mjs`, 07:59, rc 0).** It inserts
+  open-decision text under V-WX-001's Requirement in a temp copy of the vision, then runs the lint with and without
+  `--release` and the scan on the copy. The repo file's hash is the same before and after, and the copies are deleted.
+  The unchanged copy passes all three. Of 18 variants:
+  - **The lint catches 9.** These are the two forms the vision itself once defined, `> DECISION NEEDED (Qn): …` and
+    `> DECISION NEEDED: …` (`60069fc1`, `docs/final-vision.md:97`), and the same keyword with `**` (two ways) or `*`,
+    with no space after `>`, with a 3-space indent, on the second line of a `> [!IMPORTANT]` alert, and inside a code
+    fence. In each, the draft run exits 0 and counts 1, and `--release` exits 1 with an "unresolved" error. The fenced
+    one would fail a release too, although an example there is not an open decision: the decision pass
+    (`vision-lint.mjs:134-137`) does not skip fences.
+  - **It misses 8 open-decision blockquotes:** `> _DECISION NEEDED:_`, `> Decision needed:`,
+    `> **Decision needed (Q9):**`, a nested `> > DECISION NEEDED`, `> **Q9.** DECISION NEEDED` (keyword not first),
+    `> **Open decision:**`, `> Owners to decide:` and `- > DECISION NEEDED` (in a list item). Each passes `--release`
+    with rc 0 and "0 DECISION NEEDED". The ninth miss is a plain `**DECISION NEEDED:**` paragraph, which is not a
+    blockquote.
+  - **The scan catches all 18** (rc 1): by its blockquote count, and by its marker list for the list item and the
+    paragraph.
+  - So the line passes as written, but its gate knows only the `> DECISION NEEDED` form, and since `3c6fa189` the vision
+    no longer says what an open-decision blockquote looks like. Nothing is missed today: the vision has no blockquote at
+    all. Gap item below.
+- **Later decisions.** V-DONE-008 also says: "A later owner decision is made by editing the requirement itself." All
+  five `DECISIONS.md` entries are from 12-07 (Ojas). Three are process rules: no pattern kills, with headless Chrome
+  only via `tools/chrome.mjs`; files the planner must leave alone; and no Blender (also `AGENTS.md:16`). The two
+  room-kit entries (`DECISIONS.md:6-7`) also set the approach, a "floor-plan" or "plan-driven" generator.
+  - On dev, `tools/plans/README.md:3-4` builds each generated interior "from the official Purdue FMS floor plans (owner
+    decision, 7 Dec 2026 …)". Only wall rectangles, doorways, stairs and lifts, exits and one coarse type per room leave
+    the plans (`:21-26`). There are 47 layouts in `packages/saltline/src/campus/roomkit/layouts/` so far.
+  - V-INT-002 (`docs/final-vision.md:2062`) still lays each generated interior out "deterministically from its footprint
+    polygon, floor count, floor-to-floor height, entrance positions and building type, seeded by its OSM id", and says
+    generated interiors "are themed, not faithful: no ordinary building claims to reproduce its real room plan". §4.1
+    (`:2052`) keeps floor plans for the landmarks. V-INT-002 was not edited. Asked in `QUESTIONS.md`.
+  - It is not a V-DONE-008 failure: the acceptance line is the lint. V-INT-002's three [cpu] lines (determinism,
+    reachability and window bays, coverage) test neither the inputs nor faithfulness, so no score depends on it today.
+    The Chrome rule clashes with tools that acceptance lines name and that start Chrome themselves; that is the
+    Chrome-launcher question in the Gaps below.
+- Logs: `.agyfleet/verifier-data/8782b502/vdone008-vision-lint-t41.txt`, `vdone008-vitest-t41.txt`,
+  `vdone008-scan-t41.txt`, `vdone008-scan-all-t41.txt` and `vdone008-mutation-t41.txt`, and the new tool
+  `vdone008-mutation.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-DONE-008 stays VERIFIED.** Its one line passes with the 12-07 numbers, T-0001 is done, and it depends on
+  nothing.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and V-MAP-022 stay OPEN (see
-  above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005 and V-GAME-021
-  stay VERIFIED (re-checks above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
-  V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and
+  V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002,
+  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1288,19 +1349,20 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
 checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-GAME-005 and V-GAME-021
 probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests
-(V-NET-019 also with `net:abuse`'s hello cases and a mutation check), and ran the server, map, terrain, tree, nav, HUD,
-footstep and audio probes and tests, the V-MAP-022 height count and LiDAR spot check, and `net:bench` (CPU only). The
-two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
-V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
-collision bake check, ran `pnpm net:bake` twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and, for
-V-TER-015, the audit over 31 squares with and without the corrections. The missing rescue damage on `/` is not a
-regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG textures,
-`net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the trees without
-a collider, the photos without a pose or the type-default heights: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001,
-V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and V-MAP-022 have never been verified (the 12-01 `docs/hotspot-holes.md`
-predates the new interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed
-"unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check`
-allows it by design (T-0018), and the world id is the Chrome bake's.
+(V-NET-019 also with `net:abuse`'s hello cases and a mutation check) and the V-DONE-008 lint, scan and tests (with a
+mutation check of the release gate), and ran the server, map, terrain, tree, nav, HUD, footstep and audio probes and
+tests, the V-MAP-022 height count and LiDAR spot check, and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were
+probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016
+rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake`
+twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and, for V-TER-015, the audit over 31 squares with and
+without the corrections. The missing rescue damage on `/` is not a regression: that code has not changed since
+V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
+harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose or the
+type-default heights: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013 and
+V-MAP-022 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is
+still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node
+bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is
+the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1536,3 +1598,17 @@ allows it by design (T-0018), and the world id is the Chrome bake's.
   use strict p90 (of returns, as `bldg-lidar.py` takes it, or of 1 m DSM cells, as `heights.py` does) or the repo's tree
   rule (p50 + 1.5 m, houses 4–9.5 m, `docs/alt/world.md:165`)? Until then the verifier reports both p90s and flags tree
   rows.
+- **Owners, V-INT-002 against the 12-07 room-kit decision (asked in `QUESTIONS.md`).** V-INT-002 (line 2062) lays
+  generated interiors out from the footprint, floor count, storey height, entrances and type, "themed, not faithful".
+  The room kit builds them from the FMS floor plans (`tools/plans/README.md:3-4`), as the 12-07 decisions say, and
+  V-DONE-008 says a later decision is made by editing the requirement. Should V-INT-002 say plan-driven layouts (and
+  what an enterable building without an FMS plan gets), or does it stand as written?
+- **Planner, V-DONE-008 (P0, VERIFIED; a test gap, not a defect).**
+  - `vision-lint.mjs --release` flags only blockquote lines that start with `DECISION NEEDED` in capitals, after an
+    optional `*` run (`:135`). In the mutation check above, 8 other open-decision blockquotes pass it with rc 0, among
+    them `> Decision needed:`, `> **Open decision:**`, a nested `> >` and a `- >` list item.
+  - The vision has no blockquote today, and its definition of the form went out in `3c6fa189`. So `--release` could fail
+    on any blockquote in `docs/final-vision.md` (`/^\s*([-*+]\s+)?>/`), or at least on "decision needed" or "open
+    decision" in any case on a blockquote line, with a test per form.
+  - Its decision pass also reads inside code fences (`:134-137`), which matters only if the vision ever quotes an
+    example.

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T08:06:59Z -->
+<!-- updated 2026-12-09T08:30:22Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T03:06:47-05:00
+Updated: 2026-12-09T03:30:21-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -286,6 +286,20 @@ Updated: 2026-12-09T03:06:47-05:00
   - V-MAP-173: the shipped tree is 149 MB (passes), but the default page loads 216 JPEG/PNG files (412 requests;
     prewarm's force-cache fetch asks for most files a second time). `?ktx2=1` still loads 109 JPEGs: 80 manifest
     misses and 29 from loaders that skip `loadTex`. The two weapon GLBs have no meshopt. New `vmap173-assets.mjs`.
+- **12-09 03:30: random VERIFIED re-check, V-GAME-002 stays VERIFIED; three probe bugs fixed** (report section,
+  swarm `357149d3`).
+  - vitest 134 passed, 3 skipped (6 files). `vgame002-probe.mjs all` with the 12-08 seeds is identical to 12-08
+    (`vgame002-diff.py`: 0 of 49 lines differ). Two fresh 10-minute recordings (TDM `0xdecd37cb`; FFA `0x2fd74e68`,
+    with a match end) replay exactly, in-process and in a child process.
+  - Part B over 10 seeds: the server's state after each command is byte-identical at 30, 60 and 144 fps for all of
+    them, and the production `Predictor` on the bake world differs only in the spawn-protection flag.
+  - The probe always exited 0 (now rc 1 on FAIL). It also failed on cross-rate diffs in that flag alone and on seqs
+    acked before a client's first own state (a 160 ms first-frame hitch, statue seed `0x1be9ad5f`); both are now
+    counted apart. No earlier verdict changes: every earlier run printed PASS.
+  - New evidence for the 12-07 wrapper gap: the online client's `surfaceWorld()` prediction is wrong after every
+    command at the Union spawn (error mean 2.2 m, 4–6 snaps a run) and after 69 % of them at Krach, and there it
+    differs by render rate. If the owners count the client paths, V-GAME-002 becomes REGRESSED along with V-GAME-016
+    (report asks).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -316,12 +330,15 @@ Updated: 2026-12-09T03:06:47-05:00
    When T-0027 merges: verify V-NET-014/022/025, then re-run `vnet-server-probe.mjs .devbuild all` (it leaves
    `clampView` alone, so V-NET-051 should still fail; V-NET-050 still lacks per-player limit counters).
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
-   `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
+   `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health), and
+   `VG2_SEED_B=0xffb8aba6` and `VG2_SEED_B=0x9171e9bc` `vgame002-probe.mjs .devbuild partB` (`surface` must then equal
+   `raw`).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass. The network-log scan reads a
    `tools/load/trace.mjs` JSON, so it waits for the owners' Chrome-launcher answer.
 7. If dev is idle, any of the following:
-   - Re-check a random VERIFIED requirement (draw from all 10; 12-09 so far: V-GAME-020, V-GAME-008, V-GAME-007,
-     V-GAME-016).
+   - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09 so
+     far: V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002; left: V-DONE-008, V-GAME-005, V-GAME-021,
+     V-NET-018, V-NET-019).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -423,7 +440,12 @@ Updated: 2026-12-09T03:06:47-05:00
 - `vgame002-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame002-probe.mjs
   .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
   input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).
-  `all` takes about 20 s.
+  `all` takes about 20 s. Since 12-09 03:20 it exits 1 on FAIL (before that always 0, so read the verdict line of
+  older logs). `VG2_SEED_A`, `VG2_MODE_A` (tdm|ffa) and `VG2_SEED_B` pick other seeds (unset = the 12-08 runs);
+  `VG2_TRACE=<n>` prints part B's first n frames and snapshots per rate. Predicted cross-rate diffs in the
+  spawn-protection flag alone, and seqs acked before a predictor's first own state, are counted apart and do not
+  fail. `python3 .agyfleet/verifier-tools/vgame002-diff.py <old> <new>` compares two logs with timings and pids
+  masked.
 - `vdone008-scan.mjs`: `node .agyfleet/verifier-tools/vdone008-scan.mjs .devbuild [--all]` (rc 0 = no blockquote, no
   unexplained undecided marker, every decision fact stated; `--all` prints every matched sentence). Avoid `grep -o`
   with wide `.{0,N}` context on the 6,592-line vision: it hangs.

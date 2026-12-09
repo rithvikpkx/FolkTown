@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T07:05:40Z -->
+<!-- updated 2026-12-09T07:24:54Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T02:05:36-05:00
+Updated: 2026-12-09T02:24:48-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -256,6 +256,15 @@ Updated: 2026-12-09T02:05:36-05:00
     coyote and buffer windows both 7 ticks, no jump crouched under 1.4 m. Vision-movement vitest 21/21.
   - Headless Chrome (`vgame007-browser.mjs`, rAF 60 Hz): `/?core=shared` apex 0.9993 m in three runs. Run 1's air
     time and top speed were a tick off (frame sampling, see Traps); runs 2 and 3 match 12-07.
+- **12-09 02:25: OPEN rows V-GAME-025, V-GAME-014 and V-DONE-004 checked; none scored** (report section, swarm
+  `08eb122e`).
+  - V-GAME-025: friendly fire "off" passes (`room.test.ts:1439` and the hitscan and lagcomp teammate cases, 3/3),
+    but no setting turns it on, so there is no 50 % damage (13 per M4A1 body hit) and no team-kill penalty.
+  - V-GAME-014: there is no reduce-motion option, so line 1 fails. Footsteps pass in the sim for all three gaits
+    (new `vgame014-footsteps.mjs`, rc 0), but `player.test.ts:200` checks walk and sprint only.
+  - V-DONE-004: new `vdone004-devices.mjs` (CDP device emulation through `tools/chrome.mjs`, rc 1). The iPhone and
+    the Android tablet get the title screen over the campus at quality low, `#view` visible, and no message. Shots
+    in `verify/shots/`.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -296,10 +305,10 @@ Updated: 2026-12-09T02:05:36-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142,
-     -165, -168, -176, V-OPS-008, -021, V-GAME-030, -031, -032, -033, -036, V-UI-021, -022, -026, -031, -039. Skip
-     the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
-     answer the Chrome-launcher question.
+     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142, -165,
+     -168, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022, -026, -031, -039,
+     V-DONE-004. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report)
+     until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
@@ -327,6 +336,9 @@ Updated: 2026-12-09T02:05:36-05:00
 15. When T-0051 merges: verify V-UI-033, V-UI-034 and V-UI-045, and run its audit over the `hud.js` title and intro
     strings too (`hud.js:605`, `:607`, `:620`, `:698`). V-UI-045 fails while "Purdue" or "West Lafayette" is there,
     unless the owners exempt the disclaimer (that question covers only the disclaimer string).
+16. If a task lands for V-GAME-025, V-GAME-014 or V-DONE-004, re-run the teammate cases (`npx vitest run -t
+    teammate`), `vgame014-footsteps.mjs` or `vdone004-devices.mjs` along with the task's own test. Each line must
+    then pass as written (12-09 report).
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -356,6 +368,14 @@ Updated: 2026-12-09T02:05:36-05:00
   one frame in 18, and `boot.js:277` caps a long frame's step at 0.05 s, so `airMs` and `maxUpSpeed` can be a tick
   or two off between runs. Judge by `apex`, and repeat a run before reading anything into the others. Each run
   writes `<tag>-samples.json` to `OUT`.
+- `vgame014-footsteps.mjs`: `node --experimental-transform-types --no-warnings
+  .agyfleet/verifier-tools/vgame014-footsteps.mjs .devbuild` (under 1 s; rc 0 = each gait within 1 % of its stride
+  over 60 s, for both `DEFAULT_TUNING` and `createVisionTuning()`).
+- `vdone004-devices.mjs`: `(cd .devbuild && OUT=/tmp/vdone004 tools/hifi/ft-lock.sh node
+  ../.agyfleet/verifier-tools/vdone004-devices.mjs)`; `ONLY=iphone,android-tablet,ipad-pro,desktop` picks devices
+  (about 90 s for all four). It parks the tab on `about:blank`, sets the CDP user agent, viewport and touch points,
+  clears storage and only then opens the game, so `UM()` sees the emulated device. rc 0 only when the iPhone and the
+  Android tablet show the message with no visible `#view` and the desktop control still shows the game.
 - `vgame002-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame002-probe.mjs
   .devbuild [all|smoke|partA|partB]`; `VG2_TICKS` sets the Part A length (18000 = 5 min), and `VG2_OUT` sets where the
   input log and position dumps go (default `os.tmpdir()/vgame002-probe`, about 30 MB; not evidence, do not commit).

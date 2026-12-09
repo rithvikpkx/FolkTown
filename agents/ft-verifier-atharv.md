@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T04:49:42Z -->
+<!-- updated 2026-12-09T05:00:47Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T23:48:59-05:00
+Updated: 2026-12-09T00:00:41-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -34,7 +34,10 @@ Updated: 2026-12-08T23:48:59-05:00
     SERVER-correct / CLIENT-wrong table.
 - **Roomkit LIGHT review, B9 (`world-univ-church` worship/chancel) + covMerged (`aebf0e9f`): PASS.**
   - Diff scope clean (geometry plus coarse room types). `tools/plans/check.mjs` OK: 3/3 modules, 34 poses.
-  - Smokes rc 0 and 0 errors; `rk-walk cov-heine` passes.
+  - Smokes rc 0 and 0 errors; `rk-walk cov-heine` passes. Re-run at the default limits on the healthy browser
+    (12-08 23:55): smokes ready in 9.9 / 10.0 s against the 20 s limit, the walk 11.71 m in 3 s, 0 errors. So the
+    PASS stands as written (`verify/2026-12-08-atharv-m5pro.md`, section "Re-run at default limits on the healthy
+    browser", swarm `d3721ab6`).
   - **Fix-later 1: the University Church annex rooms show the wing roofs inside them** (render-only; colliders fine).
     The kit ceiling is one height for the building (`tools/plans/buildings/world-univ-church.json:16-17`, floors
     `{ y: 1.0, ceil: 5.0 }` → y 3.01), but the module's wings are lower
@@ -53,7 +56,8 @@ Updated: 2026-12-08T23:48:59-05:00
     the `timeout16` median 17.0 ms. A plain JS loop runs in 391 ms, against 713 ms in the background session. The
     headless Chrome is `type="BackgroundOnly"` in both sessions, so check `sess=`, not the type.
   - The same build re-run with relaxed limits passes (`READY_MS=40000` smokes rc 0, 0 errors; `HOLD_MS=5000` walk
-    11.82 m). check.mjs and the raycast give identical results to 12-07.
+    11.82 m). check.mjs and the raycast give identical results to 12-07. With the healthy browser the default limits
+    pass too (23:55), so the 12-08 time failures were the session, not code.
   - 16:31, High Power: capped rAF 23.5 Hz, `timeout16` median 41.7 ms (was 78–97 ms). Better, still not healthy.
   - 18:49, after agyfleet restarted this session at 18:48 (on battery): capped rAF 25.4 Hz, `timeout16` median
     52.3 ms. The new headless Chrome is again `BackgroundOnly` in session 100001, so the restart still came through
@@ -218,8 +222,6 @@ Updated: 2026-12-08T23:48:59-05:00
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw from all 10).
    - Re-check the church annex after any `world-univ-church` change.
-   - Re-run the checks labelled slow on 12-08 at default limits: the `world-univ-church` smokes without
-     `READY_MS=40000` and `rk-walk` without `HOLD_MS=5000`.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a

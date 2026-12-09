@@ -435,6 +435,60 @@ only.
 - **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/`: `vgame005-vitest.txt`,
   `vgame005-probe.txt`, `light/rafprobe-8-1849-batt.txt` and `light/lsappinfo-1849-headless.txt`.
 
+### Fix-later re-check: hawkins grass at the entrance (on battery, functional only)
+
+- **Why this check.** At 19:09 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. Every
+  VERIFIED requirement has now been re-checked once, so I took an open fix-later item instead.
+  - The 12-07 LIGHT review of `2fc31d23` found grass at the hawkins entrance (12-07 report, "Two cosmetic issues (fix
+    later)", item 2).
+  - Ojas's `53324f9b` ("door aprons raise low ground at stoop-less entrances") landed after that review and is in
+    `8782b502`, but nobody had looked at this entrance again.
+  - Item 1, the horticulture door casing, was already confirmed still there at `8782b502` (12-07 report, "Still open
+    from earlier batches").
+- **This machine.** On battery (76 %), High Power. The headless browser is still throttled (13.5–16.8 fps in these
+  shots), so this check is functional only, with no fps numbers.
+- **Room-kit gate** (`tools/plans/check.mjs hawkins,horticulture`): rc 0, "roomkit check OK".
+  - All entrances (3 at hawkins, 2 at horticulture), the flood fill and the hawkins stair core pass.
+  - hawkins has 804 solids (750 at `2fc31d23`) and horticulture 634 (570).
+  - The 12-07 warning "1 solid pair shares a face" is gone for both: 0 pairs now.
+- **Shots** (`tools/alt-world-shots.mjs`, 1440 × 900): the check.mjs `hawkins-out` and `hawkins-door` poses, a low
+  look down at the threshold, and two poses that cast vertical rays. Ready after 23–24 s, no console errors.
+- **Result: the grass is still there,** as on 12-07: a green rectangle between the open door leaves, from the end of
+  the paving to the metal sill. See the [shot](shots/2026-12-08-atharv-8782b502-rk-hawkins-grass-threshold.jpg).
+  - Measured with vertical rays every 0.1 m. Heights are relative to the lobby's room-kit floor (y −4.495 at
+    (206.1, 499.05)):
+    - The hole spans x 205.2–207.0 and z 500.7–502.1. That is the door's width (1.9 m) and 1.5 m out from the
+      vestibule face (z 500.6).
+    - Inside it, the top surface is `campus_ground` (the grass-shaded terrain) at −0.054.
+    - Around it, the module's walk (`hawkins-near`) is at +0.086, so the hole is 14 cm deep.
+    - The room-kit floor starts at z 500.6.
+  - The 12-07 size estimate (about 2 m × 0.5 m) was too small: the hole is 1.9 m × 1.5 m.
+- **Why the aprons did not change it.** `53324f9b` raises the terrain under an apron outside each stoop-less door to
+  7 cm under the floor. It does so only when the ground there is more than 13 cm below that height
+  (`roomkit/index.js:330-334`).
+  - Here the ground is the module's pad (`hawkins.js:58`), 5 cm under the floor (`floors[0].y` = 0.05), so the apron
+    leaves it alone.
+  - Where an apron does fire, it only moves the terrain, which is still drawn as grass.
+- **Where the hole comes from** (a description, not a fix). In auto mode, roomkit cuts each entrance through the
+  module's meshes (`roomkit/index.js:234-255`; `cutApertures`, `roomkit/auto.js:286`).
+  - The cut is a box as wide as the door. It runs from 1.5 m outside the face (`n0: -1.5`) to `cut` inside (4.6 m for
+    this door in `layouts/hawkins.json`), and starts 2 cm above the sill.
+  - The module draws its canopy walk 0.14 m over the terrain (`hawkins.js:183-184`), which is 8.6 cm above the floor
+    here. So the walk falls inside the box and is cut away, and the terrain shows through.
+- **A second artifact from the same cut, inside the vestibule.** The walk's rectangle (`hawkins.js:184`, z 497.2–503)
+  also covers the glass vestibule (x 203.3–208.9, z 497.2–500.6).
+  - At x 204.8 and 207.4 the walk is the top surface at +0.086 all the way to z 499.8, the end of the sweep.
+  - Only the 1.9 m cut strip shows the room-kit floor (0.000).
+  - So the vestibule floor is the outdoor paving with an 8.6 cm deep tiled trench down the middle. See the dark side
+    areas next to the tiled path in the [door shot](shots/2026-12-08-atharv-8782b502-rk-hawkins-vestibule-trench.jpg).
+- **Also visible, not measured:** tufts of grass blades stand on the walk along the façade on both sides of the
+  vestibule (the left and right edges of the threshold shot). The 12-07 shot shows them too.
+- **Verdict: still open.** Cosmetic and render-only; not a regression (as at `2fc31d23`). The check.mjs capsule walk
+  still goes in through this entrance with its feet on the floor.
+- **Evidence on branch `agy/ft-verifier-atharv`,** under `.agyfleet/verifier-data/8782b502/light/`:
+  `check-hawkins-horticulture.txt`, `hawkins-thr.txt` and `hawkins-thr-sweep.txt`. The poses come from
+  `.agyfleet/verifier-tools/hawkins-thr-poses.mjs`.
+
 ### Requirements
 
 - **No score changes.** The 8 VERIFIED requirements stand: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
@@ -443,7 +497,8 @@ only.
 
 ### Regressions
 
-None. dev has not changed, and the CPU checks above match the 12-07 numbers.
+None. dev has not changed, the CPU checks above match the 12-07 numbers, and the hawkins entrance looks as it did at
+`2fc31d23`.
 
 ### Gaps and owner asks (as in the 12-07 report's `8782b502` section, plus vision-text and movement notes)
 
@@ -467,3 +522,6 @@ None. dev has not changed, and the CPU checks above match the 12-07 numbers.
   the V-GAME-005 re-check; asked in `QUESTIONS.md`).
 - **Planner, V-GAME-005 (info):** both acceptance times are met with no margin at 60 Hz, and the `/` mover runs over
   them at some frame rates (see the V-GAME-005 re-check).
+- **Planner, hawkins entrance (cosmetic, fix later):** roomkit's entrance cut removes the module's raised walk for
+  1.5 m outside the main door (grass shows) and down the middle of the vestibule (a tiled trench). See the hawkins
+  re-check.

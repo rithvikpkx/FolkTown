@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T09:14:53Z -->
+<!-- updated 2026-12-09T10:02:26Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T04:14:46-05:00
+Updated: 2026-12-09T05:02:19-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -323,6 +323,28 @@ Updated: 2026-12-09T04:14:46-05:00
     RSS) only through its cross-libm path: 1,724 roof boxes differ by up to 2.27e-13 m and 22,420/22,500 probes are
     exact (max 1.02e-11 m). Chrome 158 reproduces the committed bytes on this Mac and Node does not, so the gap is not
     only Darwin vs glibc libm, as T-0018 and T-0032 assume (report gap item for the planner and T-0032's reviewer).
+- **12-09 05:02: OPEN rows V-AUD-001 and V-MAP-029 checked while dev is idle, not scored** (report section, swarm
+  `9d77df08`; no task names either).
+  - V-AUD-001 fails both halves (`vaud001-scan.py`, rc 1): 0 audio files tracked or shipped, no manifest, no test; every
+    sound is a `gen:` synth from `fx.js`. The harbour set still plays on campus: `foghorn`, `gull_cry`, `halyard`,
+    `container_bang` and `sea` (`audio.js:92-95`, `:104`), the sea loop (`:1142`) and `$t` (`:1147-1188`, every frame in
+    play at `:1644`), while only the harbour level, backdrop and ground are gated on `?level=harbour`
+    (`boot.js:158-162`). In `dist`: `sea` 41, `foghorn` 4, `gull` 82, `halyard` 3, `container` 32. A literal whole-build
+    scan can never pass (`container`, `seaY`), so the planner item asks for a scoped test.
+  - V-MAP-029 line 1: the bake check passes (turn 30) but compares only the bake with the colliders. The whole-map audit
+    (`tools/hifi/ft-lock.sh node tools/collision-audit/audit.mjs --out /tmp/ftv-audit-t34`, 04:28–04:56, 1,710 s, rc 0
+    whatever it finds; corrections on, interiors built, 104,736 colliders, 395 give way, 5,820 runs) finds 21,992
+    standing places inside drawn solid (12-04: 32,392, before the audit built interiors; plants 5,328 of them), 9,215
+    invisible places with the edge aside (12-04: 4,891; mackey 2,712 as on 12-03; collision-fixes boxes 4,783:
+    cov-far-sw 2,153, hicks 660, ross-ade 578) and 15,680 give-way cells (aquatic s17–s19: 15,338). The five (inside own
+    solid / invisible at own colliders / `fixes.mjs` shapes): krach 86 / 12 at s41 / 4; windsor 120 / 0 / 4; tss 134 / 0
+    / 0; cordova 189 / 0 / 12, plus 232,291 low places (gap 114 slabs); aquatic 10 / 311 at s17–s19 / raise all three to
+    5.41 m. `fixes.mjs --list` without `--out` (writes nothing): drop `m:hicks:b14` and `m:ross-ade:s825`, raise 3, 73
+    wall shapes for 776 cells, 21,353 post cells left open (gap 113).
+  - V-MAP-029 line 2: `hotspot-holes.mjs` (12 s, rc 1) finds union A 866/227,000, B 310, C 6 and elliott A 7,780/297,600
+    (fly tower 5,902), B 318, C 0, where the 12-01 `docs/hotspot-holes.md` says 0/0/0. The probe volumes predate the
+    walk-in interiors, the ray test skips instanced meshes, and the tool covers 2 of 159 heroes with no hole size
+    (planner item).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -367,11 +389,13 @@ Updated: 2026-12-09T04:14:46-05:00
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
-     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142, -165,
-     -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022, -026,
-     -031, -039, V-DONE-004, V-TER-001. open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep
-     `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the
-     12-09 report) until the owners answer the Chrome-launcher question.
+     -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -029, -030, -142,
+     -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022,
+     -026, -031, -039, V-DONE-004, V-TER-001, V-AUD-001. P0 rows with no task and no write-up yet: V-MAP-013, -022,
+     -159, V-TER-015, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042,
+     -044. open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id.
+     Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the
+     owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -513,5 +537,14 @@ Updated: 2026-12-09T04:14:46-05:00
   content). `node .agyfleet/verifier-tools/vter001-smooth.mjs x,z ...` rebuilds the bake's σ 1 m chain from 3DEP at the
   given points. Python's `urllib` fails SSL verification against the USGS host here: use node fetch, and never turn
   verification off.
+- `python3 .agyfleet/verifier-tools/vaud001-scan.py .devbuild` (under 1 s, rc 1 on FAIL) reads the tracked files,
+  `audio.js` and the last `dist`. `(cd .devbuild && tools/hifi/ft-lock.sh node tools/hotspot-holes.mjs)` takes 12 s
+  (vite plus Chrome; rc 1 = holes; never pass `--write` as a verifier).
+  `tools/hifi/ft-lock.sh node tools/collision-audit/audit.mjs --out /tmp/<dir>` takes about 29 min for the whole map
+  (5,610 squares plus re-runs near colliders that give way), restarts Chrome every 600 squares, prints totals only and
+  exits 0 whatever it finds. `python3 .agyfleet/verifier-tools/vmap029-audit-attrib.py /tmp/<dir> [modules]` splits them
+  by module and collider kind and `vmap029-audit-classes.py /tmp/<dir>` by drawn mesh (about 1 s each);
+  `node tools/collision-audit/fixes.mjs /tmp/<dir> --list` without `--out` is a dry run that writes nothing (never pass
+  `--out` as a verifier).
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

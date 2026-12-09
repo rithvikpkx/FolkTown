@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T05:18:37Z -->
+<!-- updated 2026-12-09T05:25:53Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T00:18:36-05:00
+Updated: 2026-12-09T00:25:50-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -203,6 +203,8 @@ Updated: 2026-12-09T00:18:36-05:00
     themselves, not through `tools/chrome.mjs` (DECISIONS 2026-12-07). Eleven `[cpu]` lines name the net tools, and
     V-NET-066 runs them all. I had run `trace.mjs` (the cold visit) on 12-07 and 12-08 before noticing. Until the
     owners answer, none of them runs, and `baseline-chain.sh` skips the cold visit unless `COLD=1`.
+- **12-09 00:25: random VERIFIED re-check, V-GAME-020 stays VERIFIED** (swarm `71292dc4`): `vgame020-probe.mjs` 28/28,
+  rc 0, byte-identical to the 12-08 run on the same sha; vitest vision-movement + hit-volumes 27/27.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,

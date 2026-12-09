@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T06:10:38Z -->
+<!-- updated 2026-12-09T06:31:11Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T01:10:32-05:00
+Updated: 2026-12-09T01:31:03-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -227,6 +227,17 @@ Updated: 2026-12-09T01:10:32-05:00
   - V-MAP-176 fails: 826 nav components after bridging; the main one is 99.234% of walkable area. The walled fields
     (Ross Alexander, Folk Field, Bittinger, pitches) and a 4.28 ha patch at (710, 2338) are islands.
   - V-NET-062 fails: no retention job; the only persisted file is the drain state file.
+- **12-09 01:40: random VERIFIED re-check, V-GAME-008 stays VERIFIED; T-0029's HUD rows checked, none scored**
+  (report sections, swarm `cee2cce6`).
+  - V-GAME-008: `vgame008-probe.mjs --campus 40000` rc 0, the same as on 12-08 apart from the time (16.2 s here,
+    45.5 s in the background session); vision-movement vitest 21/21; T-0004 is done, V-GAME-004 is not REGRESSED.
+  - New `hud-t0029-probe.mjs` (with `fake-dom.mjs` and `vite-hooks.mjs`) builds the real HUD in Node on a fake DOM.
+    Today's HUD passes the `[cpu]` lines of V-GAME-032 (6 lines in 2 s leave the 4 newest; each goes 4.2 s after it
+    appeared, within a frame at 30/60/144 Hz) and V-GAME-031 (a hit from behind points to the bottom at 6 yaws).
+    T-0029 is open, so both stay OPEN.
+  - V-GAME-036 fails: `Math.ceil(magSize * 0.27)` at `hud.js:412` flags 9 of 30 rounds; the cues read "Low ammo"
+    and "Empty — Q swaps". V-GAME-033 fails: the gap is about 4 px too wide (`+ 4` at `hud.js:383`) and sprinting
+    widens it instead of hiding it. V-GAME-030 is not built (markers are hit, weak and kill only).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -268,8 +279,8 @@ Updated: 2026-12-09T01:10:32-05:00
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -030, -142,
-     -165, -168, -176, V-OPS-008. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in
-     the 12-09 report) until the owners answer the Chrome-launcher question.
+     -165, -168, -176, V-OPS-008, V-GAME-030, -031, -032, -033, -036. Skip the twelve rows that need `net:checks`,
+     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did). Re-run
    `vgame002-probe.mjs` whenever dev moves and touches `packages/sim`, `packages/server` or `packages/netcode`.
@@ -286,6 +297,11 @@ Updated: 2026-12-09T01:10:32-05:00
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
+14. When T-0029 merges: re-run `hud-t0029-probe.mjs` (command under Traps) and its
+    `packages/saltline/src/game/hud-feedback.test.ts`. V-GAME-032 and V-GAME-031 must keep passing; V-GAME-036 needs
+    the flag at 8 of 30 rounds and not at 9; V-GAME-033 needs the gap within 1 px of the spread projected at 10 m.
+    V-GAME-030 needs body, head, armour and kill markers from a sim test. V-GAME-030 and V-GAME-031 also have `[gpu]`
+    lines for shots on this Mac: the gold marker 50 ms after a headshot, and the vignette at 20 health but not at 100.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -319,7 +335,12 @@ Updated: 2026-12-09T01:10:32-05:00
   unexplained undecided marker, every decision fact stated; `--all` prints every matched sentence). Avoid `grep -o`
   with wide `.{0,N}` context on the 6,592-line vision: it hangs.
 - `vgame008-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame008-probe.mjs
-  .devbuild [--campus N]` (rc 0 = all pass; `--campus 40000` takes about 46 s).
+  .devbuild [--campus N]` (rc 0 = all pass; `--campus 40000` takes about 16 s, 46 s in the background session).
+- `hud-t0029-probe.mjs`: `node --no-warnings --import ./.agyfleet/verifier-tools/vite-hooks-register.mjs
+  .agyfleet/verifier-tools/hud-t0029-probe.mjs .devbuild` (about 0.2 s; always exits 0, every check ends PASS or
+  FAIL). It builds the real HUD (`sT` in `game/hud.js`) on the fake DOM in `fake-dom.mjs`, with `?minimap=2d`
+  because the 3D minimap needs WebGL. `vite-hooks.mjs` handles JSON imports, `?raw`, `?url`, assets, CSS and
+  `import.meta.env`, so other saltline browser modules can be driven the same way.
 - `vgame005-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame005-probe.mjs
   .devbuild` (rc 0 = all pass; under 1 s with the campus bake). Runs with wall contact or rescues are listed, not
   gated.

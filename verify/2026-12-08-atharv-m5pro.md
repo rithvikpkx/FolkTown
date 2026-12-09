@@ -575,10 +575,65 @@ only.
   - `vnet018-protocol-vitest.txt` and `vnet018-protocol-vitest-verbose.txt`;
   - `vnet017-golden-check.txt`.
 
+### Scored while dev is idle: V-NET-019, protocol versioning (CPU only): VERIFIED; three more OPEN rows checked
+
+- **Why this check.** At 21:49 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. A
+  re-check at the same sha adds little, so I looked for OPEN rows that the existing netcode may already satisfy. 344
+  OPEN rows have only `[cpu]` lines and no task. I took four P0 V-NET rows whose lines the server's tests and
+  `pnpm net:abuse` seemed to cover. The planner's last handoff lists V-NET-019 for a new task.
+- **This machine.** On battery (71 %), High Power. Everything here runs in Node.
+- **V-NET-019 acceptance:** "[cpu] A handshake test with `PROTOCOL_VERSION + 1` is refused with the version close
+  reason, and the client maps it to the reload card."
+- **vitest: 105 of 105 passed** in `packages/server/test/connection.test.ts`,
+  `packages/shared/test/net/protocol.test.ts` and `packages/saltline/test/net/{socket,status-ui}.test.ts`. The tests
+  for this line:
+  - "hello > closes with 4002 for another protocol version" (`connection.test.ts:291`): a hello with
+    `protocol: PROTOCOL_VERSION + 1` is closed with 4002 (`VERSION_MISMATCH`) and counted under `rejected.protocol`.
+  - "close codes > map every code to a name, a message and the next step" (`protocol.test.ts:143`): 4002 maps to "A
+    new version is available", with the action `reload`.
+  - "client messages" and "server messages > check the protocol version before anything else": the codec refuses a
+    hello, and also a welcome, from another version.
+  - On the client, "follows the close-code table" (`socket.test.ts:162`) maps 4002 to `reload`, and "reloads on a
+    version or world mismatch, once per guard window" checks what follows. The page reloads itself once. If the
+    reloaded page gets 4002 again, it doesn't reload or reconnect: it calls `showReloadNeeded(4002)` with "A new
+    version is available" and stops the link, so it joins nothing.
+  - "offerReload > shows the Reload card for a version or world mismatch" (`status-ui.test.ts:132`): the card's title
+    is that message, and its buttons are Reload (primary, focused) and Back to title.
+- **On a real socket,** `node tools/net/abuse.mjs --only hello-shape,hello-world` passed 2 of 2. Hellos with protocol
+  999 and 0 got 4002 'protocol mismatch'. The client sends `protocol: PROTOCOL_VERSION` in its hello
+  (`packages/netcode/src/client.ts:723`), and the server's welcome carries its own.
+- **Notes.** The vision's card says "A new version of FolkTown is available"; the client's says "A new version is
+  available". As with V-NET-018, the page reloads itself once before the card shows. Draining rooms before a deploy is
+  V-NET-039 (IN_PROGRESS, T-0011), which this line doesn't cover.
+- **Verdict: VERIFIED.** The one line passes, the row has no task, and V-NET-018, which it depends on, is VERIFIED.
+- **`pnpm net:abuse` (`node tools/net/abuse.mjs`, two in-process servers): 30 of 30 cases passed** in 44.6 s (rc 0),
+  for the three rows below. Among them: `rates` got 4007 'rate limit' after 4.2–4.8 s for command, frame, ping and
+  back floods; `joins` got 429 for the 11th upgrade from one address; `sockets` got 429 for the 33rd socket; `frames`
+  closed 18 bad frames with 14×1002, 1×1007 and 3×1009; `http` got /healthz 200 and /metrics 404 without the token.
+- **V-NET-052 (rate limits): not scored, one gap.** The line wants `pnpm net:abuse` to flood "at 10× the frame
+  limit". Its frame flood sends 4 frames every 10 ms (`abuse.mjs:1393-1404`): about 400 a second, which is 3.3×
+  `FRAMES_PER_SECOND` (120, `packages/server/src/connection.ts:57`). The 33rd socket and the 11th join are refused as
+  the line says, under the defaults of 32 and 10 (`config.ts:223-224`). Outside the line: frames, commands, pings and
+  control messages each have a token bucket, but bytes have none, and chat and reports don't exist yet.
+- **V-NET-054 (malformed input): not scored, one gap.** The 30 cases meet "all ≥ 30 cases". But nothing fuzzes a
+  running server. `packages/shared/test/net/fuzz.test.ts` sends its 100,000 seeded frames through the codec only, so no
+  check sees the server stay up under them or measures its tick p99 (≤ 4 ms). It also depends on V-NET-052. Outside
+  the line: invalid UTF-8 text is closed with 1007 (by `ws`), a code the requirement's "1002 or 1009" doesn't list.
+- **V-NET-065 (health and metrics): not scored, two gaps.** `/healthz` answers 200 without a token. But:
+  - `/metrics` without a token answers 404, not 401: "hides /metrics without the right token" (`http.test.ts:224`)
+    and the abuse `http` case both expect 404.
+  - The snapshot has no NPC count and no anomaly flags: neither word appears in `packages/server/src/`. Anomaly flags
+    are V-NET-053, which is OPEN.
+- **Evidence** is on branch `agy/ft-verifier-atharv`, under `.agyfleet/verifier-data/8782b502/`:
+  `vnet019-vitest-verbose.txt`, `vnet019-abuse-hello.txt` and `vnet052-054-abuse-all.txt`.
+
 ### Requirements
 
-- **V-NET-018 → VERIFIED** (see above). That makes 9 VERIFIED requirements: V-DONE-008, V-GAME-002, V-GAME-005,
-  V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021 and V-NET-018.
+- **V-NET-018 → VERIFIED** and **V-NET-019 (OPEN) → VERIFIED** (see above). That makes 10 VERIFIED requirements:
+  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
+  V-NET-019.
+- **Checked, not scored (OPEN):** V-NET-052, V-NET-054 and V-NET-065. Each has a gap in its line (see the V-NET-019
+  section).
 - **V-NET-017 stays MERGED.** I re-scored it MERGED with a note: the Node half passes, but nothing runs the traces in
   a headless browser build.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
@@ -617,3 +672,12 @@ committed world id, and the hawkins entrance looks as it did at `2fc31d23`.
   can't pass. The three traces also cover movement only. See the V-NET-017 section.
 - **Planner, V-NET-018 (info):** the bake has no destructible-piece ids yet. The V-DES tasks should add them, which
   will change the world id. See the V-NET-018 section.
+- **Planner, V-NET-019:** VERIFIED from the existing tests, so it needs no task. V-NET-021 and V-NET-023, which your
+  handoff lists with it, are not checked yet.
+- **Planner, V-NET-052 (P0, small):** make `net:abuse`'s frame flood at least 10× `FRAMES_PER_SECOND` (12 or more
+  frames per 10 ms), and keep the 4007 check. Optional: a byte bucket per socket, as the requirement says.
+- **Planner, V-NET-054 (P0):** add a server fuzz run, in `abuse.mjs` or a server test: 100,000 random frames
+  against a running server, then `/healthz` 200 and `ticks.p99Ms` ≤ 4 ms from `/metrics`.
+- **Planner, V-NET-065 (P0):** `/metrics` without a token must answer 401, not 404 (`server.ts`; `http.test.ts:224`
+  and the abuse `http` case expect 404). The snapshot needs an NPC count (0 until NPCs exist) and anomaly flags
+  (V-NET-053), and the test must check every listed metric.

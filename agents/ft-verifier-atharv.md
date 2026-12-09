@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T00:21:01Z -->
+<!-- updated 2026-12-09T02:42:27Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-08T19:20:56-05:00
+Updated: 2026-12-08T21:47:00-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -12,7 +12,7 @@ Updated: 2026-12-08T19:20:56-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **Power source: battery since about 18:06 on 12-08** (76 % at 19:14). No fps runs until 'AC Power' is back.
+  - **Power source: battery since about 18:06 on 12-08** (74 % at 21:40). No fps runs until 'AC Power' is back.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -138,9 +138,24 @@ Updated: 2026-12-08T19:20:56-05:00
     over the terrain). The apron does not fire here (ground 5 cm under the floor) and only moves terrain anyway.
   - The same cut leaves an 8.6 cm deep tiled trench down the middle of the vestibule, whose floor is otherwise the
     outdoor walk. Grass tufts also stand on the walk along the façade. All cosmetic, as at `2fc31d23`.
+- **12-08, MERGED requirements scored while dev is idle (CPU only; same report, swarm `33d90a6c`):**
+  - **V-NET-018 → VERIFIED** (swarm `3d7d5af3`). `pnpm net:bake` twice in `.devbuild` (19:32 and 21:00, about 90 s
+    each): in each run both headless Chrome sessions export identical bytes, 22,500/22,500 probes are exact, and the
+    run ends "unchanged" at sha256 `c1ea2c88…9769a`, the committed world id. Nothing was written. vitest 98/98 in
+    server `http`/`connection` and shared `protocol`: a wrong-world hello is closed with 4003 on a real socket and
+    at the connection level.
+    - Notes, not blocking: the bake has no destructible-piece ids yet (destruction is not built; T-0060 is open).
+      The card says "The map has been updated", where the vision says "Game updated — Reload".
+  - **V-NET-017 stays MERGED** (re-scored with a note, swarm `8daca5a1`).
+    - The Node half passes: `golden-traces.mjs --check` reports course, harbour and campus current, and
+      `determinism.test.ts` passes 15/15 with none skipped.
+    - No tool replays the traces in a headless browser build, and no task covers that.
+    - The traces are movement only: no firing, lag compensation, bots, vehicles, destruction or match flow.
+    - Planner line in the report.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
-- **VERIFIED (8):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021.
+- **VERIFIED (9):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
+  V-NET-018.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
 - **Owner asks (Atharv):**
   1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
@@ -168,7 +183,7 @@ Updated: 2026-12-08T19:20:56-05:00
 5. When a fix for the client-wrapper gap merges: `vgame016-campus.mjs` (CLIENT must match SERVER at all 10 points) and
    `vgame016-browser-at.mjs` with `XZ=-575,615 DEPTH=0` (0 drops) and `XZ=-3015,-865 DEPTH=5` (88 health).
 6. Score V-EXP-016 once T-0022 is done and the compliance-scan and network-log scan pass.
-7. If dev is idle: re-check a random VERIFIED requirement (all 8 have now been re-checked once; draw from all 8),
+7. If dev is idle: re-check a random VERIFIED requirement (draw from all 9),
    the church annex after any `world-univ-church` change, or the hawkins entrance after a change to `hawkins.js` or
    roomkit's entrance cut (`hawkins-thr-poses.mjs`, then `alt-world-shots.mjs`).
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021 and V-GAME-005 in single-player
@@ -182,6 +197,9 @@ Updated: 2026-12-08T19:20:56-05:00
     `TICK_RATE` or the input path changes (rc 0: exactly 12 and 15 ticks, 40 m/s cap). If the owners choose an
     exponential air drag, check section C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043 and air-drag questions.
+13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
+    "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
+    lands, score V-NET-017: it needs Node and browser to pass for every trace.
 
 ## Traps
 - **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled
@@ -214,5 +232,8 @@ Updated: 2026-12-08T19:20:56-05:00
 - `vgame005-probe.mjs`: `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vgame005-probe.mjs
   .devbuild` (rc 0 = all pass; under 1 s with the campus bake). Runs with wall contact or rescues are listed, not
   gated.
+- `pnpm net:bake` (in `.devbuild`) takes its own ft-lock slot and about 90 s (a 2 s build plus two Chrome sessions of
+  about 30 s). It writes `collision.bin.gz` and `collision.json` only when the SHA-256 differs from the committed one;
+  if it ever does, keep the log and restore with `git -C .devbuild checkout -- packages/saltline/public/campus/hifi`.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

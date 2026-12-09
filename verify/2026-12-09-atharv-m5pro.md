@@ -149,17 +149,89 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   `packages/server/test/`: 182/182 pass (`server-vitest.txt`, same folder). None tests a burst after a gap, the
   discard of a stale command, or a client that sends commands with no input.
 
+### OPEN rows checked while dev is idle: V-MAP-011, -021, -030, -142, -168, -176, V-NET-062 and V-OPS-008: not scored
+
+- **Why these.** At 01:02 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. These are
+  P0/P1 rows with only `[cpu]` lines, and no task names any of them (grep of `tasks/`).
+- **Tools** (branch `agy/ft-verifier-atharv`; output in `.agyfleet/verifier-data/8782b502/`):
+  - `vmap-registry-probe.mjs <checkout>` reads the zone, `docs/alt/coverage.md`, `data/names.json`, the vision
+    and the hotspot folder (`vmap-registry-probe.txt`).
+  - `vmap176-nav-islands.mjs <checkout>` labels the campus nav grid as the server's bots do, before and after
+    bridging, and lists the islands (`vmap176-nav-islands.txt`; 3 s, `node --experimental-transform-types`).
+- **V-MAP-011, the 1–5 fidelity rubric** (P0). The line: "`docs/alt/coverage.md` (or its successor) lists every
+  building id with a numeric score from 1 to 5 and the date and pose used; a node check parses it and fails on
+  missing or out-of-range entries." **Fails (not built).** `coverage.md` is the 4 Dec list of the 273 buildings
+  still drawn as generic OSM massing (name, OSM tag, centre, footprint, collider id), plus a table of house counts
+  for 56 streets. No column holds a score, a date or a pose, the zone has 5412 buildings, and no check parses it.
+- **V-MAP-021, three building tiers** (P0). The line: "A node check confirms each building in the zone has one tier
+  tag and every hero named in this section exists as a hotspot module." **Fails (no check).**
+  - Each of the 5412 zone colliders has exactly one `tier`: 4012 `low` and 1400 `medium`, set by place in the bake
+    (`tier_of`, `packages/map-tools/src/alt-bake-zone.py:136`). None is `hero`: the Bell Tower, WALC, Hovde,
+    University Hall, Armstrong, Elliott, Mackey and Stewart footprints are all `medium`.
+  - The module half would pass today. The Requirement texts of §3.4–§3.12 name 159 hotspot ids in backticks, and
+    all 159 have a module in `packages/saltline/src/campus/hotspots/` (`hifi/hotspots.js` imports every file).
+- **V-MAP-142, landmark registry** (P0). The line wants every hotspot id of §3.4–§3.12 in the registry, each
+  approach point on nav and each display name in `data/names.json`. **Fails (not built).**
+  - The zone's `landmarks` block has 3 entries (`bellTower`, `fountain`, `walc`) with `x`, `z` and sometimes an OSM
+    `id`: 1 of the 159 ids, and no display names, callout codes or approach points. No check exists.
+  - The minimap keeps its own id-to-label table (`SHORT`, `packages/saltline/src/game/minimap.js:20-27`) with the
+    real codes `PMU`, `WALC` and `STEW`, where `data/names.json` has `FMU`, `WLC` and `STC`.
+- **V-MAP-176, one connected nav mesh** (P0). The line: "A nav check reports exactly one island covering at least
+  99% of walkable area, and a path exists from the PMU spawn to every landmark approach point." **Fails.**
+  - No such check exists. The nearest is the campus test in `packages/server/test/bots.test.ts` (it passes). It
+    logs the components and asserts that Bittinger Stadium's walled field stays apart.
+  - The bake's nav grid is 2075 × 2675 cells of 2 m. After the server's bridging it has 826 components: the main
+    one covers 99.234% of the walkable area (99.114% before bridging) and 825 islands hold the other 12.18 ha.
+    698 of the islands are under 10 cells.
+  - Islands over 0.3 ha, by centroid in world metres: 4.28 ha south of campus (710, 2338); 1.16 ha by Bowen
+    Laboratory (−345, 1911); the fields of Ross Alexander Field (−2299, −1163), Folk Field (−2086, −1174), the
+    pitch between them (−2183, −1174) and Bittinger Stadium (−2207, −983); 0.36 ha at (−1060, −429); a pitch at
+    (−924, −129); 0.30 ha enclosed by Meredith Hall (−783, 108).
+  - The path half can't run, because there are no approach points (V-MAP-142). I found no PMU spawn: the level
+    has one spawn point, (8, 0) beside the Bell Tower, and it is in the main component.
+  - The grid is one layer of blocked cells, so stands, skywalks and bridge decks above other walkable ground
+    can't be separate nav surfaces.
+- **V-MAP-168, per-building budgets** (P0). The line: "A node check measures every hotspot module's near and far
+  triangle counts, draw counts, texture sizes and asset bytes and fails on any breach." **Fails (not built).**
+  `tools/pose-budget.mjs` measures whole-scene totals at 12 poses, and `tools/hifi/interior-budget.mjs` measures
+  interiors only (in headless Chrome). Nothing measures one module's exterior near and far cost or its asset
+  bytes. A far LOD is optional per module (`hifi/hotspots.js:59-72`).
+- **V-MAP-030, buildings sit on the ground** (P0). The line: "A node check samples each building footprint
+  perimeter every 2 m against the baked terrain and reports gaps over 5 cm; the report is empty." **Fails (not
+  built):** no tool does this.
+  - The terrain bake flattens each zone footprint's pad to its perimeter median and blends it over 4 m
+    (`packages/map-tools/src/alt-bake-terrain.py`, header), and every zone collider has `baseY` 0.
+  - The hotspot modules place their own geometry, so the check has to cover them as well as the zone massing.
+- **V-NET-062, privacy without accounts** (P1). The line: "A data audit of the server's persisted files and log
+  schema finds no field outside the listed set, and finds a retention job that deletes entries older than 30
+  days." **Fails: there is no retention job.**
+  - The server persists only the drain state file (`statefile.ts`). The next start takes it and deletes it after
+    the restore, and refuses it when it is older than 120 s.
+  - Its seats hold `slot`, `token` (the resume token), `name`, `team`, `eliminations` and `timesEliminated`
+    (`contracts.ts:242-256`).
+  - Logs go to stdout and stderr (`log.ts:14-16`), so the host decides how long they are kept. Nothing stores
+    reports, bans, device tokens or avatars yet.
+- **V-OPS-008, versioned builds** (P1). The line: "the build embeds the tag and commit, and a test confirms the F3
+  overlay, footer and `/healthz` show the same id." **Fails (not built).**
+  - Server: `packages/server/build.mjs:17-26,62,74` embeds `FT_VERSION`, or else `git rev-parse --short HEAD`
+    (plus `-dirty`): the commit without the tag. `/healthz` shows it as `version` (`server.ts:338`).
+  - Client: `VITE_BUILD_ID` (`online.js:91`) is used only in `hello`, and nothing sets it, so every build says
+    `dev`. The F3 overlay (`net/netdebug.js`) shows no build id, and I found no title-screen footer with one.
+  - No test compares them. The repo has one tag, `v1.0.0`, on `main`.
+
 ### Requirements
 
-- No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051 and V-MAP-165
-  stay OPEN (see above), and V-GAME-020 stays VERIFIED (re-check above). Still 10 VERIFIED: V-DONE-008,
+- No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
+  V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176 and V-OPS-008 stay OPEN (see above),
+  and V-GAME-020 stays VERIFIED (re-check above). Still 10 VERIFIED: V-DONE-008,
   V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
 
 None. dev has not changed since the 12-08 report, whose High Power baseline and default-limit re-run hold. Today's
-checks read code, re-ran the V-GAME-020 probe and tests, and ran the server probe and tests (CPU only).
+checks read code, re-ran the V-GAME-020 probe and tests, and ran the server, map and nav probes and tests (CPU
+only).
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -194,3 +266,24 @@ checks read code, re-ran the V-GAME-020 probe and tests, and ran the server prob
 - **Planner, V-MAP-165 (P0, no task).** One named list of at least 20 poses with the views the requirement names,
   for example `pose-budget.mjs`'s 12 plus the district 400 m poses. Add a check of each against the play bounds:
   zone bounds plus the north lobes (`packages/saltline/src/campus/hifi/index.js:140`).
+- **Planner, V-MAP-011 (P0, no task).** A scored fidelity list: every zone building id with a 1–5 score (half
+  points allowed), the date and the pose, and a node check that fails on a missing or out-of-range entry.
+  `coverage.md` could take the columns, but today it lists only the 273 buildings still drawn as massing.
+- **Planner, V-MAP-021 (P0, no task).** A node check of the zone tiers and of the §3.4–§3.12 modules (the module
+  half passes today, 159/159). The zone has no `hero` tier: the bake has to tag the buildings that have a hotspot
+  module `hero`, or the check has to map them.
+- **Planner, V-MAP-142 (P0, no task).** The full registry in the zone's `landmarks` block: each §3.4–§3.12 hotspot
+  id with its `data/names.json` folk name and callout code, a position and an approach point. Add a node check
+  that each approach point is in the main nav component (as `vmap176-nav-islands.mjs` labels it). The minimap
+  labels then come from the registry, not from `SHORT`.
+- **Planner, V-MAP-176 (P0, no task; after V-MAP-142).** A nav check that counts the islands and the walkable area
+  and finds a path from a PMU spawn to every approach point. The walled fields above (Ross Alexander, Folk Field,
+  Bittinger and the pitches) need openings such as gates, or must stop counting as walkable ground. The 4.28 ha
+  and 1.16 ha islands in the south need a look.
+- **Planner, V-MAP-168 and V-MAP-030 (P0, no task).** A per-module budget check of near and far triangles, draws,
+  texture sizes and asset bytes (in Node, or headless like `interior-budget.mjs`). And a ground-gap check that
+  samples footprint perimeters every 2 m against `terrain-rg16`, for the zone massing and the hotspot modules.
+- **Planner, V-NET-062 and V-OPS-008 (P1, no task).** For V-NET-062, a retention job for anything kept over 30 days
+  and a test that audits the fields. For V-OPS-008, one build id (tag plus commit) set in both builds
+  (`FT_VERSION` and `VITE_BUILD_ID`), shown in the F3 overlay and a title-screen footer, and a test that compares
+  them with `/healthz`.

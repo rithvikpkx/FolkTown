@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T10:21:52Z -->
+<!-- updated 2026-12-09T10:57:41Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T05:21:45-05:00
+Updated: 2026-12-09T05:57:32-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -355,6 +355,22 @@ Updated: 2026-12-09T05:21:45-05:00
     lobby's `status.offerReload(code)` (`lobby.js:688`) fails nothing, as no test imports `lobby.js` (gap item for the
     planner). Correction to the 12-08 section: the guard test covers a 4002 after a welcome; a stale client refused at
     its hello gets the card from the lobby (`failed()` then `offerReload`).
+- **12-09 05:57: OPEN row V-TER-015 (solid trees) checked while dev is idle, not scored; owner ask** (report section,
+  swarm `729009e0`; ask `6de65c83`; no task names the row).
+  - New `vter015-trees.mjs` (under 1 s, rc 1) loads the bake as the server does (`c1ea2c885429`, 104,728 boxes and
+    prisms), all 65,515 veg.bin records and the 5,488 zone props, and replays `loadContextTrees` without the hotspot
+    covers and the module plazas, so its 58,207 candidates are a superset of the drawn trees. 34,363 trees over 10 cm
+    have no collider at 1.0 m: 26,876 beyond the bake's physics bounds, 6,641 behind the `playerOnly` lobe walls, 732
+    zone props under hotspot covers (not drawn) and 114 play-area candidates. The other 23,245 play-area candidates over
+    10 cm have one (23,240 a `collision-fixes.json` trunk box).
+  - Are the 114 drawn? The collision audit over 31 squares that hold 33 of them, as shipped and with `--raw`
+    (05:42–05:47, rc 0), read by the new `vter015-audit-check.py`: without the corrections all 153 judged boxed veg.bin
+    trees show drawn trunks the flood walks into (0.103–1.188 m), while the 33 misses and the 62 covered zone props
+    there show nothing drawn in either run. The other 81 were not audited (turn 34's whole-map run had `fixes.mjs`
+    adding one tree trunk).
+  - Asked the owners which trees the line counts: the drawn trees inside the physics bounds, every drawn tree a bullet
+    can reach (behind the lobe walls too), or every tree, as written. The foliage half has no acceptance line, and
+    `docs/alt/context.md:58-61` is out of date (it says the extra trees have no collision).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -401,11 +417,11 @@ Updated: 2026-12-09T05:21:45-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -021, -029, -030, -142,
      -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036, V-UI-021, -022,
-     -026, -031, -039, V-DONE-004, V-TER-001, V-AUD-001. P0 rows with no task and no write-up yet: V-MAP-013, -022,
-     -159, V-TER-015, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042,
-     -044. open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id.
-     Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the
-     owners answer the Chrome-launcher question.
+     -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001. P0 rows with no task and no write-up yet: V-MAP-013,
+     -022, -159, V-INT-002, -009, -023, V-DONE-009, -010, V-EXP-004, -015, V-NPC-026, -075, V-OPS-016, V-UI-042, -044.
+     open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip
+     the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners
+     answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -419,12 +435,13 @@ Updated: 2026-12-09T05:21:45-05:00
     exponential air drag, check section C after the change.
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
-    07:40Z) and V-TER-001 line 1 (12-09 08:56Z) questions. Note any answer in the report. If the launchers are allowed:
-    run `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag exist) and resume
-    the cold visit with `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED
-    with the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they
-    answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache
-    (no network needed).
+    07:40Z), V-TER-001 line 1 (12-09 08:56Z) and V-TER-015 scope (12-09 10:56Z) questions. Note any answer in the
+    report. If the launchers are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss option
+    and the quality flag exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for
+    movement rows, score V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read
+    V-GAME-002, -005 and -021 the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs`
+    and re-run it from the seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count
+    their scope with `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn).
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -451,6 +468,9 @@ Updated: 2026-12-09T05:21:45-05:00
     seed) and `node tools/terrain-pack.mjs --check` in `.devbuild`. V-TER-001 needs a repo check that does line 1 and
     the 2 m level over both lobes. T-0007's lobe coverage test should fail until the terrain is re-baked. After a
     re-bake also re-check V-GAME-016, -005 and -002, and V-NET-018 with `pnpm net:bake`.
+19. When the bake, `ctx/veg.bin`, `vegetation.js`, `env/trees.js`, the zone props or `collision-fixes.json` change:
+    re-run `vter015-trees.mjs .devbuild` (34,363 without a collider on `8782b502`; 114 in the play area) and, for new
+    play-area misses, the audit on their squares with and without `--raw`, then `vter015-audit-check.py`.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -561,5 +581,14 @@ Updated: 2026-12-09T05:21:45-05:00
   by module and collider kind and `vmap029-audit-classes.py /tmp/<dir>` by drawn mesh (about 1 s each);
   `node tools/collision-audit/fixes.mjs /tmp/<dir> --list` without `--out` is a dry run that writes nothing (never pass
   `--out` as a verifier).
+- `vter015-trees.mjs` (under 1 s; rc 1 while any tree over 10 cm lacks a collider):
+  `node --experimental-transform-types --no-warnings .agyfleet/verifier-tools/vter015-trees.mjs .devbuild`
+  with `--samples N`, `--list` (every play-area miss) or `--dump <file>`. It does not replay the hotspot covers or the
+  module plazas (both need the built page), so its candidates are a superset of the drawn trees. `--dump` writes every
+  play-area tree over 10 cm as JSONL (3.4 MB; do not commit) for
+  `python3 .agyfleet/verifier-tools/vter015-audit-check.py <audit-dir> <dump.jsonl>`, which matches the audit's square
+  files (`audit.mjs --out <dir> --squares x0,z0,x1,z1 [--resume] [--raw]`, about 30 s a rectangle) to the trees. With
+  the corrections on, a trunk inside its box leaves no record, so only a `--raw` run shows that the check sees drawn
+  trunks.
 - `sysctl` and `ioreg` are in `/usr/sbin`. In zsh, quote globs, do not start an argument with `=`, and remember that
   `&` jobs run at nice +5 (`BG_NICE`). macOS `awk` counts bytes, so check report line lengths with python.

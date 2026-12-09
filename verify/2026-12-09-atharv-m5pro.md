@@ -292,14 +292,71 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   four types within one tick of the server hit." **Fails (not built).**
   - Markers exist only in the client HUD, as `hit`, `weak` and `kill` (`hud.js:171`, `net/match-ui.js:394`).
   - There is no armour type and no sim-side marker event.
-  - Offline, a headshot gets the plain `hit` marker: `game/audio.js:2826` sets `weak` only for the `weak` part.
-    Online it gets `weak`.
+  - A headshot gets `weak` on both paths: offline enemies report a head-sphere hit as part `weak`
+    (`game/enemies.js:1023`, `:1755`), and online the server's head flag maps to `weak`. (Corrected: this bullet
+    first said an offline headshot gets the plain `hit` marker.)
+
+### OPEN rows checked while dev is idle: V-UI-021, -022, -026, -031, V-OPS-021 and V-UI-039: not scored
+
+- **Why these.** They are P0 and P1 UI rows with one `[cpu]` line each and no task (I grepped `tasks/`, not the
+  SCOREBOARD column). The point is to tell the planner what is missing.
+- **Method.** Code reading, plus the new `.agyfleet/verifier-tools/hud-ui-probe.mjs`, which uses the same fake-DOM
+  HUD as `hud-t0029-probe.mjs`. Output: `.agyfleet/verifier-data/8782b502/hud-ui-probe.txt`.
+- **V-UI-022 damage feedback (P0):** "A unit test applies damage from 0°, 90° and 225° relative to the view and
+  confirms the arc angle within ±5°." **Fails: there is no such test.** Today's arc would pass it.
+  - The probe raises `player:hit` from 10 m at 0°, 90° and 225° clockwise from the view, at six yaws and two
+    positions (36 cases). Every arc is at exactly the right angle: `rotate(0deg)`, `rotate(90deg)`, and
+    `rotate(225deg)` or `rotate(-135deg)`.
+  - `hud.js:458` takes atan2(dx, −dz) + yaw and rounds it to whole degrees. CSS rotate is clockwise and the arc path
+    is centred on the top of the ring.
+  - No repo test raises `player:hit` or reads `.h-arcs`. The only UI tests are `test/net/match-ui.test.ts` and
+    `test/net/status-ui.test.ts`.
+  - Not in the line:
+    - The arc stays at full opacity until +0.92 s and is gone at +1.5 s (`hud.js:203`, `:461`). The requirement
+      says it "fades over 1.5 s", and V-GAME-031 says 1.2 s (owner ask below).
+    - Below 30 HP the health panel pulses (`.h-health.crit`, `hud.js:449`). The screen vignette ramps in from 55 %
+      to 12 % health (`game/audio.js:2733`). There is no heartbeat sound and no Reduce flashing setting yet.
+- **V-UI-021 hit markers (P0):** "A unit test raises a body hit, a headshot and a kill and confirms three distinct
+  marker classes and sounds." **Fails: there is no such test, and the three sounds share one id.**
+  - Classes: offline, `player:hitEnemy` (`game/audio.js:2826`) gives `.h-hit` the class `hit` for a body hit, `weak`
+    for a head-sphere hit and `kill` for any kill (`hud.js:171`, `:298-299`). Online, `net/match-ui.js:394` maps
+    the server's HIT event the same way, so online markers wait for the server.
+  - Sounds (offline): `impact_enemy` at pitch 1 for the body and 1.25 for the head (`game/audio.js:1403`), and
+    `impact_enemy` at pitch 0.7 plus `land` for a bot kill (`:1516`). That is one sample id for all three, and
+    V-AUD-010 (T-0046, in review) asks for a distinct id per event. I found no hit sound for online play in `net/`.
+  - No repo test mentions `hitmarker`, `h-hit` or `player:hitEnemy`.
+- **V-UI-026 location card (P1):** **Fails: not built.**
+  - `hud.js:698` is one static intro card: "West Lafayette · The Mall · 16:42" over "FolkTown — black and old gold
+    hour". `locationCard()` (`hud.js:962`) only shows or hides it. Its only callers (`game/loop.js:333`, `:396`,
+    `:679`, `:681`) show it during the run intro and hide it after.
+  - Missing: a card per named area in the "Folktown · <place> · <live time>" form, the names from `data/names.json`
+    (whose meta says nothing in the game reads it yet), 3 s on screen, once per place per 60 s, and the test.
+- **V-UI-031 death card (P1):** "A unit test kills the local player from 42 m with the M17 and confirms the card
+  shows the killer, "M17", "42 m" and the countdown." **Fails.**
+  - Online, the respawn overlay shows `eliminationLine()` ("By <killer> · <weapon> · headshot",
+    `net/match-ui.js:178`) and "Respawn in N" (`:603`). `test/net/match-ui.test.ts:136-156` checks "By Alex · M4A1".
+  - There is no distance, ID badge, killer health or Spectate option. The ELIMINATION event is 6 bytes: actor,
+    cause, weapon and a head flag (`packages/shared/src/net/codec.ts:63`). It carries no distance or health.
+  - Single-player: the dead screen (`hud.js:646`, `setDead()` at `:968`, called from `game/loop.js:611`) shows run
+    stats only, with no killer, weapon or distance, and no Restart on the card itself.
+- **V-OPS-021 and V-UI-039 credits (P1):** **Fail: not built.** There is no Credits screen. Neither
+  `packages/saltline/src` nor `index.html` has a UI string with "OpenStreetMap", "Open-Meteo" or "Not affiliated";
+  the OpenStreetMap hits are data-source comments in hotspot files. V-OPS-021's disclaimer conflicts with V-UI-045
+  (owner ask below).
+- **V-UI-045 (P0, T-0051): a note for the planner.** The title screen and the intro card use names that the
+  V-UI-045 audit forbids:
+  - "Purdue campus shooter" and "West Lafayette · 16:42" (`hud.js:605`);
+  - "The West Lafayette campus" (`:607`) and "Purdue West Lafayette · 33 Campus Landmarks" (`:620`);
+  - "West Lafayette · The Mall" (`:698`).
+  - `data/names.json` maps West Lafayette to Folktown. T-0051 builds its own string table and audit and must stay
+    inside `ui/campus-maps.js` and its test, so these strings would still be there after it merges.
 
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062,
   V-MAP-011, V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031,
-  V-GAME-032, V-GAME-033 and V-GAME-036 stay OPEN (see above). V-GAME-020 and V-GAME-008 stay VERIFIED (re-checks
+  V-GAME-032, V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021 and V-UI-039 stay OPEN (see
+  above). V-GAME-020 and V-GAME-008 stay VERIFIED (re-checks
   above). Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
   V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
@@ -370,3 +427,28 @@ and tests (CPU only).
   - V-GAME-036 needs `Math.floor` at `hud.js:412`. V-GAME-033 needs the 4 px offset gone at `hud.js:383`; the 4–70 px
     clamp is outside the M4A1's range (7.5–38.7 px at the hip).
   - When T-0029 merges, I re-run `hud-t0029-probe.mjs` along with its tests.
+- **Owners, V-GAME-031 against V-UI-022 (asked in `QUESTIONS.md`).** V-GAME-031's arc lasts 1.2 s, while
+  V-UI-022's "fades over 1.5 s". V-GAME-031's vignette starts below 35 health, while V-UI-022's (and V-AUD-010's
+  heartbeat) starts below 30 HP. T-0029 specifies 1.2 s and 35. A smaller one: V-UI-021 has three marker shapes and
+  V-GAME-030 four, with armour.
+- **Owners, V-OPS-021 against V-UI-045 (asked in `QUESTIONS.md`).** V-OPS-021 wants "Not affiliated with or
+  endorsed by Purdue University" on the title and Credits screens. V-UI-045's audit allows no "Purdue" in UI text,
+  and `docs/names.md:10` says never to use it. Exempting that exact disclaimer string from the audit would settle it.
+- **Planner, V-UI-021 and V-UI-022 (P0, no task).** Two HUD unit tests, built like `hud-ui-probe.mjs`:
+  - `player:hitEnemy` as a body hit, a head hit and a kill gives three classes and three sound ids;
+  - `player:hit` from 0°, 90° and 225° gives the arc angle within 5°.
+  - Today's HUD passes both, except the sounds, which share `impact_enemy` (V-AUD-010, T-0046 in review, may give
+    them their own ids). T-0029's `hud-feedback.test.ts` could hold the tests.
+- **Planner, V-UI-026 and V-UI-031 (P1, no task).**
+  - V-UI-026: location cards per named area from `data/names.json`, in the "Folktown · <place> · <live time>"
+    form, 3 s on screen and once per place per 60 s, with the scripted-path test.
+  - V-UI-031: the death card needs the distance and the killer's health, which the ELIMINATION event doesn't carry
+    (`packages/shared/src/net/codec.ts:63`). It also needs the ID badge, Restart (single-player), Spectate (online)
+    and the 42 m M17 test. The single-player dead screen names no killer today.
+- **Planner, V-OPS-021 and V-UI-039 (P1, no task).** One Credits screen, reached from the title screen. It lists
+  OpenStreetMap, Open-Meteo, the libraries, the asset authors by category and the three owners, and scrolls by
+  keyboard, mouse and gamepad. Add the disclaimer on the title and Credits screens (after the ask above) and the DOM
+  test. AGENTS.md says to keep no asset ledger in the repo, so where the author list comes from is your call.
+- **Planner, V-UI-045 (P0, T-0051).** T-0051's guardrail keeps it inside `ui/campus-maps.js`, so the title-screen
+  and intro strings at `hud.js:605`, `:607`, `:620` and `:698` keep "Purdue" and "West Lafayette". Widen T-0051 or
+  add a task for them. When I verify T-0051, I will run its audit over those strings too.

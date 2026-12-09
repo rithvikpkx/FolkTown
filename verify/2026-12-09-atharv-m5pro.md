@@ -1512,15 +1512,116 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   by more than 1 % in 26 of 47. Line 2 has no tool, and neither grid has a floor above the ground. Its dependencies
   V-INT-002 and V-INT-013 are OPEN, and no task names the row.
 
+### OPEN row checked while dev is idle: V-MAP-158 (campus furniture): not scored
+
+- **Why this check.** At 09:21 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. All 10
+  VERIFIED rows were re-checked today, so OPEN rows until tomorrow: V-MAP-158 (P0, depends on V-MAP-003, which is OPEN),
+  which V-MAP-159 (above) depends on. Requirement: "Benches, picnic tables, trash and recycling bins, bike racks and
+  bike repair stations, blue-light emergency phones, planters, bollards, newspaper boxes, drinking fountains, flagpoles
+  and bus shelters are placed as in photographs and OSM, with at least one bike rack per residence hall and academic
+  building entrance." Acceptance (`docs/final-vision.md:1651-1652`): [cpu] "A data check confirms every OSM node of
+  these types in the detailed area has an object within 2 m." [gpu] "Shots of the Bell Tower plaza, PMU front and WALC
+  plaza match photographs at ≥4."
+- **This machine.** On battery (80 %), powermode 2: no frame rates and no browser. The check runs in Node, with one
+  Overpass query for the live OSM nodes.
+- **No check in the repo.** Nothing in the repo but the vision names the row, no task does, and no tool matches OSM
+  furniture against what the game draws.
+- **How furniture gets into the game.**
+  - The bake (`packages/map-tools/src/alt-bake-zone.py:394-428`) turns OSM nodes into `zone.street` kinds: bench;
+    waste_basket and recycling as bin; bicycle_parking as bikes; drinking_water as fountain; emergency phones as phone;
+    bus_stop as busstop (`shelter: 1` only for shelter=yes); bollard and block as bollard; flagpole; picnic_table as
+    picnic. It has no kind for `amenity=bicycle_repair_station` or `man_made=planter`, a newspaper box would be just a
+    vending machine, and it reads nodes only, so furniture mapped as an area is left out (197 bike parking areas in the
+    detailed area). Its ring stops at z −2,460 (`:34`, `:399`), so the Lilly lobe (z −2,900 to −2,600) and the north end
+    of the Celery Bog lobe get no street nodes. The extract query fetches every node with these keys
+    (`alt-fetch-osm.py`), so the gaps are in the mapping.
+  - `hifi/street.js` draws lamp, bench, bin, bikes (a row of 5 racks), hydrant, flagpole, fountain, signal, stop,
+    picnic, busstop (a whole shelter) and phone (`:47`, loop `:80-93`), and leaves a node under a hotspot module's
+    covers to the module (`:81`). It has no entry for bollards, and recycling bins are drawn as the green trash bin.
+    `env/furniture.js` has a bollard, a bike repair stand, a blue recycling bin and a planter (`:41`, `:45`, `:47`,
+    `:51`) that nothing places.
+  - Modules draw their own furniture but don't say where (a build result has no furniture list), so a check can only
+    look at their geometry.
+- **The data check (new; `.agyfleet/verifier-tools/vmap158-osm.mjs`, 55 s, rc 1).**
+  - OSM: one Overpass query over the detailed area plus 20 m, as V-MAP-003 sets it (the box x −3,350 to 800, z −1,460 to
+    2,450 and the two lobes; the bake's projection). overpass-api.de returned HTTP 502 at 09:32 and 09:36. A mirror
+    (overpass.kumi.systems) answered at 09:33 with OSM as of 28 July, and overpass-api.de at 09:38 with OSM as of 14:37
+    UTC today. Both give the same 304 nodes, at the same places with the same tags, and the same results (the entrance
+    counts below differ by 2). The figures here are today's.
+  - Types (first match): `amenity=bench`; `leisure=picnic_table`; `amenity=waste_basket`; `amenity=recycling` (not
+    centres); `amenity=bicycle_parking`; `amenity=bicycle_repair_station`; `emergency=phone` or
+    `amenity=emergency_phone`; `man_made=planter` or `barrier=planter`; `barrier=bollard`; a vending machine for
+    newspapers; `amenity=drinking_water`; `man_made=flagpole`; a bus stop or platform with shelter=yes, or a
+    public-transport shelter.
+  - The game, from the repo: the hotspot modules built in Node as the page builds them at load
+    (`tools/plans/lib/shim.mjs`, no URL parameters: 166 built, 64 deferred with their `lod.clear` polygons, none failed)
+    give the page's covers (`hifi/index.js`), and `street.js`'s placement loop, cut from its source, runs with them: 539
+    objects from the 2,567 `zone.street` nodes, with 119 drawable nodes left to modules. Then the 64 deferred modules
+    are built too, and the geometry of all 230 is searched for "low geometry" within 2 m of each node: a flat triangle
+    (|normal y| ≥ 0.5, no plan edge over 4 m) 0.3 to 3.5 m above the terrain, as a seat, lid, rack or post top leaves.
+    That part is a heuristic: a step or a ledge counts, and a pole doesn't show.
+  - Strict: a `street.js` object of the node's type within 2 m. Loose: strict, any `street.js` object or module low
+    geometry within 2 m.
+
+| Type | OSM nodes | In `zone.street` | Covered by a module | Strict | Loose | Nothing within 2 m |
+|---|--:|--:|--:|--:|--:|--:|
+| Bench | 87 | 86 | 35 | 52 | 74 | 13 |
+| Picnic table | 14 | 14 | 6 | 8 | 14 | 0 |
+| Trash bin | 41 | 41 | 23 | 19 | 31 | 10 |
+| Recycling bin | 21 | 21 | 13 | 8 | 15 | 6 |
+| Bike rack | 37 | 35 | 15 | 20 | 26 | 11 |
+| Bike repair station | 4 | 0 (no kind) | 1 | 0 | 1 | 3 |
+| Blue-light phone | 12 | 12 | 1 | 11 | 11 | 1 |
+| Planter | 38 | 0 (no kind) | 5 | 0 | 2 | 36 |
+| Bollard | 42 | 42 | 15 | 0 (no entry) | 8 | 34 |
+| Newspaper box | 0 | – | – | – | – | – |
+| Drinking fountain | 1 | 1 | 0 | 1 | 1 | 0 |
+| Flagpole | 2 | 2 | 1 | 1 | 1 | 1 |
+| Bus shelter | 5 | 5 | 0 | 5 | 5 | 0 |
+| **All** | **304** | **259** | **115** | **125** | **189** | **115** |
+
+- **Results.** Strict: 125 of 304 (41 %). Loose: 189 (62 %). 115 nodes have nothing within 2 m.
+  - Where no module covers the node (189 nodes), `street.js` draws every node the bake kept of a kind it knows: all 61
+    failures there are planters (32), bollards (26) and repair stations (3). The bench and 2 racks outside the bake's
+    ring, in the Lilly lobe, pass on `ctx-celery-bog` geometry 1 to 1.7 m away.
+  - Where a module covers it (115 nodes), 61 have something within 2 m and 54 nothing (13 benches, 11 racks, 10 trash
+    and 6 recycling bins, 8 bollards, 4 planters, a phone and a flagpole), in 20 modules, most in mackey (9 of 10),
+    cov-chas (8 of 11), dn-cover-downtown (7 of 8), armory (5 of 7) and wiley-dining (4 of 4). The armory draws its
+    HONOR flagpole 17.1 m from OSM's flagpole (`armory.js:33`, `:504`), and beering has no geometry at all within 2 m of
+    its blue-light phone (new `vmap158-near.mjs`, which lists a module's meshes near a point).
+  - 7 nodes lie inside an OSM building outline (3 racks, 2 benches, 2 bins); 4 of them pass.
+- **Bus shelters.** Of the 22 bus stops in the detailed area, the 5 with shelter=yes have a shelter drawn. But
+  `street.js` draws the same shelter at every stop it places (`:44`): also at 10 of the 11 with shelter=no and at 4 of
+  the 6 with no tag. The bake keeps `shelter: 1` (`alt-bake-zone.py:424`); `street.js` doesn't read it.
+- **A double.** `memorial-mall.js:41` puts its own flagpole at (−47.6, 230.6), "placed between fountain and grave per
+  the snow photos", and `street.js` draws OSM's at (−36.0, 223.5), which the module doesn't cover: two flagpoles 13.6 m
+  apart on Memorial Mall. Which place is right is for the photographs.
+- **Bike rack per entrance (information; neither line tests it).** 382 OSM entrance nodes lie within 1.5 m of a
+  university, college or dormitory outline, on 93 buildings. OSM has bike parking (a node or an area's centre) within
+  30 m of 138 of them, and `street.js` draws a rack within 30 m of 4 (a separate count agrees). 32 of the buildings have
+  no OSM bike parking within 30 m of any entrance. The requirement gives no distance (30 m is mine), and module racks
+  were not counted.
+- **Not judged:** the [gpu] line (on battery, and no photographs gathered), module furniture by type, and whether each
+  placement matches photographs.
+- Logs: `.agyfleet/verifier-data/8782b502/vmap158-osm-main-t44.txt` (today's OSM) and `vmap158-osm-t44.txt` (the
+  mirror), `vmap158-dump-t44.jsonl` (every node with its verdict; the same for both), `vmap158-overpass-main-t44.json`
+  and `vmap158-overpass-t44.json` (the Overpass answers), `vmap158-near-t44.txt`, and the tools `vmap158-osm.mjs` and
+  `vmap158-near.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-MAP-158 stays OPEN.** The [cpu] line fails whichever way "an object" is read: 125 of the 304 nodes have a
+  `street.js` object of their type within 2 m, 189 have anything within 2 m, and 115 have nothing. The world layer draws
+  no planters, bollards or bike repair stations, and the modules leave nearly half of the nodes they take over with
+  nothing. The [gpu] line was not run. V-MAP-003 is OPEN, no task names the row, and the repo has no data check: a
+  planner gap, not an owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
-  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159 and
-  V-INT-009 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
-  V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10
-  VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
+  V-INT-009 and V-MAP-158 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018,
+  V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still
+  10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
   and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
@@ -1531,20 +1632,21 @@ checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-G
 probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests
 (V-NET-019 also with `net:abuse`'s hello cases and a mutation check) and the V-DONE-008 lint, scan and tests (with a
 mutation check of the release gate), and ran the server, map, terrain, tree, nav, HUD, footstep and audio probes and
-tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-INT-009 nav check (with
-`tools/plans/check.mjs` on all 47 layouts) and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs
-(see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue,
-loaded the game as four devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice,
-ran `hotspot-holes.mjs`, the whole-map collision audit and the audit over 31 squares with and without the corrections
-for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two pages for V-INT-009. The missing rescue damage on
-`/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG
-textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the
-trees without a collider, the photos without a pose, the type-default heights, the furniture without a collider or the
-rooms the bots can't reach: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013,
-V-MAP-022, V-MAP-159 and V-INT-009 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
-interiors). The committed bake is still current
-(22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m
-gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-MAP-158 OSM furniture
+check, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts) and `net:bench` (CPU only). The two
+V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
+V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
+collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit
+over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two
+pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016
+was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds,
+the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the type-default
+heights, the furniture without a collider, the rooms the bots can't reach or the OSM furniture the game doesn't draw:
+V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009
+and V-MAP-158 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed
+bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The
+pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the
+world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -1816,3 +1918,16 @@ gap from it is not a regression either: `--check` allows it by design (T-0018), 
   - The check itself, with the 1 % pinned: the whole map or each building, all cells or the open ones, and with the
     deferred modules built or not. `vint009-nav.mjs` and `vint009-grid.mjs` (branch `agy/ft-verifier-atharv`) could be
     adopted.
+- **Planner, V-MAP-158 (P0, no task; after V-MAP-003).**
+  - The bake: kinds for `amenity=bicycle_repair_station`, `man_made=planter` (and `barrier=planter`) and newspaper
+    vending machines, furniture mapped as areas (197 bike parking areas in the detailed area), and a ring that takes in
+    the Lilly lobe (it stops at z −2,460, `alt-bake-zone.py:34`).
+  - `street.js`: entries for bollards, repair stands, planters and blue recycling bins from the prototypes already in
+    `env/furniture.js` (`:41`, `:45`, `:47`, `:51`), and a shelter only where the bake says `shelter: 1` (a pole and
+    sign elsewhere; 14 stops get a shelter OSM doesn't map).
+  - A module that takes a node over (covers) should draw it there, or leave it to `street.js`: 54 of the 115 covered
+    nodes have nothing within 2 m. A furniture list in the build result (kind and position) would let a check match OSM
+    nodes by type instead of by geometry.
+  - A data check in the repo with a failing exit; `vmap158-osm.mjs` (branch `agy/ft-verifier-atharv`) could be adopted.
+  - The bike-rack rule needs a distance and a source: OSM has bike parking within 30 m of only 138 of the 382 academic
+    and residence-hall entrances.

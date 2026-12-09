@@ -1150,8 +1150,10 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   - The server `Room`'s default tuning at 6 per m/s (`packages/server/src/room.ts:372`; the sim's tables unchanged):
     nothing caught it. The test, the probe and all 65 test files under `packages/` passed. Production builds its rooms
     this way (`createRoomFactory({ world, fillBots })`, `main.ts:78`, so a room takes `DEFAULT_TUNING`), and `Room.step`
-    steps every seat with that tuning (`room.ts:717`, `:763`). No server test checks fall damage (none of the 13
-    mentions `fallDamage` or `landSpeed`), and none imports `main.ts`. Gap item below.
+    steps every seat with that tuning (`room.ts:717`, `:763`). One server test drops a seat from 30 m in a room with
+    this default tuning and expects a lethal fall (`room.test.ts:1480-1504`, `ElimCause.FALL`); a 30 m drop kills at 6
+    per m/s too, so it passed. None of the 13 mentions `fallDamage` or `landSpeed`, and none imports `main.ts`.
+    (Corrected at 07:09: this first said that no server test checks fall damage.) Gap item below.
 - **Probe extended (06:57).** It now also checks the line with each tuning's own move table: `computeFallDamage` at 16
   and 12 m/s, and a `stepPlayer` landing at exactly 16 and 12 m/s set up like the test's. It does this for
   `DEFAULT_TUNING`, `createVisionTuning()` and a room built as `main.ts:78` builds it, on the campus collision world.
@@ -1409,8 +1411,9 @@ regression either: `--check` allows it by design (T-0018), and the world id is t
   need V-MAP-013's 12 photos?
 - **Planner, V-GAME-021 (P0, VERIFIED; a test gap, not a defect).** No test pins the fall damage of the tuning
   production rooms step with. The vision test reads `VISION_MOVE_TUNING`, `player.test.ts` and the golden traces step
-  `DEFAULT_TUNING`, and no server test checks fall damage. A different default tuning in `room.ts:372` passes all 65
-  test files under `packages/` (the V-GAME-021 mutation check above), and no test runs `main.ts:78`. A `room.test.ts`
-  case that builds a room as `main.ts` does and lands a seat at 16 m/s (21 damage) and at 12 m/s (0) would close it.
-  For comparison, three `room.test.ts` tests catch a change of the room's ground acceleration (V-GAME-005's mutation
-  check).
+  `DEFAULT_TUNING`, and the one server test that drops a seat (`room.test.ts:1480-1504`, from 30 m) checks only that the
+  fall kills (corrected at 07:09: this first said that no server test checks fall damage). A different default tuning in
+  `room.ts:372` passes all 65 test files under `packages/` (the V-GAME-021 mutation check above), and no test runs
+  `main.ts:78`. A `room.test.ts` case that builds a room as `main.ts` does and lands a seat at 16 m/s (21 damage) and at
+  12 m/s (0) would close it. For comparison, three `room.test.ts` tests catch a change of the room's ground acceleration
+  (V-GAME-005's mutation check).

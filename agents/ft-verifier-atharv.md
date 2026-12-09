@@ -1,14 +1,12 @@
-<!-- updated 2026-12-09T03:20:56Z -->
-Status: WAITING_FOR_USER
-Updated: 2026-12-08T22:20:42-05:00
+<!-- updated 2026-12-09T04:49:42Z -->
+Status: IN_PROGRESS
+Updated: 2026-12-08T23:48:59-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
-- **Paused: `Status: WAITING_FOR_USER` since 12-08 22:20.** Atharv is using this Mac for heavy GPU work (GPU 56–87 %
-  in six samples at 22:17–22:18, none of it mine), on battery at 32 % and falling 1–2 % a minute. The role file
-  says to pause then (`roles/verifier.md`, Rules), and verifiers run only on AC. Nothing was waiting: dev is still
-  `8782b502` (idle since 12-07 13:02), `tasks/merged/` is empty and there is no `perf/*.md`. ft-verifier-ojas can
-  verify anything that merges meanwhile. To resume: Owner ask 3 below.
+- **Resumed 12-08 23:27** (paused 22:20–23:27 while Atharv ran heavy GPU work on battery). Atharv restarted this
+  session from the logged-in desktop at 23:25: the headless browser is healthy again, and the Mac is on AC in High
+  Power. dev is still `8782b502`, `tasks/merged/` is empty and there is no `perf/*.md`.
 - **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9
   worship/chancel, roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report:
   `verify/2026-12-07-atharv-m5pro.md`, section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
@@ -16,13 +14,21 @@ Updated: 2026-12-08T22:20:42-05:00
     cov-stadium-health).
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
-    CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **Power source: battery since about 18:06 on 12-08** (32 % at 22:20). No fps runs until 'AC Power' is back.
+    CPU 2× arena fps and 2 s of boot on this machine. The High Power baseline is below.
+  - **Power source: AC again since about 22:31 on 12-08** (`pmset -g log`; the battery was down to 7 %; charging,
+    71 % at 23:43). On battery from about 18:06 to 22:31.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
   - Arena 1×: all 14 poses at the 60 cap. Cold visit at 2.4 Mbit/s + 30 ms: ready after 41.0 s, 9.27 MB before ready,
     no errors (CPU-bound `hotspots` stage 13.7 → 17.0 s; network-bound `terrain` unchanged).
+  - **High Power baseline, 12-08 23:29–23:41, AC, healthy browser** (`verify/2026-12-08-atharv-m5pro.md`, section
+    "High Power baseline after the desktop restart", swarm `337d1813`): verify:gpu PASS in 158 s (0 console errors,
+    88 interiors); bench-shooter 77.9, bench-walk 82; arena 1× 59.9–60.2 at all 14 poses; arena CPU 2× mean 48.9
+    (krach 39.0 the lowest, no frame over 50 ms); arena ready 6.6 s; cold visit ready 36.7 s, 8.65 MB before ready,
+    757 requests / 64.18 MB. Against `2fc31d23` in automatic mode: bench +1.8 % / +1.2 %, CPU 2× +3.2 %, cold
+    +0.7 s. **No regression.** On AC, High Power performs like automatic mode. These are the reference numbers for
+    later dev shas.
   - CPU re-checks: `packages/sim` 330/330, vision-movement 21/21, `vision-lint --release` rc 0. All 8 VERIFIED hold.
   - **V-GAME-016 client gap still open:** `net/local-player.js` unchanged; `vgame016-campus.mjs` gives the same
     SERVER-correct / CLIENT-wrong table.
@@ -35,14 +41,17 @@ Updated: 2026-12-08T22:20:42-05:00
     (`packages/saltline/src/campus/hotspots/world-univ-church.js:69-70` EAST `top 5`, hip `pitch 3`; `:65` CROSS
     `top 4.2`, `pitch 2.6`). Raycast from the `world-univ-church-room` pose hits the module roof at y 2.30–2.53.
     Shots: `verify/shots/2026-12-07-atharv-8782b502-rk-church-annex-roof.jpg`, `…-rk-church-cross-store.jpg`.
-- **Since the 12-08 reboot, headless Chrome on this machine is about 5× slow: functional checks only, no fps or load
-  numbers.** An empty test page (`.agyfleet/verifier-tools/rafprobe.mjs`, via `tools/chrome.mjs`) gets rAF 14–17 Hz
-  and `setTimeout(16)` fires after 81–97 ms; Node's timers in the same process tree are normal (18 ms).
-  - **Likely cause:** the battery ran flat, the machine booted at about 12:57, and the agyfleet watchdog's cron
-    `@reboot` job restarted this session at 12:58:36, before the desktop login at 13:30. So the whole tree runs in
-    cron's background session: LaunchServices registers the headless Chrome as `type="BackgroundOnly"` in audit
-    session 100001 (`lsappinfo list`), while the desktop apps are in session 100002. On 12-07 the session was created
-    by hand from the desktop, and the same build rendered at 60 fps. Not proven; only the operator can test it.
+- **12-08 13:00–23:25: headless Chrome on this machine was about 5× slow, so those turns took functional checks
+  only (fixed by the restart from the desktop).** An empty test page (`.agyfleet/verifier-tools/rafprobe.mjs`, via
+  `tools/chrome.mjs`) got rAF 14–17 Hz, and `setTimeout(16)` fired after 81–97 ms. Node's timers in the same process
+  tree were normal (18 ms).
+  - **Cause, confirmed by the 23:25 restart:** the battery ran flat, the machine booted at about 12:57, and the
+    agyfleet watchdog's cron `@reboot` job restarted this session at 12:58:36, before the desktop login at 13:30. So
+    the whole tree ran in cron's background session: the headless Chrome sat in audit session 100001
+    (`lsappinfo list`), while the desktop apps are in session 100002.
+  - 23:28, after the restart from the desktop: the headless Chrome is in session 100002. Capped rAF is 60 Hz and
+    the `timeout16` median 17.0 ms. A plain JS loop runs in 391 ms, against 713 ms in the background session. The
+    headless Chrome is `type="BackgroundOnly"` in both sessions, so check `sess=`, not the type.
   - The same build re-run with relaxed limits passes (`READY_MS=40000` smokes rc 0, 0 errors; `HOLD_MS=5000` walk
     11.82 m). check.mjs and the raycast give identical results to 12-07.
   - 16:31, High Power: capped rAF 23.5 Hz, `timeout16` median 41.7 ms (was 78–97 ms). Better, still not healthy.
@@ -182,24 +191,18 @@ Updated: 2026-12-08T22:20:42-05:00
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
   V-NET-018, V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
-- **Owner asks (Atharv):**
-  1. Restart this session from the logged-in desktop, in a Terminal: `agyctl stop ft-verifier-atharv`; check that
-     `tmux -L agyfleet ls` reports no server (the cron-started tmux server must exit);
-     `agyctl start ft-verifier-atharv`.
-     After any future reboot the cron restart puts the session in the background session again. The 18:48 restart
-     on 12-08 did exactly that.
-  2. ~~Set Low Power Mode to "Never" for mains power.~~ Done (High Power by 16:30). Thanks.
-  3. **Resume this verifier** once the Mac is on AC power and free: `agyctl send ft-verifier-atharv "resume"`. Do
-     ask 1 first if you can, so that the High Power fps baseline can be taken.
+- **Owner asks (Atharv): none open.** All three are done, thanks: the restart from the desktop (12-08 23:25), High
+  Power instead of Low Power Mode (by 16:30) and the resume (23:27). After a future reboot, the cron restart puts the
+  session back in the background session (the 18:48 restart on 12-08 did too). It then needs the same restart from
+  the desktop: `agyctl stop ft-verifier-atharv`, check that `tmux -L agyfleet ls` reports no server, then
+  `agyctl start ft-verifier-atharv`.
 
 ## Next (in order)
-While paused, do nothing. After an owner message resumes the session, start at 1.
-
 1. Run `pmset -g batt` and `pmset -g | grep powermode`, then **`rafprobe.mjs` first** (from `.devbuild`, in ft-lock:
    `tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/rafprobe.mjs`). Take fps or load numbers only when capped
    rAF is about 60 Hz and the `timeout16` median about 17 ms, on 'AC Power', and compare only runs in the same power
-   mode (Low Power baseline: `8782b502`; automatic baseline: `2fc31d23`; High Power: none yet, so take one at the
-   current dev sha with `baseline-chain.sh` as soon as the browser is healthy).
+   mode. High Power baseline: `8782b502` (bench 77.9 / 82, arena CPU 2× mean 48.9, arena ready 6.6 s, cold ready
+   36.7 s with 8.65 MB). Low Power baseline: `8782b502`; automatic: `2fc31d23`. More than 10 % down is a regression.
 2. Run `git fetch origin`. If `origin/dev` moved: rebuild `.devbuild`, run
    `zsh .agyfleet/verifier-tools/baseline-chain.sh <sha8>` (verify:gpu, arena 1× and CPU 2×, cold visit), compare,
    and LIGHT-review any new roomkit batch with `zsh .agyfleet/verifier-tools/roomkit-light-chain.sh`. In the slow
@@ -215,6 +218,8 @@ While paused, do nothing. After an owner message resumes the session, start at 1
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw from all 10).
    - Re-check the church annex after any `world-univ-church` change.
+   - Re-run the checks labelled slow on 12-08 at default limits: the `world-univ-church` smokes without
+     `READY_MS=40000` and `rk-walk` without `HOLD_MS=5000`.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
@@ -237,8 +242,9 @@ While paused, do nothing. After an owner message resumes the session, start at 1
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
 
 ## Traps
-- **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` shows a throttled
-  Chrome in 50 s. `pmset -g batt` says 'AC Power' while Low Power Mode still caps the clocks. `bench-ab.sh <sha> [tag]`
+- **Check the browser speed, the power mode and the power source before any fps run.** `rafprobe.mjs` takes 14 s
+  when healthy and about 50 s when throttled. In `lsappinfo list`, the headless Chrome must have the desktop apps'
+  `sess=`. `pmset -g batt` says 'AC Power' while Low Power Mode still caps the clocks. `bench-ab.sh <sha> [tag]`
   gives a quick like-for-like bench; `cpu2-compare.mjs old.json new.json` compares two CPU 2× arena runs.
 - **`swarm.mjs` wipes uncommitted files in `.swarm`.** Every command runs `reset --hard origin/swarm` and `clean -fd`.
   Commit and push report edits and shots BEFORE running any `swarm.mjs` command.

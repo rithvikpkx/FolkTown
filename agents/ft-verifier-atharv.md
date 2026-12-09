@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T17:29:24Z -->
+<!-- updated 2026-12-09T18:28:17Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T12:29:23-05:00
+Updated: 2026-12-09T13:28:04-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -556,6 +556,31 @@ Updated: 2026-12-09T12:29:23-05:00
     those it covers.
   - Planner gap item in the report (repo check, lattice, apron edge, lobes, T-junction stitching, where the [gpu]
     captures should look); no owner question.
+- **12-09 13:28: OPEN row V-TER-005 (graded roads), not scored** (report section, swarm `fa6cc173`). dev idle; on
+  battery, but the line is [cpu], so nothing was left out. Verdict: stays OPEN (P1, no task; depends on V-TER-001,
+  OPEN).
+  - [cpu] line as written (every road centreline at 1 m steps, no grade change over 2 % per metre, no edge step over
+    3 cm): no repo check (none of the 82 test files or 115 tools mentions `gradeRoads`, `prepRoads`, `grade.js` or
+    `roads.js`). New probe `vter005-roads.mjs` builds the world in Node with the repo's `runInProcessBakeSession` (every
+    module at load, as for the server's collision bake; terrain 0 m from the committed bake at 50,195 points) and walks
+    all 2,398 roads the page draws (342.9 km) at vex 1.5.
+  - (A) FAIL: 3,306 of 317,991 world stations (1.04 %; 1,478 at true scale) change grade by more than 2 % per metre, on
+    851 of 2,317 roads. On the graded 2 m level 1,485 of its 1,695 are in a junction or within 6 m of one; on the 12 m
+    ring level, which nothing grades at load, 1,052 of 1,400 are within 1 m of a grid line; module pads leave the ground
+    1.2 m or more from the packed terrain at 400 stations near 13 modules (up to 4.598 m beside `hawkins`); and 36 of
+    the 42 bridge ends that continue into a road fail, with 1.03 m steps where two decks end inside the decks of Old US
+    Highway 231 and a secondary road at (1584.1, 233.8) and (1586.6, 225.3). Worst: 0.978 per metre at (587.5, 518.4),
+    beside `ctx-b-rise`.
+  - (B) FAIL by construction: the asphalt is drawn 6 cm (`LIFT`) over the ground and its edge has no side face, so all
+    131,355 edge pieces beside terrain (250.39 km) step more than 3 cm; on the 952 curbed roads the curb top stands
+    0.21 m over the ground behind it (299.60 km). The requirement also fails on cross-fall (ring p95 15.71 %), smoothing
+    (σ 6.93 to 12.96 m by width, on top of the offline bake's σ 8 m, which has no ±1.2 m clamp) and paths (5.32 % of
+    stations over 2 % per metre).
+  - Correction: the report's V-TER-008 bullet "Roads, plazas and pads" said there is no road mesh. `hifi/roads.js` draws
+    ribbons within 520 m of a camera less than 300 m above the ground, so they are drawn at the five 400 m poses.
+    Corrected in place (13:25).
+  - Planner gap item in the report (repo check, edge step and curbs, junctions, ring roads, module pads, bridge ends,
+    clamp, σ and paths); no owner question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -602,7 +627,7 @@ Updated: 2026-12-09T12:29:23-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
-     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -008, -015, V-AUD-001, V-INT-009,
+     -033, -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, -009, V-TER-001, -005, -008, -015, V-AUD-001, V-INT-009,
      V-NPC-075. P0 rows with no task and no write-up yet: V-DONE-010, plus five that other tasks name only as reading or
      out of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004
      (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only
@@ -712,6 +737,13 @@ Updated: 2026-12-09T12:29:23-05:00
     compare with `verifier-data/8782b502/vter008-seams-vex15-t48.*`. V-TER-008 needs a seam check in the repo, no strip
     without ground, no slot along the grid's sides, the lobes covered, and on AC the [gpu] orbit captures at the five
     400 m poses with no sky through the ground.
+29. When `packages/saltline/src/campus/hifi/grade.js`, `hifi/roads.js`, `hifi/hotspots.js` (`liftModule`, `FLAT_BLEND`,
+    `hotspotCovers`), the modules' own `flattenPoly` calls, `campus/terrain.js`,
+    `packages/map-tools/src/alt-bake-terrain.py`, the terrain packs, `collision.bin.gz` or the zone paths change, or a
+    task names V-TER-005: re-run `vter005-roads.mjs` (command under Traps) and compare with
+    `verifier-data/8782b502/vter005-roads-t49.*`. V-TER-005 needs a check in the repo, smooth profiles through junctions
+    and bridge ends, the ring's roads graded, pads kept off the roads, no edge step over 3 cm (or a curb the owners
+    accept) and a ±1.2 m clamp to bare earth.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -920,6 +952,13 @@ Updated: 2026-12-09T12:29:23-05:00
   read; otherwise rc 0, so read the parts (A to F, as in the 12-09 report). The terrain is bare (no pad flattening or
   street grading), part D checks only terrain between the camera and a slot (not buildings, trees or haze), and part F
   reads the bog module's ground and `lod` from its source.
+- `vter005-roads.mjs` (V-TER-005), from the workspace:
+  `node .agyfleet/verifier-tools/vter005-roads.mjs .devbuild --json <out>.json > <out>.txt` (about 14 s and 3.7 GB). It
+  builds the world with the repo's `runInProcessBakeSession` (every module at load, as the server does; the page builds
+  its deferred modules later) and finds the page's road objects through the roads group's `near()`. Bridge ends take the
+  road that shares the end vertex, not `near()`, which picks crossing roads. Heights are at vex 1.5. It exits 2 when a
+  constant cannot be read from the source; otherwise rc 0, so read parts A to E. The source is under
+  `packages/saltline/src/campus/hifi/`, not `src/hifi/`.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

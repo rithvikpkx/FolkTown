@@ -2321,16 +2321,158 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   costs 0.0319 ms per Bot per Tick, from path searches retried over the whole campus. The difficulties are an owner
   question (asked in `QUESTIONS.md`); the rest is a planner gap, below.
 
+### OPEN rows checked while dev is idle: V-UI-042 (text size and contrast) and V-UI-044 (input and menus): not scored
+
+- **Why this check.** At 16:30 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  two more OPEN rows, together because one audit serves both. V-UI-042 (P0) depends on V-UI-017 and V-UI-044 (P0) on
+  V-UI-014, both IN_PROGRESS under tasks in review (T-0043 and T-0047). No task claims either row: T-0050 lists the
+  "full-app `axe-core` contrast/focus audit (`V-UI-042`, `V-UI-044` — queued once UI screens merge)" as out of scope.
+  V-UI-042 (`docs/final-vision.md:5945`): "All UI text is ≥ 14 px at 100% UI scale, and UI scale runs 75–150%. Text and
+  essential icons have contrast ≥ 4.5:1 against their background panel, and large text ≥ 3:1." Acceptance (`:5947`):
+  [cpu] "An automated contrast audit (axe-core) of the title screen, settings, pause menu, HUD, scoreboard and every
+  error card reports zero contrast violations and no text smaller than 14 px at 100%." V-UI-044 (`:5961`): "Aim, crouch,
+  sprint and lean each offer a hold or toggle setting. Every menu and card works with keyboard only (Tab, arrows, Enter,
+  Esc) and with a gamepad, and shows a visible focus ring. Every interactive element has an accessible name for screen
+  readers. No timed input in menus is shorter than 10 s." Acceptance (`:5963-5964`): [cpu] "An axe-core audit of all
+  menus reports zero missing-label or focus violations, and a keyboard-only script completes title → settings → back →
+  start match." [cpu] "A unit test with toggle aim confirms one press enters ADS and a second press exits."
+- **This machine.** On battery (42 % at 16:32, 36 % at 17:39), powermode 2. All three lines are [cpu], and none can pass
+  yet: there is no audit, keyboard-only script or toggle-aim test to run. So this check reads the code and scans the
+  styles, without a browser, and scores nothing. Paths below are under `packages/saltline/` unless they start with
+  `docs/`.
+- **No audit yet.** No package depends on axe-core, jsdom, happy-dom, Playwright or Puppeteer (none is in
+  `node_modules/.pnpm` either), and none of the 82 test files checks axe, a font size, contrast or a focus style.
+  axe-core's rule list for 4.14 (saved with the logs; the latest release is 4.14.1) has 105 rules, among them
+  `color-contrast`, but none for a minimum text size and none for a visible focus ring: the rules that mention focus
+  (`aria-hidden-focus`, `nested-interactive`, `scrollable-region-focusable`, `frame-focusable-content`, `skip-link`,
+  `aria-text` and the experimental `focus-order-semantics`) check what can take focus, not how focus looks. So
+  V-UI-042's audit needs a size check beside axe, and V-UI-044's a focus-ring check.
+- **V-UI-042, text size.** A style scan (`vui042-static.mjs`, below) read 573 rules (the `<style>` in `index.html`,
+  `src/ui/idcard.css` and CSS strings in 99 scripts) and 14 inline styles. It resolves px, pt, rem, vw, vh, clamp(),
+  calc(), min() and max() at 1280×720 and 1920×1080 with a 16 px root. 105 of the 167 font sizes are under 14 px at both
+  windows, the smallest 8 px; none of the rest falls under 14 px on a smaller window through a clamp() floor, and 7
+  sizes in `cqw` are not judged. The first ten rows are sections of `index.html`:
+
+  | Where | Sizes | Under 14 px | Smallest, and examples |
+  |---|---|---|---|
+  | `index.html`: boot | 3 | 2 | 12 px: `.boot-sub` (:41), `#fatal` (:44) |
+  | HUD | 31 | 23 | 8 px: `.h-map-k kbd` (:80); `.h-tape b.num` 9 px (:61), `.h-msg` 11 px (:146) |
+  | radio subtitles | 2 | 1 | 11 px: `.comms-who` (:196) |
+  | touch controls | 4 | 2 | 10 px: `.t-swap` (:214); `.t-btn` 12 px (:206) |
+  | title | 15 | 10 | 10 px: `kbd` (:290); `.m-pick label`, `.m-note` 11 px (:259, :264) |
+  | paused, dead and debrief cards | 8 | 4 | 11 px: `.m-line` (:300); `.m-k` 12 px (:296) |
+  | settings panel | 7 | 6 | 11 px: `.panel-b h3`, `.panel-note` (:321-322); labels, buttons 13 px (:326, :328) |
+  | intro location card | 2 | 1 | 11 px: `.loc-card span` (:348) |
+  | online (drawer, status, error card) | 18 | 13 | 10 px: `.net-debug-f` (:427); error card 12 px (:408, :410) |
+  | narrow screens (at most 760 px wide) | 8 | 1 | 11 px: `.m-eyebrow` (:443) |
+  | `src/ui/idcard.css` | 13 | 3 | 10 px: `.idc-badge i` (:49); 7 `cqw` sizes not judged |
+  | `src/campus/alt/travel-menu.js` | 9 | 8 | 9.5 px: `.tm-p` (:223) |
+  | `src/game/minimap3d.js` | 3 | 3 | 8 px: `.ft-mm-k kbd` (:525) |
+  | `src/modes/index.js` (solo score bar, board) | 10 | 7 | 10 px: `.sl-s-lim` (:250); `.sl-board` 13 px (:238) |
+  | `src/net/match-ui.js` (online match) | 30 | 18 | 10 px: `.nm-lim`, `.nm-tag` (:67, :100); `#net-board` 13 px (:92) |
+  | inline styles in 4 scripts | 4 | 3 | 12 px: `fly.js:27`, `boot.js:325`; `walk.js:47` 13 px |
+  | All | 167 | 105 | 8 px |
+
+  - These are declared sizes, not rendered text, and the scan applies no media query: 3 of the 105 apply only on narrow
+    windows, `index.html:443` at most 760 px wide and `src/modes/index.js:254` and `src/net/match-ui.js:101` at most
+    720 px. Still, every screen the acceptance line names has text under 14 px: the title, the settings panel, the
+    paused card (`src/game/hud.js:632`, `:634`), the HUD, both scoreboards and both error cards (`#fatal` and the online
+    error card). With no UI scale (next bullet), 100 % is the only size.
+  - Canvas text, which axe can't see: the minimap and campus map labels are drawn at 9–15 px, many under 14 (9 px at
+    `src/game/minimap3d.js:840`, `:858`, `:895` and `src/game/minimap.js:293`, `:424`; 10–12 px in
+    `src/game/minimap-atlas.js:409-489`), and online players' name plates at 12 px (`src/net/remote-players.js:34`,
+    `:167`, `:216`). The audit needs its own check for canvas text.
+- **V-UI-042, UI scale.** There is none. The settings pane (`src/game/hud.js:671-687`) offers difficulty, enemies,
+  weapon position, graphics quality, mouse sensitivity, invert Y, crosshair size and opacity, master volume, field of
+  view and full screen, and nothing in `src/` or `index.html` reads a HUD or UI scale. V-UI-017's "HUD scale: 75–150%"
+  (`docs/final-vision.md:5734`) is T-0043's `hudScale` (`75`–`150`) and `--ft-hud-scale`, in a new `src/ui/settings.js`;
+  T-0043 is in review and not on dev, whose `src/ui/` holds only the ID card. V-UI-042 says UI scale and audits the
+  menus too, so a HUD-only scale may not be enough.
+- **V-UI-042, contrast (information).** The scan pairs each text colour with a background set in the same rule: 35
+  pairs, none below its threshold even over black, and 12 below only if white is right behind them, which matters only
+  for an element drawn straight over the 3D view rather than inside an opaque panel. Among them are `.btn` at 3.49
+  (`index.html:266`), `.t-btn` at 2.02 (`:206`) and `#net-edge` at 3.95 (`src/net/match-ui.js:88`); the scoreboards'
+  50 % veils (3.13) don't count, since their rows sit on 90 % panels (`match-ui.js:94`, `src/modes/index.js:240`). The
+  theme colours (`index.html:16`, `:18`) give at least 5.34:1 on the ink colour, except `--bone-faint` (1.85) and the
+  unused `--rust`; on the 72 % plate with white behind it, `--bone-dim` gives 3.76, `--signal` 4.36, `--steel` 2.98 and
+  `--alarm` 2.23.
+  - Two things the scan leaves out, opacity and backgrounds set on a parent, take three small labels below 4.5:1 even
+    over black. The score limits `.sl-s-lim` and `.nm-lim` (10 px at opacity .55, `src/modes/index.js:250`,
+    `src/net/match-ui.js:67`), inside bars of 80 % bone on the 72 % plate (`modes/index.js:245-246`, `match-ui.js:58`,
+    `:63`), come to about 3.6:1. The net overlay's footer "F3 hides" (`.net-debug-f`, 10 px in `--bone-faint`,
+    `index.html:427`, on the 82 % `.net-debug` panel, `:417`; `src/net/netdebug.js:123-126`) comes to about 1.8:1; the
+    overlay is a debug view (F3 or `?netdebug`, `netdebug.js:162`, `:207`) marked `aria-hidden="true"` (`:102`). The
+    online drawer's input placeholders are `--bone-faint` too (`index.html:369`). The 132 rules that set a text colour
+    on an inherited background are not judged here.
+  - axe can't read colours through the WebGL canvas: for text on a translucent panel over the 3D view it reports "needs
+    review", not a violation, so zero violations would not cover that text.
+- **V-UI-044, hold or toggle.** There is no setting; each device has one fixed behaviour. Keyboard and mouse are hold
+  only: aim is the right button while held, sprint Shift, crouch C or Ctrl (`src/game/audio.js:2007`, `:1854-1858`,
+  `:2366-2369`). On touch, AIM toggles (`audio.js:2126`; the legend says "AIM toggles", `hud.js:587`), sprint is the
+  stick pushed fully forward (`audio.js:2355`) and there is no crouch button (`:2108-2116`). On a pad, aim and crouch
+  are held (`:2223`, `:2226`) and a left-stick click latches sprint until the stick eases back (`:2295`). Nothing leans:
+  no key, button or setting does, and "lean" in the code is only body and arm animation, weapon sway, props and scenery.
+  T-0031 (in review) adds `aimMode`, `crouchMode` and `sprintMode` (`'hold' | 'toggle'`) for V-GAME-040 in a new
+  `src/ui/controls.js`; nothing on dev reads them, and no test toggles aim.
+- **V-UI-044, keyboard.** The menus are HTML buttons, so Tab and Shift+Tab move focus and Enter or Space press (the
+  game's key handler skips those keys on a focused button, `src/game/audio.js:1996-1997`); the settings panel traps Tab
+  and closes on Esc (`src/game/hud.js:886-896`), and Enter on the title starts a match unless a button has focus or the
+  panel is open (`src/game/loop.js:388-394`). Arrow keys don't move focus: the menus' move, adjust and accept functions
+  (`hud.js:897-928`, `:948-951`) run only from `uiPressed` (`loop.js:662-670`), which only the gamepad fills
+  (`audio.js:1931-1933`, `:2299`, `:2316-2319`), and the arrows are bound to turning the view (`:1874-1877`; sliders
+  still take them, since keys on inputs are skipped, `:1996`). So title → settings → back → start match looks possible
+  with Tab, Enter and Esc (`hud.js:610`, `:887`, `:609`), but there is no keyboard-only script, and the row names arrows
+  too. The fast-travel menu (T, offline only) takes arrows, Enter and Esc (`src/campus/alt/travel-menu.js:301-315`), but
+  nothing in it takes focus, and it swallows every key while it is up (`:304`).
+- **V-UI-044, gamepad.** The HUD menus work with a pad: the D-pad or left stick moves, A accepts, B goes back and Start
+  presses the main button (`audio.js:2232`, `loop.js:662-670`; the controls pane says so, `hud.js:694`). That reaches
+  the online drawer too, which `src/net/lobby.js` moves into the title and pause screens (`index.html:469`,
+  `hud.js:925-926`, `:947`). Two menus have no pad support: the online error card (Quick Play, Try again, Back to title;
+  `src/net/status-ui.js:138-158`) is built on `#app` (`:114`), outside the screens and panel the pad moves through
+  (`hud.js:897-900`), and has no pad code of its own; the fast-travel menu has none either.
+- **V-UI-044, focus ring.** Menu buttons and inputs get a 2 px `--signal` outline on `:focus-visible`, and on `:focus`
+  while the pad drives (`index.html:274-277`); the error card's buttons get one too (`:414-415`), and the drawer's
+  inputs change their border colour (`:371`). In `index.html`, `outline: none` is set on three panels that take focus
+  only from script (`:313`, `:360`, `:407`) and on the 3D view (`:33`), which is in the tab order
+  (`<canvas id="view" tabindex="0">`, `:467`), so Tab can land on it with no ring. The fast-travel menu shows its choice
+  with a class (`.tm-r.sel`, `src/campus/alt/travel-menu.js:220`), since nothing in it takes focus. Whether each ring
+  shows against its panel, and whether Tab reaches the view while a menu is up, needs a browser.
+- **V-UI-044, names.** The HUD menus label their groups and controls (`hud.js:614-617`, `:663-687`: `aria-labelledby`,
+  `label for`, a dialog with tabs), the touch buttons have labels (`audio.js:2101`), the ID card is an image with a
+  label (`src/ui/idcard.js:129`), and the drawer and the error card are labelled dialogs (`index.html:472`,
+  `src/net/status-ui.js:139-142`). The fast-travel menu has no roles: its rows act as buttons but are `div`s with a
+  `title`, picked on mouse-down (`travel-menu.js:255`, `:281`), in a plain `div` (`:280`), so a screen reader isn't told
+  they can be pressed. A browser audit must confirm the rest.
+- **V-UI-044, timed input.** None found. The deploy card's 5 s (`src/net/match-ui.js:40-41`), the respawn and next-match
+  countdowns (`:597`, `:603`, `:656`) and the away notice (`status-ui.js:308-316`) only show text: `match-ui.js` makes
+  no buttons, and `status-ui.js` sets no timers.
+- **Lean (asked in `QUESTIONS.md`).** V-UI-044's requirement is the only place the vision mentions lean: V-GAME-039's
+  default controls (`docs/final-vision.md:3342`), V-GAME-040's "toggle or hold for aim, crouch and sprint" (`:3348`) and
+  V-UI-014's rebind list (`:5714`) have none, and no task mentions it. Asked at 16:45 (`QUESTIONS.md`,
+  2026-12-09T21:45:11Z) whether V-UI-044 should drop lean to match V-GAME-040, or a movement row (§7.2) should define it
+  and V-GAME-039, V-GAME-040 and V-UI-014 add it.
+- Logs: `vui042-static-t52.txt` and `axe-core-4.14-rule-descriptions.md` (axe-core's rule list) in
+  `.agyfleet/verifier-data/8782b502/`; the scan `vui042-static.mjs` in `.agyfleet/verifier-tools/` (branch
+  `agy/ft-verifier-atharv`), run as `node .agyfleet/verifier-tools/vui042-static.mjs .devbuild/packages/saltline`
+  (0.5 s; a second run gave the same output).
+- **Verdict: V-UI-042 and V-UI-044 stay OPEN.** Neither audit exists, and axe alone can't check text size or a focus
+  ring. For V-UI-042, 105 declared sizes are under 14 px, there is no UI scale, and three small labels fall below 4.5:1
+  even over black. For V-UI-044, aim, crouch and sprint have no hold or toggle setting, arrows don't move focus in the
+  menus, the online error card and the fast-travel menu have no pad support, the fast-travel menu's rows have no role
+  and take no focus, and no test toggles aim. Lean is an owner question (asked in `QUESTIONS.md`); the rest is a planner
+  gap, below.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005 and V-NPC-026 stay OPEN (see above).
-  V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and
-  V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002,
-  V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042 and V-UI-044 stay
+  OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005,
+  V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED:
+  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
+  V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2344,24 +2486,25 @@ tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture 
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
 this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms), the V-TER-008 seam probe, the V-TER-005 road
-probe, the V-MAP-030 ground probe and the V-NPC-026 server bot tests and probe (CPU only). The two V-GAME-002 part B
-FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the
-V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the collision bake check, ran
-`pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit over 31 squares with and
-without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two pages for V-INT-009. The
-missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the
-bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the
-hotspot holes, the trees without a collider, the photos without a pose, the type-default heights, the furniture without
-a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the open gap rows, `net:abuse`'s 29
-of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip`, the soak's bots stuck over 10 s
-or on blocked cells, the terrain's missing strip, slots, T-junctions and apron over the bog, the roads' grade breaks and
-edge steps, the modules' ground gaps and moved pads, or the server Bots' missing difficulty and Free Roam rooms and
-their path-search bursts: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013,
-V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-MAP-030 and
-V-NPC-026 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is
-still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node
-bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is
-the Chrome bake's.
+probe, the V-MAP-030 ground probe, the V-NPC-026 server bot tests and probe, and the V-UI-042 style scan (CPU only). The
+two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
+V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
+collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit
+over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two
+pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016
+was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds,
+the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the type-default
+heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the
+open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip`,
+the soak's bots stuck over 10 s or on blocked cells, the terrain's missing strip, slots, T-junctions and apron over the
+bog, the roads' grade breaks and edge steps, the modules' ground gaps and moved pads, the server Bots' missing
+difficulty and Free Roam rooms and their path-search bursts, or the UI's small text, missing UI scale, missing hold or
+toggle settings and menu gaps: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013,
+V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-MAP-030,
+V-NPC-026, V-UI-042 and V-UI-044 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
+interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as
+V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design
+(T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -2761,3 +2904,18 @@ the Chrome bake's.
     but a slower host multiplies them: at 3× the same rule makes about 3.5 % of tdm ticks late.
   - For T-0058: `maxTokensCrowd` gives 3 attackers on one target once more than 5 Bots are alive
     (`sim/src/saltline/bots.ts:155-156`, `:410`), against Normal's 2.
+- **Owners and planner, V-UI-042 and V-UI-044 (P0, no task; T-0050 queues the audit; lean asked in `QUESTIONS.md`).**
+  - Owners: lean (drop it from V-UI-044, or add a lean action, key and setting to V-GAME-039, V-GAME-040 and V-UI-014).
+  - An audit script that runs axe-core in a browser over every screen and menu the two rows cover (title, settings,
+    pause, HUD, both scoreboards, both error cards, the online drawer and the fast-travel menu), with a computed-size
+    pass and a focus-ring check beside it (axe has neither) and the keyboard-only run. Text over the 3D view needs a way
+    to be judged (axe marks it "needs review"), and canvas text (minimaps, campus map, name plates) needs its own check.
+  - The text: 105 declared sizes under 14 px, down to 8 px (the table in the V-UI-042 section), the canvas text, the
+    score limits at about 3.6:1 and the net overlay's footer at about 1.8:1.
+  - A UI scale of 75–150 % that the game applies, menus included: T-0043's `hudScale` covers the HUD once it lands
+    (nothing on dev reads a scale).
+  - Hold or toggle for aim, crouch and sprint on every device: T-0031's modes wired into `src/game/audio.js` (today hold
+    only on keyboard and mouse, toggle-only aim on touch, a latched sprint on the pad), with the toggle-aim unit test.
+  - Arrow-key focus in the menus and tabs (T-0048, open, specifies it only for its new title screen), the keyboard-only
+    script, and the 3D view out of the tab order or given a ring.
+  - The fast-travel menu: roles, focus and pad support; and pad support for the online error card.

@@ -1,9 +1,14 @@
-<!-- updated 2026-12-09T03:11:35Z -->
-Status: IN_PROGRESS
-Updated: 2026-12-08T22:11:22-05:00
+<!-- updated 2026-12-09T03:20:56Z -->
+Status: WAITING_FOR_USER
+Updated: 2026-12-08T22:20:42-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
+- **Paused: `Status: WAITING_FOR_USER` since 12-08 22:20.** Atharv is using this Mac for heavy GPU work (GPU 56–87 %
+  in six samples at 22:17–22:18, none of it mine), on battery at 32 % and falling 1–2 % a minute. The role file
+  says to pause then (`roles/verifier.md`, Rules), and verifiers run only on AC. Nothing was waiting: dev is still
+  `8782b502` (idle since 12-07 13:02), `tasks/merged/` is empty and there is no `perf/*.md`. ft-verifier-ojas can
+  verify anything that merges meanwhile. To resume: Owner ask 3 below.
 - **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9
   worship/chancel, roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report:
   `verify/2026-12-07-atharv-m5pro.md`, section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
@@ -12,7 +17,7 @@ Updated: 2026-12-08T22:11:22-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. There is no High Power baseline yet.
-  - **Power source: battery since about 18:06 on 12-08** (59 % at 22:03). No fps runs until 'AC Power' is back.
+  - **Power source: battery since about 18:06 on 12-08** (32 % at 22:20). No fps runs until 'AC Power' is back.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -184,8 +189,12 @@ Updated: 2026-12-08T22:11:22-05:00
      After any future reboot the cron restart puts the session in the background session again. The 18:48 restart
      on 12-08 did exactly that.
   2. ~~Set Low Power Mode to "Never" for mains power.~~ Done (High Power by 16:30). Thanks.
+  3. **Resume this verifier** once the Mac is on AC power and free: `agyctl send ft-verifier-atharv "resume"`. Do
+     ask 1 first if you can, so that the High Power fps baseline can be taken.
 
 ## Next (in order)
+While paused, do nothing. After an owner message resumes the session, start at 1.
+
 1. Run `pmset -g batt` and `pmset -g | grep powermode`, then **`rafprobe.mjs` first** (from `.devbuild`, in ft-lock:
    `tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/rafprobe.mjs`). Take fps or load numbers only when capped
    rAF is about 60 Hz and the `timeout16` median about 17 ms, on 'AC Power', and compare only runs in the same power

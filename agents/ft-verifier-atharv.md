@@ -1,6 +1,6 @@
-<!-- updated 2026-12-09T14:14:53Z -->
+<!-- updated 2026-12-09T14:44:47Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T09:14:46-05:00
+Updated: 2026-12-09T09:44:41-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -472,6 +472,21 @@ Updated: 2026-12-09T09:14:46-05:00
   - Line 2 (32 bots on one interior reach every floor within 120 s) has no tool. Planner gap item in the report: door
     corridors, a smaller margin or finer cells indoors with one grid for both, per-storey nav layers, a line-2 harness
     and a pinned 1 %.
+- **12-09 09:43: OPEN row V-MAP-158 (campus furniture), not scored** (report section, swarm `73754bcc`). dev idle; on
+  battery, so Node only. Verdict: stays OPEN (P0, no task; V-MAP-003, OPEN, blocks it).
+  - [cpu] line as written (every OSM node of the 13 types in the detailed area has an object within 2 m): new
+    `vmap158-osm.mjs` (55 s, rc 1) takes the live nodes from one Overpass query (overpass-api.de, OSM as of 12-09 14:37
+    UTC; the kumi mirror, at 07-28, gives the same 304 nodes), builds the modules as the page does at load for the
+    covers, replays `street.js`'s placement loop with them, and scans every module's geometry for low flats within 2 m
+    (a heuristic). 125 of 304 strict (a `street.js` object of the type within 2 m), 189 loose, 115 nothing. Uncovered
+    nodes fail only for the three types the world layer never draws: planters (no bake kind, 38), bollards (baked, no
+    `street.js` entry, 42) and bike repair stations (no bake kind, 4). 54 of the 115 covered nodes have nothing within
+    2 m (mackey 9 of 10, cov-chas 8 of 11, dn-cover-downtown 7 of 8, armory 5 of 7, wiley-dining 4 of 4); the armory's
+    HONOR flagpole stands 17.1 m from OSM's (new `vmap158-near.mjs`).
+  - Also: `street.js` draws a shelter at every bus stop, so 14 stops get one OSM doesn't map; Memorial Mall has two
+    flagpoles 13.6 m apart (`memorial-mall.js:41`, and OSM's through `street.js`); the bake's ring stops at z −2,460, so
+    the Lilly lobe gets no street nodes. Bike rack per entrance (information): OSM has parking within 30 m of 138 of the
+    382 academic and dormitory entrances, `street.js` a rack within 30 m of 4. Planner gap item in the report.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -517,11 +532,10 @@ Updated: 2026-12-09T09:14:46-05:00
    - Check more OPEN rows against the existing code (`open-filter.mjs ... cpu --full`). Score one VERIFIED only when a
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
-     -030, -142, -159, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033, -036,
-     V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with no task and no
-     write-up yet: V-NPC-075, V-DONE-009, -010 and V-OPS-016, and V-MAP-158's [cpu] line (`vmap159-furniture.mjs` lists
-     the `zone.street` kinds `street.js` does not draw), plus five that other tasks name only as reading or out of
-     scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
+     -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -021, V-GAME-014, -025, -030, -031, -032, -033,
+     -036, V-UI-021, -022, -026, -031, -039, V-DONE-004, V-TER-001, -015, V-AUD-001, V-INT-009. P0 rows with no task and
+     no write-up yet: V-NPC-075, V-DONE-009, -010 and V-OPS-016, plus five that other tasks name only as reading or out
+     of scope: V-INT-002 and -023 (blocked T-0015), V-NPC-026 (T-0058), V-UI-042 and -044 (T-0050). V-EXP-004 (T-0008,
      open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the
      SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
      `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
@@ -599,6 +613,12 @@ Updated: 2026-12-09T09:14:46-05:00
     `vint009-grid.mjs` (commands under Traps) and compare with `verifier-data/8782b502/vint009-nav-t43.txt` and
     `vint009-grid-t43.txt`. V-INT-009 needs a route to every room on both grids, the 1 % pinned, nav on every floor and
     a line-2 bot-match tool.
+24. When `data/zones/hifi-campus.json`, `alt-bake-zone.py`, `hifi/street.js`, `env/furniture.js`, the hotspot covers or
+    a module near furniture changes, or a task lands for V-MAP-158: re-run `vmap158-osm.mjs` (command under Traps; the
+    t44 cache for the same OSM, a new cache file for today's) and compare with
+    `verifier-data/8782b502/vmap158-osm-main-t44.txt`. V-MAP-158 needs an object within 2 m of every node (planters,
+    bollards and repair stations drawn, covered nodes drawn by their modules) and the [gpu] shots of the Bell Tower
+    plaza, PMU front and WALC plaza against photographs.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -771,6 +791,15 @@ Updated: 2026-12-09T09:14:46-05:00
   `QUERIES` defaults to `q=medium&noaudio=1;q=medium&noaudio=1&eager=1` and `WAITS` to `2,40`, seconds after `__ready`).
   The default page builds a deferred module only once the camera is within 1,100 m (`hotspots.js:615`), so its grid
   changes after ready; the `eager=1` page builds them all during the load.
+- `vmap158-osm.mjs`: `node --experimental-transform-types --no-warnings --max-old-space-size=8192
+  .agyfleet/verifier-tools/vmap158-osm.mjs .devbuild --cache <json> [--dump <jsonl>] [--endpoint <url>] [--nomod]`
+  (55 s; rc 1 while any node has nothing within 2 m, 2 with no OSM data). It reads the cache when the file exists, else
+  makes one Overpass query and writes it, so name a new file for fresh data. On 12-09 overpass-api.de answered HTTP 502
+  twice before it worked; the fallback overpass.kumi.systems serves OSM as of 07-28 (the cache keeps
+  `osm3s.timestamp_osm_base`: report it). Use node fetch (Python's urllib fails SSL here). The module scan is a
+  heuristic (flat triangles 0.3 to 3.5 m up, within 2 m): it misses poles and counts ledges. For a module's own pole or
+  phone: `vmap158-near.mjs .devbuild <modules> <x> <z> [r] [--tall|--tris]` (`--tris` counts triangles near the point,
+  for merged meshes). Both end with `process.exit`, as the built modules leave timers.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

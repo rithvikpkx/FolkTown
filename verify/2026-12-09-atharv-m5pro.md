@@ -2462,17 +2462,124 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   and take no focus, and no test toggles aim. Lean is an owner question (asked in `QUESTIONS.md`); the rest is a planner
   gap, below.
 
+### OPEN row checked while dev is idle: V-TER-004 (named slopes): not scored
+
+- **Why this check.** At 17:48 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  one more OPEN row: V-TER-004 (P1), which no task claims and which depends on V-TER-001 (OPEN). V-TER-004
+  (`docs/final-vision.md:1717`): "The landmark slopes match survey: Beering Drive's 12 m (true) rise from Stadium Avenue
+  to Tower Drive, Stadium Avenue's 14 m (true) rise from the Mackey low point to Slayter, the Wooden Drive cycleway from
+  2.6 m to 14.4 m with its steepest stretch near 11% between z −726 and −765, Slayter Hill's bowl, the Hilltop rise, the
+  Chauncey Hill bluff down to the Levee and River Road, and the Happy Hollow ravine." Acceptance (`:1719`): [cpu] "A
+  node check measures each named profile on the baked terrain and confirms true-scale rise within 0.5 m and peak grade
+  within 1%."
+- **This machine.** On battery at 17:48 (36 %), on mains from 18:03 (69 % at 18:22). The line is [cpu] and can't pass
+  yet: there is no check to run. So I measured the profiles with my own probe, on the CPU, and score nothing. Paths
+  below are under `packages/saltline/` unless they start with `data/`, `docs/`, `packages/` or `tools/`.
+- **No check in the repo.** None of the 82 test files measures a slope or reads 3DEP. The four that mention one of the
+  places use the word for something else: a match zone (`packages/server/test/e2e.test.ts:436`), a wooden box
+  (`tools/collision-audit/fixes.test.ts:252`), a person (`tools/compliance-scan.test.ts:130`) and pose names
+  (`tools/pose-budget.test.ts:57`, `:62`). `tools/cpu-check.mjs:281` checks only that the Slayter ridge stands more than
+  5 m above the stage (the two points are at `:209`).
+- **The probe.** `vter004-slopes.mjs` (below) samples each profile every 1 m along its path: on the bake at true scale
+  (the page's `createTerrain`, `src/campus/terrain.js`, over the levels in `public/campus/hifi/terrain.json`, with no
+  exaggeration), on USGS 3DEP (the 3DEPElevation `getSamples` service, bilinear, minus the 189.95 m datum; 1 m data at
+  all 4,706 points) and, for information, on the bake after the page's road grading and at the page's default vex 1.5
+  (`VEX_DEFAULT`, `src/campus/terrain.js:25`). For each it reports the rise (end minus start) and the steepest grade
+  over 5, 10 and 20 m of path, and it passes a profile when the bake's rise is within 0.5 m of 3DEP's and its steepest
+  10 m within 1 point. The vision gives numbers for the first three profiles only; the other four lines are mine, so
+  their results size the gap rather than score it:
+
+  | Profile | Line | Length | Rise, bake / 3DEP | Steepest 10 m, bake / 3DEP | Probe |
+  |---|---|---|---|---|---|
+  | Beering Drive to Tower Drive | OSM ways 5330360, 635838190 | 167.3 m | 2.15 / 2.17 m | 2.4 / 2.9 % | PASS |
+  | Stadium Avenue | x −62.6 to −800.0, 9 OSM ways | 737.8 m | 0.35 / 0.34 m | 5.1 / 4.3 % | PASS |
+  | Wooden Drive cycleway | OSM way 5330616 | 352.1 m | 11.04 / 11.07 m | 9.2 / 9.3 % | PASS |
+  | Slayter Hill (my line) | stage to ridge | 119.8 m | 15.50 / 14.60 m | 24.1 / 24.9 % | FAIL: rise |
+  | Hilltop rise (my line) | Hilltop Drive, OSM way 5334849 | 215.5 m | 7.13 / 7.14 m | 7.2 / 5.6 % | FAIL: grade |
+  | Chauncey bluff (my line) | State Street, 4 OSM ways | 254.0 m | −14.74 / −14.75 m | −11.7 / −8.3 % | FAIL: grade |
+  | Happy Hollow ravine (my line) | `hh-ravine` pose | 250.0 m | 2.65 / 6.50 m | 35.7 / 72.0 % | FAIL: both |
+
+- **The bake follows 3DEP on the three numbered profiles.** Along them it is at most 0.13 m from 3DEP (median 0.01 to
+  0.02 m), its rise is within 0.03 m of 3DEP's and its steepest 10 m within 0.8 points.
+- **The vision's numbers are not the survey's.**
+  - Beering Drive rises 2.17 m from Stadium Avenue to Tower Drive (bake 2.15 m), not 12 m. From that corner Tower Drive
+    climbs west to its crest, 19.41 m at (−876.8, −683.8): 19.88 m above the start on Stadium Avenue (bake 19.83 m),
+    passing 12 m above it at (−763.4, −657.4). Beering Drive itself goes on north of Tower Drive and passes 12 m above
+    the start at about z −756. So neither "to Tower Drive" (`:1717`) nor V-TER-002's "to the Tower Drive crest"
+    (`:1705`, 24 m ±2 m at vex 2.0) is 12 m, and T-0007 (open) asks for 12 m ±1 m at vex 1. `docs/alt/athletics.md:30`
+    has the only other Beering Drive numbers, north of Tower Drive: it "climbs 5 m between z −674 and −715 and reaches
+    14.9 m at z −960" (3DEP: 4.24 m and 15.12 m; bake 4.24 m and 15.05 m).
+  - Stadium Avenue's low point near Mackey is −1.05 m at x −468.3 (bake −0.98 m at x −472.3). South of Slayter Center,
+    at x −718.3, the avenue is −0.45 m, and at x −800.0, south of the ridge point of `tools/cpu-check.mjs:209`, it is
+    2.03 m: 3.08 m above the low (bake 3.02 m), not 14 m. Along the whole mapped avenue west of the low, to x −1131.7,
+    it is never 14 m above it: its highest point is 8.84 m at x −1031.2, 9.9 m above the low (bake 8.86 m at x −1058.2,
+    9.8 m).
+  - The Wooden Drive cycleway's numbers come from `docs/alt/athletics.md:30`: "from about 2.6 m at (−236, −646) to
+    14.4 m at (−300, −880) on the 3DEP terrain, steepest (about 11 %) between z −726 and −765". The path starts at
+    (−236.2, −646.4), at 2.58 m, and (−300, −880) is 14.41 m (bake 2.59 m and 14.41 m), as stated, though that point is
+    13.4 m off the path, whose nearest point, (−287.8, −885.5), is 14.19 m. But between z −726 and −765 (39.1 m of path)
+    it averages 7.5 % on both, and its steepest 5, 10 and 20 m there are 9.1, 8.8 and 8.4 % (bake 8.5, 8.3 and 8.2 %);
+    the steepest anywhere on it are 9.6, 9.3 and 8.9 % (bake 9.5, 9.2 and 8.9 %), from z −773.7, just past the stretch.
+    At the page's default vex 1.5 the bake averages 9.5 % over the stretch, and its steepest 10 m is 10.3 % inside it
+    and 11.5 % on the whole path (from z −770.8).
+- **The other four.** The vision gives no endpoints or numbers for these, so each line is mine:
+  - Slayter Hill, a straight line from the stage at (−721, −510) up to the ridge at (−794, −605) (the points of
+    `tools/cpu-check.mjs:209`): the bake's rise is 0.90 m too large because it is 0.31 to 1.02 m below 3DEP over the
+    first 20 m, under Slayter Center and its roof (OSM ways 283275010 and 1193671969, the first 16 m) and just past
+    them; these are the only samples more than 0.25 m off. From the point 20 m along, (−733.2, −525.9), to the ridge the
+    bake rises 15.1 m against 15.0 m, and its steepest 10 m is 24.1 % against 24.9 %.
+  - The Hilltop rise, along Hilltop Drive (OSM way 5334849) from Tower Drive at (−778.6, −663.0) to (−710.4, −866.6):
+    rise 7.13 m against 7.14 m, but the bake stands up to 0.16 m above 3DEP at (−760.0, −743.9), the top of its steepest
+    10 m, which makes that 7.2 % against 3DEP's 5.6 %. Over 10 m, 0.1 m is 1 point.
+  - The Chauncey bluff, along State Street (OSM ways 895558625, 926649440, 926649441 and 895146652) from the corner of
+    Chauncey Avenue at (601.5, 441.2) down to River Road at (814.0, 579.9): rise −14.74 m against −14.75 m, but the bake
+    is up to 0.33 m off 3DEP on the bluff: about 0.3 m above it at (724.2, 525.5), where the bake's steepest 10 m
+    begins, which makes that −11.7 % against 3DEP's −8.3 %, and about 0.3 m below it at (693.6, 504.7). The last 17
+    samples, from x 800.5 to River Road, are in the blend to the ring's 12 m grid, outside the detailed area, but within
+    0.2 m of 3DEP.
+  - The Happy Hollow ravine, along the sight line of the `hh-ravine` pose (`tools/alt-context/poses.json:56`),
+    (700, −1700) to (900, −1550). Happy Hollow is outside the detailed area (`docs/final-vision.md:605`: x −3350…+800,
+    z −1460…+2450; every point of the zone's eight "Happy Hollow Trail Drainage Stream" waterways has z below −1460 or x
+    above 800), and the 2 m level reaches only to z −1520, so all 251 samples come from the ring's 12 m grid. Its ravine
+    floor is −14.21 m against 3DEP's −16.37 m and its west rim 5.96 m against 10.11 m; it is up to 5.82 m off 3DEP
+    (median 1.13 m), and 226 of the 251 samples are more than 0.25 m off. Yet V-TER-036 (`:1941`) counts Happy Hollow
+    Park among "the other parks in the detailed area".
+- **What the page shows (information).** The page also grades its roads when it loads (`gradeRoads`,
+  `src/campus/hifi/index.js:210`). Run here with no hotspot pads, it touched 640,491 cells of 1,368 roads in 461 ms,
+  moved the road profiles' rises by at most 0.05 m, and brought the steepest 10 m on Hilltop Drive and State Street to
+  6.0 % and −8.2 %, within 0.4 and 0.1 points of 3DEP. The line says "on the baked terrain", so the table compares the
+  ungraded bake.
+- **The steepest grade depends on the window.** The line doesn't say over what length "peak grade" is measured. On the
+  Wooden Drive cycleway 3DEP's steepest is 9.6, 9.3 and 8.9 % over 5, 10 and 20 m. Over 10 m a 0.1 m error moves the
+  grade by 1 point, while V-TER-001 lets the bake be 0.25 m off 3DEP (`docs/final-vision.md:1698`), up to 5 points over
+  10 m; the Hilltop and Chauncey FAILs come from errors of 0.16 m and about 0.3 m.
+- **Asked in `QUESTIONS.md`** at 18:07 (2026-12-09T23:07:40Z): whether V-TER-004's 12 m, 14 m and 11 % (and the 12 m of
+  V-TER-002 and T-0007) should take the survey's numbers or mean other stretches (which endpoints), and whether the
+  detailed area should take in Happy Hollow or V-TER-004 and V-TER-036 should drop it.
+- Logs: `vter004-slopes-t53.txt`, `vter004-profiles-t53.csv` (every sample on all four surfaces),
+  `vter004-profiles-t53.json` and `vter004-3dep-cache.json` (the 4,706 3DEP answers) in
+  `.agyfleet/verifier-data/8782b502/`; the probe `vter004-slopes.mjs` in `.agyfleet/verifier-tools/` (branch
+  `agy/ft-verifier-atharv`), run as `node .agyfleet/verifier-tools/vter004-slopes.mjs .devbuild <cache> <csv>` with the
+  cache and CSV above (1 s; with the cache it needs no network).
+- **Verdict: V-TER-004 stays OPEN.** There is no check in the repo, V-TER-001 is OPEN, and the row's numbers are not the
+  survey's: Beering Drive rises 2.2 m to Tower Drive, not 12 m; Stadium Avenue 3.1 m from its low to x −800, not 14 m;
+  the Wooden Drive stretch averages 7.5 %, not about 11 %. On those three the bake follows 3DEP. Slayter Hill's bowl,
+  the Hilltop rise, the Chauncey bluff and the Happy Hollow ravine have no defined profile, and on my lines the bake
+  misses on all four: low ground under Slayter Center, errors of 0.16 m and about 0.3 m on Hilltop Drive and State
+  Street, and only the ring's 12 m grid at Happy Hollow. The numbers and Happy Hollow are owner questions (asked in
+  `QUESTIONS.md`); the rest is a planner gap, below.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042 and V-UI-044 stay
-  OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005,
-  V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED:
-  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
-  V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044 and
+  V-TER-004 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
+  V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10
+  VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
+  and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2486,25 +2593,25 @@ tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture 
 check, the V-DONE-009 gap-list parse, the V-INT-009 nav check (with `tools/plans/check.mjs` on all 47 layouts),
 `net:bench` and `net:abuse` for V-OPS-016 (in-process, as the built bundle and in `--url` mode against that bundle on
 this Mac), the V-NPC-075 soak probe (six headless 60-minute bot rooms), the V-TER-008 seam probe, the V-TER-005 road
-probe, the V-MAP-030 ground probe, the V-NPC-026 server bot tests and probe, and the V-UI-042 style scan (CPU only). The
-two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
-V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
-collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision audit and the audit
-over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two
-pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed since V-GAME-016
-was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the harbour sounds,
-the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the type-default
-heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game doesn't draw, the
-open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without `--joins-per-ip`,
-the soak's bots stuck over 10 s or on blocked cells, the terrain's missing strip, slots, T-junctions and apron over the
-bog, the roads' grade breaks and edge steps, the modules' ground gaps and moved pads, the server Bots' missing
-difficulty and Free Roam rooms and their path-search bursts, or the UI's small text, missing UI scale, missing hold or
-toggle settings and menu gaps: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013,
-V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-MAP-030,
-V-NPC-026, V-UI-042 and V-UI-044 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
-interiors). The committed bake is still current (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as
-V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression either: `--check` allows it by design
-(T-0018), and the world id is the Chrome bake's.
+probe, the V-MAP-030 ground probe, the V-NPC-026 server bot tests and probe, the V-UI-042 style scan and the V-TER-004
+slope probe (CPU only). The two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In
+headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every
+file it loads, ran the collision bake check, ran `pnpm net:bake` twice, ran `hotspot-holes.mjs`, the whole-map collision
+audit and the audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159, and read
+the nav grid of two pages for V-INT-009. The missing rescue damage on `/` is not a regression: that code has not changed
+since V-GAME-016 was verified. Nor are the bake size, the JPEG textures, `net:bench`'s memory, the terrain's misses, the
+harbour sounds, the audit's counts, the hotspot holes, the trees without a collider, the photos without a pose, the
+type-default heights, the furniture without a collider, the rooms the bots can't reach, the OSM furniture the game
+doesn't draw, the open gap rows, `net:abuse`'s 29 of 30 under `--url`, its `joins` FAIL at the live join limit without
+`--joins-per-ip`, the soak's bots stuck over 10 s or on blocked cells, the terrain's missing strip, slots, T-junctions
+and apron over the bog, the roads' grade breaks and edge steps, the modules' ground gaps and moved pads, the server
+Bots' missing difficulty and Free Roam rooms and their path-search bursts, the UI's small text, missing UI scale,
+missing hold or toggle settings and menu gaps, or the bake's misses on my slope lines: V-MAP-175, V-MAP-173, V-PERF-035,
+V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159, V-INT-009, V-MAP-158, V-DONE-009,
+V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-MAP-030, V-NPC-026, V-UI-042, V-UI-044 and V-TER-004 have never been
+verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500
+probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap
+from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -2919,3 +3026,16 @@ V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap from it is not a regression
   - Arrow-key focus in the menus and tabs (T-0048, open, specifies it only for its new title screen), the keyboard-only
     script, and the 3D view out of the tab order or given a ring.
   - The fast-travel menu: roles, focus and pad support; and pad support for the online error card.
+- **Owners and planner, V-TER-004 (P1, no task; the numbers and Happy Hollow asked in `QUESTIONS.md`).**
+  - Owners: the numbers (Beering Drive's 12 m, which V-TER-002 and T-0007 repeat, Stadium Avenue's 14 m and the Wooden
+    Drive stretch's 11 %, where 3DEP gives 2.2 m, 3.1 m and 7.5 %), and Happy Hollow (outside the detailed area, so only
+    on the ring's 12 m grid, though V-TER-036 puts its park in the detailed area).
+  - The node check itself, with the survey heights it compares against: none exists, and `tools/cpu-check.mjs` checks
+    only that the Slayter ridge is 5 m above the stage.
+  - Endpoints for Slayter Hill's bowl, the Hilltop rise, the Chauncey bluff down to the Levee and River Road and the
+    Happy Hollow ravine, and exact ones for the three numbered profiles ("to Slayter" names no point).
+  - The window for "peak grade within 1%": over 10 m, 0.1 m is 1 point, and V-TER-001 allows 0.25 m. Also whether the
+    check reads the bake, as the line says, or the ground after the page's road grading, which here brings Hilltop Drive
+    and State Street within 0.4 points of 3DEP.
+  - The ground under and beside Slayter Center at the foot of Slayter Hill, up to 1.02 m below 3DEP.
+  - Happy Hollow, if it stays in the row: the 2 m level (and the detailed area) reaching it.

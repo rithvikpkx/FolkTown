@@ -1416,16 +1416,112 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   Known gap 113 keeps furniture walk-through on purpose; V-MAP-159 (P0) asks for the opposite, and the vision wins, so
   this is a planner gap, not an owner question. V-MAP-158 (OPEN) blocks it as well. No task names the row.
 
+### OPEN row checked while dev is idle: V-INT-009 (collision and navigation through interiors): not scored
+
+- **Why this check.** At 08:49 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report. All 10
+  VERIFIED rows have been re-checked today, so this is another OPEN row: V-INT-009 (`docs/final-vision.md:2111`, P0).
+  It depends on V-INT-002 and V-INT-013, both OPEN, and V-INT-016, -017, -054 and -056 depend on it. Requirement:
+  every interior is part of the collision bake and of both nav grids, "bots and NPCs walk in through doors, along
+  corridors and up stairs to every floor", openings of 0.9 m or wider are open on both grids, and no interior room
+  becomes an unreachable island. Acceptance: [cpu] "For every enterable building, a nav path search on the server nav
+  grid and on the single-player nav grid finds a route from outside the main entrance to the centre of every room;
+  both grids agree on which cells are open within 1%." [cpu] "A headless bot-only match with 32 bots on one landmark
+  interior shows bots reaching every floor within 120 s."
+- **This machine.** On AC (80 %), High Power. The data check runs in Node; the grid comparison ran in headless Chrome
+  through `tools/chrome.mjs`. Both ran through `tools/hifi/ft-lock.sh`.
+- **The two grids.**
+  - Single-player: `modes/nav.js` `buildNav`, 2 m cells. A cell is blocked when its centre lies in a footprint or
+    within 1.4 m of a footprint edge (`FOOT_R`, `nav.js:6`, `:28`). A* moves 8 ways without cutting corners, so a
+    route exists exactly when both cells are in one 4-connected part. `campus/hifi/index.js:284-285` blocks every
+    solid (the room kit's interior walls are footprints: `roomkit/plan.js:597`), then carves each module's `navOpen`.
+    The room kit carves a corridor 0.4 m wider than each entrance, from 1.5 m outside to past its passage
+    (`plan.js:850`), and a disc of radius 1.0 m at each interior door (`plan.js:852`).
+  - Server: the collision bake's `level.nav`, which is the page's grid with every module built
+    (`net/bake-export.js:169`, under `?bake=1`). `packages/sim/src/saltline/nav.ts` `new Nav(grid, world)` bridges
+    it, opening 1,286 blocked cells where a capsule fits.
+  - Both are one 2D layer, and the room kit's upper storeys are `noNav` solids (`plan.js:785`, `:832`), so no floor
+    above the ground is on either grid. The 47 layouts have 64 upper floors, and 35 of them have a stair core.
+- **The data check (new; `.agyfleet/verifier-tools/vint009-nav.mjs`, 6 s, rc 0).** It builds the 44 room-kit modules
+  (47 layouts) through the real loader in Node, as `tools/plans/check.mjs` does, and takes each layout's prep: the
+  3,293 rooms the plan builds on the ground floor (each with its largest rect), the 131 entrances (from the facade
+  module's doors) and the interior door openings. It loads the committed bake as the server does
+  (`packages/server/src/world.ts` `loadCollisionWorld`, `c1ea2c885429`). The bake is current for these modules: all
+  3,094 cells their `navOpen` covers are open in it. Rules:
+  - outside: 4 m out from the main entrance (the layout's first exit, as `check.mjs`'s entrance poses use), snapped
+    to the nearest open cell within 12 rings, as `findPath` snaps;
+  - A, the line as written: the cell at the centre of the room's largest rect is open and in the outside cell's part;
+  - B, lenient: A, or some open cell whose centre lies in one of the room's rects is in that part;
+  - C, as the bots call it: `findPath` from outside to the centre succeeds (both ends snap up to 24 m, so the goal
+    may land outside the room);
+  - an opening of 0.9 m or more connects when its centre cell and the cells 1.5 m to either side along its normal
+    are open and in one part.
+- **Results** (single-player grid / server grid):
+  - **Rooms passing A: 1,143 of 3,293 (34.7 %) / 1,430 (43.4 %).** B: 1,321 (40.1 %) / 1,709 (51.9 %). C: 1,500
+    (45.6 %) / 2,092 (63.5 %); where C passes and A fails, the goal snapped 1.0 to 5.2 m / 1.0 to 6.8 m from the
+    room's centre (medians 2.2 and 2.3 m). Room centres in the campus's main part: 965 / 1,313.
+  - **No layout has every room passing A on either grid.** Closest on the server grid: owen 172 of 173, hamp 133 of
+    135, cov-haas 58 of 60, cov-fprd 25 of 27 and hull-band 5 of 6. Lowest: cov-push 0 of 75 and cov-tel 0 of 24 on
+    both, cov-heine 0 / 6 of 98, peirce 0 / 3 of 54, cov-chas 1 / 4 of 45 and young-hall 2 / 4 of 90. agad has 0 of
+    69 on the single-player grid and 66 on the server's.
+  - **Why rooms fail:** 1,474 / 1,437 have the centre cell blocked, and 676 / 426 have it open in another part. By
+    the short side of the room's largest rect: under 2.8 m, 1,830 rooms, centre blocked in 949 / 920; 2.8 to 4.8 m,
+    1,252 rooms, 522 / 514; 4.8 m or more, 211 rooms, 3 / 3. A cell stays open only when its centre is more than
+    1.4 m from every wall, so a room under 2.8 m between two walls has no open cell between them, and one under
+    4.8 m has one only where the 2 m lattice falls. The islands come from the doors: a 1 m disc opens at most the
+    door's own cell.
+  - **Openings of 0.9 m or more** (2,309 interior doors; the 2,393 door rects under 0.9 m are not judged): the
+    centre cell is open at 2,016 (87.3 %) / 2,040 (88.3 %), but only 950 (41.1 %) / 1,084 (46.9 %) connect both
+    sides. Entrances: 128 of 131 have the centre cell open on both grids, and 123 (93.9 %) / 125 (95.4 %) connect.
+  - **Outside cells.** The main entrance's outside cell is in the campus's main part for 43 / 45 of the 47 layouts.
+    At meredith and world-univ-church it is on an island of 761 and 242 cells (snapped 2.9 and 3.2 m) that holds the
+    rooms but joins the campus on neither grid, so their rooms pass A while no one walks in from the campus. biochem
+    (280 cells) and fowler (85) are islands on the single-player grid only.
+- **The geometry walks.** `tools/plans/check.mjs` on all 47 layouts (12 s, rc 0; 637 checks pass, none fail): all 131
+  entrances walk in from 4 m outside, all 52 flights of the 35 stair cores climb, and its capsule flood fill (0.2 m
+  cells at the player's radius) reaches 2,935 of the 2,987 plan rooms it counts (98.3 %). So a player walks into
+  nearly every room. What closes them to the bots is the grid: the margin, the 2 m cells and the door discs. Known
+  gap 120 (`docs/known-gaps.md:78`) is the same margin outdoors; V-INT-009 asks that it not happen indoors.
+- **Do the grids agree? (new; `.agyfleet/verifier-tools/vint009-grid.mjs`, 108 s, rc 0.)** It reads the page's own
+  grid (`window.__G.physics.nav._grid()`) in headless Chrome 2 s and 40 s after `__ready`, and compares it cell by
+  cell with the bake and with the server grid:
+  - `index.html?q=medium&noaudio=1&eager=1`, every module built during the load: the same as the bake, cell for
+    cell. Against the server grid it differs by the 1,286 bridged cells: 0.023 % of all cells, 0.032 % of the cells
+    open on either.
+  - `index.html?q=medium&noaudio=1`, the default page: the 11 deferred modules build after `__ready`, once the
+    camera is within 1,100 m of them (`hotspots.js:615`), and until then their ground stays open. Against the server
+    grid, 2 s after ready: 92,383 cells, 1.66 % of all cells (2.27 % of the open ones). At 40 s: 44,443 cells, 0.80 %
+    (1.11 %), most of them in tiles to the north-west (x −2,600 to −200, z 50 to 1,450). 70 cells it blocks are open
+    in the bake, because a late module's footprint is blocked after the others have carved (`hifi/index.js:259`).
+    Inside the room-kit buildings it differs from the bake by 37 cells at 2 s and 5 at 40 s.
+  - **Per building** (skin box plus 4 m), the bake against the server grid: a median of 1.42 % of the cells open on
+    either, a maximum of 6.0 % (bcc), and 26 of the 47 over 1 %. 498 of the 1,286 bridged cells are in the room-kit
+    buildings, which cover 1.05 % of the grid.
+  - The line doesn't say whether the 1 % is of the whole map or of each building, of all cells or of the open ones,
+    or with the deferred modules built. Over the whole map it passes with every module built. On the default page it
+    fails 2 s in, and at 40 s passes on all cells (0.80 %) but not on the open ones (1.11 %). Per building it fails.
+- **Line 2 has no tool.** No headless match takes a bot count of 32 or a chosen interior, and with one 2D layer no bot
+  can reach a floor above the ground.
+- **Not judged:** the hand-built interiors (`campus/hotspots/lib/interior-kit.js` modules) list no rooms. NPCs were
+  not checked.
+- Logs: `.agyfleet/verifier-data/8782b502/vint009-nav-t43.txt`, `vint009-grid-t43.txt`, `vint009-check-all-t43.txt`
+  and `vint009-rk-poses-all-t43.json` (the entrance poses `check.mjs` walked), and the tools `vint009-nav.mjs` and
+  `vint009-grid.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-INT-009 stays OPEN.** Line 1 fails: no layout has a route to the centre of every room on either grid
+  (34.7 % of the rooms on the single-player grid, 43.4 % on the server's). 59 % of the interior doors of 0.9 m or
+  more don't connect both sides on the single-player grid (53 % on the server's), and per building the grids differ
+  by more than 1 % in 26 of 47. Line 2 has no tool, and neither grid has a floor above the ground. Its dependencies
+  V-INT-002 and V-INT-013 are OPEN, and no task names the row.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
-  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022 and V-MAP-159 stay
-  OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005,
-  V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10 VERIFIED:
-  V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and
-  V-NET-019.
+  V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159 and
+  V-INT-009 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
+  V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10
+  VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
+  and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -1435,16 +1531,18 @@ checks read code, re-ran the V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-G
 probes and tests (V-GAME-005 and V-GAME-021 also with a mutation check) and the V-NET-018 and V-NET-019 protocol tests
 (V-NET-019 also with `net:abuse`'s hello cases and a mutation check) and the V-DONE-008 lint, scan and tests (with a
 mutation check of the release gate), and ran the server, map, terrain, tree, nav, HUD, footstep and audio probes and
-tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, and `net:bench` (CPU only). The
-two V-GAME-002 part B FAILs were probe bugs (see that re-check), not regressions. In headless Chrome I repeated the
-V-GAME-007 jump and the V-GAME-016 rescue, loaded the game as four devices, listed every file it loads, ran the
-collision bake check, ran `pnpm net:bake` twice, and ran `hotspot-holes.mjs`, the whole-map collision audit and the
-audit over 31 squares with and without the corrections for V-TER-015 and over 6 for V-MAP-159. The missing rescue damage
-on `/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG
+tests, the V-MAP-022 height count and LiDAR spot check, the V-MAP-159 furniture check, the V-INT-009 nav check (with
+`tools/plans/check.mjs` on all 47 layouts) and `net:bench` (CPU only). The two V-GAME-002 part B FAILs were probe bugs
+(see that re-check), not regressions. In headless Chrome I repeated the V-GAME-007 jump and the V-GAME-016 rescue,
+loaded the game as four devices, listed every file it loads, ran the collision bake check, ran `pnpm net:bake` twice,
+ran `hotspot-holes.mjs`, the whole-map collision audit and the audit over 31 squares with and without the corrections
+for V-TER-015 and over 6 for V-MAP-159, and read the nav grid of two pages for V-INT-009. The missing rescue damage on
+`/` is not a regression: that code has not changed since V-GAME-016 was verified. Nor are the bake size, the JPEG
 textures, `net:bench`'s memory, the terrain's misses, the harbour sounds, the audit's counts, the hotspot holes, the
-trees without a collider, the photos without a pose, the type-default heights or the furniture without a collider:
-V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022 and V-MAP-159 have
-never been verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current
+trees without a collider, the photos without a pose, the type-default heights, the furniture without a collider or the
+rooms the bots can't reach: V-MAP-175, V-MAP-173, V-PERF-035, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013,
+V-MAP-022, V-MAP-159 and V-INT-009 have never been verified (the 12-01 `docs/hotspot-holes.md` predates the new
+interiors). The committed bake is still current
 (22,500 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m
 gap from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
 
@@ -1706,3 +1804,15 @@ gap from it is not a regression either: `--check` allows it by design (T-0018), 
     the audit counts cells and exits 0.
   - Tests for the line's other subjects: a bot's nav and a shot (`hitscan.ts:93`) stopped at a bench and at a lamp post,
     and vehicles once they exist.
+- **Planner, V-INT-009 (P0, no task; after V-INT-002 and V-INT-013).**
+  - Doors that connect: carve each interior door as a corridor through its wall (1.5 m to each side, at least a cell
+    wide), not a 1 m disc. Today 59 % of the doors of 0.9 m or more leave their two sides apart on the single-player
+    grid.
+  - Rooms the grid can hold: a smaller margin or finer cells inside buildings (half the rooms under 2.8 m across have
+    their centre cell blocked today), and the same grid for both: the server's bridging on the single-player grid as
+    well, or the bridges in the bake.
+  - Floors: a nav layer for each storey, joined by the stair-core flights (64 upper floors in the 47 layouts).
+  - Line 2's harness: a headless bot-only match on a chosen interior with 32 bots that logs the floors reached.
+  - The check itself, with the 1 % pinned: the whole map or each building, all cells or the open ones, and with the
+    deferred modules built or not. `vint009-nav.mjs` and `vint009-grid.mjs` (branch `agy/ft-verifier-atharv`) could be
+    adopted.

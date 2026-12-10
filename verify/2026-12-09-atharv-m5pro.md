@@ -1,8 +1,11 @@
 # GPU verifier report: 2026-12-09, Atharv's MacBook Pro M5 Pro (ft-verifier-atharv)
 
-Same machine and setup as [2026-12-07](2026-12-07-atharv-m5pro.md) and [2026-12-08](2026-12-08-atharv-m5pro.md).
-The headless browser has been healthy since Atharv restarted this session from the desktop on 12-08 at 23:25 (see
-the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b502`.
+Same machine and setup as [2026-12-07](2026-12-07-atharv-m5pro.md) and [2026-12-08](2026-12-08-atharv-m5pro.md). The
+headless browser was healthy from Atharv's restart of this session from the desktop on 12-08 at 23:25 (see the 12-08
+report) until this session restarted at about 14:54 today (no reboot). Since then headless Chrome has run in the
+background session (`sess=100001`) and slow (rafprobe at 18:36 and 18:38: 30.5 and 22.7 Hz), so the browser runs after
+that are functional only; none ran between 14:54 and 18:36, so no earlier result is affected. The fps reference is the
+12-08 High Power baseline of `8782b502`.
 
 ## dev `8782b502` (unchanged since 12-07 13:02; AC, High Power)
 
@@ -2569,14 +2572,97 @@ the 12-08 report). The fps reference is the 12-08 High Power baseline of `8782b5
   Street, and only the ring's 12 m grid at Happy Hollow. The numbers and Happy Hollow are owner questions (asked in
   `QUESTIONS.md`); the rest is a planner gap, below.
 
+### OPEN row checked while dev is idle: V-UI-015 (gamepad and touch): not scored
+
+- **Why this check.** At 18:47 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  one more OPEN row: V-UI-015 (P2), which no task names and which depends on V-UI-014 (T-0047, in review). V-UI-015
+  (`docs/final-vision.md:5720`): "Any Standard Gamepad API controller can play the whole game and drive every menu. It
+  has separate look sensitivity, a dead-zone slider (0–30%) and rebindable buttons, and button prompts switch to gamepad
+  glyphs within 1 s of gamepad input. On touch devices, on-screen sticks and buttons can move every player. Keyboard and
+  mouse remains the primary input." Acceptance (`:5722`): [cpu] "A unit test with a synthetic gamepad drives the title
+  screen to a started match, and the prompt glyphs switch to gamepad."
+- **The line can't pass.** No test or tool uses a gamepad: on dev, `getGamepads` or "gamepad" (any case) appears in six
+  files, `docs/final-vision.md`, `docs/known-gaps.md`, `docs/saltline-gameplay-findings.md`,
+  `packages/saltline/README.md`, `src/game/audio.js` and `src/net/match-ui.js`, and none is a test. So the browser runs
+  below only describe what such a test would meet.
+- **This machine.** On AC at 80 %, High Power. Headless Chrome runs in the background session again (`sess=100001`) and
+  slow (rafprobe at 18:36 and 18:38: 30.5 and 22.7 Hz, against 60), so these runs are functional only and their times
+  were taken at that frame rate. I have asked the operator for a restart (`PROGRESS.md` on my branch).
+- **The probe.** `vui015-pad.mjs` loads `index.html?noaudio=1&q=low` through `tools/chrome.mjs` and, before the page's
+  scripts run, replaces `navigator.getGamepads` with one synthetic pad (standard mapping, 17 buttons, 4 axes) that it
+  presses over CDP. On every frame it logs the game state, `data-device` on `<html>`, the HUD's swap key (`.h-alt kbd`)
+  and its cue (`.h-cue`); at each step it also reads the focused button and the menu's look-mode line (`hud.js:634`). On
+  the title it connects the pad, presses D-pad down, down, up, then up until Play has focus, then A (or Start, with
+  `START=1`), and waits for `playing`. It then pushes the left stick forward for 1.5 s and the right stick right for
+  0.5 s, holds RT for 6 s while counting `weapon:fire`, presses Start and B, taps W on the keyboard and presses the
+  pad's Back (button 8). rc 0 means the match reached `playing`, `data-device` turned `pad` within 1,000 ms of the first
+  press and the swap key turned back to Y within 1,000 ms of Back.
+- **Run 2 (18:55:08–18:56:01, A on Play): rc 0, no console errors.** Connecting the pad changed nothing by itself; the
+  first D-pad press set `data-device="pad"` 180.3 ms later, and the look-mode line read "Controller active"
+  (`audio.js:1954-1963`). Focus went Play → Online (the "Play online" button, `index.html:471`) → Settings → Online, and
+  one more up reached Play. A on Play started the match: `intro` within 814.5 ms and `playing` 4.5 s after that. The
+  left stick moved the player 3.67 m in 1.5 s, the right stick turned the view by 1.116 rad in 0.5 s and RT fired 30
+  shots. The cues then read "Low ammo", "X — Reload" (`hud.js:423`) and "Reloading", and the swap line showed the pad's
+  key, Y (`hud.js:408`). Start paused the match with focus on Resume, and B resumed it. A tap of W turned `data-device`
+  to `kbm` after 50.3 ms and the swap key to Q after 169.4 ms (the look-mode line then read "Mouse capture unavailable
+  — …"); the pad's Back turned it back to Y after 127.2 ms.
+- **Run 3 (18:57:13–18:58:03, Start on Play, `START=1`): rc 0, no console errors.** Start on Play started the match and
+  paused it: the probe saw `paused` 344.1 ms after the press and never saw `intro`, and B then went to `playing`. The
+  rest matched run 2: `data-device="pad"` after 139.4 ms, 4.13 m moved, 1.954 rad turned, 30 shots, the same cues, Q
+  114.4 ms after W and Y 34.5 ms after Back.
+- **Start on the title pauses the match it starts.** Start (button 9) is both the menus' "start" (`audio.js:2232`) and
+  the game's pause (`:2228`), and `pressed()` lets pause through when it holds other actions back (`mE`, `:1890`,
+  `:1939`). In one frame the menu step presses Play (`loop.js:670`); the switch then reads the new state (`:673`), and
+  the intro case takes the same press as pause (`:681`). So a pad player who starts a match with Start lands on the
+  pause screen and has to resume. Run 1 met it too.
+- **Run 1 (18:52:53–18:54:55) was a probe bug.** It assumed down, down, up returns to Play, but the order is Play,
+  Online, Settings, so A opened the online drawer instead of a match. Its later Start started the match straight into
+  the pause screen. It is kept in the data file, labelled.
+- **What the requirement asks for that the build lacks.**
+  - Separate look sensitivity: one value (`m.sensitivity`, `audio.js:1925`) scales every kind of look, the pad's
+    included (`:2038`, `:2160`, `:2294`, `:2346`), and its only control is the "Mouse sensitivity" slider (`hud.js:680`,
+    0.2–3).
+  - A dead-zone slider: the dead zone is fixed at 0.14 per axis (`audio.js:2244-2247`), not radial, and no slider or
+    setting names a dead zone (none in `src` or `index.html`).
+  - Rebindable buttons: the pad map is fixed (`audio.js:2221-2232`; X reloads or uses by context, `:2301-2305`), and
+    nothing in the game rebinds a button or key ("rebind" and "remap" in `src` are scenery and weapon-model code).
+  - Gamepad glyphs: the HUD swaps letters inside the keyboard's key boxes (Y or Q, `hud.js:408`; "X — Reload", `:423`;
+    "Empty — Y swaps", `:427`), not button pictures. The title line "Press [T] to Fast Travel · [M] Map · [Y] Fly"
+    (`hud.js:620`) and the controls legend, with its keyboard, controller and touch rows side by side (`:622-628`), stay
+    the same whatever the device; the probe read the same title line with the pad active. The use prompt's key turns X
+    on a pad (`hud.js:270`), but no prompt came up in these runs.
+  - The whole game: the campus map (M), fast travel (T, offline) and fly (Y) listen only for their keys (`hud.js:101`,
+    `src/campus/alt/travel-menu.js:301`, `src/campus/alt/fly.js:178`), and no pad button reaches them
+    (`audio.js:2221-2231`).
+  - Every menu: the online error card and the fast-travel menu take no pad input (the V-UI-044 section above).
+  - Touch: the overlay has a stick and fire, aim, reload, swap, jump, interact and pause buttons (`audio.js:2097-2117`);
+    sprint is the stick pushed to its edge (`:2355`), and there is no crouch or melee button. I read the touch half as
+    touchscreen laptops (the V-DONE-004 section above, with the non-goal at `docs/final-vision.md:6411`).
+- **Tasks.** None names V-UI-015, and each of these four touches only its own file under `src/ui/`, not `src/game/`,
+  where the pad is read today. T-0031 (in review; `src/ui/controls.js`) maps every action on a standard pad and rebinds
+  actions to `GP0`–`GP16`, with mouse and aim sensitivities but no pad sensitivity or dead zone. T-0047 (in review;
+  `src/ui/look-and-prompts.js`) has `applyGamepadLook` with a radial dead zone of 0–0.30; the task asks for no slider
+  for it. T-0049 (in review; `src/ui/hud-overlays.js`) shows the interaction prompt with the live binding glyph
+  (`getBindingGlyph`, V-UI-023). T-0048 (open; `src/ui/boot-and-title.js`) builds a title screen with D-pad and A
+  navigation (V-UI-005).
+- **Data.** `vui015-pad-t55.txt` (all three runs, with headers) and `vui015-pad-t55.jpg` (run 2's last frame, with
+  "RELOADING 30 / 120 M4A1" and the swap line "[Y] M17 15 / ∞") in `.agyfleet/verifier-data/8782b502/`, and the probe
+  `vui015-pad.mjs` in `.agyfleet/verifier-tools/` (branch `agy/ft-verifier-atharv`), run as
+  `(cd .devbuild && OUT=/tmp/vui015 tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/vui015-pad.mjs)`, with
+  `START=1` for Start on Play.
+- **Verdict: V-UI-015 stays OPEN.** No unit test drives a synthetic pad, and the build has no separate pad sensitivity,
+  dead-zone slider or pad rebinding, and no pad path into two menus and three campus features. In the browser a
+  synthetic pad did take the title to a started match, and the HUD's keys switched within 1 s both ways, but Start on
+  the title lands the new match on the pause screen. The gaps go to the planner, below; there is no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044 and
-  V-TER-004 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044, V-TER-004
+  and V-UI-015 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
   V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10
   VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
   and V-NET-019.
@@ -2611,7 +2697,10 @@ V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159, V-I
 V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-MAP-030, V-NPC-026, V-UI-042, V-UI-044 and V-TER-004 have never been
 verified (the 12-01 `docs/hotspot-holes.md` predates the new interiors). The committed bake is still current (22,500
 probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs. The pure-Node bake's 2.27e-13 m gap
-from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's.
+from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's. Late
+today, with headless Chrome slow again, I played the game with a synthetic gamepad for V-UI-015 (functional only). Its
+missing pad settings, button pictures and pad paths, and Start pausing the match it starts, are not regressions:
+V-UI-015 has never been verified.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -3039,3 +3128,15 @@ from it is not a regression either: `--check` allows it by design (T-0018), and 
     and State Street within 0.4 points of 3DEP.
   - The ground under and beside Slayter Center at the foot of Slayter Hill, up to 1.02 m below 3DEP.
   - Happy Hollow, if it stays in the row: the 2 m level (and the detailed area) reaching it.
+- **Planner, V-UI-015 (P2, no task; after V-UI-014, T-0047 in review).**
+  - The unit test the line names: a synthetic pad that takes the title screen to a started match and checks that the
+    prompts switch to gamepad glyphs. `vui015-pad.mjs` does the same in a browser, where it checks the HUD's key
+    letters; T-0048's title screen (open) has the D-pad navigation such a test would drive.
+  - In the game (`src/game/audio.js`, where the pad is read): a pad look sensitivity, a 0–30 % dead-zone slider and pad
+    rebinding. T-0031's bindings and T-0047's radial dead zone are pieces, but neither task touches `src/game/`.
+  - Gamepad glyphs, and the title line and controls legend following the device. The test should say what counts as a
+    glyph: today the HUD shows the pad's letters in key boxes.
+  - Start on the title should start the match without pausing it (`loop.js:670`, `:681`).
+  - Pad buttons for the campus map, fast travel and fly, and pad input for the online error card and the fast-travel
+    menu (the last two are also in the V-UI-044 gap above).
+  - Touch crouch and melee buttons, if touchscreen laptops must do everything.

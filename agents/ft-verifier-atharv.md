@@ -1,6 +1,6 @@
-<!-- updated 2026-12-10T00:42:24Z -->
+<!-- updated 2026-12-10T01:31:13Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T19:42:19-05:00
+Updated: 2026-12-09T20:30:46-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -19,8 +19,9 @@ Updated: 2026-12-09T19:42:19-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. The High Power baseline is below.
-  - **Power source: AC again since about 22:31 on 12-08** (`pmset -g log`; the battery was down to 7 %; charging,
-    71 % at 23:43). On battery from about 18:06 to 22:31.
+  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; 80 %, discharging at 20:21).
+    Before that AC from about 22:31 on 12-08 (the battery was down to 7 %; charging, 71 % at 23:43), and battery from
+    about 18:06 to 22:31 on 12-08.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -711,6 +712,21 @@ Updated: 2026-12-09T19:42:19-05:00
     merged-layout modules go over the kit budget (cov-ag-forestry and cov-stadium-health: over as a module, within per
     layout). Nothing checks the materials, and `floorMax` is never judged. Planner gap item in the report; no owner
     question.
+  - Correction (12-09 20:27): `tools/plans/check.mjs` does judge each kit layout with the kit budget (all 47 within: at
+    most 11 draws, 26.8k triangles, 2 lights, 5 textures), but per layout, in Node from source and from no script, so
+    the verdict stands (report: the correction bullet in the V-INT-023 section).
+- **12-09 20:27: OPEN row V-INT-002 (room-kit interiors for ordinary buildings), not scored** (report section, swarm
+  `f5811e9b`). dev idle; three [cpu] lines: determinism, a flood from each entrance to every room on every floor with a
+  room behind every window bay, and a data check of coverage. Verdict: stays OPEN (P0, no task; after V-INT-003, OPEN).
+  - `tools/plans/check.mjs` (pure Node; no script runs it) on all 47 layouts in 44 modules: rc 0, but its flood covers
+    the ground floor only and passes at 80 % of the plan rooms: 2,935 of 2,987 reached, 52 not, in 24 layouts
+    (world-marriott 45 of 56). Its determinism `sig()` compares a subset; my probe `vint002-det.mjs` compares the full
+    lists and the prep room graph: 44 of 44 identical, also across two processes. Roomkit vitest 574/574.
+  - The upper storeys are solids (`roomkit/plan.js:11-12`): no rooms on 64 storeys in 43 layouts. No stair in 8
+    multi-floor layouts (6 with no core; world-lambertus and world-marriott, where no flight fits), and harrison and
+    mccutcheon stop a floor short. No window-bay check. No coverage data check, exclusion list or landmark interior
+    list; 44 kit modules against 246 university, dormitory, school or parking records. Planner gap item in the report;
+    no new owner question (the 13:07Z one stands and doesn't touch these lines).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -760,11 +776,11 @@ Updated: 2026-12-09T19:42:19-05:00
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
      -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, V-TER-001, -004, -005, -008,
-     -015, V-AUD-001, V-INT-009, -023, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus
-     V-INT-002, which blocked T-0015 names only as reading. V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in review)
-     have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001),
-     so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list
-     in the 12-09 report) until the owners answer the Chrome-launcher question.
+     -015, V-AUD-001, V-INT-002, -009, -023, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010.
+     V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter
+     reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve
+     rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the
+     Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -925,8 +941,17 @@ Updated: 2026-12-09T19:42:19-05:00
     re-judge its JSON offline with the waivers and with `KIT`, and compare with
     `verifier-data/8782b502/interior-budget-strict-t56.txt` and `interior-budget-rejudge-t56.txt`. V-INT-023 needs the
     gate to fail every interior over budget as `pnpm verify:interiors` runs it (no texture waivers, the room-kit budget
-    for kit modules, a materials check) and the 7 interiors over the texture budget fixed. Quote slice times only from a
-    healthy browser.
+    for kit modules, a materials check) and the 7 interiors over the texture budget fixed. Correction (12-09 20:27):
+    `tools/plans/check.mjs` already judges each kit layout with the kit budget, per layout, from source and from no
+    script (item 36); the gate still needs it. Quote slice times only from a healthy browser.
+
+36. When any of these change: `tools/plans/` (check.mjs and its shim), or `src/campus/roomkit/`, `src/campus/hotspots/`
+    or `src/campus/hifi/hotspots.js` under `packages/saltline/`, or `data/zones/hifi-campus.json`; or when a task lands
+    for V-INT-002, V-INT-003, V-INT-001 or V-INT-066: re-run `tools/plans/check.mjs`, `vint002-det.mjs` and the roomkit
+    vitest (commands under Traps) and compare with `verifier-data/8782b502/vint002-plans-check-t57.txt`,
+    `vint002-layouts-t57.txt` and `vint002-det-hashes-t57.json` (`cmp` a new `DUMP`). V-INT-002 needs rooms on every
+    floor, a stair to every floor, a flood at 100 % over every floor, a window-bay check and line 3's data check with
+    the exclusion and landmark interior lists as data; the planner gap item in the 12-09 report lists them.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1194,6 +1219,11 @@ Updated: 2026-12-09T19:42:19-05:00
   with the room-kit budget (the 44 hotspot files that call `roomkit(`, listed in `interior-budget-rejudge-t56.txt`).
   Slice times are wall-clock, so only a healthy browser gives real ones. Unit test:
   `npx vitest run tools/hifi/interior-budget.test.ts` (9/9).
+- Room-kit checks (V-INT-002), from `.devbuild`, pure Node: `node tools/plans/check.mjs` (31 s, every layout; rc 1 on a
+  failure; `[id,id,...]` for some, `-v` for detail), `node ../.agyfleet/verifier-tools/vint002-det.mjs` (two builds in
+  one process, about 14 s; rc 0 = identical) or with `DUMP=<file> ONCE=1` to hash one build for `cmp` against
+  `vint002-det-hashes-t57.json`, and `npx vitest run packages/saltline/src/campus/roomkit/` (574/574). The probe drops
+  three.js `uuid` keys: lights carry a random one in their JSON, which made two early runs print 0 of 44 identical.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

@@ -42,7 +42,7 @@ until an operator restarts it from the desktop. The Mac has been on battery sinc
     and 6 photos, stewart-hicks's 9 are 5 plans and 4 photos (1 of Hicks, 3 of Stewart), and mackey's 3 are a seating
     chart and 2 photos.
 - **My scan.** `vint008-refs.mjs` (a verifier tool, not a repo test) reads the 35 rows from the vision and maps them to
-  the 40 ids. For each id it finds every reference folder, counts the images (JPEG, PNG and WebP) and reads the notes.
+  the 40 ids. For each id it finds every reference folder, counts the image files (by extension) and reads the notes.
   It also follows the module's imports to `interior-kit.js` and takes the built list from the 12-09 interior budget run
   (91 interiors). A layout note is a `layout-spec.md` in an interior folder; a `lobby-notes.md` is counted apart. The
   line doesn't say whether plans count as images or whether the 6 must be in one folder, so the scan judges three ways:

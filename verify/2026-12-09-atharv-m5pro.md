@@ -2736,8 +2736,8 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   each entrance reaches every room on every floor; every exterior window bay has a room (not a corridor dead end or a
   solid) behind it." "A data check confirms every enterable ordinary building has a generated interior and every
   landmark in the landmark interior list has none."
-- **This machine.** Pure Node on the CPU, 19:52–19:57, on AC at 80 %, High Power. The slow headless Chrome plays no
-  part, and no line here depends on timing.
+- **This machine.** Pure Node on the CPU, 19:52–19:57, High Power; on AC at 80 % at 19:51 and on battery by 19:59
+  (`pmset -g log`). The slow headless Chrome plays no part, and no line here depends on timing.
 - **The repo's check.** `tools/plans/check.mjs` ("Room-kit check (pure Node, no browser)", line 2) builds the room-kit
   modules twice through the game's loader and checks every layout in `packages/saltline/src/campus/roomkit/layouts/`: 47
   layouts in 44 modules, the same 44 hotspot files that call `roomkit(`. Run in `.devbuild` at 19:52:35–19:53:06, it

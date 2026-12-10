@@ -4,8 +4,9 @@ Same machine and setup as [2026-12-07](2026-12-07-atharv-m5pro.md) and [2026-12-
 headless browser was healthy from Atharv's restart of this session from the desktop on 12-08 at 23:25 (see the 12-08
 report) until this session restarted at about 14:54 today (no reboot). Since then headless Chrome has run in the
 background session (`sess=100001`) and slow (rafprobe at 18:36 and 18:38: 30.5 and 22.7 Hz), so the browser runs after
-that are functional only; none ran between 14:54 and 18:36, so no earlier result is affected. The fps reference is the
-12-08 High Power baseline of `8782b502`.
+that are functional only; none ran between 14:54 and 18:36, so no earlier result is affected. The session restarted
+again at 20:42, still in the background session (`launchctl managername` prints `Background`; rafprobe at 20:45, on
+battery: 32.6 Hz). The fps reference is the 12-08 High Power baseline of `8782b502`.
 
 ## dev `8782b502` (unchanged since 12-07 13:02; AC, High Power)
 
@@ -2784,6 +2785,50 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   passes at 80 % and looks at the ground floor only. Line 3 fails: there is no data check, no exclusion list and no
   landmark interior list. The gaps go to the planner, below; no new owner question.
 
+### OPEN row checked while dev is idle: V-DONE-010 (released): not scored
+
+- **Why this check.** At 20:44 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  the one P0 row that no task targets and that I had left for later: V-DONE-010 (`docs/final-vision.md:6513-6518`). It
+  depends on V-DONE-007 (MERGED, T-0017) and V-OPS-001 (IN_PROGRESS, T-0053 in review). Acceptance, both [cpu]: "a live
+  probe confirms the site build id, the `/healthz` build id and world id, and the `main` tag all match" and "the uptime
+  monitor and server logs show 7 days since release with no crash restarts and no rollback."
+- **This machine.** Git and code reading only, 20:46–20:53, on battery and High Power. I did not query the live site or
+  the live server's `/healthz`: `.swarm/README.md:66` keeps agents off the live game server, and no live answer could
+  pass the row before launch.
+- **Line 1, the live probe: fails (no release to probe, and no probe).**
+  - The release: `git ls-remote --tags origin` lists one tag, `v1.0.0` (annotated on 12-02 at 20:54 EST, on commit
+    `b2a55998`). `main` (`7b7cab9f`, 12-04) is 62 commits past it and has no tag of its own, and dev is 977 past it. No
+    commit has been named the release candidate, and the domain is bought only at launch (`.swarm/README.md:101-102`,
+    V-OPS-001's [human] line), so the site is still `folktown.vercel.app`.
+  - The ids: `/healthz` reports `version` and `world` (`packages/server/src/server.ts:334-346`). A server deployed
+    with `pnpm deploy:server` is versioned `<short commit>[-dirty]-<UTC stamp>` (`tools/net/deploy-danbot.mjs:720`).
+    On dev, every site build writes `/server/manifest.json` (`tools/net/site-build.mjs:153-170`): its `version` is
+    `site-` plus 12 hex digits of a hash of the server bundle and the bake (`:72-74`), beside `commit` (Vercel's sha)
+    and `world`. `main`'s `vercel.json` (12-02) builds the game only, so the site it deploys has no manifest. The page
+    itself carries no build id: no build sets `VITE_BUILD_ID` (`net/online.js:91`; the V-OPS-008 item above). So the
+    two versions follow different schemes and can never be equal; only the world ids, and the manifest's commit
+    against the commit at the front of the server's version, could be compared.
+  - The probe: no tool or test reads a git tag, and none compares a site's id with `/healthz`. The files that read
+    `/healthz` check that it answers, its shape or its counts (`danbot-setup.sh`, `net:abuse`, `tabs.mjs`,
+    `check-tabs.mjs`, `join-check.mjs`, `soak.mjs`), wait for a server to start (`restart-check.mjs`, `browser-kit.mjs`,
+    `deploy-danbot.mjs`) or match a preview to the test server that runs its build (`servers.js`, `follow-site.mjs`,
+    `test-server.mjs`). T-0053 (in review, `f1f3851a`) adds `probeServerHealthz`, which checks `ok` and `world` and
+    returns `version` without comparing it, and a release workflow that compares the world ids (V-OPS-007); neither
+    compares build ids or the tag.
+- **Line 2, 7 days: fails (no monitor, no kept logs).** The repo configures no uptime monitor (V-OPS-013, OPEN, no
+  task) and has no `.github/` directory yet. The server logs to stdout and stderr, which the DanBot panel console shows
+  (`packages/server/src/log.ts:1`). The repo keeps no log file, rotation or retention (V-OPS-014, OPEN, no task), and
+  the server handles only SIGTERM and SIGINT (`main.ts:106-107`): a crash is Node's default stack trace on stderr, and
+  nothing in the repo records crashes or restarts over time. There is no rollback command (V-OPS-010, OPEN, no task).
+  `/healthz`'s `startedAt` and `uptimeS` describe only the running process.
+- **Data.** `vdone010-t59.txt` in `.agyfleet/verifier-data/8782b502/` (the tags, `git describe`, both `vercel.json`
+  build commands, the cited code and the greps).
+- **Verdict: V-DONE-010 stays OPEN.** It is the launch gate, and nothing it checks exists before launch: no release
+  candidate, no tag on it, no owned domain. Its tools can be built and tested offline now: one build id for the site,
+  the page and the server (V-OPS-008), a probe that compares it with `/healthz` and the tag on `main` (tested against
+  a local server, as T-0053 tests its probe), and the monitor, kept logs and rollback of V-OPS-013, V-OPS-014 and
+  V-OPS-010. The gaps go to the planner, below; no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
@@ -2791,10 +2836,10 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
   V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044,
-  V-TER-004, V-UI-015, V-INT-023 and V-INT-002 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016,
-  V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were
-  re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
-  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-TER-004, V-UI-015, V-INT-023, V-INT-002 and V-DONE-010 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007,
+  V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above):
+  all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
+  V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2832,7 +2877,8 @@ missing pad settings, button pictures and pad paths, and Start pausing the match
 V-UI-015 has never been verified. The interior budget gate's texture breaches and eager interiors are not regressions
 either: each is within its 12-07 waiver, V-INT-023 and V-INT-022 have never been verified, and its live slice times came
 from the slow browser. The room-kit interiors' unreached rooms, solid upper floors and missing stairs are not
-regressions either: V-INT-002 has never been verified.
+regressions either: V-INT-002 has never been verified. Nor are the missing release probe, uptime monitor and kept
+server logs: V-DONE-010 has never been verified.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -3297,3 +3343,12 @@ regressions either: V-INT-002 has never been verified.
     generated interiors for the ordinary buildings it would flag: 44 modules have one today, against 246 records tagged
     university, dormitory, school or parking.
   - A package script (or CI) that runs check.mjs; today only `docs/build-status.md` names it.
+- **Planner, V-DONE-010 (P0, no task; after V-DONE-007 and V-OPS-001, and best after V-OPS-008).**
+  - One build id (tag plus short commit, as V-OPS-008 says) that both builds embed: today a deployed server says
+    `<commit>-<stamp>` and the site's manifest says `site-<hash>`, so no probe could ever find them equal.
+  - A release probe that reads the site's id, the live `/healthz` (`version` and `world`) and the tag on `main`, and
+    fails unless all match, with a test against a local server (as T-0053 tests `probeServerHealthz`).
+  - For line 2: the V-OPS-013 monitor, server logs kept with crashes and restarts in them (V-OPS-014) and a record of
+    rollbacks (V-OPS-010), none of which has a task, and a check that reads the 7 days from them.
+  - `main`'s `vercel.json` (12-02) does not run `site-build.mjs`, so until dev reaches `main` the live site has no
+    manifest at all.

@@ -2704,6 +2704,13 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   so the eye is on every one of them at once (`hifi/hotspots.js:942`). The other 42 are within the kit budget: at most
   11 draws, 29,607 triangles (hamp) and 2 lights, and their upper storeys are solids (`roomkit/index.js:10-11`), so the
   whole interior is the one floor shown.
+- **Correction (12-09 20:27, from the V-INT-002 check below).** The bullet above missed one check:
+  `tools/plans/check.mjs` (line 5) judges each room-kit layout with the kit budget (12 draws, 30,000 triangles, 2 light
+  descriptors, 6 textures of at most 1024 px, no shadows, an 8 ms slice), and all 47 layouts pass: at most 11 draws,
+  26.8k triangles, 2 lights and 5 textures, none over 1024 px. It judges each layout alone (`check.mjs:219`), so the two
+  merged modules pass layout by layout; it builds from source in Node, not the built game, covers only kit layouts,
+  doesn't look at materials, and no package script runs it. The line asks for a gate over every interior in a headless
+  build, so the verdict stands.
 - **What the gate doesn't check.** "Only shared kit materials": the gate counts each interior's materials
   (`interior-budget.mjs:235`), but no rule reads the count or asks where a material comes from. And `floorMax`, the
   largest floor of an interior with floors (`interior-budget.mjs:299-307`), is measured but never judged.
@@ -2717,6 +2724,66 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   materials come from the shared kit. With the waivers ignored the same run fails those 7 interiors, so the budgets are
   not met either. The gaps go to the planner, below; there is no owner question.
 
+### OPEN row checked while dev is idle: V-INT-002 (room-kit interiors for ordinary buildings): not scored
+
+- **Why this check.** At 19:51 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  one more OPEN row: V-INT-002 (P0), which depends on V-INT-003 (the room-kit module catalogue, OPEN) and which no task
+  targets (blocked T-0015 names it only as reading and as out of scope). My owner question on this row (QUESTIONS.md,
+  12-09 13:07Z: the kit lays out real floor plans, the requirement asks for layouts generated from the footprint)
+  doesn't touch its acceptance lines, which test determinism, reach and coverage, not where a layout comes from.
+  Acceptance (`docs/final-vision.md:2064-2066`), all [cpu]: "Generating the interiors of all buildings twice gives
+  byte-identical collider lists and room graphs." "For every generated interior, a flood fill on the room graph from
+  each entrance reaches every room on every floor; every exterior window bay has a room (not a corridor dead end or a
+  solid) behind it." "A data check confirms every enterable ordinary building has a generated interior and every
+  landmark in the landmark interior list has none."
+- **This machine.** Pure Node on the CPU, 19:52–19:57, on AC at 80 %, High Power. The slow headless Chrome plays no
+  part, and no line here depends on timing.
+- **The repo's check.** `tools/plans/check.mjs` ("Room-kit check (pure Node, no browser)", line 2) builds the room-kit
+  modules twice through the game's loader and checks every layout in `packages/saltline/src/campus/roomkit/layouts/`: 47
+  layouts in 44 modules, the same 44 hotspot files that call `roomkit(`. Run in `.devbuild` at 19:52:35–19:53:06, it
+  printed "roomkit check OK" and exited 0. No package script runs it; `docs/build-status.md` names it.
+- **Line 1, determinism: holds for the interiors that exist.** check.mjs prints "deterministic: identical colliders on a
+  second build" for all 47 layouts, but its `sig()` (`check.mjs:113-119`) compares only the solids' polygons, bases and
+  tops, the boxes' corners, the number of interiorBoxes and navOpen. The roomkit tests passed 574 of 574 (19:56:47,
+  6.33 s), among them `roomkit.test.ts:62` "prep is deterministic", which compares each layout's `prep()` output (its
+  rooms and doors: the room graph) as JSON. My probe `vint002-det.mjs` (a verifier tool, not a repo test) builds the 44
+  modules twice and compares every field of solids, boxes, interiorBoxes, navOpen and lights, and each layout's `prep()`
+  output, as JSON: all 44 byte-identical, and two separate processes wrote byte-identical hash files. "All buildings"
+  waits on line 3: only these 44 modules generate an interior.
+- **Line 2, reach: fails.**
+  - check.mjs floods the ground floor only, on a 0.2 m grid at the capsule's radius from the first entrance
+    (`check.mjs:483-484`), and passes at 80 % of the plan rooms (`:624`). That walk test is stricter than a flood on the
+    room graph, which no test does. Every entrance lies in the flooded area ("entrances connected", 131 of 131), so the
+    flood from each entrance reaches the same rooms.
+  - On the ground floor, 23 layouts reach all their plan rooms and 24 reach 80–99 %: 2,935 of 2,987 rooms, 52 not
+    reached. The worst is world-marriott, 45 of 56 (80 %).
+  - Above the ground floor there are no rooms. 43 of the 47 layouts have 2 to 4 floors, 64 storeys above the ground in
+    all, and "Upper floors are not fitted out: they stay solid (opaque facade glass); only the stair core climbs to a
+    landing on every floor with a closed door on the core wall" (`roomkit/plan.js:11-12`). So no flood can reach a room
+    there, and every upper-storey window bay has a solid behind it.
+  - The stair core climbs to every floor in 33 layouts. In harrison and mccutcheon (3 floors) the layout's core serves 2
+    floors (`prep.js:658`), so it stops a floor short. 6 multi-floor layouts have no core (bcc, cov-eel, cov-fprd,
+    hull-band, owen and tarkington), and in world-lambertus and world-marriott `coreOf` (`prep.js:614`) fits no flights
+    and returns null, so 8 have no stair at all.
+  - No check looks at what stands behind a ground-floor window either.
+- **Line 3, coverage: fails.** No data check exists: no test compares the building list with the generated interiors,
+  and `git grep` finds no exclusion list (V-INT-001) and no landmark interior list (V-INT-066) in code or data. The
+  building list, `data/zones/hifi-campus.json`, has 5,412 records and no interior field. 3,366 are marked `house`
+  (V-INT-001 lets private houses be excluded), and 246 are tagged university (159), dormitory (28), school (48) or
+  parking (11), which the exclusion list may not hold. Against them, 44 modules generate interiors and 47 more have
+  hand-built ones (91 interiors in all, as in the V-INT-023 run above).
+- **Data.** `vint002-plans-check-t57.txt` (check.mjs's output), `vint002-layouts-t57.txt` (per layout: floors, core,
+  flights climbed, entrances, flood), `vint002-roomkit-vitest-t57.txt`, and `vint002-det-t57.txt` with
+  `vint002-det-hashes-t57.json` (the probe), in `.agyfleet/verifier-data/8782b502/`; the probe is
+  `.agyfleet/verifier-tools/vint002-det.mjs` (branch `agy/ft-verifier-atharv`). Two earlier probe runs printed 0 of 44
+  identical: three.js gives each light a random uuid in its JSON. That was my probe's bug, fixed and noted in the data
+  file.
+- **Verdict: V-INT-002 stays OPEN.** Line 1 holds for the 44 modules with generated interiors, by my probe; the repo's
+  own checks compare less. Line 2 fails: the upper floors have no rooms and solids behind their windows, 8 multi-floor
+  layouts have no stair and 2 stop a floor short, 52 ground-floor rooms are out of the capsule's reach, and check.mjs
+  passes at 80 % and looks at the ground floor only. Line 3 fails: there is no data check, no exclusion list and no
+  landmark interior list. The gaps go to the planner, below; no new owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
@@ -2724,10 +2791,10 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
   V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044,
-  V-TER-004, V-UI-015 and V-INT-023 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002,
-  V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked
-  today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
-  V-GAME-021, V-NET-018 and V-NET-019.
+  V-TER-004, V-UI-015, V-INT-023 and V-INT-002 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016,
+  V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were
+  re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016,
+  V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2764,7 +2831,8 @@ today, with headless Chrome slow again, I played the game with a synthetic gamep
 missing pad settings, button pictures and pad paths, and Start pausing the match it starts, are not regressions:
 V-UI-015 has never been verified. The interior budget gate's texture breaches and eager interiors are not regressions
 either: each is within its 12-07 waiver, V-INT-023 and V-INT-022 have never been verified, and its live slice times came
-from the slow browser.
+from the slow browser. The room-kit interiors' unreached rooms, solid upper floors and missing stairs are not
+regressions either: V-INT-002 has never been verified.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -3215,3 +3283,17 @@ from the slow browser.
   - A check that interiors use only shared kit materials.
   - V-INT-022 first: the 4 eager interiors (armory, bechtel, mackey and walc, also waived), and the build slices timed
     again on a healthy browser.
+  - Correction (12-09): `tools/plans/check.mjs` already judges each kit layout with the kit budget (all 47 within), but
+    in Node from source, per layout and from no script; the gate over the built game still needs it.
+- **Planner, V-INT-002 (P0, no task; after V-INT-003, OPEN).**
+  - Rooms on every floor: the upper storeys are solids (`roomkit/plan.js:11-12`), 64 storeys in 43 layouts.
+  - A stair to every floor: none in bcc, cov-eel, cov-fprd, hull-band, owen and tarkington; no flight fits in
+    world-lambertus and world-marriott; harrison and mccutcheon stop a floor short.
+  - check.mjs's flood at 100 % and over every floor, not 80 % of the ground floor: 52 ground-floor rooms in 24 layouts
+    are out of the capsule's reach today (world-marriott 11 of 56).
+  - A check that a room, not a corridor end or a solid, stands behind every exterior window bay.
+  - Determinism over the full collider lists: check.mjs's `sig()` leaves most fields out (my probe compares them all).
+  - Line 3's data check, with the exclusion list (V-INT-001) and the landmark interior list (V-INT-066) as data, and
+    generated interiors for the ordinary buildings it would flag: 44 modules have one today, against 246 records tagged
+    university, dormitory, school or parking.
+  - A package script (or CI) that runs check.mjs; today only `docs/build-status.md` names it.

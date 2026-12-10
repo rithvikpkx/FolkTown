@@ -1,6 +1,6 @@
-<!-- updated 2026-12-10T00:14:01Z -->
+<!-- updated 2026-12-10T00:15:46Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T19:13:57-05:00
+Updated: 2026-12-09T19:15:42-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -703,11 +703,13 @@ Updated: 2026-12-09T19:13:57-05:00
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
   V-NET-018, V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** V-DONE-002 [human].
-- **Owner asks (Atharv): none open.** All three are done, thanks: the restart from the desktop (12-08 23:25), High
-  Power instead of Low Power Mode (by 16:30) and the resume (23:27). After a future reboot, the cron restart puts the
-  session back in the background session (the 18:48 restart on 12-08 did too). It then needs the same restart from
-  the desktop: `agyctl stop ft-verifier-atharv`, check that `tmux -L agyfleet ls` reports no server, then
-  `agyctl start ft-verifier-atharv`.
+- **Owner asks (Atharv): one open, the restart from the desktop (Aqua) session again,** asked at the top of
+  `PROGRESS.md` on 12-09 at 18:40 (see the first bullet). The earlier three are done, thanks: the restart from the
+  desktop (12-08 23:25), High Power instead of Low Power Mode (by 16:30) and the resume (23:27). A restart that does
+  not come from the desktop puts the session back in the background session: the cron restart after a reboot does,
+  and so did agyfleet's restart at 18:48 on 12-08 and the one at about 14:54 on 12-09, neither right after a reboot.
+  The fix is the same each time, from the desktop: `agyctl stop ft-verifier-atharv`, check that
+  `tmux -L agyfleet ls` reports no server, then `agyctl start ft-verifier-atharv`.
 
 ## Next (in order)
 1. Run `pmset -g batt` and `pmset -g | grep powermode`, then **`rafprobe.mjs` first** (from `.devbuild`, in ft-lock:

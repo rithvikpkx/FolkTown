@@ -1,12 +1,16 @@
-<!-- updated 2026-12-09T23:25:00Z -->
+<!-- updated 2026-12-10T00:14:01Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T18:24:53-05:00
+Updated: 2026-12-09T19:13:57-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
-- **Resumed 12-08 23:27** (paused 22:20–23:27 while Atharv ran heavy GPU work on battery). Atharv restarted this
-  session from the logged-in desktop at 23:25: the headless browser is healthy again, and the Mac is on AC in High
-  Power. dev is still `8782b502`, `tasks/merged/` is empty and there is no `perf/*.md`.
+- **Headless Chrome is slow again** since this session restarted at about 14:54 on 12-09 (no reboot): it runs in the
+  background session (`lsappinfo`: `sess=100001`), and `rafprobe.mjs` at 18:36 and 18:38, on AC and High Power, read
+  capped rAF 30.5 and 22.7 Hz and `timeout16` medians 58.1 and 59.4 ms (healthy: 60 Hz and about 17 ms). Atharv's
+  restart from the desktop (Aqua) session on 12-08 at 23:25 had fixed it until then; the operator is asked in
+  `PROGRESS.md` (12-09 18:40) to do that again. Until then: CPU work and labelled functional browser checks only, no fps
+  or load runs. No browser run between 14:54 and 18:36, so no earlier result is affected. dev is still `8782b502`,
+  `tasks/merged/` is empty and there is no `perf/*.md`.
 - **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9
   worship/chancel, roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report:
   `verify/2026-12-07-atharv-m5pro.md`, section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
@@ -679,6 +683,21 @@ Updated: 2026-12-09T18:24:53-05:00
   - Owner ask at 18:07 (`QUESTIONS.md`, 2026-12-09T23:07:40Z): the numbers (with the 12 m of V-TER-002 and T-0007) and
     Happy Hollow. Planner gap item in the report (the node check, endpoints for all seven profiles, the window for "peak
     grade", the bake or the graded ground, the ground at Slayter Center, the 2 m level at Happy Hollow).
+- **12-09 19:13: OPEN row V-UI-015 (gamepad and touch), not scored** (report section, swarm `43c01ca5`). dev idle; the
+  line is [cpu] (a unit test with a synthetic gamepad takes the title to a started match and the prompt glyphs switch),
+  and no test or tool uses a gamepad. A new probe, `vui015-pad.mjs`, played the game in headless Chrome with a synthetic
+  standard pad (functional only, as the browser is slow). Verdict: stays OPEN (P2, no task; depends on V-UI-014, T-0047
+  in review).
+  - Works: the D-pad and A take the title to a started match, the sticks move (3.67 m in 1.5 s) and turn, RT fires (30
+    shots), Start and B pause and resume; `data-device` turns `pad` 180.3 ms after the first press, and the HUD's swap
+    key turns Q 169.4 ms after a W key and back to Y 127.2 ms after a pad button.
+  - Bug: Start on the title starts the match and pauses it in the same frame. Start is both the menus' start and pause,
+    and `mE` lets pause through outside play (`audio.js:1890`, `:1939`; `loop.js:670`, `:673`, `:681`). Run 3
+    (`START=1`) saw `paused` 344.1 ms after the press and no intro.
+  - Missing: a separate pad sensitivity (one `m.sensitivity`), a dead-zone slider (fixed 0.14 per axis), pad rebinding,
+    glyphs (letters in key boxes; the title line and legend never change), pad paths to the campus map, fast travel and
+    fly, pad input in the online error card and the fast-travel menu, and touch crouch and melee buttons. Planner gap
+    item in the report; no owner question (the touch half read as touchscreen laptops, as in the V-DONE-004 section).
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -725,9 +744,9 @@ Updated: 2026-12-09T18:24:53-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
-     -033, -036, V-UI-021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, V-TER-001, -004, -005, -008, -015,
-     V-AUD-001, V-INT-009, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus two that other
-     tasks name only as reading or out of scope: V-INT-002 and -023 (blocked T-0015). V-EXP-004 (T-0008, open) and
+     -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, V-TER-001, -004, -005, -008,
+     -015, V-AUD-001, V-INT-009, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus two that
+     other tasks name only as reading or out of scope: V-INT-002 and -023 (blocked T-0015). V-EXP-004 (T-0008, open) and
      V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it
      missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`,
      `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
@@ -879,6 +898,12 @@ Updated: 2026-12-09T18:24:53-05:00
     and compare with `verifier-data/8782b502/vter004-slopes-t53.txt` and `vter004-profiles-t53.json`. V-TER-004 needs a
     node check in the repo that measures every named profile on the bake against survey heights, endpoints for all seven
     profiles, and the vision's numbers settled by the owners.
+34. When any of these change under `packages/saltline/`: `src/game/audio.js` (the pad and touch code),
+    `src/game/hud.js`, `src/game/loop.js`, `index.html` or `src/net/status-ui.js`; when T-0031, T-0047, T-0049 or T-0048
+    merges; or when a gamepad test lands: re-run `vui015-pad.mjs` (command under Traps), with and without `START=1`, and
+    compare with `verifier-data/8782b502/vui015-pad-t55.txt`. V-UI-015 needs the unit test the line names; the
+    requirement also asks for a separate pad sensitivity, a 0–30 % dead-zone slider, pad rebinding, gamepad glyphs, pad
+    input in every menu and touch controls that can do everything. Quote its switch times only from a healthy browser.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1130,6 +1155,14 @@ Updated: 2026-12-09T18:24:53-05:00
   1.5, and writes heights to 0.1 mm. The Slayter Hill, Hilltop, Chauncey and Happy Hollow lines are mine, not the
   vision's; the Slayter line starts under Slayter Center and its roof; Happy Hollow is outside the detailed area, on the
   ring's 12 m grid.
+- `vui015-pad.mjs` (V-UI-015):
+  `(cd .devbuild && OUT=/tmp/vui015 tools/hifi/ft-lock.sh node ../.agyfleet/verifier-tools/vui015-pad.mjs)`; put
+  `START=1` in front to press Start instead of A on Play. About 50 s with the slow browser. Before the page loads it
+  replaces `navigator.getGamepads` with one standard pad (17 buttons, 4 axes) and drives it over CDP. The title order is
+  Play, Online, Settings, so it presses up until Play has focus (run 1 on 12-09 assumed otherwise and opened the online
+  drawer). rc 0 = the match reached `playing`, `data-device` turned `pad` within 1 s of the first press and the swap key
+  turned back to Y within 1 s of the Back button; read the states and cues in the output too. It writes `vui015-pad.jpg`
+  to `$OUT`. A browser check, not the unit test the line asks for.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

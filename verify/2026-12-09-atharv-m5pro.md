@@ -2655,17 +2655,79 @@ that are functional only; none ran between 14:54 and 18:36, so no earlier result
   synthetic pad did take the title to a started match, and the HUD's keys switched within 1 s both ways, but Start on
   the title lands the new match on the pause screen. The gaps go to the planner, below; there is no owner question.
 
+### OPEN row checked while dev is idle: V-INT-023 (per-interior budgets): not scored
+
+- **Why this check.** At 19:24 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  one more OPEN row: V-INT-023 (P0), which depends on V-INT-022 (OPEN) and which no task targets (blocked T-0015 lists
+  it only as reading). V-INT-023 (`docs/final-vision.md:2214`): "A landmark interior costs at most 40 draws, 150,000
+  triangles and 8 described lights; a generated room-kit interior costs at most 12 draws and 30,000 triangles per floor
+  shown and 2 described lights per module; every interior uses only shared kit materials plus at most 6
+  interior-specific textures, each 1024 px or smaller." Acceptance (`:2216`): [cpu] "`tools/hifi/interior-perf.mjs` (or
+  its successor) runs over every interior in a headless build and fails any interior over budget."
+- **This machine.** On AC at 80 %, High Power. Headless Chrome is still slow (`sess=100001`; rafprobe at 18:36 and
+  18:38: 30.5 and 22.7 Hz, against 60). The gate's draws, triangles, lights and textures don't depend on the frame rate,
+  but its build-slice times do, so I don't score those.
+- **The tool.** `tools/hifi/interior-perf.mjs` is a 77-line fps and draw-call probe with no budget and no failing exit,
+  so it can't fail an interior. Its successor is `tools/hifi/interior-budget.mjs`, "Interior budget gate (W6; V-INT-022
+  lazy contract, V-INT-023 per-interior budgets)" (line 1), which `pnpm verify:interiors` runs (`package.json:27`) and
+  `docs/build-status.md:389` names. It loads the built game in headless Chrome through `tools/chrome.mjs`, builds every
+  module that has an `interior` (`hot.list.filter((l) => l.interior)`, line 249), measures each one's draws, triangles,
+  described lights and textures (a file texture that 2 or more campus modules name counts as shared kit, not
+  interior-specific), and exits 1 on any breach not waived in `tools/hifi/interior-budget-waivers.json` (line 14). Its
+  budget (`interior-budget-lib.mjs:6-14`) is the landmark one, 40 draws, 150,000 triangles, 8 lights and 6
+  interior-specific textures of at most 1024 px, plus 32 MB of such textures (not a vision number) and V-INT-022's 8 ms
+  build slice. `KIT=a,b` judges the named modules with the room-kit budget instead (`interior-budget-lib.mjs:17`: 12
+  draws, 30,000 triangles, 2 lights). Its unit test, `tools/hifi/interior-budget.test.ts`, passed 9 of 9 (shared and own
+  textures, texture bytes, each breach key, the room-kit budget "when asked", waivers and baselines).
+- **The run.** `STRICT=1 NOSHOW=1 RETRY=0` (waivers ignored, no first-show step, no re-tries), 19:27:07–19:28:30: all 91
+  interiors built (1,501 draws, 1,803,609 triangles, about 362.7 MB of interior-specific textures and 182.2 MB of
+  geometry) with no page errors, and the gate found 25 breaches in 21 interiors and exited 1.
+  - V-INT-023: 8 breaches in 7 interiors. Seven have more than 6 interior-specific textures, aquatic (7), cordova (7),
+    dsai (8), earhart (7), mackey (8), union (10) and windsor (13), and windsor's `windsor-paintings.jpg` is 1536×512.
+  - No landmark interior is over on draws, triangles or lights: the 47 reach at most 38 draws (union), 114,438 triangles
+    (walc) and 8 described lights.
+  - V-INT-022, not scored here: armory, bechtel, mackey and walc hand over their meshes eagerly (no `interior.build`),
+    and 13 build slices took over 8 ms on the slow browser (9.0 to 16.2 ms, and a 6,123.2 ms tail in airport-niswonger's
+    7,236 ms build).
+- **Default verdict.** Re-judged offline from the same result (`FROM=`, no Chrome) with the waivers file, as
+  `pnpm verify:interiors` judges: 18 breaches waived, among them all 8 of V-INT-023's and the 4 eager hand-overs, and 7
+  live, all build slices from the slow browser (exit 1). The file holds 47 waivers for 29 modules, all baselines of
+  12-07 ("baseline 2026-12-07: interior-specific textures 7 > 6"); a waiver with a `max` stops covering a breach that
+  grows, so the file keeps interiors from getting worse but passes the ones already over. Its lights waivers for 5
+  modules (up to 28 lights) waive nothing now: those modules show 8 described lights.
+- **Room-kit budget.** Nothing sets `KIT` (`git grep 'KIT='` finds only the gate's help line, and the repo has no CI),
+  so the 44 modules that call `roomkit(` are judged with the landmark budget, and none fails. Re-judged with `STRICT=1`
+  and `KIT` set to those 44, the gate finds 30 breaches: the 25 above and 5 in the two modules that merge several kit
+  layouts, cov-ag-forestry (2 layouts: 16 draws, 4 lights) and cov-stadium-health (3 layouts: 27 draws, 40,910
+  triangles, 6 lights). Each layout alone is within the kit budget (at most 9 draws, 24,844 triangles and 2 lights), but
+  the merged interior shows all its layouts together: each is a "floor" from y −1000 to 1000 (`roomkit/index.js:435`),
+  so the eye is on every one of them at once (`hifi/hotspots.js:942`). The other 42 are within the kit budget: at most
+  11 draws, 29,607 triangles (hamp) and 2 lights, and their upper storeys are solids (`roomkit/index.js:10-11`), so the
+  whole interior is the one floor shown.
+- **What the gate doesn't check.** "Only shared kit materials": the gate counts each interior's materials
+  (`interior-budget.mjs:235`), but no rule reads the count or asks where a material comes from. And `floorMax`, the
+  largest floor of an interior with floors (`interior-budget.mjs:299-307`), is measured but never judged.
+- **Data.** `interior-budget-strict-t56.txt` (the run's log), `interior-budget-strict-t56.json` (its result, which
+  `FROM=` re-judges), `interior-budget-rejudge-t56.txt` (the default and room-kit verdicts) and
+  `interior-budget-vitest-t56.txt`, in `.agyfleet/verifier-data/8782b502/` (branch `agy/ft-verifier-atharv`). The run
+  was `STRICT=1 NOSHOW=1 RETRY=0 tools/hifi/ft-lock.sh node tools/hifi/interior-budget.mjs` in `.devbuild`.
+- **Verdict: V-INT-023 stays OPEN.** The gate is the line's successor and runs over all 91 interiors in the built game,
+  but as shipped it doesn't fail every interior over budget: the waivers file passes the 8 texture breaches in 7
+  interiors, the room-kit interiors get the landmark budget because nothing sets `KIT`, and nothing checks that the
+  materials come from the shared kit. With the waivers ignored the same run fails those 7 interiors, so the budgets are
+  not met either. The gaps go to the planner, below; there is no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
   V-MAP-021, V-MAP-030, V-MAP-142, V-MAP-165, V-MAP-168, V-MAP-176, V-OPS-008, V-GAME-030, V-GAME-031, V-GAME-032,
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
-  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044, V-TER-004
-  and V-UI-015 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
-  V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked today. Still 10
-  VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018
-  and V-NET-019.
+  V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044,
+  V-TER-004, V-UI-015 and V-INT-023 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002,
+  V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above): all 10 were re-checked
+  today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020,
+  V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2700,7 +2762,9 @@ probes exact, and both `net:bake` runs printed "unchanged"), as V-NET-018 needs.
 from it is not a regression either: `--check` allows it by design (T-0018), and the world id is the Chrome bake's. Late
 today, with headless Chrome slow again, I played the game with a synthetic gamepad for V-UI-015 (functional only). Its
 missing pad settings, button pictures and pad paths, and Start pausing the match it starts, are not regressions:
-V-UI-015 has never been verified.
+V-UI-015 has never been verified. The interior budget gate's texture breaches and eager interiors are not regressions
+either: each is within its 12-07 waiver, V-INT-023 and V-INT-022 have never been verified, and its live slice times came
+from the slow browser.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -3140,3 +3204,14 @@ V-UI-015 has never been verified.
   - Pad buttons for the campus map, fast travel and fly, and pad input for the online error card and the fast-travel
     menu (the last two are also in the V-UI-044 gap above).
   - Touch crouch and melee buttons, if touchscreen laptops must do everything.
+- **Planner, V-INT-023 (P0, no task; after V-INT-022, OPEN).**
+  - The texture budget in 7 interiors, aquatic, cordova, dsai, earhart, mackey, union and windsor (more than 6
+    interior-specific textures; windsor's paintings at 1536×512), with their waivers removed: the line asks the gate to
+    fail them.
+  - The room-kit budget applied without `KIT`, for example to every module that calls `roomkit(` (44 today).
+  - Whether a module that merges several kit layouts is one interior: merged, cov-ag-forestry and cov-stadium-health are
+    over 12 draws and 2 lights (cov-stadium-health also over 30,000 triangles); per layout, both are within, and the
+    gate would have to judge each layout.
+  - A check that interiors use only shared kit materials.
+  - V-INT-022 first: the 4 eager interiors (armory, bechtel, mackey and walc, also waived), and the build slices timed
+    again on a healthy browser.

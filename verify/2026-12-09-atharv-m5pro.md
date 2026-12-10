@@ -2829,6 +2829,70 @@ battery: 32.6 Hz). The fps reference is the 12-08 High Power baseline of `8782b5
   a local server, as T-0053 tests its probe), and the monitor, kept logs and rollback of V-OPS-013, V-OPS-014 and
   V-OPS-010. The gaps go to the planner, below; no owner question.
 
+### OPEN row checked while dev is idle: V-DES-017 (debris, dust and rubble): not scored
+
+- **Why this check.** At 21:06 dev was still `8782b502`, `tasks/merged/` was empty and `perf/` had no report, so I read
+  one more P0 row that depends on nothing and that no task targets: V-DES-017 (`docs/final-vision.md:2660-2665`).
+  T-0060 (open) names it only as out of scope (`T-0060-…md:71`), and T-0038 (in review) builds the shared break rules
+  in `packages/sim` with no client effects. Acceptance: [cpu] "A client test triggers 1,000 breaks and confirms the
+  live chunk count never exceeds 300 and every chunk is removed within 25 s." [gpu] "A clip of a masonry breach shows
+  chunks, dust and the rubble pile."
+- **This machine.** Code reading and a Node probe on the CPU, 21:06–21:25, on battery and High Power. The slow headless
+  Chrome plays no part, and nothing here depends on timing.
+- **No break exists on dev.** No file in `packages/saltline/src`, `packages/sim/src`, `packages/server/src` or
+  `packages/netcode` mentions shattering, breakables or destruction. The only thing a shot or blast takes out of the
+  world is an explosive barrel or prop, which blows up and loses its collider (`game/audio.js:3087`). Perf scenario
+  S5's actions `breach-windows-and-props`, `courtyard-prop-destruction` and `debris-cap-steady-state`
+  (`tools/perf/scenarios.mjs:219`, `:241`, `:252`) are labels that no code reads.
+- **What exists: a debris pool for bullet impacts and blasts** (`packages/saltline/src/game/fx.js`).
+  - The pool `jg` (`:1195-1302`) is one instanced box mesh with 256 slots (`f = new jg(n, 256)`, `:1667`), used as a
+    ring: each new chunk takes the next slot (`:1237`), live or not, so a full pool drops its oldest chunk first.
+  - A chunk lives 3.5–6 s (`lt(3.5, 6)` in `R`, `:1796`). It falls, bounces and stops on a floor height taken from one
+    downward raycast at the spawn point (`E`, `:1692-1703`: 12 m reach, -50 on a miss), so walls don't stop it. It
+    shrinks to nothing over its last 0.5 s (`:1292`) and is then removed; settled chunks count as live (`:1277`).
+  - Chunks have no physics body, so they never collide with players or affect shots, as the row asks.
+  - Every material uses the same jittered box (`XP`, `:1171`), scaled and tinted per call: no shards, splinters,
+    brick chunks or drywall pieces.
+  - `fx.debris` (`U`, `:1889-1924`) spawns `Math.min(count || 6, 40)` chunks (`:1910`) and no dust. Its callers: an
+    exploding barrel or prop throws 14 (`game/audio.js:3096`), a drone losing a rotor 3 (`game/enemies.js:567`) and a
+    dying hound 4 (`:1415`). Bullet impacts (`A`, `fx.js:2001`) call the pool directly: metal 2 (none beyond 55 m),
+    wood 7 (3 beyond 55 m), dirt and rubber 3, glass 4, enemies 3 (none beyond 55 m) and any other surface 4 (2
+    beyond 55 m); wood and the other surfaces also puff dust (`L`, `:1838`).
+  - `fx.stats().debris` reports the live count (`:2778`).
+- **No test covers it.** No test mentions debris, chunks, rubble or dust in this sense; the weapons rig test stubs
+  `debris() {}` (`weapons/weapons-rig.test.ts:169`).
+- **My probe.** `vdes017-debris.mjs` (a verifier tool, not a repo test) imports `fx.js` in Node with stubs for the
+  canvas, the event bus and flat ground at y = 0, seeds `Math.random`, logs every spawn and removal in the pool and
+  steps it at 60 Hz. Five runs of 1,000 calls each (seed 20261209):
+
+  | Run | Chunks | Most live | Oldest at removal | Pool empty after the last call | Settled |
+  |---|---|---|---|---|---|
+  | A: 1,000 breaks in one frame, 2–12 chunks each | 7,070 | 256 | 6.000 s | 6.000 s | 3.6 % |
+  | B: 20 breaks per second, 2–12 each | 6,919 | 256 | 6.000 s | 5.983 s | 43.5 % |
+  | C: 20 per second, the game's counts 14, 3 and 4 in turn | 7,007 | 256 | 6.000 s | 5.933 s | 42.0 % |
+  | D: 2 breaks per second, 2–12 each | 7,006 | 100 | 6.000 s | 5.933 s | 100 % |
+  | E: 20 bullet impacts per second on glass, wood and concrete | 4,999 | 256 | 5.983 s | 5.917 s | 100 % |
+
+  - Most live is counted after every spawn; `fx.stats().debris` agrees, except in D, where it peaked at 99.
+  - In A, B, C and E the full pool overwrote 6,814, 6,663, 6,751 and 4,743 live chunks, each time the oldest; in A,
+    every one of them in the frame it spawned. No run added a physics body.
+  - The count option gave 6 for none or 0, then 1→1, 2→2, 12→12, 14→14, 40→40, 41→40 and 1000→40.
+- **Against the lines.**
+  - [cpu]: the pool would pass both numbers (at most 256 live; every chunk gone 6 s after it spawned), but only because
+    it differs from the requirement: a chunk lives 3.5–6 s instead of settling and fading after 20 s, and the cap is
+    256, not 300. A test written to the acceptance wording alone would pass today's pool, so it should also check that
+    a chunk lasts at least 20 s unless 300 newer ones displace it. And with no breaks, such a test could only call the
+    pool.
+  - The requirement's other parts fail: no break throws chunks; `fx.debris` takes 1 to 40 per call, not 2 to 12; one
+    box serves every material; no dust comes with masonry or drywall breaks; and no rubble pile is left.
+  - [gpu]: fails. There is no breach to film, and the headless browser is slow in this session.
+- **Data.** `vdes017-debris-t60.txt` in `.agyfleet/verifier-data/8782b502/`; the probe is
+  `.agyfleet/verifier-tools/vdes017-debris.mjs` (branch `agy/ft-verifier-atharv`).
+- **Verdict: V-DES-017 stays OPEN.** Dev has debris from bullet impacts and blasts, not from breaks: there is no
+  break, no chunk shape per material, no break dust and no rubble, and chunks last 6 s at most where the row asks for
+  20 s. The [cpu] numbers would pass only because the pool differs from the requirement. The gaps go to the planner,
+  below; no owner question.
+
 ### Requirements
 
 - No score changes. V-NET-023, V-NET-028, V-NET-006, V-NET-012, V-NET-040, V-NET-050, V-NET-051, V-NET-062, V-MAP-011,
@@ -2836,10 +2900,10 @@ battery: 32.6 Hz). The fps reference is the 12-08 High Power baseline of `8782b5
   V-GAME-033, V-GAME-036, V-UI-021, V-UI-022, V-UI-026, V-UI-031, V-OPS-021, V-UI-039, V-GAME-025, V-GAME-014,
   V-DONE-004, V-MAP-175, V-MAP-173, V-TER-001, V-AUD-001, V-MAP-029, V-TER-015, V-MAP-013, V-MAP-022, V-MAP-159,
   V-INT-009, V-MAP-158, V-DONE-009, V-OPS-016, V-NPC-075, V-TER-008, V-TER-005, V-NPC-026, V-UI-042, V-UI-044,
-  V-TER-004, V-UI-015, V-INT-023, V-INT-002 and V-DONE-010 stay OPEN (see above). V-GAME-020, V-GAME-008, V-GAME-007,
-  V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED (re-checks above):
-  all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008,
-  V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
+  V-TER-004, V-UI-015, V-INT-023, V-INT-002, V-DONE-010 and V-DES-017 stay OPEN (see above). V-GAME-020, V-GAME-008,
+  V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019, V-GAME-005, V-GAME-021 and V-DONE-008 stay VERIFIED
+  (re-checks above): all 10 were re-checked today. Still 10 VERIFIED: V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007,
+  V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021, V-NET-018 and V-NET-019.
 - **Waiting for the M1:** none. **Awaiting owner play-test:** the [human] line of V-DONE-002.
 
 ### Regressions
@@ -2878,7 +2942,8 @@ V-UI-015 has never been verified. The interior budget gate's texture breaches an
 either: each is within its 12-07 waiver, V-INT-023 and V-INT-022 have never been verified, and its live slice times came
 from the slow browser. The room-kit interiors' unreached rooms, solid upper floors and missing stairs are not
 regressions either: V-INT-002 has never been verified. Nor are the missing release probe, uptime monitor and kept
-server logs: V-DONE-010 has never been verified.
+server logs: V-DONE-010 has never been verified. The missing breaks, break dust and rubble and the 6 s debris life are
+not regressions either: V-DES-017 has never been verified.
 
 ### Gaps and owner asks (new today; the earlier ones are in the 12-08 report and still stand)
 
@@ -3352,3 +3417,14 @@ server logs: V-DONE-010 has never been verified.
     rollbacks (V-OPS-010), none of which has a task, and a check that reads the 7 days from them.
   - `main`'s `vercel.json` (12-02) does not run `site-build.mjs`, so until dev reaches `main` the live site has no
     manifest at all.
+- **Planner, V-DES-017 (P0, no task; T-0060 leaves it out; a client task after T-0038's break rules).**
+  - A client break event (from T-0038's `applyPieceDamage`; online, from T-0060's sync) that calls the debris pool
+    with 2 to 12 chunks of the piece's material.
+  - The pool (`game/fx.js`, `jg`): 300 slots, a 20 s life and then a fade, the oldest dropped first (the ring already
+    does that), a shape per material (glass shards, splinters, brick chunks, drywall pieces) and a dust puff with
+    masonry and drywall breaks; still no collider.
+  - Where masonry breaks, a rubble pile 0.3 m high or less, as a decal mesh without a collider.
+  - The [cpu] test as a `packages/saltline/src/game/*.test.ts` (the root vitest config picks it up): 1,000 breaks, at
+    most 300 live and every chunk gone within 25 s, and also a life of at least 20 s, which today's pool would fail.
+    `jg` needs only three.js, and `f1` runs in Node with a canvas stub, as `vdes017-debris.mjs` shows.
+  - The [gpu] clip of a masonry breach waits for the breaks and the rubble.

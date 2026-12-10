@@ -1,16 +1,18 @@
-<!-- updated 2026-12-10T01:31:13Z -->
+<!-- updated 2026-12-10T01:57:03Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T20:30:46-05:00
+Updated: 2026-12-09T20:56:56-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
 - **Headless Chrome is slow again** since this session restarted at about 14:54 on 12-09 (no reboot): it runs in the
   background session (`lsappinfo`: `sess=100001`), and `rafprobe.mjs` at 18:36 and 18:38, on AC and High Power, read
-  capped rAF 30.5 and 22.7 Hz and `timeout16` medians 58.1 and 59.4 ms (healthy: 60 Hz and about 17 ms). Atharv's
-  restart from the desktop (Aqua) session on 12-08 at 23:25 had fixed it until then; the operator is asked in
-  `PROGRESS.md` (12-09 18:40) to do that again. Until then: CPU work and labelled functional browser checks only, no fps
-  or load runs. No browser run between 14:54 and 18:36, so no earlier result is affected. dev is still `8782b502`,
-  `tasks/merged/` is empty and there is no `perf/*.md`.
+  capped rAF 30.5 and 22.7 Hz and `timeout16` medians 58.1 and 59.4 ms (healthy: 60 Hz and about 17 ms). agyfleet
+  restarted the session again at 20:42, not from the desktop, and it did not help: `launchctl managername` prints
+  `Background`, and `rafprobe.mjs` at 20:45 (battery, High Power) read 32.6 Hz and 60.3 ms. Atharv's restart from the
+  desktop (Aqua) session on 12-08 at 23:25 had fixed it until then; the operator is asked in `PROGRESS.md` (12-09 18:40)
+  to do that again. Until then: CPU work and labelled functional browser checks only, no fps or load runs. No browser
+  run between 14:54 and 18:36, so no earlier result is affected. dev is still `8782b502`, `tasks/merged/` is empty and
+  there is no `perf/*.md`.
 - **Last dev sha checked: `8782b502` (seventh + eighth combined bakes: SC, WTHR, MSEE atrium, roomkit B9
   worship/chancel, roomkit covMerged, kit sun fill).** dev has not moved since 12-07 13:02. Report:
   `verify/2026-12-07-atharv-m5pro.md`, section "dev `8782b502`" (swarm commits `45320d5d` and `856a1acb`).
@@ -19,9 +21,9 @@ Updated: 2026-12-09T20:30:46-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. The High Power baseline is below.
-  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; 80 %, discharging at 20:21).
-    Before that AC from about 22:31 on 12-08 (the battery was down to 7 %; charging, 71 % at 23:43), and battery from
-    about 18:06 to 22:31 on 12-08.
+  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; discharging, 80 % at 20:21 and
+    77 % at 20:54). Before that AC from about 22:31 on 12-08 (the battery was down to 7 %; charging, 71 % at 23:43),
+    and battery from about 18:06 to 22:31 on 12-08.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -727,6 +729,20 @@ Updated: 2026-12-09T20:30:46-05:00
     mccutcheon stop a floor short. No window-bay check. No coverage data check, exclusion list or landmark interior
     list; 44 kit modules against 246 university, dormitory, school or parking records. Planner gap item in the report;
     no new owner question (the 13:07Z one stands and doesn't touch these lines).
+- **12-09 20:53: OPEN row V-DONE-010 (released), not scored** (report section, swarm `3eb36fa9`). dev idle; both lines
+  are [cpu]: a live probe finds the site build id, the `/healthz` build id and world id and the tag on `main` equal,
+  and the uptime monitor and server logs show 7 days since release with no crash restart or rollback. Git and code
+  reading only; no query to the live site or server (`.swarm/README.md:66`). Verdict: stays OPEN (P0, no task; it is
+  the launch gate, and nothing it checks exists before launch).
+  - Line 1: no release and no probe. One tag, `v1.0.0` (12-02, `b2a55998`); main `7b7cab9f` is 62 commits past it and
+    dev 977; no release candidate is named, and the domain is bought only at launch. A deployed server's version is
+    `<sha>[-dirty]-<UTC stamp>` (`deploy-danbot.mjs:720`) and the site manifest's is `site-<12 hex>`
+    (`site-build.mjs:72-74`), so they can never be equal. main's `vercel.json` builds no manifest, nothing sets
+    `VITE_BUILD_ID`, and no tool reads a tag. T-0053 (review) returns the `/healthz` version without comparing it and
+    compares world ids only.
+  - Line 2: no uptime monitor (V-OPS-013), no `.github/`, no log file, rotation or retention (V-OPS-014; stdout and
+    stderr only), nothing that records crashes or restarts, and no rollback command (V-OPS-010). V-OPS-008, -010, -013
+    and -014 are OPEN with no task. Planner gap item in the report; no owner question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -736,7 +752,7 @@ Updated: 2026-12-09T20:30:46-05:00
   `PROGRESS.md` on 12-09 at 18:40 (see the first bullet). The earlier three are done, thanks: the restart from the
   desktop (12-08 23:25), High Power instead of Low Power Mode (by 16:30) and the resume (23:27). A restart that does
   not come from the desktop puts the session back in the background session: the cron restart after a reboot does,
-  and so did agyfleet's restart at 18:48 on 12-08 and the one at about 14:54 on 12-09, neither right after a reboot.
+  and so did agyfleet's restarts at 18:48 on 12-08 and at about 14:54 and 20:42 on 12-09, none right after a reboot.
   The fix is the same each time, from the desktop: `agyctl stop ft-verifier-atharv`, check that
   `tmux -L agyfleet ls` reports no server, then `agyctl start ft-verifier-atharv`.
 
@@ -775,12 +791,15 @@ Updated: 2026-12-09T20:30:46-05:00
      named test or tool does exactly what every line says. Otherwise list the gap for the planner. Done: V-NET-019,
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
-     -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, V-TER-001, -004, -005, -008,
-     -015, V-AUD-001, V-INT-002, -009, -023, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010.
-     V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter
-     reads only the SCOREBOARD (it missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve
-     rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the
-     Chrome-launcher question.
+     -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, -010, V-TER-001, -004, -005,
+     -008, -015, V-AUD-001, V-INT-002, -009, -023, V-NPC-026, -075. No [cpu]-only P0 row without a task is left.
+     Next: the [cpu] lines of the P0 rows with no task whose [gpu] lines wait for a healthy browser on AC: V-INT-005,
+     V-INT-008 and V-DES-017 (no dependency; T-0060 leaves V-DES-017 out). V-MAP-001 and V-EXP-005 (T-0021, open),
+     V-INT-003 (T-0015, blocked) and V-ID-015 (T-0052, open) have tasks. Then P1 rows. V-EXP-004 (T-0008, open) and
+     V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it
+     missed T-0007 for V-TER-001, and T-0021, T-0015 and T-0052 for the rows above), so grep `.swarm/tasks/` for the
+     id. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the
+     owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -952,6 +971,12 @@ Updated: 2026-12-09T20:30:46-05:00
     `vint002-layouts-t57.txt` and `vint002-det-hashes-t57.json` (`cmp` a new `DUMP`). V-INT-002 needs rooms on every
     floor, a stair to every floor, a flood at 100 % over every floor, a window-bay check and line 3's data check with
     the exclusion and landmark interior lists as data; the planner gap item in the 12-09 report lists them.
+37. When T-0053 merges; when a task lands for V-OPS-008, -010, -013 or -014 or for a release probe; when a release
+    candidate or a new tag appears; or when `tools/net/deploy-danbot.mjs`, `tools/net/site-build.mjs`, `vercel.json`,
+    or `server.ts` (`/healthz`), `log.ts` or `main.ts` under `packages/server/src/` changes: re-read V-DONE-010 from the
+    code and compare with `verifier-data/8782b502/vdone010-t59.txt` (never query the live site or server). V-DONE-010
+    needs one build id for the site, the page and the server (V-OPS-008), a probe that compares it with `/healthz` and
+    the tag on `main` (tested against a local server), an uptime monitor, kept server logs and a rollback command.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:

@@ -1,6 +1,6 @@
-<!-- updated 2026-12-10T01:57:03Z -->
+<!-- updated 2026-12-10T04:44:36Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T20:56:56-05:00
+Updated: 2026-12-09T23:44:23-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -21,9 +21,9 @@ Updated: 2026-12-09T20:56:56-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. The High Power baseline is below.
-  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; discharging, 80 % at 20:21 and
-    77 % at 20:54). Before that AC from about 22:31 on 12-08 (the battery was down to 7 %; charging, 71 % at 23:43),
-    and battery from about 18:06 to 22:31 on 12-08.
+  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; discharging, 80 % at 20:21,
+    77 % at 20:54 and 73 % at 23:42). Before that AC from about 22:31 on 12-08 (the battery was down to 7 %; charging,
+    71 % at 23:43), and battery from about 18:06 to 22:31 on 12-08.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -743,6 +743,21 @@ Updated: 2026-12-09T20:56:56-05:00
   - Line 2: no uptime monitor (V-OPS-013), no `.github/`, no log file, rotation or retention (V-OPS-014; stdout and
     stderr only), nothing that records crashes or restarts, and no rollback command (V-OPS-010). V-OPS-008, -010, -013
     and -014 are OPEN with no task. Planner gap item in the report; no owner question.
+- **12-09 21:25: OPEN row V-DES-017 (debris, dust and rubble), not scored** (report section, swarm `015e4dca`). dev
+  idle. [cpu]: a client test triggers 1,000 breaks, and at most 300 chunks are ever live and every chunk is removed
+  within 25 s; [gpu]: a clip of a masonry breach. Code reading and a Node probe (`vdes017-debris.mjs`, seeded, with
+  stubs for the canvas, the event bus and flat ground; about 1 s). Verdict: stays OPEN (P0, no task; T-0060 leaves it
+  out, and T-0038 is sim rules only).
+  - No break exists on dev: no shatter, breakable or destruction code, and S5's destruction actions are labels. What
+    exists is the impact and blast debris pool in `game/fx.js`: `jg` (`:1195-1302`), a ring of 256 slots of one
+    jittered box mesh; a chunk lives 3.5–6 s (`:1796`); one floor raycast per call, no physics body. `fx.debris`
+    (`:1889-1924`) spawns `Math.min(count || 6, 40)` and no dust; callers: explosive props 14, a drone's lost rotor 3,
+    a dying hound 4; bullet impacts call the pool directly (2–7 per surface). No test.
+  - Probe, 1,000 calls per run: at most 256 live, the oldest chunk removed at 6.000 s, every overwrite took the oldest
+    live chunk, 0 bodies. So the [cpu] numbers would pass, but only because the pool differs from the row (a 6 s life,
+    not 20 s; 256 slots, not 300); the task's test should also check a life of at least 20 s. Also missing: breaks,
+    2 to 12 chunks per break (1–40 per call today), a shape per material, break dust and rubble. Planner gap item in
+    the report; no owner question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -792,14 +807,14 @@ Updated: 2026-12-09T20:56:56-05:00
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
      -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, -010, V-TER-001, -004, -005,
-     -008, -015, V-AUD-001, V-INT-002, -009, -023, V-NPC-026, -075. No [cpu]-only P0 row without a task is left.
-     Next: the [cpu] lines of the P0 rows with no task whose [gpu] lines wait for a healthy browser on AC: V-INT-005,
-     V-INT-008 and V-DES-017 (no dependency; T-0060 leaves V-DES-017 out). V-MAP-001 and V-EXP-005 (T-0021, open),
-     V-INT-003 (T-0015, blocked) and V-ID-015 (T-0052, open) have tasks. Then P1 rows. V-EXP-004 (T-0008, open) and
-     V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it
-     missed T-0007 for V-TER-001, and T-0021, T-0015 and T-0052 for the rows above), so grep `.swarm/tasks/` for the
-     id. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the
-     owners answer the Chrome-launcher question.
+     -008, -015, V-AUD-001, V-INT-002, -009, -023, V-NPC-026, -075, V-DES-017. No [cpu]-only P0 row without a task is
+     left. Next: the [cpu] lines of the P0 rows with no task whose [gpu] lines wait for a healthy browser on AC:
+     V-INT-005 and V-INT-008 (no dependency). V-MAP-001 and V-EXP-005 (T-0021, open), V-INT-003 (T-0015, blocked) and
+     V-ID-015 (T-0052, open) have tasks. Then P1 rows. V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in review) have
+     tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001, and
+     T-0021, T-0015 and T-0052 for the rows above), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
+     `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
+     question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -977,6 +992,12 @@ Updated: 2026-12-09T20:56:56-05:00
     code and compare with `verifier-data/8782b502/vdone010-t59.txt` (never query the live site or server). V-DONE-010
     needs one build id for the site, the page and the server (V-OPS-008), a probe that compares it with `/healthz` and
     the tag on `main` (tested against a local server), an uptime monitor, kept server logs and a rollback command.
+38. When `packages/saltline/src/game/fx.js` changes (the pool `jg`, `fx.debris`, the life in `R`, the 256 cap or the
+    impact handler `A`), when T-0038 or T-0060 changes or merges, when any client break or rubble code lands, or when a
+    task names V-DES-017: re-run `vdes017-debris.mjs` (command under Traps) and compare with
+    `verifier-data/8782b502/vdes017-debris-t60.txt`. V-DES-017 needs breaks that throw 2 to 12 chunks of their
+    material, a 300-slot pool with a 20 s life, dust with masonry and drywall breaks, a rubble decal and a client test
+    that also checks the 20 s life; the planner gap item in the 12-09 report lists them.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1249,6 +1270,12 @@ Updated: 2026-12-09T20:56:56-05:00
   one process, about 14 s; rc 0 = identical) or with `DUMP=<file> ONCE=1` to hash one build for `cmp` against
   `vint002-det-hashes-t57.json`, and `npx vitest run packages/saltline/src/campus/roomkit/` (574/574). The probe drops
   three.js `uuid` keys: lights carry a random one in their JSON, which made two early runs print 0 of 44 identical.
+- Debris probe (V-DES-017), from the workspace root, pure Node, about 1 s:
+  `node .agyfleet/verifier-tools/vdes017-debris.mjs .devbuild [--seed N]` (default seed 20261209). It seeds
+  `Math.random`, stubs the canvas, the event bus and flat ground, and prints the count clamp and five runs of 1,000
+  calls (A–E: a burst, 20 per s, the game's counts, 2 per s, bullet impacts) with the most live, the oldest age at
+  removal and any overwrite that skipped an older live chunk. It exits 0 after a full run (2 if `fx.js` no longer
+  exports the pool and the factory), so read the summary line.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

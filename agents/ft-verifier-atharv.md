@@ -1,6 +1,6 @@
-<!-- updated 2026-12-10T00:15:46Z -->
+<!-- updated 2026-12-10T00:42:24Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T19:15:42-05:00
+Updated: 2026-12-09T19:42:19-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -698,6 +698,19 @@ Updated: 2026-12-09T19:15:42-05:00
     glyphs (letters in key boxes; the title line and legend never change), pad paths to the campus map, fast travel and
     fly, pad input in the online error card and the fast-travel menu, and touch crouch and melee buttons. Planner gap
     item in the report; no owner question (the touch half read as touchscreen laptops, as in the V-DONE-004 section).
+- **12-09 19:39: OPEN row V-INT-023 (per-interior budgets), not scored** (report section, swarm `1a538923`). dev idle;
+  the line is [cpu]: `tools/hifi/interior-perf.mjs` (or its successor) runs over every interior in a headless build and
+  fails any interior over budget. The successor is the interior budget gate, `tools/hifi/interior-budget.mjs`
+  (`pnpm verify:interiors`; its unit test passes 9/9). Verdict: stays OPEN (P0, no task; depends on V-INT-022, OPEN).
+  - `STRICT=1` run (functional; slice times not scored): 91 interiors, 25 breaches in 21 of them, rc 1. V-INT-023: more
+    than 6 interior-specific textures in aquatic, cordova, dsai, earhart, mackey, union and windsor, and windsor's
+    paintings at 1536×512. No landmark interior is over on draws, triangles or lights (at most 38, 114,438 and 8).
+    V-INT-022: armory, bechtel, mackey and walc are eager, and 13 slices took over 8 ms on the slow browser.
+  - The default verdict (the waivers file: 47 baselines of 12-07 for 29 modules) waives all 8 texture breaches and the 4
+    eager ones. Nothing sets `KIT`, so the 44 kit modules get the landmark budget; with `KIT` set, only the two
+    merged-layout modules go over the kit budget (cov-ag-forestry and cov-stadium-health: over as a module, within per
+    layout). Nothing checks the materials, and `floorMax` is never judged. Planner gap item in the report; no owner
+    question.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -747,11 +760,11 @@ Updated: 2026-12-09T19:15:42-05:00
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
      -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, V-TER-001, -004, -005, -008,
-     -015, V-AUD-001, V-INT-009, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus two that
-     other tasks name only as reading or out of scope: V-INT-002 and -023 (blocked T-0015). V-EXP-004 (T-0008, open) and
-     V-EXP-015 (T-0010, in review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it
-     missed T-0007 for V-TER-001), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`,
-     `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher question.
+     -015, V-AUD-001, V-INT-009, -023, V-NPC-026, -075. P0 rows with no task and no write-up yet: V-DONE-010, plus
+     V-INT-002, which blocked T-0015 names only as reading. V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in review)
+     have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001),
+     so grep `.swarm/tasks/` for the id. Skip the twelve rows that need `net:checks`, `net:tabs` or `net:restart` (list
+     in the 12-09 report) until the owners answer the Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -906,6 +919,14 @@ Updated: 2026-12-09T19:15:42-05:00
     compare with `verifier-data/8782b502/vui015-pad-t55.txt`. V-UI-015 needs the unit test the line names; the
     requirement also asks for a separate pad sensitivity, a 0–30 % dead-zone slider, pad rebinding, gamepad glyphs, pad
     input in every menu and touch controls that can do everything. Quote its switch times only from a healthy browser.
+35. When any of these change: `tools/hifi/interior-budget*` (the gate, its library, test or waivers), or
+    `src/campus/hifi/hotspots.js`, `src/campus/roomkit/` or `src/campus/hotspots/` under `packages/saltline/`; or when a
+    task lands for V-INT-023 or V-INT-022: re-run the interior budget gate with `STRICT=1` (command under Traps),
+    re-judge its JSON offline with the waivers and with `KIT`, and compare with
+    `verifier-data/8782b502/interior-budget-strict-t56.txt` and `interior-budget-rejudge-t56.txt`. V-INT-023 needs the
+    gate to fail every interior over budget as `pnpm verify:interiors` runs it (no texture waivers, the room-kit budget
+    for kit modules, a materials check) and the 7 interiors over the texture budget fixed. Quote slice times only from a
+    healthy browser.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1165,6 +1186,14 @@ Updated: 2026-12-09T19:15:42-05:00
   drawer). rc 0 = the match reached `playing`, `data-device` turned `pad` within 1 s of the first press and the swap key
   turned back to Y within 1 s of the Back button; read the states and cues in the output too. It writes `vui015-pad.jpg`
   to `$OUT`. A browser check, not the unit test the line asks for.
+- Interior budget gate (V-INT-023, V-INT-022), from `.devbuild`:
+  `STRICT=1 NOSHOW=1 RETRY=0 OUT=/tmp/ib/strict.json tools/hifi/ft-lock.sh node tools/hifi/interior-budget.mjs` (83 s
+  with the slow browser; rc 1 on any live breach). It builds every module that has an `interior` (91 on `8782b502`). To
+  re-judge a saved JSON without Chrome: `FROM=<copy> OUT=<file> node tools/hifi/interior-budget.mjs` (with no `OUT` it
+  writes over `FROM`, so give it a copy); add `STRICT=1` to ignore the waivers and `KIT=<names>` to judge kit modules
+  with the room-kit budget (the 44 hotspot files that call `roomkit(`, listed in `interior-budget-rejudge-t56.txt`).
+  Slice times are wall-clock, so only a healthy browser gives real ones. Unit test:
+  `npx vitest run tools/hifi/interior-budget.test.ts` (9/9).
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)

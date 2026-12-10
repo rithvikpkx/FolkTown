@@ -1,6 +1,6 @@
-<!-- updated 2026-12-10T04:44:36Z -->
+<!-- updated 2026-12-10T05:10:58Z -->
 Status: IN_PROGRESS
-Updated: 2026-12-09T23:44:23-05:00
+Updated: 2026-12-10T00:12:00-05:00
 
 ## Current state
 - Role: GPU verifier on Atharv's MacBook Pro M5 Pro (`SWARM_AGENT=ft-verifier-atharv SWARM_ROLE=verifier`).
@@ -21,9 +21,9 @@ Updated: 2026-12-09T23:44:23-05:00
   - **macOS power mode: High Power since between 15:43 and 16:30 on 12-08** (`powermode 2`, the owner's change).
     Before that, Low Power Mode (`powermode 1`) was on, on AC as well as battery; it cost about 28 % bench fps, 18 %
     CPU 2× arena fps and 2 s of boot on this machine. The High Power baseline is below.
-  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; discharging, 80 % at 20:21,
-    77 % at 20:54 and 73 % at 23:42). Before that AC from about 22:31 on 12-08 (the battery was down to 7 %; charging,
-    71 % at 23:43), and battery from about 18:06 to 22:31 on 12-08.
+  - **Power source: battery since between 19:51 and 19:59 on 12-09** (`pmset -g log`; discharging, 80 % at 20:21, 77 %
+    at 20:54, 73 % at 23:42 and 70 % at 00:09 on 12-10). Before that AC from about 22:31 on 12-08 (the battery was down
+    to 7 %; charging, 71 % at 23:43), and battery from about 18:06 to 22:31 on 12-08.
   - **A/B control under Low Power Mode, `2fc31d23` vs `8782b502`:** bench-shooter 55.1 vs 54.9 / 54.2, bench-walk
     60.6 vs 57.1 / 59.7, arena CPU 2× mean 38.6 vs 39.0, boot 8.8 vs 9.1 s. **No fps regression;** the drop against
     12-07 morning (automatic mode) is the power mode.
@@ -758,6 +758,21 @@ Updated: 2026-12-09T23:44:23-05:00
     not 20 s; 256 slots, not 300); the task's test should also check a life of at least 20 s. Also missing: breaks,
     2 to 12 chunks per break (1–40 per call today), a shape per material, break dust and rubble. Planner gap item in
     the report; no owner question.
+- **12-10 00:10: OPEN row V-INT-008 (landmark interior authoring standard), not scored** (report
+  `verify/2026-12-10-atharv-m5pro.md`, swarm `451b337e` and `8bd17386`; owner question 05:08Z, swarm `244fa6bd`). dev
+  idle. [cpu]: a data check finds for each landmark id a reference folder with 6 images (or a note listing every image
+  found) and a layout note; [gpu]: a side-by-side of each landmark's matched main-space pose against its photo. File
+  and code reading and a Node scan (`vint008-refs.mjs`, about 1 s). Verdict: stays OPEN (P0, no task).
+  - Landmarks: 35 rows (V-INT-030 to V-INT-065 without V-INT-042) name 40 interiors; V-INT-066 says 31 (asked). Hand
+    map: V-INT-058 is the PUSH layout in `cov-stadium-health.js`, Holloway is in `mackey.js`, and the police and fire
+    stations are in `dp-west.js` and `dp-northwest.js`. No landmark list exists as data.
+  - References in `reference/hifi-v2/interiors/` (32 folders; its README lists 12) and `reference/alt/<id>/interior/`
+    (23), plus top-level folders. Strict (interior folders): 10 PASS, 2 lobby note only, 28 FAIL; loose (plus
+    interior-named top-level files): 13, 2, 25; literal (6 in any one folder): 16, 4, 20. 20 ids have no note at all.
+  - Code: 32 hand-built through `interior-kit.js`; cov-push and hull-band are room-kit; 6 have no interior
+    (world-book-store, ae-wade, ross-ade, the police and fire stations, airport-tower). The four signature features are
+    built. No pose names a photo; interior side-by-sides exist for 8 of the 40, made by hand. No data check. Planner
+    gap item in the report; owner question on the readings and the 31.
 - **Verdicts:** none (`tasks/merged/` empty, no `perf/*.md`). The T-0003 (ft-worker-1) and T-0058 (ft-worker-2) claims
   date from 12-07 morning. T-0005 and T-0003 stay reopened.
 - **VERIFIED (10):** V-DONE-008, V-GAME-002, V-GAME-005, V-GAME-007, V-GAME-008, V-GAME-016, V-GAME-020, V-GAME-021,
@@ -798,7 +813,8 @@ Updated: 2026-12-09T23:44:23-05:00
 7. If dev is idle, any of the following:
    - Re-check a random VERIFIED requirement (draw without replacement among those not yet re-checked that day; 12-09:
      all 10 done, in the order V-GAME-020, V-GAME-008, V-GAME-007, V-GAME-016, V-GAME-002, V-NET-018, V-NET-019,
-     V-GAME-005, V-GAME-021, V-DONE-008; from 12-10 draw over all 10 again, with `crypto.randomInt`).
+     V-GAME-005, V-GAME-021, V-DONE-008; from 12-10 draw over all 10 again, with `crypto.randomInt`; 12-10: none yet,
+     next turn, alternating with OPEN rows).
    - Re-check the church annex after any `world-univ-church` change.
    - Re-check the hawkins entrance after a change to `hawkins.js` or roomkit's entrance cut (`hawkins-thr-poses.mjs`,
      then `alt-world-shots.mjs`).
@@ -807,14 +823,14 @@ Updated: 2026-12-09T23:44:23-05:00
      -052, -054, -065, -021, -011, -023, -028, -006, -012, -040, -050, -051, -062, V-MAP-011, -013, -021, -022, -029,
      -030, -142, -158, -159, -165, -168, -173, -175, -176, V-OPS-008, -016, -021, V-GAME-014, -025, -030, -031, -032,
      -033, -036, V-UI-015, -021, -022, -026, -031, -039, -042, -044, V-DONE-004, -009, -010, V-TER-001, -004, -005,
-     -008, -015, V-AUD-001, V-INT-002, -009, -023, V-NPC-026, -075, V-DES-017. No [cpu]-only P0 row without a task is
-     left. Next: the [cpu] lines of the P0 rows with no task whose [gpu] lines wait for a healthy browser on AC:
-     V-INT-005 and V-INT-008 (no dependency). V-MAP-001 and V-EXP-005 (T-0021, open), V-INT-003 (T-0015, blocked) and
-     V-ID-015 (T-0052, open) have tasks. Then P1 rows. V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in review) have
-     tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it missed T-0007 for V-TER-001, and
-     T-0021, T-0015 and T-0052 for the rows above), so grep `.swarm/tasks/` for the id. Skip the twelve rows that need
-     `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the Chrome-launcher
-     question.
+     -008, -015, V-AUD-001, V-INT-002, -008, -009, -023, V-NPC-026, -075, V-DES-017. No [cpu]-only P0 row without a task
+     is left. Next: the [cpu] lines of the P0 rows with no task whose [gpu] lines wait for a healthy browser on AC:
+     V-INT-005 (no dependency; V-INT-008 done 12-10). V-MAP-001 and V-EXP-005 (T-0021, open), V-INT-003 (T-0015,
+     blocked) and V-ID-015 (T-0052, open) have tasks. Then P1 rows. V-EXP-004 (T-0008, open) and V-EXP-015 (T-0010, in
+     review) have tasks (this list corrected at 07:47). open-filter reads only the SCOREBOARD (it missed T-0007 for
+     V-TER-001, and T-0021, T-0015 and T-0052 for the rows above), so grep `.swarm/tasks/` for the id. Skip the twelve
+     rows that need `net:checks`, `net:tabs` or `net:restart` (list in the 12-09 report) until the owners answer the
+     Chrome-launcher question.
 8. When T-0008 (single-player worker) lands: re-check V-GAME-002, V-GAME-021, V-GAME-005 and V-GAME-016 in single-player
    (`oldmover-dt-model.mjs` and section F of `vgame005-probe.mjs` show what the old per-frame mover did;
    `vgame016-browser.mjs` on the TS-rules single-player page must give 88 health, where the old mover on `/` gives 100).
@@ -830,24 +846,25 @@ Updated: 2026-12-09T23:44:23-05:00
 12. Check `QUESTIONS.md` and `DECISIONS.md` for answers to the V-INT-043, air-drag, V-NET-021, Chrome-launcher,
     arc-and-vignette (V-GAME-031 against V-UI-022), disclaimer (V-OPS-021 against V-UI-045), movement-rows build (12-09
     07:40Z), V-TER-001 line 1 (12-09 08:56Z), V-TER-015 scope (12-09 10:56Z), §3.4–§3.12 tiers (12-09 11:38Z), V-MAP-022
-    p90 (12-09 12:39Z), V-INT-002 room-kit (12-09 13:07Z), bot-difficulty (12-09 21:13Z), lean (12-09 21:45Z) and
-    named-slopes (12-09 23:07Z) questions. Note any answer in the report. If the launchers are allowed: run
-    `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality flag exist) and resume the
-    cold visit with `COLD=1`. If the owners count the client paths for movement rows, score V-GAME-016 REGRESSED with
-    the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021 the same way. If they
-    answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the seed `0xbe5ee44c` cache
-    (no network needed). If they answer the V-TER-015 question, count their scope with `vter015-trees.mjs` (and
-    `vter015-audit-check.py` for which trees are drawn). If they answer the tiers question, set `ROW_MEDIUM` and
-    `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they answer the V-MAP-022 question, score the
-    spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a tree flag; add their tree rule if they
-    choose it) and re-run both seeds. If they answer the V-INT-002 question, note it in the report and judge V-INT-002's
-    layouts by it (plan-driven, or as written) when that row is checked; no score changes now. If they answer the
-    bot-difficulty question, note it in the report and judge V-NPC-026's line 1 (and V-NPC-014 and V-GAME-038 when they
-    are checked) by their set; no score changes now. If they answer the lean question, note it in the report and judge
-    V-UI-044's first sentence by it (with lean, or aim, crouch and sprint only) when the row is checked; no score
-    changes now. If they answer the named-slopes question, note it in the report, set their numbers and endpoints in
-    `vter004-slopes.mjs` and re-run it (item 33); V-TER-004 still needs a node check in the repo before it can be
-    scored.
+    p90 (12-09 12:39Z), V-INT-002 room-kit (12-09 13:07Z), bot-difficulty (12-09 21:13Z), lean (12-09 21:45Z),
+    named-slopes (12-09 23:07Z) and V-INT-008 readings (12-10 05:08Z) questions. Note any answer in the report. If the
+    launchers are allowed: run `browser-checks.mjs --only lag,drop` (informational until the loss option and the quality
+    flag exist) and resume the cold visit with `COLD=1`. If the owners count the client paths for movement rows, score
+    V-GAME-016 REGRESSED with the 12-09 browser evidence (`/` and `?core=shared`) and re-read V-GAME-002, -005 and -021
+    the same way. If they answer the V-TER-001 question, add their rule to `vter001-probe.mjs` and re-run it from the
+    seed `0xbe5ee44c` cache (no network needed). If they answer the V-TER-015 question, count their scope with
+    `vter015-trees.mjs` (and `vter015-audit-check.py` for which trees are drawn). If they answer the tiers question, set
+    `ROW_MEDIUM` and `ROW_MEDIUM_OR_LOW` in `vmap013-photos.mjs` to match and re-run it. If they answer the V-MAP-022
+    question, score the spot check with their statistic (`vmap022-lidar.mjs` prints both p90s and a tree flag; add their
+    tree rule if they choose it) and re-run both seeds. If they answer the V-INT-002 question, note it in the report and
+    judge V-INT-002's layouts by it (plan-driven, or as written) when that row is checked; no score changes now. If they
+    answer the bot-difficulty question, note it in the report and judge V-NPC-026's line 1 (and V-NPC-014 and V-GAME-038
+    when they are checked) by their set; no score changes now. If they answer the lean question, note it in the report
+    and judge V-UI-044's first sentence by it (with lean, or aim, crouch and sprint only) when the row is checked; no
+    score changes now. If they answer the named-slopes question, note it in the report, set their numbers and endpoints
+    in `vter004-slopes.mjs` and re-run it (item 33); V-TER-004 still needs a node check in the repo before it can be
+    scored. If they answer the V-INT-008 question, set their landmark list and readings (photos or images, one folder or
+    several, lobby notes) in `vint008-refs.mjs` and re-run it (item 39); no score changes until a data check lands.
 13. When dev re-bakes the world (`collision.bin.gz` changes): run `pnpm net:bake` in `.devbuild`. It should end
     "unchanged" with both sessions identical, or V-NET-018 is REGRESSED. When a headless-browser golden-trace replay
     lands, score V-NET-017: it needs Node and browser to pass for every trace.
@@ -998,6 +1015,14 @@ Updated: 2026-12-09T23:44:23-05:00
     `verifier-data/8782b502/vdes017-debris-t60.txt`. V-DES-017 needs breaks that throw 2 to 12 chunks of their
     material, a 300-slot pool with a 20 s life, dust with masonry and drywall breaks, a rubble decal and a client test
     that also checks the 20 s life; the planner gap item in the 12-09 report lists them.
+39. When anything under `reference/` for the 40 landmark ids changes (`hifi-v2/interiors/`, `alt/*/interior/`,
+    `alt/birck-interior/` or their top-level folders) or the landmark modules do, when a landmark list or a
+    pose-to-photo file lands, when a task names V-INT-008 or V-INT-066, or when the owners answer the V-INT-008
+    question: re-run `vint008-refs.mjs` (command under Traps) and compare with
+    `verifier-data/8782b502/vint008-refs-t61.txt`. V-INT-008 needs a data check over a landmark list kept as data, a
+    layout note and 6 images (or a note listing every image found) per landmark, interiors for the 6 without one,
+    hand-built ones for cov-push and hull-band, and a main-space pose tied to a photo for the [gpu] side-by-sides; the
+    planner gap item in the 12-10 report lists them.
 
 ## Traps
 - **Headless Chrome only via `tools/chrome.mjs` (DECISIONS 2026-12-07).** Check a repo browser tool before running it:
@@ -1276,6 +1301,13 @@ Updated: 2026-12-09T23:44:23-05:00
   calls (A–E: a burst, 20 per s, the game's counts, 2 per s, bullet impacts) with the most live, the oldest age at
   removal and any overwrite that skipped an older live chunk. It exits 0 after a full run (2 if `fx.js` no longer
   exports the pool and the factory), so read the summary line.
+- Reference-pack scan (V-INT-008), from the workspace root, pure Node, about 1 s:
+  `node .agyfleet/verifier-tools/vint008-refs.mjs .devbuild <budget.txt>`, where `<budget.txt>` is a saved interior
+  budget run that gives the built list (today `.agyfleet/verifier-data/8782b502/interior-budget-strict-t56.txt`). It
+  reads the 35 landmark rows from the vision, maps them to the 40 ids (the hand map for cov-push, holloway and the
+  police and fire stations is in the tool), and prints per id the module kind, every reference folder with its image
+  count and notes, and the strict, loose and literal verdicts, then a summary table. Images count by extension; the
+  "named as interior" pattern takes `boiler-?(hall|room|house)`, not `boiler` (which matched "boilermap"). rc 0.
 - `uv`, `exiftool` and ImageMagick are not installed, and the system `python3` has no numpy, laspy, pyproj or shapely.
   The repo LiDAR tools (`tools/alt-world/bldg-lidar.py`, `tools/alt-dorms-sw/lidar-dsm.py`) need
   `uv run --with 'laspy[lazrs]' --with numpy --with pyproj --with pillow`. Install `uv` in the home directory (no sudo)
